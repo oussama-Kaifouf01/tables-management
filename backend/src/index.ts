@@ -1,20 +1,101 @@
-// import type { Core } from '@strapi/strapi';
+import type { Core } from '@strapi/strapi';
+
+const CONTENT_TYPES = [
+  'restaurant',
+  'api-key',
+  'area',
+  'opening-hour',
+  'table',
+  'table-combination',
+  'customer',
+  'custom-field',
+  'choice-option',
+  'booking',
+  'booking-table',
+  'booking-custom-field',
+  'comment',
+  'guest-feedback',
+];
+
+const ACTIONS = ['find', 'findOne', 'create', 'update', 'delete'];
+
+const PUBLIC_READ_TYPES = [
+  'restaurant',
+  'opening-hour',
+  'area',
+  'table',
+  'custom-field',
+];
 
 export default {
-  /**
-   * An asynchronous register function that runs before
-   * your application is initialized.
-   *
-   * This gives you an opportunity to extend code.
-   */
   register(/* { strapi }: { strapi: Core.Strapi } */) {},
 
-  /**
-   * An asynchronous bootstrap function that runs before
-   * your application gets started.
-   *
-   * This gives you an opportunity to set up your data model,
-   * run jobs, or perform some special logic.
-   */
-  bootstrap(/* { strapi }: { strapi: Core.Strapi } */) {},
+  async bootstrap({ strapi }: { strapi: Core.Strapi }) {
+    await configurePermissions(strapi);
+  },
 };
+
+async function configurePermissions(strapi: Core.Strapi) {
+  const pluginStore = strapi.store({
+    type: 'plugin',
+    name: 'users-permissions',
+  });
+
+  const marker = await pluginStore.get({ key: 'permissions_v3' });
+  if (marker) return;
+
+  strapi.log.info('Bootstrapping API permissions...');
+
+  const permissionQuery = strapi.query('plugin::users-permissions.permission');
+  const roleQuery = strapi.query('plugin::users-permissions.role');
+
+  const authenticatedRole = await roleQuery.findOne({ where: { type: 'authenticated' } });
+  const publicRole = await roleQuery.findOne({ where: { type: 'public' } });
+
+  if (authenticatedRole) {
+    for (const ct of CONTENT_TYPES) {
+      for (const action of ACTIONS) {
+        const actionStr = `api::${ct}.${ct}.${action}`;
+        const existing = await permissionQuery.findOne({
+          where: { action: actionStr, role: authenticatedRole.id },
+        });
+        if (!existing) {
+          await permissionQuery.create({
+            data: { action: actionStr, role: authenticatedRole.id },
+          });
+        }
+      }
+    }
+    strapi.log.info('Authenticated role: full CRUD granted on all content types.');
+  }
+
+  if (publicRole) {
+    for (const ct of PUBLIC_READ_TYPES) {
+      for (const action of ['find', 'findOne']) {
+        const actionStr = `api::${ct}.${ct}.${action}`;
+        const existing = await permissionQuery.findOne({
+          where: { action: actionStr, role: publicRole.id },
+        });
+        if (!existing) {
+          await permissionQuery.create({
+            data: { action: actionStr, role: publicRole.id },
+          });
+        }
+      }
+    }
+    strapi.log.info('Public role: read-only granted on public content types.');
+  }
+
+  // Enable user registration
+  const advancedSettings = await pluginStore.get({ key: 'advanced' });
+  if (advancedSettings && typeof advancedSettings === 'object') {
+    await pluginStore.set({
+      key: 'advanced',
+      value: { ...(advancedSettings as Record<string, unknown>), allow_register: true },
+    });
+    strapi.log.info('User registration enabled.');
+  }
+
+  await pluginStore.set({ key: 'permissions_v3', value: true });
+  strapi.log.info('Permission bootstrap complete.');
+}

@@ -1,0 +1,85 @@
+{
+  "kind": "collectionType",
+  "collectionName": "restaurants",
+  "info": {
+    "singularName": "restaurant",
+    "pluralName": "restaurants",
+    "displayName": "Restaurant",
+    "description": "Root restaurant entity"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "slug": {
+      "type": "uid",
+      "targetField": "name"
+    },
+    "email": {
+      "type": "email"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "languageCode": {
+      "type": "string"
+    },
+    "address": {
+      "type": "component",
+      "repeatable": false,
+      "component": "shared.address"
+    },
+    "apiKeys": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::api-key.api-key",
+      "mappedBy": "restaurant"
+    },
+    "areas": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::area.area",
+      "mappedBy": "restaurant"
+    },
+    "openingHours": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::opening-hour.opening-hour",
+      "mappedBy": "restaurant"
+    },
+    "customers": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::customer.customer",
+      "mappedBy": "restaurant"
+    },
+    "customFields": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::custom-field.custom-field",
+      "mappedBy": "restaurant"
+    },
+    "bookings": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::booking.booking",
+      "mappedBy": "restaurant"
+    },
+    "guestFeedbacks": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::guest-feedback.guest-feedback",
+      "mappedBy": "restaurant"
+    }
+  }
+}

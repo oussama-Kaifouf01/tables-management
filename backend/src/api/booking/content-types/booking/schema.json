@@ -1,0 +1,143 @@
+{
+  "kind": "collectionType",
+  "collectionName": "bookings",
+  "info": {
+    "singularName": "booking",
+    "pluralName": "bookings",
+    "displayName": "Booking",
+    "description": "Core reservation record"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "bookings"
+    },
+    "openingHour": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::opening-hour.opening-hour",
+      "inversedBy": "bookings"
+    },
+    "guest": {
+      "type": "component",
+      "repeatable": false,
+      "component": "booking.guest",
+      "required": true
+    },
+    "date": {
+      "type": "date"
+    },
+    "time": {
+      "type": "string"
+    },
+    "dateTime": {
+      "type": "datetime"
+    },
+    "endDateTime": {
+      "type": "datetime"
+    },
+    "people": {
+      "type": "integer",
+      "required": true
+    },
+    "duration": {
+      "type": "integer"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "request",
+        "approved",
+        "arrived",
+        "seated",
+        "left",
+        "no_show",
+        "canceled",
+        "waitlist"
+      ]
+    },
+    "source": {
+      "type": "enumeration",
+      "enum": [
+        "api",
+        "email",
+        "facebook",
+        "google",
+        "import",
+        "instagram",
+        "message",
+        "other",
+        "phone",
+        "walkin",
+        "website"
+      ]
+    },
+    "languageCode": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "text"
+    },
+    "note": {
+      "type": "text"
+    },
+    "noteAuthor": {
+      "type": "string"
+    },
+    "referrer": {
+      "type": "string"
+    },
+    "metadata": {
+      "type": "json"
+    },
+    "sendNotification": {
+      "type": "boolean",
+      "default": true
+    },
+    "seenByRestaurant": {
+      "type": "boolean",
+      "default": false
+    },
+    "internalId": {
+      "type": "string"
+    },
+    "activityAt": {
+      "type": "datetime"
+    },
+    "bookingTables": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::booking-table.booking-table",
+      "mappedBy": "booking"
+    },
+    "bookingCustomFields": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::booking-custom-field.booking-custom-field",
+      "mappedBy": "booking"
+    },
+    "comments": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::comment.comment",
+      "mappedBy": "booking"
+    },
+    "guestFeedback": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::guest-feedback.guest-feedback",
+      "mappedBy": "booking"
+    }
+  }
+}

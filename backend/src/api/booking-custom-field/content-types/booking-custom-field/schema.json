@@ -1,0 +1,40 @@
+{
+  "kind": "collectionType",
+  "collectionName": "booking_custom_fields",
+  "info": {
+    "singularName": "booking-custom-field",
+    "pluralName": "booking-custom-fields",
+    "displayName": "Booking Custom Field",
+    "description": "Guest-submitted value for a custom field on a booking"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "booking": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::booking.booking",
+      "inversedBy": "bookingCustomFields"
+    },
+    "customField": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::custom-field.custom-field",
+      "inversedBy": "bookingCustomFields"
+    },
+    "name": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "value": {
+      "type": "json"
+    },
+    "multipleChoiceValueName": {
+      "type": "string"
+    }
+  }
+}

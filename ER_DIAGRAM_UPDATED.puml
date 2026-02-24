@@ -1,88 +1,332 @@
 @startuml
-!define table(x) class x << (T,#FFAAAA) >>
-!define primary_key(x) <b><u>x</u></b>
-!define foreign_key(x) <i>x</i>
+title resOS API v1.2 — Entity Relationship Diagram
 
-hide methods
-hide stereotypes
+skinparam linetype ortho
+skinparam roundcorner 8
 
-table(CUSTOMER) {
-  primary_key(customer_id): serial
-  full_name: varchar(100)
-  phone: varchar(20) [REQUIRED]
-  email: varchar(100) [OPTIONAL]
-  created_at: timestamp
+' ─────────────────────────────────────────
+' RESTAURANT (implied core)
+' ─────────────────────────────────────────
+entity "Restaurant" as Restaurant << implied >> {
+  * _id : string <<PK>>
+  --
+  name : string
+  slug : string
+  email : string
+  phone : string
+  languageCode : string
+  address : object
 }
 
-table(RESERVATION) {
-  primary_key(reservation_id): serial
-  foreign_key(customer_id): integer
-  start_time: timestamp
-  end_time: timestamp
-  party_size: integer
-  status: varchar(20)
-  notes: text
-  created_at: timestamp
-  updated_at: timestamp
+' ─────────────────────────────────────────
+' BOOKING
+' ─────────────────────────────────────────
+entity "Booking" as Booking << core >> {
+  * _id : string <<PK>>
+  # restaurantId : string <<FK>>
+  # openingHourId : string <<FK>>
+  --
+  date : YYYY-MM-DD
+  time : HH:mm
+  dateTime : datetime (UTC)
+  endDateTime : datetime (UTC)
+  people : integer
+  duration : integer (minutes)
+  status : enum\n  [request|approved|arrived|\n   seated|left|no_show|\n   canceled|waitlist]
+  source : enum\n  [api|email|facebook|google|\n   import|instagram|message|\n   other|phone|walkin|website]
+  languageCode : string
+  comment : string
+  note : string
+  noteAuthor : string
+  referrer : string
+  metadata : object
+  sendNotification : boolean
+  seenByRestaurant : boolean
+  internalId : string
+  createdAt : datetime
+  updatedAt : datetime
+  activityAt : datetime
+  createdBy : string
+  updatedBy : string
 }
 
-table(TABLE_ALLOCATION) {
-  primary_key(allocation_id): serial
-  foreign_key(reservation_id): integer
-  foreign_key(table_id): integer
-  foreign_key(assigned_by_user_id): integer [Strapi User]
-  allocated_at: timestamp
-  merge_group: integer
+' ─────────────────────────────────────────
+' GUEST (embedded in Booking)
+' ─────────────────────────────────────────
+entity "Guest" as Guest << embedded >> {
+  --
+  name : string
+  email : string
+  phone : string
+  notificationSms : boolean
+  notificationEmail : boolean
 }
 
-table(RESTAURANT_TABLE) {
-  primary_key(table_id): serial
-  table_number: varchar(20) [UNIQUE]
-  capacity: integer
-  type: ENUM('round', 'square', 'rectangle')
-  is_mergeable: boolean
-  status: varchar(20)
+' ─────────────────────────────────────────
+' CUSTOMER
+' ─────────────────────────────────────────
+entity "Customer" as Customer << crm >> {
+  * _id : string <<PK>>
+  # restaurantId : string <<FK>>
+  --
+  name : string
+  emails : string[]
 }
 
-table(PAYMENT) {
-  primary_key(payment_id): serial
-  foreign_key(reservation_id): integer
-  foreign_key(customer_id): integer
-  amount: numeric(10,2)
-  payment_method: varchar(50)
-  status: varchar(20)
-  payment_date: timestamp
+' ─────────────────────────────────────────
+' OPENING HOUR
+' ─────────────────────────────────────────
+entity "OpeningHour" as OpeningHour << schedule >> {
+  * _id : string <<PK>>
+  # restaurantId : string <<FK>>
+  --
+  mode : restaurant|takeaway
+  special : boolean
+  name : string
+  day : integer (1–7)
+  open : HHMM
+  close : HHMM
+  open_sec : integer
+  close_sec : integer
+  maxBookings : integer
+  maxGuests : integer
+  maxBookingsInterval : integer
+  maxGuestsInterval : integer
+  note : string
+  areas : id[]
+  onlyCountOnlineBookings : boolean
+  useDurationByPeople : boolean
+  durationByPeople : array
+  seating.active : boolean
+  seating.interval : integer
+  seating.duration : integer
+  payment.active : boolean
+  endDate : string
+  useWaitlist : boolean
+  changeLog : array
+  createdAt : datetime
+  updatedAt : datetime
 }
 
-CUSTOMER "1" -- "0..*" RESERVATION : makes
-CUSTOMER "1" -- "0..*" PAYMENT : pays
-RESERVATION "1" -- "0..*" PAYMENT : may_have
-RESERVATION "1" -- "0..*" TABLE_ALLOCATION : has
-TABLE_ALLOCATION "0..*" -- "1" RESTAURANT_TABLE : allocates
+' ─────────────────────────────────────────
+' AREA
+' ─────────────────────────────────────────
+entity "Area" as Area << layout >> {
+  * _id : string <<PK>>
+  # restaurantId : string <<FK>>
+  --
+  name : string
+  bookable : boolean
+  bookableOnline : boolean
+  bookingPriority : integer
+  internalNote : string
+  createdAt : datetime
+  updatedAt : datetime
+}
 
-note right of RESERVATION
-  Workflow:
-  1. System creates reservation after checking availability
-  2. status = 'pending_allocation' initially
-  3. Manager (Strapi User) allocates tables later
-  4. Multiple TABLE_ALLOCATION rows with same
-     reservation_id and merge_group indicate merged tables
-end note
+' ─────────────────────────────────────────
+' TABLE
+' ─────────────────────────────────────────
+entity "Table" as Table << layout >> {
+  * _id : string <<PK>>
+  # area._id : string <<FK>>
+  --
+  name : string
+  seatsMin : integer
+  seatsMax : integer
+  bookable : boolean
+  bookableOnline : boolean
+  bookingPriority : integer
+  type : single|combined
+  internalNote : string
+  combineableWith : id[]
+  deleted : boolean
+  booked : boolean
+  createdAt : datetime
+  updatedAt : datetime
+}
 
-note right of TABLE_ALLOCATION
-  This is a junction table representing
-  an array of tables allocated to a reservation.
-  
-  Multiple rows with same reservation_id
-  and merge_group indicate merged tables
-  for larger parties (e.g., 8 attendees)
-  
-  assigned_by_user_id references Strapi's User
-end note
+' ─────────────────────────────────────────
+' TABLE COMBINATION
+' ─────────────────────────────────────────
+entity "TableCombination" as TableCombination << layout >> {
+  * _id : string <<PK>>
+  # area._id : string <<FK>>
+  --
+  name : string
+  tables : Table[]
+  seatsMin : integer
+  seatsMax : integer
+  bookable : boolean
+  bookableOnline : boolean
+  bookingPriority : integer
+  internalNote : string
+  createdAt : datetime
+}
 
-note right of RESTAURANT_TABLE
-  type: 'round', 'square', or 'rectangle'
-  table_number must be unique
-end note
+' ─────────────────────────────────────────
+' CUSTOM FIELD
+' ─────────────────────────────────────────
+entity "CustomField" as CustomField << dynamic >> {
+  * _id : string <<PK>>
+  # restaurantId : string <<FK>>
+  --
+  name : string
+  label : string
+  helptext : string
+  type : string|number|checkbox|radio|selector
+  isRequired : boolean
+  showAsBadge : boolean
+  badgeColor : string
+  defaultOnAllOpeningHours : boolean
+  activeFlows : string[]
+  sortIndex : integer
+  createdAt : datetime
+  updatedAt : datetime
+}
 
+' ─────────────────────────────────────────
+' CHOICE OPTION (sub of CustomField)
+' ─────────────────────────────────────────
+entity "ChoiceOption" as ChoiceOption << sub >> {
+  * _id : string <<PK>>
+  # customFieldId : string <<FK>>
+  --
+  name : string
+}
+
+' ─────────────────────────────────────────
+' BOOKING CUSTOM FIELD (junction)
+' ─────────────────────────────────────────
+entity "BookingCustomField" as BookingCustomField << junction >> {
+  # booking._id : string <<FK>>
+  # customField._id : string <<FK>>
+  --
+  name : string
+  label : string
+  value : any
+  multipleChoiceValueName : string
+}
+
+' ─────────────────────────────────────────
+' BOOKING TABLE (junction)
+' ─────────────────────────────────────────
+entity "BookingTable" as BookingTable << junction >> {
+  # booking._id : string <<FK>>
+  # table._id : string <<FK>>
+  --
+  name : string
+  seatsMin : integer
+  seatsMax : integer
+  area : object (embedded)
+}
+
+' ─────────────────────────────────────────
+' COMMENT (sub of Booking)
+' ─────────────────────────────────────────
+entity "Comment" as Comment << sub >> {
+  * _id : string <<PK>>
+  # bookingId : string <<FK>>
+  --
+  text : string
+  role : restaurant|guest
+  sendNotification : boolean
+}
+
+' ─────────────────────────────────────────
+' GUEST FEEDBACK
+' ─────────────────────────────────────────
+entity "GuestFeedback" as GuestFeedback << crm >> {
+  * _id : string <<PK>>
+  # restaurantId : string <<FK>>
+  # booking._id : string <<FK>>
+  # customerId : string <<FK>>
+  --
+  type : enum
+  recommended : boolean
+  atmosphere : integer (1–5)
+  food : integer (1–5)
+  service : integer (1–5)
+  value : integer (1–5)
+  message : string
+  submitted : boolean
+  createdAt : datetime
+}
+
+' ─────────────────────────────────────────
+' USER (implied — not exposed via API)
+' ─────────────────────────────────────────
+entity "User" as User << implied >> {
+  * _id : string <<PK>>
+  # restaurantId : string <<FK>>
+  --
+  ' No endpoint — inferred from createdBy/updatedBy
+  ' fields throughout the API responses.
+  ' Represents restaurant staff / admins
+  ' who authenticate via the resOS dashboard.
+  name : string
+  email : string
+  role : admin|staff|...
+}
+
+' ─────────────────────────────────────────
+' API KEY (auth mechanism)
+' ─────────────────────────────────────────
+entity "ApiKey" as ApiKey << auth >> {
+  * _id : string <<PK>>
+  # restaurantId : string <<FK>>
+  --
+  ' Generated in Settings > API credentials.
+  ' Used as HTTP Basic Auth username.
+  ' No user-level scoping in public API.
+  key : string (hashed)
+  createdAt : datetime
+  deletedAt : datetime
+  active : boolean
+}
+
+' ─────────────────────────────────────────
+' RELATIONSHIPS
+' ─────────────────────────────────────────
+
+' Restaurant → core entities
+Restaurant ||--o{ Booking         : "1:N"
+Restaurant ||--o{ OpeningHour     : "1:N"
+Restaurant ||--o{ Area            : "1:N"
+Restaurant ||--o{ CustomField     : "1:N"
+Restaurant ||--o{ Customer        : "1:N"
+Restaurant ||--o{ GuestFeedback   : "1:N"
+
+' Booking relations
+Booking }o--|| OpeningHour        : "N:1"
+Booking ||--|| Guest              : "embeds"
+Booking ||--o{ BookingTable       : "1:N"
+Booking ||--o{ BookingCustomField : "1:N"
+Booking ||--o{ Comment            : "1:N"
+Booking ||--o| GuestFeedback      : "1:1"
+
+' Layout hierarchy
+Area ||--o{ Table                 : "1:N"
+Area ||--o{ TableCombination      : "1:N"
+Table ||--o{ BookingTable         : "1:N"
+Table }o--o{ TableCombination     : "N:M"
+
+' Custom fields
+CustomField ||--o{ ChoiceOption       : "1:N"
+CustomField ||--o{ BookingCustomField : "1:N"
+
+' CRM
+Customer ||--o{ GuestFeedback     : "1:N"
+Customer ..> Guest                : "maps to"
+
+' Auth
+Restaurant ||--o{ ApiKey          : "1:N"
+Restaurant ||--o{ User            : "1:N"
+
+' User as audit actor (createdBy / updatedBy)
+User ..o{ Booking                 : "createdBy/updatedBy"
+User ..o{ OpeningHour             : "createdBy/updatedBy"
+User ..o{ Table                   : "createdBy/updatedBy"
+User ..o{ Area                    : "createdBy/updatedBy"
+User ..o{ CustomField             : "createdBy"
 @enduml

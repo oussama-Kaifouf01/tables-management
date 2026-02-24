@@ -1,0 +1,42 @@
+{
+  "kind": "collectionType",
+  "collectionName": "booking_tables",
+  "info": {
+    "singularName": "booking-table",
+    "pluralName": "booking-tables",
+    "displayName": "Booking Table",
+    "description": "Junction with snapshot data for table at booking time"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "booking": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::booking.booking",
+      "inversedBy": "bookingTables"
+    },
+    "table": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::table.table",
+      "inversedBy": "bookingTables"
+    },
+    "name": {
+      "type": "string"
+    },
+    "seatsMin": {
+      "type": "integer"
+    },
+    "seatsMax": {
+      "type": "integer"
+    },
+    "areaSnapshot": {
+      "type": "component",
+      "repeatable": false,
+      "component": "shared.area-snapshot"
+    }
+  }
+}

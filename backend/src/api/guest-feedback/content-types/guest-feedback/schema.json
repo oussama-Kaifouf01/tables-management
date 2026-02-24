@@ -1,0 +1,65 @@
+{
+  "kind": "collectionType",
+  "collectionName": "guest_feedbacks",
+  "info": {
+    "singularName": "guest-feedback",
+    "pluralName": "guest-feedbacks",
+    "displayName": "Guest Feedback",
+    "description": "Post-visit review submitted by the guest"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "guestFeedbacks"
+    },
+    "booking": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::booking.booking",
+      "inversedBy": "guestFeedback"
+    },
+    "customer": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::customer.customer",
+      "inversedBy": "guestFeedbacks"
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": ["booking"]
+    },
+    "recommended": {
+      "type": "boolean"
+    },
+    "atmosphere": {
+      "type": "integer"
+    },
+    "food": {
+      "type": "integer"
+    },
+    "service": {
+      "type": "integer"
+    },
+    "value": {
+      "type": "integer"
+    },
+    "message": {
+      "type": "text"
+    },
+    "submitted": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "kind": "collectionType",
+  "collectionName": "comments",
+  "info": {
+    "singularName": "comment",
+    "pluralName": "comments",
+    "displayName": "Comment",
+    "description": "Message thread entry on a booking"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "booking": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::booking.booking",
+      "inversedBy": "comments"
+    },
+    "text": {
+      "type": "text",
+      "required": true
+    },
+    "role": {
+      "type": "enumeration",
+      "enum": ["restaurant", "guest"]
+    },
+    "sendNotification": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

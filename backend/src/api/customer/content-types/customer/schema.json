@@ -1,0 +1,40 @@
+{
+  "kind": "collectionType",
+  "collectionName": "customers",
+  "info": {
+    "singularName": "customer",
+    "pluralName": "customers",
+    "displayName": "Customer",
+    "description": "Deduplicated CRM profile for a guest"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "customers"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "emails": {
+      "type": "json"
+    },
+    "guestFeedbacks": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::guest-feedback.guest-feedback",
+      "mappedBy": "customer"
+    }
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "kind": "collectionType",
+  "collectionName": "custom_fields",
+  "info": {
+    "singularName": "custom-field",
+    "pluralName": "custom-fields",
+    "displayName": "Custom Field",
+    "description": "Dynamic form fields for booking flow"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "customFields"
+    },
+    "name": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "helptext": {
+      "type": "string"
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": ["string", "number", "checkbox", "radio", "selector"]
+    },
+    "isRequired": {
+      "type": "boolean",
+      "default": false
+    },
+    "showAsBadge": {
+      "type": "boolean"
+    },
+    "badgeColor": {
+      "type": "string"
+    },
+    "defaultOnAllOpeningHours": {
+      "type": "boolean"
+    },
+    "activeFlows": {
+      "type": "json"
+    },
+    "sortIndex": {
+      "type": "integer"
+    },
+    "openingHours": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::opening-hour.opening-hour",
+      "inversedBy": "customFields"
+    },
+    "choiceOptions": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::choice-option.choice-option",
+      "mappedBy": "customField"
+    },
+    "bookingCustomFields": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::booking-custom-field.booking-custom-field",
+      "mappedBy": "customField"
+    }
+  }
+}

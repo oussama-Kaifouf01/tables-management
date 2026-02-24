@@ -1,0 +1,49 @@
+import { useEffect } from 'react'
+import { Outlet, useNavigate } from 'react-router-dom'
+import { Sidebar } from './Sidebar'
+import { Topbar } from './Topbar'
+import { useAppStore } from '@/lib/store/useAppStore'
+import { useRestaurants } from '@/lib/queries/useRestaurants'
+import { Skeleton } from '@/components/ui/Skeleton'
+
+export function DashboardLayout() {
+  const { sidebarCollapsed, restaurantId, setRestaurantId } = useAppStore()
+  const navigate = useNavigate()
+  const { data: resp, isLoading } = useRestaurants()
+
+  useEffect(() => {
+    if (isLoading) return
+    const restaurants = resp?.data
+    if (!restaurants || restaurants.length === 0) {
+      navigate('/onboarding', { replace: true })
+    } else if (!restaurantId) {
+      setRestaurantId(restaurants[0].id)
+    }
+  }, [resp, isLoading, restaurantId, setRestaurantId, navigate])
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[var(--color-bg-base)] flex items-center justify-center">
+        <div className="space-y-4 w-64">
+          <Skeleton variant="rectangular" height={20} />
+          <Skeleton variant="rectangular" height={16} width="60%" />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--color-bg-base)]">
+      <Sidebar />
+      <div
+        className="transition-all duration-200 ease-[var(--ease-smooth)]"
+        style={{ marginLeft: sidebarCollapsed ? 64 : 240 }}
+      >
+        <Topbar />
+        <main className="p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  )
+}

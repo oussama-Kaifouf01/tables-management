@@ -1,28 +1,54 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './contexts/AuthContext';
-import Login from './components/Login';
-import Dashboard from './components/Dashboard';
-import ProtectedRoute from './components/ProtectedRoute';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { AuthProvider } from './contexts/AuthContext'
+import ProtectedRoute from './components/ProtectedRoute'
+import { DashboardLayout } from './components/layout/DashboardLayout'
+import LoginPage from './pages/LoginPage'
+import OnboardingPage from './pages/OnboardingPage'
+import DashboardPage from './pages/DashboardPage'
+import FloorPlanPage from './pages/FloorPlanPage'
+import BookingsPage from './pages/BookingsPage'
+import BookingDetailPage from './pages/BookingDetailPage'
+import OpeningHoursPage from './pages/OpeningHoursPage'
+import CustomersPage from './pages/CustomersPage'
+import CustomFieldsPage from './pages/CustomFieldsPage'
+import SettingsPage from './pages/SettingsPage'
 
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          <Route path="/login" element={<LoginPage />} />
           <Route
-            path="/dashboard"
+            path="/onboarding"
             element={
               <ProtectedRoute>
-                <Dashboard />
+                <OnboardingPage />
               </ProtectedRoute>
             }
           />
+          <Route
+            element={
+              <ProtectedRoute>
+                <DashboardLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/floor-plan" element={<FloorPlanPage />} />
+            <Route path="/bookings" element={<BookingsPage />} />
+            <Route path="/bookings/:id" element={<BookingDetailPage />} />
+            <Route path="/opening-hours" element={<OpeningHoursPage />} />
+            <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/custom-fields" element={<CustomFieldsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
-  );
+  )
 }
 
-export default App;
+export default App

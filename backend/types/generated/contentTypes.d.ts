@@ -430,6 +430,688 @@ export interface AdminUser extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiApiKeyApiKey extends Struct.CollectionTypeSchema {
+  collectionName: 'api_keys';
+  info: {
+    description: 'API keys for external API authentication';
+    displayName: 'Api Key';
+    pluralName: 'api-keys';
+    singularName: 'api-key';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    active: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    bookosId: Schema.Attribute.String & Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deletedAt: Schema.Attribute.DateTime;
+    keyHash: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::api-key.api-key'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiAreaArea extends Struct.CollectionTypeSchema {
+  collectionName: 'areas';
+  info: {
+    description: 'Named floor section (e.g. Inside, Terrace)';
+    displayName: 'Area';
+    pluralName: 'areas';
+    singularName: 'area';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bookable: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    bookableOnline: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    bookingPriority: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<5>;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    internalNote: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<'oneToMany', 'api::area.area'> &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    openingHours: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::opening-hour.opening-hour'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    tableCombinations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::table-combination.table-combination'
+    >;
+    tables: Schema.Attribute.Relation<'oneToMany', 'api::table.table'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiBookingCustomFieldBookingCustomField
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'booking_custom_fields';
+  info: {
+    description: 'Guest-submitted value for a custom field on a booking';
+    displayName: 'Booking Custom Field';
+    pluralName: 'booking-custom-fields';
+    singularName: 'booking-custom-field';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    booking: Schema.Attribute.Relation<'manyToOne', 'api::booking.booking'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    customField: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::custom-field.custom-field'
+    >;
+    label: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking-custom-field.booking-custom-field'
+    > &
+      Schema.Attribute.Private;
+    multipleChoiceValueName: Schema.Attribute.String;
+    name: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    value: Schema.Attribute.JSON;
+  };
+}
+
+export interface ApiBookingTableBookingTable
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'booking_tables';
+  info: {
+    description: 'Junction with snapshot data for table at booking time';
+    displayName: 'Booking Table';
+    pluralName: 'booking-tables';
+    singularName: 'booking-table';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    areaSnapshot: Schema.Attribute.Component<'shared.area-snapshot', false>;
+    booking: Schema.Attribute.Relation<'manyToOne', 'api::booking.booking'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking-table.booking-table'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    seatsMax: Schema.Attribute.Integer;
+    seatsMin: Schema.Attribute.Integer;
+    table: Schema.Attribute.Relation<'manyToOne', 'api::table.table'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiBookingBooking extends Struct.CollectionTypeSchema {
+  collectionName: 'bookings';
+  info: {
+    description: 'Core reservation record';
+    displayName: 'Booking';
+    pluralName: 'bookings';
+    singularName: 'booking';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    activityAt: Schema.Attribute.DateTime;
+    bookingCustomFields: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking-custom-field.booking-custom-field'
+    >;
+    bookingTables: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking-table.booking-table'
+    >;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    comment: Schema.Attribute.Text;
+    comments: Schema.Attribute.Relation<'oneToMany', 'api::comment.comment'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    date: Schema.Attribute.Date;
+    dateTime: Schema.Attribute.DateTime;
+    duration: Schema.Attribute.Integer;
+    endDateTime: Schema.Attribute.DateTime;
+    guest: Schema.Attribute.Component<'booking.guest', false> &
+      Schema.Attribute.Required;
+    guestFeedback: Schema.Attribute.Relation<
+      'oneToOne',
+      'api::guest-feedback.guest-feedback'
+    >;
+    internalId: Schema.Attribute.String;
+    languageCode: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking.booking'
+    > &
+      Schema.Attribute.Private;
+    metadata: Schema.Attribute.JSON;
+    note: Schema.Attribute.Text;
+    noteAuthor: Schema.Attribute.String;
+    openingHour: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::opening-hour.opening-hour'
+    >;
+    people: Schema.Attribute.Integer & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    referrer: Schema.Attribute.String;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    seenByRestaurant: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    sendNotification: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<true>;
+    source: Schema.Attribute.Enumeration<
+      [
+        'api',
+        'email',
+        'facebook',
+        'google',
+        'import',
+        'instagram',
+        'message',
+        'other',
+        'phone',
+        'walkin',
+        'website',
+      ]
+    >;
+    status: Schema.Attribute.Enumeration<
+      [
+        'request',
+        'approved',
+        'arrived',
+        'seated',
+        'left',
+        'no_show',
+        'canceled',
+        'waitlist',
+      ]
+    >;
+    time: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiChoiceOptionChoiceOption
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'choice_options';
+  info: {
+    description: 'Selectable option within a CustomField';
+    displayName: 'Choice Option';
+    pluralName: 'choice-options';
+    singularName: 'choice-option';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    customField: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::custom-field.custom-field'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::choice-option.choice-option'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCommentComment extends Struct.CollectionTypeSchema {
+  collectionName: 'comments';
+  info: {
+    description: 'Message thread entry on a booking';
+    displayName: 'Comment';
+    pluralName: 'comments';
+    singularName: 'comment';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    booking: Schema.Attribute.Relation<'manyToOne', 'api::booking.booking'>;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::comment.comment'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    role: Schema.Attribute.Enumeration<['restaurant', 'guest']>;
+    sendNotification: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    text: Schema.Attribute.Text & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCustomFieldCustomField extends Struct.CollectionTypeSchema {
+  collectionName: 'custom_fields';
+  info: {
+    description: 'Dynamic form fields for booking flow';
+    displayName: 'Custom Field';
+    pluralName: 'custom-fields';
+    singularName: 'custom-field';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    activeFlows: Schema.Attribute.JSON;
+    badgeColor: Schema.Attribute.String;
+    bookingCustomFields: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking-custom-field.booking-custom-field'
+    >;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    choiceOptions: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::choice-option.choice-option'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    defaultOnAllOpeningHours: Schema.Attribute.Boolean;
+    helptext: Schema.Attribute.String;
+    isRequired: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    label: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::custom-field.custom-field'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String;
+    openingHours: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::opening-hour.opening-hour'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    showAsBadge: Schema.Attribute.Boolean;
+    sortIndex: Schema.Attribute.Integer;
+    type: Schema.Attribute.Enumeration<
+      ['string', 'number', 'checkbox', 'radio', 'selector']
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCustomerCustomer extends Struct.CollectionTypeSchema {
+  collectionName: 'customers';
+  info: {
+    description: 'Deduplicated CRM profile for a guest';
+    displayName: 'Customer';
+    pluralName: 'customers';
+    singularName: 'customer';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    emails: Schema.Attribute.JSON;
+    guestFeedbacks: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::guest-feedback.guest-feedback'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::customer.customer'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiGuestFeedbackGuestFeedback
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'guest_feedbacks';
+  info: {
+    description: 'Post-visit review submitted by the guest';
+    displayName: 'Guest Feedback';
+    pluralName: 'guest-feedbacks';
+    singularName: 'guest-feedback';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    atmosphere: Schema.Attribute.Integer;
+    booking: Schema.Attribute.Relation<'oneToOne', 'api::booking.booking'>;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    customer: Schema.Attribute.Relation<'manyToOne', 'api::customer.customer'>;
+    food: Schema.Attribute.Integer;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::guest-feedback.guest-feedback'
+    > &
+      Schema.Attribute.Private;
+    message: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    recommended: Schema.Attribute.Boolean;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    service: Schema.Attribute.Integer;
+    submitted: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    type: Schema.Attribute.Enumeration<['booking']>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    value: Schema.Attribute.Integer;
+  };
+}
+
+export interface ApiOpeningHourOpeningHour extends Struct.CollectionTypeSchema {
+  collectionName: 'opening_hours';
+  info: {
+    description: 'Weekly schedule slots and special hour overrides';
+    displayName: 'Opening Hour';
+    pluralName: 'opening-hours';
+    singularName: 'opening-hour';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    areas: Schema.Attribute.Relation<'manyToMany', 'api::area.area'>;
+    bookings: Schema.Attribute.Relation<'oneToMany', 'api::booking.booking'>;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    changeLog: Schema.Attribute.JSON;
+    close: Schema.Attribute.Integer;
+    closeSec: Schema.Attribute.Integer;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    customFields: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::custom-field.custom-field'
+    >;
+    day: Schema.Attribute.Integer;
+    durationByPeople: Schema.Attribute.JSON;
+    endDate: Schema.Attribute.Date;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::opening-hour.opening-hour'
+    > &
+      Schema.Attribute.Private;
+    maxBookings: Schema.Attribute.Integer;
+    maxBookingsInterval: Schema.Attribute.Integer;
+    maxGuests: Schema.Attribute.Integer;
+    maxGuestsInterval: Schema.Attribute.Integer;
+    mode: Schema.Attribute.Enumeration<['restaurant', 'takeaway']>;
+    name: Schema.Attribute.String;
+    note: Schema.Attribute.String;
+    onlyCountOnlineBookings: Schema.Attribute.Boolean;
+    open: Schema.Attribute.Integer;
+    openSec: Schema.Attribute.Integer;
+    paymentActive: Schema.Attribute.Boolean;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    seatingActive: Schema.Attribute.Boolean;
+    seatingDuration: Schema.Attribute.Integer;
+    seatingInterval: Schema.Attribute.Integer;
+    special: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    useDurationByPeople: Schema.Attribute.Boolean;
+    useWaitlist: Schema.Attribute.Boolean;
+  };
+}
+
+export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
+  collectionName: 'restaurants';
+  info: {
+    description: 'Root restaurant entity';
+    displayName: 'Restaurant';
+    pluralName: 'restaurants';
+    singularName: 'restaurant';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    address: Schema.Attribute.Component<'shared.address', false>;
+    apiKeys: Schema.Attribute.Relation<'oneToMany', 'api::api-key.api-key'>;
+    areas: Schema.Attribute.Relation<'oneToMany', 'api::area.area'>;
+    bookings: Schema.Attribute.Relation<'oneToMany', 'api::booking.booking'>;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    customers: Schema.Attribute.Relation<'oneToMany', 'api::customer.customer'>;
+    customFields: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::custom-field.custom-field'
+    >;
+    email: Schema.Attribute.Email;
+    guestFeedbacks: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::guest-feedback.guest-feedback'
+    >;
+    languageCode: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::restaurant.restaurant'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    openingHours: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::opening-hour.opening-hour'
+    >;
+    phone: Schema.Attribute.String;
+    publishedAt: Schema.Attribute.DateTime;
+    slug: Schema.Attribute.UID<'name'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTableCombinationTableCombination
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'table_combinations';
+  info: {
+    description: 'Named grouping of tables bookable as one unit';
+    displayName: 'Table Combination';
+    pluralName: 'table-combinations';
+    singularName: 'table-combination';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    area: Schema.Attribute.Relation<'manyToOne', 'api::area.area'>;
+    bookable: Schema.Attribute.Boolean;
+    bookableOnline: Schema.Attribute.Boolean;
+    bookingPriority: Schema.Attribute.Integer;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    internalNote: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::table-combination.table-combination'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    seatsMax: Schema.Attribute.Integer;
+    seatsMin: Schema.Attribute.Integer;
+    tables: Schema.Attribute.Relation<'manyToMany', 'api::table.table'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiTableTable extends Struct.CollectionTypeSchema {
+  collectionName: 'tables';
+  info: {
+    description: 'Individual bookable table within an area';
+    displayName: 'Table';
+    pluralName: 'tables';
+    singularName: 'table';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    area: Schema.Attribute.Relation<'manyToOne', 'api::area.area'>;
+    bookable: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    bookableOnline: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    bookingPriority: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<5>;
+    bookingTables: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking-table.booking-table'
+    >;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    combineableWith: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::table.table'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deleted: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    internalNote: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<'oneToMany', 'api::table.table'> &
+      Schema.Attribute.Private;
+    metadata: Schema.Attribute.JSON;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    seatsMax: Schema.Attribute.Integer;
+    seatsMin: Schema.Attribute.Integer;
+    tableCombinations: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::table-combination.table-combination'
+    >;
+    type: Schema.Attribute.Enumeration<['single', 'combined']>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface PluginContentReleasesRelease
   extends Struct.CollectionTypeSchema {
   collectionName: 'strapi_releases';
@@ -940,6 +1622,20 @@ declare module '@strapi/strapi' {
       'admin::transfer-token': AdminTransferToken;
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
+      'api::api-key.api-key': ApiApiKeyApiKey;
+      'api::area.area': ApiAreaArea;
+      'api::booking-custom-field.booking-custom-field': ApiBookingCustomFieldBookingCustomField;
+      'api::booking-table.booking-table': ApiBookingTableBookingTable;
+      'api::booking.booking': ApiBookingBooking;
+      'api::choice-option.choice-option': ApiChoiceOptionChoiceOption;
+      'api::comment.comment': ApiCommentComment;
+      'api::custom-field.custom-field': ApiCustomFieldCustomField;
+      'api::customer.customer': ApiCustomerCustomer;
+      'api::guest-feedback.guest-feedback': ApiGuestFeedbackGuestFeedback;
+      'api::opening-hour.opening-hour': ApiOpeningHourOpeningHour;
+      'api::restaurant.restaurant': ApiRestaurantRestaurant;
+      'api::table-combination.table-combination': ApiTableCombinationTableCombination;
+      'api::table.table': ApiTableTable;
       'plugin::content-releases.release': PluginContentReleasesRelease;
       'plugin::content-releases.release-action': PluginContentReleasesReleaseAction;
       'plugin::i18n.locale': PluginI18NLocale;

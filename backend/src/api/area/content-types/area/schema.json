@@ -1,0 +1,64 @@
+{
+  "kind": "collectionType",
+  "collectionName": "areas",
+  "info": {
+    "singularName": "area",
+    "pluralName": "areas",
+    "displayName": "Area",
+    "description": "Named floor section (e.g. Inside, Terrace)"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "areas"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "bookable": {
+      "type": "boolean",
+      "default": true
+    },
+    "bookableOnline": {
+      "type": "boolean",
+      "default": true
+    },
+    "bookingPriority": {
+      "type": "integer",
+      "default": 5
+    },
+    "internalNote": {
+      "type": "string"
+    },
+    "tables": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::table.table",
+      "mappedBy": "area"
+    },
+    "tableCombinations": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::table-combination.table-combination",
+      "mappedBy": "area"
+    },
+    "openingHours": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::opening-hour.opening-hour",
+      "mappedBy": "areas"
+    }
+  }
+}

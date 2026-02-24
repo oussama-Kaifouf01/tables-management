@@ -1,0 +1,31 @@
+{
+  "kind": "collectionType",
+  "collectionName": "choice_options",
+  "info": {
+    "singularName": "choice-option",
+    "pluralName": "choice-options",
+    "displayName": "Choice Option",
+    "description": "Selectable option within a CustomField"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "customField": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::custom-field.custom-field",
+      "inversedBy": "choiceOptions"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    }
+  }
+}

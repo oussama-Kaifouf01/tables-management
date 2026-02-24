@@ -1,0 +1,80 @@
+{
+  "kind": "collectionType",
+  "collectionName": "tables",
+  "info": {
+    "singularName": "table",
+    "pluralName": "tables",
+    "displayName": "Table",
+    "description": "Individual bookable table within an area"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "area": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::area.area",
+      "inversedBy": "tables"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "seatsMin": {
+      "type": "integer"
+    },
+    "seatsMax": {
+      "type": "integer"
+    },
+    "bookable": {
+      "type": "boolean",
+      "default": true
+    },
+    "bookableOnline": {
+      "type": "boolean",
+      "default": true
+    },
+    "bookingPriority": {
+      "type": "integer",
+      "default": 5
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": ["single", "combined"]
+    },
+    "internalNote": {
+      "type": "string"
+    },
+    "deleted": {
+      "type": "boolean",
+      "default": false
+    },
+    "metadata": {
+      "type": "json"
+    },
+    "combineableWith": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::table.table"
+    },
+    "tableCombinations": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::table-combination.table-combination",
+      "mappedBy": "tables"
+    },
+    "bookingTables": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::booking-table.booking-table",
+      "mappedBy": "table"
+    }
+  }
+}

@@ -1,24 +1,42 @@
-import * as React from "react"
-import { cn } from "../../lib/utils"
+import { forwardRef } from 'react'
+import type { InputHTMLAttributes } from 'react'
+import { cn } from '@/lib/utils'
 
-export interface InputProps
-  extends React.InputHTMLAttributes<HTMLInputElement> {}
+export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  label?: string
+  error?: string
+}
 
-const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, ...props }, ref) => {
+const Input = forwardRef<HTMLInputElement, InputProps>(
+  ({ className, label, error, id, ...props }, ref) => {
+    const inputId = id ?? label?.toLowerCase().replace(/\s/g, '-')
     return (
-      <input
-        type={type}
-        className={cn(
-          "flex h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm ring-offset-white file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-gray-950 placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
-          className
+      <div className="space-y-1.5">
+        {label && (
+          <label
+            htmlFor={inputId}
+            className="block text-sm font-medium text-[var(--color-text-secondary)]"
+          >
+            {label}
+          </label>
         )}
-        ref={ref}
-        {...props}
-      />
+        <input
+          id={inputId}
+          className={cn(
+            'flex h-10 w-full rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] transition-colors duration-200 ease-[var(--ease-smooth)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 focus:ring-1 focus:ring-[var(--color-accent-amber)]/30 disabled:cursor-not-allowed disabled:opacity-50',
+            error && 'border-[var(--color-accent-red)] focus:border-[var(--color-accent-red)] focus:ring-[var(--color-accent-red)]/30',
+            className,
+          )}
+          ref={ref}
+          {...props}
+        />
+        {error && (
+          <p className="text-xs text-[var(--color-accent-red)]">{error}</p>
+        )}
+      </div>
     )
-  }
+  },
 )
-Input.displayName = "Input"
+Input.displayName = 'Input'
 
 export { Input }

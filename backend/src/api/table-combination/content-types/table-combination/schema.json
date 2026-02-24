@@ -1,0 +1,55 @@
+{
+  "kind": "collectionType",
+  "collectionName": "table_combinations",
+  "info": {
+    "singularName": "table-combination",
+    "pluralName": "table-combinations",
+    "displayName": "Table Combination",
+    "description": "Named grouping of tables bookable as one unit"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "area": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::area.area",
+      "inversedBy": "tableCombinations"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "tables": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::table.table",
+      "inversedBy": "tableCombinations"
+    },
+    "seatsMin": {
+      "type": "integer"
+    },
+    "seatsMax": {
+      "type": "integer"
+    },
+    "bookable": {
+      "type": "boolean"
+    },
+    "bookableOnline": {
+      "type": "boolean"
+    },
+    "bookingPriority": {
+      "type": "integer"
+    },
+    "internalNote": {
+      "type": "string"
+    }
+  }
+}

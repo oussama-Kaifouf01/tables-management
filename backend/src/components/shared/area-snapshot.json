@@ -1,0 +1,23 @@
+{
+  "collectionName": "components_shared_area_snapshots",
+  "info": {
+    "displayName": "Area Snapshot",
+    "icon": "layout",
+    "description": ""
+  },
+  "options": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "internalNote": {
+      "type": "string"
+    },
+    "bookingPriority": {
+      "type": "integer"
+    }
+  }
+}

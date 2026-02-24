@@ -1,0 +1,29 @@
+{
+  "collectionName": "components_booking_guests",
+  "info": {
+    "displayName": "Guest",
+    "icon": "user",
+    "description": ""
+  },
+  "options": {},
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "email": {
+      "type": "email"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "notificationSms": {
+      "type": "boolean",
+      "default": false
+    },
+    "notificationEmail": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

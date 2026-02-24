@@ -1,0 +1,116 @@
+{
+  "kind": "collectionType",
+  "collectionName": "opening_hours",
+  "info": {
+    "singularName": "opening-hour",
+    "pluralName": "opening-hours",
+    "displayName": "Opening Hour",
+    "description": "Weekly schedule slots and special hour overrides"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "openingHours"
+    },
+    "mode": {
+      "type": "enumeration",
+      "enum": ["restaurant", "takeaway"]
+    },
+    "special": {
+      "type": "boolean",
+      "default": false
+    },
+    "name": {
+      "type": "string"
+    },
+    "day": {
+      "type": "integer"
+    },
+    "open": {
+      "type": "integer"
+    },
+    "close": {
+      "type": "integer"
+    },
+    "openSec": {
+      "type": "integer"
+    },
+    "closeSec": {
+      "type": "integer"
+    },
+    "endDate": {
+      "type": "date"
+    },
+    "maxBookings": {
+      "type": "integer"
+    },
+    "maxGuests": {
+      "type": "integer"
+    },
+    "maxBookingsInterval": {
+      "type": "integer"
+    },
+    "maxGuestsInterval": {
+      "type": "integer"
+    },
+    "note": {
+      "type": "string"
+    },
+    "onlyCountOnlineBookings": {
+      "type": "boolean"
+    },
+    "useDurationByPeople": {
+      "type": "boolean"
+    },
+    "durationByPeople": {
+      "type": "json"
+    },
+    "seatingActive": {
+      "type": "boolean"
+    },
+    "seatingInterval": {
+      "type": "integer"
+    },
+    "seatingDuration": {
+      "type": "integer"
+    },
+    "paymentActive": {
+      "type": "boolean"
+    },
+    "useWaitlist": {
+      "type": "boolean"
+    },
+    "changeLog": {
+      "type": "json"
+    },
+    "areas": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::area.area",
+      "inversedBy": "openingHours"
+    },
+    "bookings": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::booking.booking",
+      "mappedBy": "openingHour"
+    },
+    "customFields": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::custom-field.custom-field",
+      "mappedBy": "openingHours"
+    }
+  }
+}
