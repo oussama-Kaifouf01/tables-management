@@ -1,0 +1,88 @@
+@startuml
+!define table(x) class x << (T,#FFAAAA) >>
+!define primary_key(x) <b><u>x</u></b>
+!define foreign_key(x) <i>x</i>
+
+hide methods
+hide stereotypes
+
+table(CUSTOMER) {
+  primary_key(customer_id): serial
+  full_name: varchar(100)
+  phone: varchar(20) [REQUIRED]
+  email: varchar(100) [OPTIONAL]
+  created_at: timestamp
+}
+
+table(RESERVATION) {
+  primary_key(reservation_id): serial
+  foreign_key(customer_id): integer
+  start_time: timestamp
+  end_time: timestamp
+  party_size: integer
+  status: varchar(20)
+  notes: text
+  created_at: timestamp
+  updated_at: timestamp
+}
+
+table(TABLE_ALLOCATION) {
+  primary_key(allocation_id): serial
+  foreign_key(reservation_id): integer
+  foreign_key(table_id): integer
+  foreign_key(assigned_by_user_id): integer [Strapi User]
+  allocated_at: timestamp
+  merge_group: integer
+}
+
+table(RESTAURANT_TABLE) {
+  primary_key(table_id): serial
+  table_number: varchar(20) [UNIQUE]
+  capacity: integer
+  type: ENUM('round', 'square', 'rectangle')
+  is_mergeable: boolean
+  status: varchar(20)
+}
+
+table(PAYMENT) {
+  primary_key(payment_id): serial
+  foreign_key(reservation_id): integer
+  foreign_key(customer_id): integer
+  amount: numeric(10,2)
+  payment_method: varchar(50)
+  status: varchar(20)
+  payment_date: timestamp
+}
+
+CUSTOMER "1" -- "0..*" RESERVATION : makes
+CUSTOMER "1" -- "0..*" PAYMENT : pays
+RESERVATION "1" -- "0..*" PAYMENT : may_have
+RESERVATION "1" -- "0..*" TABLE_ALLOCATION : has
+TABLE_ALLOCATION "0..*" -- "1" RESTAURANT_TABLE : allocates
+
+note right of RESERVATION
+  Workflow:
+  1. System creates reservation after checking availability
+  2. status = 'pending_allocation' initially
+  3. Manager (Strapi User) allocates tables later
+  4. Multiple TABLE_ALLOCATION rows with same
+     reservation_id and merge_group indicate merged tables
+end note
+
+note right of TABLE_ALLOCATION
+  This is a junction table representing
+  an array of tables allocated to a reservation.
+  
+  Multiple rows with same reservation_id
+  and merge_group indicate merged tables
+  for larger parties (e.g., 8 attendees)
+  
+  assigned_by_user_id references Strapi's User
+end note
+
+note right of RESTAURANT_TABLE
+  type: 'round', 'square', or 'rectangle'
+  table_number must be unique
+end note
+
+@enduml
