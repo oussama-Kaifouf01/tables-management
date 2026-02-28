@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(sqlite3 \"c:/TablesManagement/backend/.tmp/data.db\" \":*)",
+      "Bash(sqlite3 \"c:/TablesManagement/backend/.tmp/data.db\" \".schema bookings_cmps\")"
+    ]
+  }
+}

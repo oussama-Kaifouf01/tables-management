@@ -51,9 +51,13 @@ function getTableStateAtTime(
 
   const viewTime = new Date(`${timelineDate}T${String(timelineHour).padStart(2, '0')}:00:00`)
 
+  const isoStart = (b: Booking) =>
+    b.dateTime || (b.date && b.time ? `${b.date}T${b.time}:00` : null)
+
   for (const b of tableBookings) {
-    if (!b.dateTime) continue
-    const start = parseISO(b.dateTime)
+    const iso = isoStart(b)
+    if (!iso) continue
+    const start = parseISO(iso)
     const end = addMinutes(start, b.duration || 90)
 
     const activeStatuses: BookingStatus[] = ['arrived', 'seated']
@@ -67,10 +71,25 @@ function getTableStateAtTime(
   }
 
   for (const b of tableBookings) {
-    if (b.status === 'approved' && b.dateTime) {
-      const start = parseISO(b.dateTime)
+    const iso = isoStart(b)
+    if (!iso) continue
+    if (b.status === 'approved') {
+      const start = parseISO(iso)
       const windowStart = addMinutes(start, -30)
       if (isAfter(viewTime, windowStart) && isBefore(viewTime, start)) {
+        return { state: 'reserved', guestName: b.guest?.name }
+      }
+    }
+  }
+
+  // Check if the view time falls within any active booking window (request/approved)
+  for (const b of tableBookings) {
+    const iso = isoStart(b)
+    if (!iso) continue
+    if (['request', 'approved'].includes(b.status)) {
+      const start = parseISO(iso)
+      const end = addMinutes(start, b.duration || 90)
+      if (!isBefore(viewTime, start) && isBefore(viewTime, end)) {
         return { state: 'reserved', guestName: b.guest?.name }
       }
     }

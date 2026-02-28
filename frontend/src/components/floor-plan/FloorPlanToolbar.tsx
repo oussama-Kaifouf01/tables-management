@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import {
   Grid3X3, ZoomIn, ZoomOut, Save, Plus, Eye, Pencil,
-  MapPin, RotateCcw, ChevronLeft, ChevronRight,
+  MapPin, ChevronLeft, ChevronRight,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Tooltip } from '@/components/ui/Tooltip'
@@ -23,8 +23,10 @@ interface FloorPlanToolbarProps {
   onTimeStartChange: (v: string) => void
   onTimeEndChange: (v: string) => void
   onLayoutDateSelect: (date: string | 'default') => void
-  onResetToDefault: () => void
+  onCancelDateEdit: () => void
   resolvedLayoutName: string | null
+  onEditLiveLayout: () => void
+  onEditDefaultLayout: () => void
 }
 
 interface ScrollRowProps {
@@ -89,8 +91,10 @@ export function FloorPlanToolbar({
   onTimeStartChange,
   onTimeEndChange,
   onLayoutDateSelect,
-  onResetToDefault,
+  onCancelDateEdit,
   resolvedLayoutName,
+  onEditLiveLayout,
+  onEditDefaultLayout,
 }: FloorPlanToolbarProps) {
   const {
     snapToGrid, toggleSnap, zoom, setZoom,
@@ -110,7 +114,7 @@ export function FloorPlanToolbar({
     <div className="flex flex-col bg-[var(--color-bg-surface)] border-b border-[var(--color-border-subtle)]">
       {/* Main toolbar row */}
       <div className="flex items-center gap-2 p-3 flex-wrap">
-        {/* Live / Layout toggle */}
+        {/* Mode pill: Live | Default */}
         <div className="flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-1">
           <button
             onClick={() => setMode('live')}
@@ -123,14 +127,14 @@ export function FloorPlanToolbar({
             <Eye className="h-3.5 w-3.5 inline mr-1" /> Live
           </button>
           <button
-            onClick={() => setMode('layout')}
+            onClick={onEditDefaultLayout}
             className={`px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-medium transition-colors cursor-pointer ${
-              mode === 'layout'
+              mode === 'layout' && !isEditingDateLayout
                 ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]'
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
             }`}
           >
-            <Pencil className="h-3.5 w-3.5 inline mr-1" /> Layout
+            <Pencil className="h-3.5 w-3.5 inline mr-1" /> Default
           </button>
         </div>
 
@@ -163,11 +167,9 @@ export function FloorPlanToolbar({
             {isEditingDateLayout ? (
               /* Date-specific editing controls */
               <>
-                <Tooltip content="Discard changes and reload the default positions for this date">
-                  <Button variant="ghost" size="sm" onClick={onResetToDefault}>
-                    <RotateCcw className="h-3.5 w-3.5" /> Reset to Default
-                  </Button>
-                </Tooltip>
+                <Button variant="ghost" size="sm" onClick={onCancelDateEdit}>
+                  Cancel
+                </Button>
                 <Button variant="primary" size="sm" onClick={onSave} loading={saving} disabled={!dirty}>
                   <Save className="h-3.5 w-3.5" /> {saveLabel}
                 </Button>
@@ -188,7 +190,7 @@ export function FloorPlanToolbar({
             )}
           </>
         ) : (
-          /* Live mode: resolved layout badge */
+          /* Live mode: resolved layout badge + Edit button */
           <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
             <span>
               Layout:{' '}
@@ -196,12 +198,15 @@ export function FloorPlanToolbar({
                 {resolvedLayoutName ?? 'Default'}
               </span>
             </span>
+            <Button variant="ghost" size="sm" onClick={onEditLiveLayout}>
+              <Pencil className="h-3.5 w-3.5" /> Edit
+            </Button>
           </div>
         )}
       </div>
 
-      {/* Timeline / date row */}
-      <div className="flex items-center gap-4 px-3 pb-2">
+      {/* Timeline / date row — hidden in Default layout mode (no date/time context needed) */}
+      {!(mode === 'layout' && !isEditingDateLayout) && <div className="flex items-center gap-4 px-3 pb-2">
         {/* Date scroller */}
         <ScrollRow label="Day" empty="" isEmpty={false}>
           {mode === 'layout' && (
@@ -278,12 +283,14 @@ export function FloorPlanToolbar({
         {mode === 'live' ? (
           /* Live: hour scroller showing booking hours */
           <ScrollRow label="Time" empty="No bookings on this day" isEmpty={false}>
-            <button
-              onClick={() => setTimelineHour(new Date().getHours())}
-              className="px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
-            >
-              Now
-            </button>
+            {timelineDate === today && (
+              <button
+                onClick={() => setTimelineHour(new Date().getHours())}
+                className="px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
+              >
+                Now
+              </button>
+            )}
             {bookingHours.map((h) => {
               const isActive = h === timelineHour
               return (
@@ -305,12 +312,14 @@ export function FloorPlanToolbar({
           /* Layout + date editing: time range selector for the override */
           <div className="flex items-center gap-2">
             <span className="text-[10px] text-[var(--color-text-muted)] uppercase tracking-wider shrink-0">Time</span>
-            <button
-              onClick={onNowClick}
-              className="px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
-            >
-              Now
-            </button>
+            {timelineDate === today && (
+              <button
+                onClick={onNowClick}
+                className="px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
+              >
+                Now
+              </button>
+            )}
             <div className="flex items-center gap-1">
               <input
                 type="time"
@@ -344,7 +353,7 @@ export function FloorPlanToolbar({
             )}
           </ScrollRow>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

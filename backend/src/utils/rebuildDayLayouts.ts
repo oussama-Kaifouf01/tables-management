@@ -32,8 +32,9 @@ function estimateSize(seatsMax: number, shape: string): { width: number; height:
 }
 
 /**
- * For each combination, place tables left-to-right starting from the anchor table's
- * default position (table.metadata.posX / posY).
+ * For each combination, anchor on the biggest table (by seatsMax) at its default
+ * floor-plan position and place smaller tables immediately to its right.
+ * If sizes are equal, the first table in the list is the anchor.
  */
 async function computeInitialPositions(
   strapi: any,
@@ -42,7 +43,7 @@ async function computeInitialPositions(
   const positions: Record<string, { posX: number; posY: number; rotation: number }> = {}
 
   for (const combo of localCombinations) {
-    const tables: any[] = (
+    const fetched: any[] = (
       await Promise.all(
         (combo.tableDocumentIds as string[]).map((docId) =>
           strapi.db.query('api::table.table').findOne({
@@ -53,7 +54,10 @@ async function computeInitialPositions(
       )
     ).filter(Boolean)
 
-    if (tables.length === 0) continue
+    if (fetched.length === 0) continue
+
+    // Anchor = biggest table; smaller tables placed to the right
+    const tables = [...fetched].sort((a, b) => (b.seatsMax ?? 0) - (a.seatsMax ?? 0))
 
     const anchorMeta = tables[0].metadata as { posX?: number; posY?: number } | null
     let px = anchorMeta?.posX ?? 48
@@ -110,10 +114,12 @@ export async function rebuildDayLayouts(
     // Build localCombinations — one entry per booking with 2+ tables
     const localCombinations = slotBookings
       .map((b) => {
-        const tables = (b.bookingTables ?? [])
+        const rawTables = (b.bookingTables ?? [])
           .map((bt: any) => bt.table)
           .filter(Boolean)
-        if (tables.length < 2) return null
+        if (rawTables.length < 2) return null
+        // Biggest table first — anchor for positioning
+        const tables = [...rawTables].sort((a: any, b: any) => (b.seatsMax ?? 0) - (a.seatsMax ?? 0))
         return {
           tableDocumentIds: tables.map((t: any) => t.documentId),
           name: tables.map((t: any) => t.name).join('+'),
@@ -127,12 +133,21 @@ export async function rebuildDayLayouts(
     const existing = existingLayouts.find((l: any) => l.startTime === time)
 
     if (existing) {
-      // Update combinations + endTime; keep existing positions
+      // Merge positions: keep already-placed tables, compute positions for new combos
+      const existingPositions: Record<string, any> = existing.positions ?? {}
+      const newCombos = localCombinations.filter((combo: any) =>
+        combo.tableDocumentIds.some((docId: string) => !existingPositions[docId]),
+      )
+      const mergedPositions =
+        newCombos.length > 0
+          ? { ...existingPositions, ...(await computeInitialPositions(strapi, newCombos)) }
+          : existingPositions
+
       await strapi.db
         .query('api::floor-plan-layout.floor-plan-layout')
         .update({
           where: { id: existing.id },
-          data: { localCombinations, endTime },
+          data: { localCombinations, endTime, positions: mergedPositions },
         })
     } else if (localCombinations.length > 0) {
       // New slot with combinations — compute initial adjacent positions

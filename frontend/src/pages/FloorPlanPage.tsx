@@ -156,15 +156,34 @@ export default function FloorPlanPage() {
   // Timeout ref for clearing rejected table IDs after the animation completes
   const rejectionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  // When non-null, the next live→layout mode switch should jump straight into date-edit mode
+  const enterDateEditRef = useRef<{
+    date: string
+    startTime: string
+    endTime: string
+    layoutId: string | null
+  } | null>(null)
+
   // Reset to layout mode default editing when entering layout mode
+  // (unless enterDateEditRef is set — then jump straight into date-edit mode)
   const prevModeRef = useRef(mode)
   useEffect(() => {
     if (mode === 'layout' && prevModeRef.current !== 'layout') {
-      setIsEditingDateLayout(false)
-      setActiveLayoutId(null)
+      if (enterDateEditRef.current) {
+        const { date, startTime, endTime, layoutId } = enterDateEditRef.current
+        setTimelineDate(date)
+        setEditingTimeStart(startTime)
+        setEditingTimeEnd(endTime)
+        setIsEditingDateLayout(true)
+        setActiveLayoutId(layoutId)
+        enterDateEditRef.current = null
+      } else {
+        setIsEditingDateLayout(false)
+        setActiveLayoutId(null)
+      }
     }
     prevModeRef.current = mode
-  }, [mode, setIsEditingDateLayout, setActiveLayoutId])
+  }, [mode, setIsEditingDateLayout, setActiveLayoutId, setTimelineDate])
 
   // Resolve the effective layout for the current context
   const resolvedLayout = useMemo(() => {
@@ -172,16 +191,53 @@ export default function FloorPlanPage() {
       if (!isEditingDateLayout) return null
       return layouts.find((l) => l.documentId === activeLayoutId) ?? null
     }
-    // Live mode: auto-resolve most specific layout for current date+hour
+    // Live mode: auto-resolve most specific layout for current date+hour.
+    // When a specific hour is selected, prefer the layout whose window covers it.
+    // When no hour is selected (null), fall back to the first time-windowed layout
+    // for the date so combinations are always visible.
     const timeMatch = layouts.find((l) => {
       if (!l.date || l.date !== timelineDate || !l.startTime || !l.endTime) return false
+      if (timelineHour === null) return true
       const start = parseInt(l.startTime.split(':')[0])
       const end = parseInt(l.endTime.split(':')[0])
-      return timelineHour != null && timelineHour >= start && timelineHour < end
+      return timelineHour >= start && timelineHour < end
     })
     if (timeMatch) return timeMatch
     return layouts.find((l) => l.date === timelineDate && !l.startTime) ?? null
   }, [mode, isEditingDateLayout, layouts, activeLayoutId, timelineDate, timelineHour])
+
+  // Switch to default layout editing (permanent table positions + combinations)
+  const handleEditDefaultLayout = useCallback(() => {
+    if (mode === 'layout' && !isEditingDateLayout) return // already there
+    if (mode === 'layout') {
+      // In date-edit mode — drop back to default without leaving layout mode
+      setIsEditingDateLayout(false)
+      setActiveLayoutId(null)
+      clearDirty()
+      prevKeyRef.current = ''
+    } else {
+      // From live mode — enterDateEditRef stays null so useEffect resets to default
+      enterDateEditRef.current = null
+      setMode('layout')
+    }
+  }, [mode, isEditingDateLayout, setIsEditingDateLayout, setActiveLayoutId, clearDirty, setMode])
+
+  // Jump from Live mode into Layout mode pre-targeting the resolved layout
+  const handleEditLiveLayout = useCallback(() => {
+    const layout = resolvedLayout
+    const date = timelineDate
+    const startTime = layout?.startTime ?? (
+      timelineHour !== null
+        ? `${String(timelineHour).padStart(2, '0')}:00`
+        : editingTimeStart
+    )
+    const endTime = layout?.endTime ?? '23:59'
+    const layoutId = layout?.documentId ?? null
+
+    enterDateEditRef.current = { date, startTime, endTime, layoutId }
+    clearDirty()
+    setMode('layout')
+  }, [resolvedLayout, timelineDate, timelineHour, editingTimeStart, clearDirty, setMode])
 
   // Combos disabled only for the active date layout (documentIds of global combos to suppress)
   const [localDisabledCombos, setLocalDisabledCombos] = useState(() => new Set<string>())
@@ -344,13 +400,14 @@ export default function FloorPlanPage() {
     const viewTime = new Date(
       `${timelineDate}T${String(timelineHour).padStart(2, '0')}:00:00`,
     )
-    const atHour = tableBookings.find((b) => {
-      if (!b.dateTime) return false
-      const start = parseISO(b.dateTime)
+    return tableBookings.find((b) => {
+      // Fall back to date+time when dateTime is not populated
+      const isoStart = b.dateTime || (b.date && b.time ? `${b.date}T${b.time}:00` : null)
+      if (!isoStart) return false
+      const start = parseISO(isoStart)
       const end = addMinutes(start, b.duration || 90)
       return !isBefore(viewTime, start) && isBefore(viewTime, end)
-    })
-    return atHour ?? tableBookings[0]
+    }) ?? null
   }, [selectedTable, bookings, timelineDate, timelineHour])
 
   const handleDragEnd = useCallback(
@@ -767,20 +824,12 @@ export default function FloorPlanPage() {
     [layouts, editingTimeStart, editingTimeEnd, setTimelineDate, setIsEditingDateLayout, setActiveLayoutId, clearDirty],
   )
 
-  // Reset to default positions for the current date (without saving)
-  const handleResetToDefault = useCallback(() => {
-    const posMap: Record<string, { x: number; y: number }> = {}
-    for (const t of tables) {
-      const meta = t.metadata as TableMetadata | null
-      posMap[String(t.id)] = meta?.posX != null ? { x: meta.posX, y: meta.posY } : { x: 40, y: 40 }
-    }
-    initPositions(posMap)
-    clearDirty()
-    setActiveLayoutId(null)
-    setLocalDisabledCombos(new Set())
-    setLocalAddedCombos([])
-    prevKeyRef.current = `reset-${Date.now()}`
-  }, [tables, initPositions, clearDirty, setActiveLayoutId])
+  // Cancel date-specific layout editing — discard unsaved changes and return to Live mode
+  const handleCancelDateEdit = useCallback(() => {
+    clearDirty()                 // clear dirty BEFORE re-init so dragged positions aren't preserved
+    prevKeyRef.current = ''      // force positions useEffect to re-run from fetched data
+    setMode('live')
+  }, [clearDirty, setMode])
 
   // Build a full positions snapshot from current canvas state
   const buildPositionsSnapshot = useCallback(() =>
@@ -1002,8 +1051,10 @@ export default function FloorPlanPage() {
         onTimeStartChange={setEditingTimeStart}
         onTimeEndChange={setEditingTimeEnd}
         onLayoutDateSelect={handleLayoutDateSelect}
-        onResetToDefault={handleResetToDefault}
+        onCancelDateEdit={handleCancelDateEdit}
         resolvedLayoutName={resolvedLayout?.name ?? null}
+        onEditLiveLayout={handleEditLiveLayout}
+        onEditDefaultLayout={handleEditDefaultLayout}
       />
 
       <div className="flex-1 flex overflow-hidden relative">
