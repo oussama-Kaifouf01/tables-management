@@ -1,6 +1,11 @@
+import { rebuildDayLayouts } from '../../../../utils/rebuildDayLayouts'
+
 /**
  * Prevents a booking-table from being created or updated if it would cause
  * a table to be double-booked (overlapping time windows on the same date).
+ *
+ * Also triggers floor plan layout rebuild after a booking-table is created
+ * or deleted, since that is when table assignments actually change.
  *
  * Only active bookings block a slot — canceled and no_show statuses are ignored.
  */
@@ -61,7 +66,46 @@ async function checkTableAvailability(
   }
 }
 
+/**
+ * Resolves booking date + restaurant integer ID from a booking FK value.
+ * Handles plain integer IDs and Strapi 5 connect syntax: { set: [{ id }] } / { connect: [{ id }] }.
+ */
+async function getBookingContext(bookingRef: any): Promise<{ date: string; restaurantId: number } | null> {
+  // Unwrap Strapi 5 Documents API connect/set syntax
+  const entry = bookingRef?.set?.[0] ?? bookingRef?.connect?.[0] ?? bookingRef
+  const bookingId = typeof entry === 'object' ? entry?.id : entry
+  if (!bookingId) return null
+  const booking = await strapi.db.query('api::booking.booking').findOne({
+    where: { id: bookingId },
+    populate: { restaurant: true },
+  }) as any
+  if (!booking?.date) return null
+  const restaurantId = typeof booking.restaurant === 'object' ? booking.restaurant?.id : booking.restaurant
+  if (!restaurantId) return null
+  return { date: booking.date, restaurantId }
+}
+
 export default {
+  async beforeDelete(event: any) {
+    // Capture booking ref before the record is gone so afterDelete can rebuild
+    const bt = await strapi.db.query('api::booking-table.booking-table').findOne({
+      where: event.params.where,
+      populate: { booking: true },
+    }) as any
+    event.state.bookingRef = bt?.booking
+  },
+
+  async afterCreate(event: any) {
+    // In Strapi 5, event.result.booking is always undefined — read from the write payload instead
+    const ctx = await getBookingContext(event.params.data?.booking)
+    if (ctx) await rebuildDayLayouts(strapi, ctx.date, ctx.restaurantId)
+  },
+
+  async afterDelete(event: any) {
+    const ctx = await getBookingContext(event.state?.bookingRef)
+    if (ctx) await rebuildDayLayouts(strapi, ctx.date, ctx.restaurantId)
+  },
+
   async beforeCreate(event: any) {
     const { data } = event.params
     const tableDocId = typeof data.table === 'object' ? data.table?.documentId : data.table

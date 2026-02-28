@@ -17,10 +17,9 @@ interface FloorPlanToolbarProps {
   bookingDates: string[]
   bookingHours: number[]
   // Date layout editing
-  editingTimeAllDay: boolean
   editingTimeStart: string
   editingTimeEnd: string
-  onTimeAllDayChange: (v: boolean) => void
+  onNowClick: () => void
   onTimeStartChange: (v: string) => void
   onTimeEndChange: (v: string) => void
   onLayoutDateSelect: (date: string | 'default') => void
@@ -84,10 +83,9 @@ export function FloorPlanToolbar({
   dirty,
   bookingDates,
   bookingHours,
-  editingTimeAllDay,
   editingTimeStart,
   editingTimeEnd,
-  onTimeAllDayChange,
+  onNowClick,
   onTimeStartChange,
   onTimeEndChange,
   onLayoutDateSelect,
@@ -281,14 +279,10 @@ export function FloorPlanToolbar({
           /* Live: hour scroller showing booking hours */
           <ScrollRow label="Time" empty="No bookings on this day" isEmpty={false}>
             <button
-              onClick={() => setTimelineHour(null)}
-              className={`px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                timelineHour === null
-                  ? 'bg-[var(--color-accent-amber)] text-[#1a1714]'
-                  : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
-              }`}
+              onClick={() => setTimelineHour(new Date().getHours())}
+              className="px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
             >
-              All day
+              Now
             </button>
             {bookingHours.map((h) => {
               const isActive = h === timelineHour
@@ -312,32 +306,26 @@ export function FloorPlanToolbar({
           <div className="flex items-center gap-2">
             <span className="text-[10px] text-[var(--color-text-muted)] uppercase tracking-wider shrink-0">Time</span>
             <button
-              onClick={() => onTimeAllDayChange(!editingTimeAllDay)}
-              className={`px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                editingTimeAllDay
-                  ? 'bg-[var(--color-accent-amber)] text-[#1a1714]'
-                  : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
-              }`}
+              onClick={onNowClick}
+              className="px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
             >
-              All day
+              Now
             </button>
-            {!editingTimeAllDay && (
-              <div className="flex items-center gap-1">
-                <input
-                  type="time"
-                  value={editingTimeStart}
-                  onChange={(e) => onTimeStartChange(e.target.value)}
-                  className="text-[10px] bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] rounded-[var(--radius-sm)] px-1.5 py-1 cursor-pointer"
-                />
-                <span className="text-[10px] text-[var(--color-text-muted)]">→</span>
-                <input
-                  type="time"
-                  value={editingTimeEnd}
-                  onChange={(e) => onTimeEndChange(e.target.value)}
-                  className="text-[10px] bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] rounded-[var(--radius-sm)] px-1.5 py-1 cursor-pointer"
-                />
-              </div>
-            )}
+            <div className="flex items-center gap-1">
+              <input
+                type="time"
+                value={editingTimeStart}
+                onChange={(e) => onTimeStartChange(e.target.value)}
+                className="text-[10px] bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] rounded-[var(--radius-sm)] px-1.5 py-1 cursor-pointer"
+              />
+              <span className="text-[10px] text-[var(--color-text-muted)]">→</span>
+              <input
+                type="time"
+                value={editingTimeEnd}
+                onChange={(e) => onTimeEndChange(e.target.value)}
+                className="text-[10px] bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] border border-[var(--color-border-subtle)] rounded-[var(--radius-sm)] px-1.5 py-1 cursor-pointer"
+              />
+            </div>
           </div>
         ) : (
           /* Layout + default editing: show booking hours as read-only reference */
