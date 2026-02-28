@@ -877,6 +877,7 @@ export interface ApiFloorPlanLayoutFloorPlanLayout
     date: Schema.Attribute.Date;
     disabledCombinations: Schema.Attribute.JSON;
     endTime: Schema.Attribute.String;
+    localCombinations: Schema.Attribute.JSON;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',

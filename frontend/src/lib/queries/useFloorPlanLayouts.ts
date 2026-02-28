@@ -30,6 +30,7 @@ export function useCreateFloorPlanLayout() {
       endTime?: string | null
       positions?: Record<string, { posX: number; posY: number; rotation: number }> | null
       disabledCombinations?: string[] | null
+      localCombinations?: Array<{ tableDocumentIds: string[]; name: string; seatsMin: number; seatsMax: number }> | null
     }) =>
       strapiPost<FloorPlanLayout>('/api/floor-plan-layouts', {
         data: { ...data, restaurant: restaurantId },
@@ -53,6 +54,7 @@ export function useUpdateFloorPlanLayout() {
       name?: string
       positions?: Record<string, { posX: number; posY: number; rotation: number }>
       disabledCombinations?: string[] | null
+      localCombinations?: Array<{ tableDocumentIds: string[]; name: string; seatsMin: number; seatsMax: number }> | null
     }) => strapiPut<FloorPlanLayout>(`/api/floor-plan-layouts/${documentId}`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['floorPlanLayouts'] })

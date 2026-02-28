@@ -35,6 +35,9 @@
     },
     "disabledCombinations": {
       "type": "json"
+    },
+    "localCombinations": {
+      "type": "json"
     }
   }
 }

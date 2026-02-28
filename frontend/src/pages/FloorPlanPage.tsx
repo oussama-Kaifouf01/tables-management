@@ -179,23 +179,54 @@ export default function FloorPlanPage() {
   // Combos disabled only for the active date layout (documentIds of global combos to suppress)
   const [localDisabledCombos, setLocalDisabledCombos] = useState(() => new Set<string>())
 
-  // Reset local disabled combos whenever the active layout changes
+  // Combos that exist only for the active date layout (not persisted as permanent TableCombination records)
+  const [localAddedCombos, setLocalAddedCombos] = useState<Array<{
+    tempId: string
+    tableIds: number[]
+    name: string
+    seatsMin: number
+    seatsMax: number
+  }>>([])
+
+  // Reset local combo state whenever the active layout changes
   useEffect(() => {
     setLocalDisabledCombos(new Set(resolvedLayout?.disabledCombinations ?? []))
+    const loaded = (resolvedLayout?.localCombinations ?? []).map((lc, i) => ({
+      tempId: `local-loaded-${i}`,
+      tableIds: tables.filter((t) => lc.tableDocumentIds.includes(t.documentId)).map((t) => t.id),
+      name: lc.name,
+      seatsMin: lc.seatsMin,
+      seatsMax: lc.seatsMax,
+    }))
+    setLocalAddedCombos(loaded)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolvedLayout?.documentId])
 
-  // Effective combinations: global list minus those disabled by the current date layout
+  // Effective combinations: permanent list (minus disabled) + local date-specific combos
   const effectiveCombinations = useMemo(() => {
-    if (localDisabledCombos.size === 0 && !(resolvedLayout?.disabledCombinations?.length)) {
-      return combinations
-    }
     const disabledIds = new Set([
       ...(resolvedLayout?.disabledCombinations ?? []),
       ...localDisabledCombos,
     ])
-    return combinations.filter((c) => !disabledIds.has(c.documentId))
-  }, [combinations, resolvedLayout, localDisabledCombos])
+    const permanent = combinations.filter((c) => !disabledIds.has(c.documentId))
+    const localObjs = localAddedCombos.map((lc) => ({
+      id: -1,
+      documentId: lc.tempId,
+      bookosId: lc.tempId,
+      name: lc.name,
+      seatsMin: lc.seatsMin,
+      seatsMax: lc.seatsMax,
+      bookable: true,
+      bookableOnline: true,
+      bookingPriority: 5,
+      internalNote: '',
+      tables: tables.filter((t) => lc.tableIds.includes(t.id)),
+      area: null as any,
+      createdAt: '',
+      updatedAt: '',
+    }))
+    return [...permanent, ...localObjs] as typeof combinations
+  }, [combinations, resolvedLayout, localDisabledCombos, localAddedCombos, tables])
 
   // When time range changes in date-editing mode, find the matching layout
   useEffect(() => {
@@ -218,7 +249,7 @@ export default function FloorPlanPage() {
     if (tables.length === 0) return
     const editingKey = mode === 'layout' && isEditingDateLayout
       ? resolvedLayout?.documentId ?? `new-date-${timelineDate}`
-      : 'default'
+      : resolvedLayout?.documentId ?? 'default'
     const key = `${tables.map((t) => t.id).sort().join(',')}_${editingKey}`
     if (key === prevKeyRef.current) return
     prevKeyRef.current = key
@@ -369,7 +400,7 @@ export default function FloorPlanPage() {
           )
         })
         if (overlappingSiblings.length > 0) {
-          if (mode === 'layout' && !isEditingDateLayout) {
+          if (mode === 'layout') {
             const allCombinable =
               draggedTable.combinable !== false &&
               overlappingSiblings.every((s) => s.combinable !== false)
@@ -381,15 +412,24 @@ export default function FloorPlanPage() {
               )
 
               if (sharedCombo) {
-                // Drop onto an existing container → add dragged table if not already in it
-                if (!sharedCombo.tables?.some((t) => t.id === draggedTable.id)) {
-                  const existingIds = sharedCombo.tables?.map((t) => t.id) ?? []
-                  updateCombination.mutate({
-                    documentId: sharedCombo.documentId,
-                    name: [...(sharedCombo.tables?.map((t) => t.name) ?? []), draggedTable.name].join('+'),
-                    seatsMin: (sharedCombo.seatsMin ?? 0) + draggedTable.seatsMin,
-                    seatsMax: (sharedCombo.seatsMax ?? 0) + draggedTable.seatsMax,
-                    tables: [...existingIds, draggedTable.id],
+                if (!isEditingDateLayout) {
+                  // Permanent layout: add dragged table to the existing combo
+                  if (!sharedCombo.tables?.some((t) => t.id === draggedTable.id)) {
+                    const existingIds = sharedCombo.tables?.map((t) => t.id) ?? []
+                    updateCombination.mutate({
+                      documentId: sharedCombo.documentId,
+                      name: [...(sharedCombo.tables?.map((t) => t.name) ?? []), draggedTable.name].join('+'),
+                      seatsMin: (sharedCombo.seatsMin ?? 0) + draggedTable.seatsMin,
+                      seatsMax: (sharedCombo.seatsMax ?? 0) + draggedTable.seatsMax,
+                      tables: [...existingIds, draggedTable.id],
+                    })
+                  }
+                } else if (localDisabledCombos.has(sharedCombo.documentId)) {
+                  // Date override: re-enable a locally disabled permanent combo
+                  setLocalDisabledCombos((prev) => {
+                    const s = new Set(prev)
+                    s.delete(sharedCombo.documentId)
+                    return s
                   })
                 }
                 // Snap dragged table to the closest side of the anchor
@@ -399,28 +439,56 @@ export default function FloorPlanPage() {
                 setPosition(id, snapAdjacentTo(snappedPos, dw, dh, anchorPos, aw, ah), areaId)
                 return
               } else if (overlappingSiblings.length === 1) {
-                // Single standalone sibling → create new combo
+                // Single standalone sibling
                 const target = overlappingSiblings[0]
-                const existingCombo = combinations.find(
+                const existingPermCombo = combinations.find(
                   (c) =>
                     c.tables?.some((t) => t.id === draggedTable.id) &&
                     c.tables?.some((t) => t.id === target.id),
                 )
-                if (!existingCombo) {
-                  createCombination.mutate({
-                    bookosId: `combo-${Date.now()}`,
-                    name: `${draggedTable.name}+${target.name}`,
-                    seatsMin: draggedTable.seatsMin + target.seatsMin,
-                    seatsMax: draggedTable.seatsMax + target.seatsMax,
-                    bookable: true,
-                    bookableOnline: true,
-                    bookingPriority: Math.max(
-                      draggedTable.bookingPriority ?? 5,
-                      target.bookingPriority ?? 5,
-                    ),
-                    tables: [draggedTable.id, target.id],
-                    area: Number(areaId),
-                  })
+                if (!isEditingDateLayout) {
+                  // Permanent layout: create new combo
+                  if (!existingPermCombo) {
+                    createCombination.mutate({
+                      bookosId: `combo-${Date.now()}`,
+                      name: `${draggedTable.name}+${target.name}`,
+                      seatsMin: draggedTable.seatsMin + target.seatsMin,
+                      seatsMax: draggedTable.seatsMax + target.seatsMax,
+                      bookable: true,
+                      bookableOnline: true,
+                      bookingPriority: Math.max(
+                        draggedTable.bookingPriority ?? 5,
+                        target.bookingPriority ?? 5,
+                      ),
+                      tables: [draggedTable.id, target.id],
+                      area: Number(areaId),
+                    })
+                  }
+                } else {
+                  // Date override: re-enable disabled permanent combo, or create a local-only combo
+                  if (existingPermCombo && localDisabledCombos.has(existingPermCombo.documentId)) {
+                    setLocalDisabledCombos((prev) => {
+                      const s = new Set(prev)
+                      s.delete(existingPermCombo.documentId)
+                      return s
+                    })
+                  } else if (!existingPermCombo) {
+                    const alreadyLocal = localAddedCombos.some(
+                      (lc) => lc.tableIds.includes(draggedTable.id) && lc.tableIds.includes(target.id),
+                    )
+                    if (!alreadyLocal) {
+                      setLocalAddedCombos((prev) => [
+                        ...prev,
+                        {
+                          tempId: `local-combo-${Date.now()}`,
+                          tableIds: [draggedTable.id, target.id],
+                          name: `${draggedTable.name}+${target.name}`,
+                          seatsMin: draggedTable.seatsMin + target.seatsMin,
+                          seatsMax: draggedTable.seatsMax + target.seatsMax,
+                        },
+                      ])
+                    }
+                  }
                 }
                 const tPos = positions[String(target.id)]!
                 const { width: tw, height: th } = getShape(target.seatsMax, target.shape)
@@ -484,21 +552,25 @@ export default function FloorPlanPage() {
           const sibPos = positions[String(sibling.id)]
           if (!sibPos) continue
 
-          // Always search the global list (regardless of disabled state)
-          const existingCombo = combinations.find(
+          // Search permanent combos (regardless of disabled state)
+          const existingPermCombo = combinations.find(
             (c) =>
               c.tables?.some((t) => t.id === draggedTable.id) &&
               c.tables?.some((t) => t.id === sibling.id),
           )
+          // Search local date-specific combos
+          const existingLocalCombo = localAddedCombos.find(
+            (lc) => lc.tableIds.includes(draggedTable.id) && lc.tableIds.includes(sibling.id),
+          )
 
-          const isEffectivelyActive =
-            existingCombo &&
-            !localDisabledCombos.has(existingCombo.documentId) &&
-            !(resolvedLayout?.disabledCombinations?.includes(existingCombo.documentId))
+          const isPermActiveCombo =
+            existingPermCombo &&
+            !localDisabledCombos.has(existingPermCombo.documentId) &&
+            !(resolvedLayout?.disabledCombinations?.includes(existingPermCombo.documentId))
 
-          if (isEffectivelyActive && !processedComboIds.has(existingCombo.documentId)) {
-            // Table is in an active combo — only break if it physically exits the container box
-            const comboTables = existingCombo.tables ?? []
+          if (isPermActiveCombo && !processedComboIds.has(existingPermCombo.documentId)) {
+            // Table is in an active permanent combo — break only when entirely outside the bounding box
+            const comboTables = existingPermCombo.tables ?? []
             let cMinX = Infinity, cMinY = Infinity, cMaxX = -Infinity, cMaxY = -Infinity
             for (const ct of comboTables) {
               if (ct.id === draggedTable.id) continue
@@ -511,43 +583,82 @@ export default function FloorPlanPage() {
               if (cp.y + cth > cMaxY) cMaxY = cp.y + cth
             }
             if (isFinite(cMinX)) {
-              // Only break the combo when the table is entirely outside the container bounding box
               const stillInside =
                 finalPos.x < cMaxX &&
                 finalPos.x + dw > cMinX &&
                 finalPos.y < cMaxY &&
                 finalPos.y + dh > cMinY
               if (!stillInside) {
-                processedComboIds.add(existingCombo.documentId)
+                processedComboIds.add(existingPermCombo.documentId)
                 if (isEditingDateLayout) {
+                  // Date override: locally disable the permanent combo
                   setLocalDisabledCombos((prev) => {
                     const s = new Set(prev)
-                    s.add(existingCombo.documentId)
+                    s.add(existingPermCombo.documentId)
                     return s
                   })
                 } else {
-                  const remainingTables = (existingCombo.tables ?? []).filter(
+                  const remainingTables = (existingPermCombo.tables ?? []).filter(
                     (t) => t.id !== draggedTable.id,
                   )
                   if (remainingTables.length >= 2) {
-                    // Remove just this table — keep the rest as a combo
                     updateCombination.mutate({
-                      documentId: existingCombo.documentId,
+                      documentId: existingPermCombo.documentId,
                       name: remainingTables.map((t) => t.name).join('+'),
                       seatsMin: remainingTables.reduce((s, t) => s + (t.seatsMin ?? 0), 0),
                       seatsMax: remainingTables.reduce((s, t) => s + (t.seatsMax ?? 0), 0),
                       tables: remainingTables.map((t) => t.id),
                     })
                   } else {
-                    // Only 1 table would remain — delete the combo entirely
-                    deleteCombination.mutate(existingCombo.documentId)
+                    deleteCombination.mutate(existingPermCombo.documentId)
                   }
                 }
               }
             }
-          } else if (existingCombo && isEditingDateLayout &&
-            localDisabledCombos.has(existingCombo.documentId)) {
-            // Disabled combo — re-enable if user drags tables back adjacent or overlapping
+          } else if (existingLocalCombo) {
+            // Table is in a local date-specific combo — break only when entirely outside the bounding box
+            const localComboSiblings = tables.filter(
+              (t) => existingLocalCombo.tableIds.includes(t.id) && t.id !== draggedTable.id,
+            )
+            let cMinX = Infinity, cMinY = Infinity, cMaxX = -Infinity, cMaxY = -Infinity
+            for (const ct of localComboSiblings) {
+              const cp = positions[String(ct.id)]
+              if (!cp) continue
+              const { width: ctw, height: cth } = getShape(ct.seatsMax, ct.shape)
+              if (cp.x < cMinX) cMinX = cp.x
+              if (cp.y < cMinY) cMinY = cp.y
+              if (cp.x + ctw > cMaxX) cMaxX = cp.x + ctw
+              if (cp.y + cth > cMaxY) cMaxY = cp.y + cth
+            }
+            if (isFinite(cMinX)) {
+              const stillInside =
+                finalPos.x < cMaxX &&
+                finalPos.x + dw > cMinX &&
+                finalPos.y < cMaxY &&
+                finalPos.y + dh > cMinY
+              if (!stillInside) {
+                setLocalAddedCombos((prev) =>
+                  prev
+                    .map((lc) => {
+                      if (lc.tempId !== existingLocalCombo.tempId) return lc
+                      const remaining = lc.tableIds.filter((tid) => tid !== draggedTable.id)
+                      if (remaining.length < 2) return null
+                      const remainingTables = tables.filter((t) => remaining.includes(t.id))
+                      return {
+                        ...lc,
+                        tableIds: remaining,
+                        name: remainingTables.map((t) => t.name).join('+'),
+                        seatsMin: remainingTables.reduce((s, t) => s + (t.seatsMin ?? 0), 0),
+                        seatsMax: remainingTables.reduce((s, t) => s + (t.seatsMax ?? 0), 0),
+                      }
+                    })
+                    .filter(Boolean) as typeof prev,
+                )
+              }
+            }
+          } else if (existingPermCombo && isEditingDateLayout &&
+            localDisabledCombos.has(existingPermCombo.documentId)) {
+            // Disabled permanent combo — re-enable if user drags tables back adjacent
             const { width: sw, height: sh } = getShape(sibling.seatsMax, sibling.shape)
             if (
               finalPos.x <= sibPos.x + sw &&
@@ -557,12 +668,12 @@ export default function FloorPlanPage() {
             ) {
               setLocalDisabledCombos((prev) => {
                 const s = new Set(prev)
-                s.delete(existingCombo.documentId)
+                s.delete(existingPermCombo.documentId)
                 return s
               })
             }
-          } else if (!existingCombo) {
-            // No combo — combine only when tables are adjacent or overlapping
+          } else if (!existingPermCombo && !existingLocalCombo) {
+            // No combo at all — combine when tables are adjacent or overlapping
             const { width: sw, height: sh } = getShape(sibling.seatsMax, sibling.shape)
             if (
               finalPos.x <= sibPos.x + sw &&
@@ -571,22 +682,42 @@ export default function FloorPlanPage() {
               finalPos.y + dh >= sibPos.y
             ) {
               const bothCombinable = sibling.combinable !== false && draggedTable.combinable !== false
-              if (bothCombinable && !isEditingDateLayout) {
-                createCombination.mutate({
-                  bookosId: `combo-${Date.now()}`,
-                  name: `${draggedTable.name}+${sibling.name}`,
-                  seatsMin: draggedTable.seatsMin + sibling.seatsMin,
-                  seatsMax: draggedTable.seatsMax + sibling.seatsMax,
-                  bookable: true,
-                  bookableOnline: true,
-                  bookingPriority: Math.max(
-                    draggedTable.bookingPriority ?? 5,
-                    sibling.bookingPriority ?? 5,
-                  ),
-                  tables: [draggedTable.id, sibling.id],
-                  area: Number(areaId),
-                })
-              } else if (!bothCombinable) {
+              if (bothCombinable) {
+                if (!isEditingDateLayout) {
+                  // Permanent layout: create permanent combo
+                  createCombination.mutate({
+                    bookosId: `combo-${Date.now()}`,
+                    name: `${draggedTable.name}+${sibling.name}`,
+                    seatsMin: draggedTable.seatsMin + sibling.seatsMin,
+                    seatsMax: draggedTable.seatsMax + sibling.seatsMax,
+                    bookable: true,
+                    bookableOnline: true,
+                    bookingPriority: Math.max(
+                      draggedTable.bookingPriority ?? 5,
+                      sibling.bookingPriority ?? 5,
+                    ),
+                    tables: [draggedTable.id, sibling.id],
+                    area: Number(areaId),
+                  })
+                } else {
+                  // Date override: create local-only combo
+                  const alreadyLocal = localAddedCombos.some(
+                    (lc) => lc.tableIds.includes(draggedTable.id) && lc.tableIds.includes(sibling.id),
+                  )
+                  if (!alreadyLocal) {
+                    setLocalAddedCombos((prev) => [
+                      ...prev,
+                      {
+                        tempId: `local-combo-${Date.now()}`,
+                        tableIds: [draggedTable.id, sibling.id],
+                        name: `${draggedTable.name}+${sibling.name}`,
+                        seatsMin: draggedTable.seatsMin + sibling.seatsMin,
+                        seatsMax: draggedTable.seatsMax + sibling.seatsMax,
+                      },
+                    ])
+                  }
+                }
+              } else {
                 rejectedIds.add(String(draggedTable.id))
                 rejectedIds.add(String(sibling.id))
               }
@@ -604,7 +735,7 @@ export default function FloorPlanPage() {
         }
       }
     },
-    [positions, setPosition, zoom, gridSize, tables, mode, isEditingDateLayout, combinations, effectiveCombinations, bookings, createCombination, updateCombination, deleteCombination, setRejectedTableIds, localDisabledCombos, setLocalDisabledCombos],
+    [positions, setPosition, zoom, gridSize, tables, mode, isEditingDateLayout, combinations, effectiveCombinations, bookings, createCombination, updateCombination, deleteCombination, setRejectedTableIds, localDisabledCombos, setLocalDisabledCombos, localAddedCombos, setLocalAddedCombos],
   )
 
   // Handle clicking a date pill in Layout mode
@@ -642,6 +773,7 @@ export default function FloorPlanPage() {
     clearDirty()
     setActiveLayoutId(null)
     setLocalDisabledCombos(new Set())
+    setLocalAddedCombos([])
     prevKeyRef.current = `reset-${Date.now()}`
   }, [tables, initPositions, clearDirty, setActiveLayoutId])
 
@@ -695,9 +827,18 @@ export default function FloorPlanPage() {
       new Set([...(resolvedLayout?.disabledCombinations ?? []), ...localDisabledCombos]),
     )
 
+    const allLocalCombinations = localAddedCombos.map((lc) => ({
+      tableDocumentIds: tables
+        .filter((t) => lc.tableIds.includes(t.id))
+        .map((t) => t.documentId),
+      name: lc.name,
+      seatsMin: lc.seatsMin,
+      seatsMax: lc.seatsMax,
+    }))
+
     if (activeLayoutId) {
       updateLayout.mutate(
-        { documentId: activeLayoutId, positions: allPositions, disabledCombinations: allDisabledCombinations },
+        { documentId: activeLayoutId, positions: allPositions, disabledCombinations: allDisabledCombinations, localCombinations: allLocalCombinations },
         {
           onSuccess: () => {
             clearDirty()
@@ -714,6 +855,7 @@ export default function FloorPlanPage() {
           endTime: editingTimeAllDay ? null : editingTimeEnd,
           positions: allPositions,
           disabledCombinations: allDisabledCombinations,
+          localCombinations: allLocalCombinations,
         },
         {
           onSuccess: (resp: any) => {
@@ -724,7 +866,7 @@ export default function FloorPlanPage() {
         },
       )
     }
-  }, [activeLayoutId, resolvedLayout, localDisabledCombos, buildPositionsSnapshot, updateLayout, createLayout, clearDirty, timelineDate, editingTimeAllDay, editingTimeStart, editingTimeEnd, setActiveLayoutId])
+  }, [activeLayoutId, resolvedLayout, localDisabledCombos, localAddedCombos, tables, buildPositionsSnapshot, updateLayout, createLayout, clearDirty, timelineDate, editingTimeAllDay, editingTimeStart, editingTimeEnd, setActiveLayoutId])
 
   const handleAreaClick = useCallback(
     (areaId: string) => {
