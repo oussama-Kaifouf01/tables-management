@@ -1,12 +1,15 @@
 import { cn } from '@/lib/utils'
-import type { TableState } from '@/lib/types/table'
+import type { TableState, TableShape } from '@/lib/types/table'
 
 interface TableShapeRendererProps {
   name: string
   seatsMax: number
+  shape?: TableShape
   state: TableState
   guestName?: string
   isSelected: boolean
+  combineGlow?: 'green' | 'red' | null
+  isRejected?: boolean
   className?: string
 }
 
@@ -18,36 +21,71 @@ const stateStyles: Record<TableState, string> = {
   not_bookable: 'bg-[var(--color-bg-overlay)] border-[var(--color-border-subtle)] opacity-50',
 }
 
-function getShape(seatsMax: number): { width: number; height: number; borderRadius: string } {
-  if (seatsMax <= 2) return { width: 56, height: 56, borderRadius: '50%' }
-  if (seatsMax <= 4) return { width: 64, height: 64, borderRadius: 'var(--radius-lg)' }
-  if (seatsMax <= 8) return { width: 96, height: 64, borderRadius: 'var(--radius-lg)' }
-  return { width: 112, height: 72, borderRadius: '50%' }
+function deriveDefaultShape(seatsMax: number): TableShape {
+  if (seatsMax === 3 || seatsMax >= 5) return 'circle'
+  return 'square'
+}
+
+function getShape(seatsMax: number, tableShape?: TableShape): { width: number; height: number; borderRadius: string } {
+  const shape = tableShape ?? deriveDefaultShape(seatsMax)
+
+  if (shape === 'circle') {
+    if (seatsMax <= 2) return { width: 60, height: 60, borderRadius: '50%' }
+    if (seatsMax <= 4) return { width: 76, height: 76, borderRadius: '50%' }
+    if (seatsMax <= 6) return { width: 92, height: 92, borderRadius: '50%' }
+    return { width: 108, height: 108, borderRadius: '50%' }
+  }
+
+  if (shape === 'rectangle') {
+    if (seatsMax <= 2) return { width: 88, height: 52, borderRadius: 'var(--radius-lg)' }
+    if (seatsMax <= 4) return { width: 104, height: 60, borderRadius: 'var(--radius-lg)' }
+    if (seatsMax <= 6) return { width: 128, height: 68, borderRadius: 'var(--radius-lg)' }
+    return { width: 148, height: 76, borderRadius: 'var(--radius-lg)' }
+  }
+
+  // square
+  if (seatsMax <= 2) return { width: 56, height: 56, borderRadius: 'var(--radius-lg)' }
+  if (seatsMax <= 4) return { width: 72, height: 72, borderRadius: 'var(--radius-lg)' }
+  if (seatsMax <= 6) return { width: 88, height: 88, borderRadius: 'var(--radius-lg)' }
+  return { width: 104, height: 104, borderRadius: 'var(--radius-lg)' }
 }
 
 export function TableShapeRenderer({
   name,
   seatsMax,
+  shape,
   state,
   guestName,
   isSelected,
+  combineGlow,
+  isRejected,
   className,
 }: TableShapeRendererProps) {
-  const shape = getShape(seatsMax)
+  const dims = getShape(seatsMax, shape)
 
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center border-2 transition-all duration-200 cursor-pointer select-none',
+        'flex flex-col items-center justify-center border-2 transition-colors duration-200 cursor-pointer select-none',
         stateStyles[state],
-        isSelected && 'ring-2 ring-[var(--color-accent-amber)] ring-offset-2 ring-offset-[var(--color-bg-base)]',
+        // Selection ring
+        !isRejected && isSelected && 'ring-2 ring-[var(--color-accent-amber)] ring-offset-2 ring-offset-[var(--color-bg-base)]',
+        // Proximity combine glow (suppressed while rejected)
+        !isRejected && combineGlow === 'green' && 'ring-2 ring-green-400/60 shadow-[0_0_20px_rgba(74,222,128,0.3)]',
+        !isRejected && combineGlow === 'red' && 'ring-2 ring-red-400/60 shadow-[0_0_20px_rgba(248,113,113,0.3)]',
+        // Rejection: red flash + shake — overrides everything else
+        isRejected && 'animate-shake ring-2 ring-red-500/80 shadow-[0_0_24px_rgba(239,68,68,0.5)] bg-red-500/10',
         className,
       )}
       style={{
-        width: shape.width,
-        height: shape.height,
-        borderRadius: shape.borderRadius,
-        boxShadow: isSelected ? `0 0 20px rgba(232,168,56,0.3)` : undefined,
+        width: dims.width,
+        height: dims.height,
+        borderRadius: dims.borderRadius,
+        boxShadow: isRejected
+          ? undefined
+          : isSelected && state !== 'reserved' && state !== 'waitlist'
+            ? '0 0 20px rgba(232,168,56,0.3)'
+            : undefined,
       }}
     >
       <span className="text-xs font-semibold text-[var(--color-text-primary)] leading-none">{name}</span>
@@ -60,3 +98,5 @@ export function TableShapeRenderer({
     </div>
   )
 }
+
+export { getShape }

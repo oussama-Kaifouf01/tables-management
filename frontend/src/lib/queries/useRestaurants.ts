@@ -11,12 +11,16 @@ export interface Restaurant {
   email?: string
   phone?: string
   languageCode?: string
+  onboardingCompleted: boolean
+  featureSheAnswers?: boolean
+  featureCustomerPage?: boolean
+  featurePOS?: boolean
   address?: {
     address1?: string
     address2?: string
     address3?: string
     city?: string
-    postalCode?: number
+    postalCode?: string
     countryCode?: string
     country?: string
   }
@@ -30,6 +34,14 @@ export function useRestaurants() {
   })
 }
 
+export function useMyRestaurant() {
+  return useQuery({
+    queryKey: ['my-restaurant'],
+    queryFn: () => strapiGet<Restaurant[]>('/api/restaurants/me', { populate: { address: true } }),
+    staleTime: 10 * 60_000,
+  })
+}
+
 export function useCreateRestaurant() {
   const qc = useQueryClient()
   return useMutation({
@@ -37,6 +49,7 @@ export function useCreateRestaurant() {
       strapiPost<Restaurant>('/api/restaurants', { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['restaurants'] })
+      qc.invalidateQueries({ queryKey: ['my-restaurant'] })
       toast.success('Restaurant created')
     },
     onError: () => toast.error('Failed to create restaurant'),
@@ -46,11 +59,11 @@ export function useCreateRestaurant() {
 export function useUpdateRestaurant() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...data }: { id: number } & Partial<Restaurant>) =>
-      strapiPut<Restaurant>(`/api/restaurants/${id}`, { data }),
+    mutationFn: ({ documentId, ...data }: { documentId: string } & Partial<Restaurant>) =>
+      strapiPut<Restaurant>(`/api/restaurants/${documentId}`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['restaurants'] })
-      toast.success('Restaurant updated')
+      qc.invalidateQueries({ queryKey: ['my-restaurant'] })
     },
     onError: () => toast.error('Failed to update restaurant'),
   })

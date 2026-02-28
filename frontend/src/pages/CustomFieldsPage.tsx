@@ -54,7 +54,7 @@ export default function CustomFieldsPage() {
 
   const onSubmit = (data: FieldForm) => {
     if (selected) {
-      updateField.mutate({ id: selected.id, ...data } as any, { onSuccess: () => setSelected(null) })
+      updateField.mutate({ documentId: selected.documentId, ...data } as any, { onSuccess: () => setSelected(null) })
     } else {
       createField.mutate({ ...data, bookosId: `cf-${Date.now()}`, sortIndex: fields.length, activeFlows: ['booking'], defaultOnAllOpeningHours: true } as any, {
         onSuccess: () => { setShowNew(false); reset() },
@@ -146,7 +146,7 @@ export default function CustomFieldsPage() {
                         {selected.choiceOptions?.map((opt) => (
                           <div key={opt.id} className="flex items-center gap-2">
                             <span className="flex-1 text-sm text-[var(--color-text-primary)]">{opt.name}</span>
-                            <button onClick={() => deleteOption.mutate(opt.id)} className="text-[var(--color-accent-red)] hover:opacity-80"><Trash2 className="h-3.5 w-3.5" /></button>
+                            <button onClick={() => deleteOption.mutate(opt.documentId)} className="text-[var(--color-accent-red)] hover:opacity-80"><Trash2 className="h-3.5 w-3.5" /></button>
                           </div>
                         ))}
                         <div className="flex gap-2">
@@ -171,7 +171,7 @@ export default function CustomFieldsPage() {
                     </Button>
 
                     {selected && (
-                      <Button variant="danger" size="sm" className="w-full" type="button" onClick={() => deleteField.mutate(selected.id, { onSuccess: () => setSelected(null) })}>
+                      <Button variant="danger" size="sm" className="w-full" type="button" onClick={() => deleteField.mutate(selected.documentId, { onSuccess: () => setSelected(null) })}>
                         <Trash2 className="h-3.5 w-3.5" /> Delete Field
                       </Button>
                     )}

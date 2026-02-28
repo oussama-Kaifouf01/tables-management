@@ -1,14 +1,17 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X } from 'lucide-react'
+import { X, UtensilsCrossed } from 'lucide-react'
 import { slideInRight } from '@/lib/motion'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { GuestFields } from './GuestFields'
 import { useCreateBooking, useUpdateBooking } from '@/lib/queries/useBookings'
+import { useCreateBookingTable, useDeleteBookingTable } from '@/lib/queries/useBookingTables'
+import { useAreas } from '@/lib/queries/useAreas'
 import type { Booking } from '@/lib/types/booking'
 
 const bookingSchema = z.object({
@@ -38,6 +41,24 @@ export function BookingForm({ open, onClose, booking }: BookingFormProps) {
   const isEdit = !!booking
   const createBooking = useCreateBooking()
   const updateBooking = useUpdateBooking()
+  const createBookingTable = useCreateBookingTable()
+  const deleteBookingTable = useDeleteBookingTable()
+  const { data: areasResp } = useAreas()
+  const areas = areasResp?.data ?? []
+
+  // Pre-populate selected tables from existing booking
+  const [selectedTableIds, setSelectedTableIds] = useState<Set<string>>(
+    () => new Set(booking?.bookingTables?.map((bt) => bt.table?.documentId).filter(Boolean) ?? []),
+  )
+
+  const toggleTable = (tableDocumentId: string) => {
+    setSelectedTableIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(tableDocumentId)) next.delete(tableDocumentId)
+      else next.add(tableDocumentId)
+      return next
+    })
+  }
 
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(bookingSchema) as any,
@@ -66,13 +87,57 @@ export function BookingForm({ open, onClose, booking }: BookingFormProps) {
         },
   })
 
-  const onSubmit = (data: any) => {
+  const findTableWithArea = (tableDocumentId: string) => {
+    for (const area of areas) {
+      const table = area.tables?.find((t) => t.documentId === tableDocumentId)
+      if (table) return { table, area }
+    }
+    return { table: null, area: null }
+  }
+
+  const syncBookingTables = async (bookingDocumentId: string) => {
     if (isEdit && booking) {
-      updateBooking.mutate({ id: booking.id, ...data } as any, { onSuccess: onClose })
+      // Delete removed assignments
+      const removed = (booking.bookingTables ?? []).filter(
+        (bt) => bt.table?.documentId && !selectedTableIds.has(bt.table.documentId),
+      )
+      await Promise.all(removed.map((bt) => deleteBookingTable.mutateAsync(bt.documentId)))
+
+      // Add newly selected tables
+      const existingIds = new Set(
+        (booking.bookingTables ?? []).map((bt) => bt.table?.documentId).filter(Boolean),
+      )
+      for (const tableDocId of selectedTableIds) {
+        if (!existingIds.has(tableDocId)) {
+          const { area, table } = findTableWithArea(tableDocId)
+          if (table && area) await createBookingTable.mutateAsync({ bookingDocumentId, table, area })
+        }
+      }
     } else {
-      createBooking.mutate({ ...data, bookosId: `manual-${Date.now()}` } as any, { onSuccess: onClose })
+      for (const tableDocId of selectedTableIds) {
+        const { area, table } = findTableWithArea(tableDocId)
+        if (table && area) await createBookingTable.mutateAsync({ bookingDocumentId, table, area })
+      }
     }
   }
+
+  const onSubmit = async (data: BookingFormData) => {
+    if (isEdit && booking) {
+      await updateBooking.mutateAsync({ documentId: booking.documentId, ...data } as any)
+      await syncBookingTables(booking.documentId)
+    } else {
+      const result = await createBooking.mutateAsync({ ...data, bookosId: `manual-${Date.now()}` } as any)
+      const bookingDocumentId = (result as any).data?.documentId ?? (result as any).documentId
+      if (bookingDocumentId) await syncBookingTables(bookingDocumentId)
+    }
+    onClose()
+  }
+
+  const isPending =
+    createBooking.isPending ||
+    updateBooking.isPending ||
+    createBookingTable.isPending ||
+    deleteBookingTable.isPending
 
   return (
     <AnimatePresence>
@@ -123,12 +188,60 @@ export function BookingForm({ open, onClose, booking }: BookingFormProps) {
                 {...register('status')}
               />
 
+              {/* Table assignment */}
+              {areas.length > 0 && (
+                <div className="border-t border-[var(--color-border-subtle)] pt-4">
+                  <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-2">
+                    Assign Tables
+                    {selectedTableIds.size > 0 && (
+                      <span className="ml-2 text-xs text-[var(--color-accent-amber)]">
+                        {selectedTableIds.size} selected
+                      </span>
+                    )}
+                  </label>
+                  <div className="space-y-3">
+                    {areas.map((area) => {
+                      const tables = area.tables?.filter((t) => !t.deleted) ?? []
+                      if (tables.length === 0) return null
+                      return (
+                        <div key={area.documentId}>
+                          <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide mb-1.5">
+                            {area.name}
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {tables.map((table) => {
+                              const selected = selectedTableIds.has(table.documentId)
+                              return (
+                                <button
+                                  key={table.documentId}
+                                  type="button"
+                                  onClick={() => toggleTable(table.documentId)}
+                                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-md)] border text-xs font-medium transition-colors ${
+                                    selected
+                                      ? 'bg-[var(--color-accent-amber-dim)] border-[var(--color-accent-amber)] text-[var(--color-accent-amber)]'
+                                      : 'bg-[var(--color-bg-elevated)] border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:border-[var(--color-accent-amber)]/50'
+                                  }`}
+                                >
+                                  <UtensilsCrossed className="h-3 w-3" />
+                                  {table.name}
+                                  <span className="text-[0.65rem] opacity-70">{table.seatsMax}p</span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="border-t border-[var(--color-border-subtle)] pt-4">
                 <GuestFields register={register} errors={errors} />
               </div>
 
               <div className="pt-4">
-                <Button type="submit" className="w-full" loading={createBooking.isPending || updateBooking.isPending}>
+                <Button type="submit" className="w-full" loading={isPending}>
                   {isEdit ? 'Update Booking' : 'Create Booking'}
                 </Button>
               </div>

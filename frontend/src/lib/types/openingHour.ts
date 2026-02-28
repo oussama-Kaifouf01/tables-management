@@ -14,6 +14,7 @@ export interface ChangeLogEntry {
 
 export interface OpeningHour {
   id: number
+  documentId: string
   bookosId: string
   mode: OpeningHourMode
   special: boolean

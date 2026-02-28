@@ -7,7 +7,7 @@ import { STATUS_CONFIG } from '@/lib/utils/booking'
 interface BookingTimelineProps {
   bookings: Booking[]
   areas: Area[]
-  onBookingClick: (id: number) => void
+  onBookingClick: (documentId: string) => void
 }
 
 export function BookingTimeline({ bookings, areas, onBookingClick }: BookingTimelineProps) {
@@ -56,7 +56,7 @@ export function BookingTimeline({ bookings, areas, onBookingClick }: BookingTime
                   return (
                     <button
                       key={b.id}
-                      onClick={() => onBookingClick(b.id)}
+                      onClick={() => onBookingClick(b.documentId)}
                       className={`absolute top-1 h-8 rounded-[var(--radius-sm)] px-1.5 text-[10px] font-medium truncate ${cfg.color} ${cfg.textColor} hover:opacity-80 transition-opacity cursor-pointer`}
                       style={{ left: `${leftPct}%`, width: `${Math.max(widthPct, 2)}%` }}
                       title={`${b.guest.name} (${b.people}p)`}

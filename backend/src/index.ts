@@ -15,9 +15,11 @@ const CONTENT_TYPES = [
   'booking-custom-field',
   'comment',
   'guest-feedback',
+  'floor-plan-layout',
 ];
 
 const ACTIONS = ['find', 'findOne', 'create', 'update', 'delete'];
+const RESTAURANT_EXTRA_ACTIONS = ['findMe'];
 
 const PUBLIC_READ_TYPES = [
   'restaurant',
@@ -41,7 +43,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v3' });
+  const marker = await pluginStore.get({ key: 'permissions_v6' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -66,6 +68,19 @@ async function configurePermissions(strapi: Core.Strapi) {
         }
       }
     }
+    // Grant extra custom actions on restaurant
+    for (const action of RESTAURANT_EXTRA_ACTIONS) {
+      const actionStr = `api::restaurant.restaurant.${action}`;
+      const existing = await permissionQuery.findOne({
+        where: { action: actionStr, role: authenticatedRole.id },
+      });
+      if (!existing) {
+        await permissionQuery.create({
+          data: { action: actionStr, role: authenticatedRole.id },
+        });
+      }
+    }
+
     strapi.log.info('Authenticated role: full CRUD granted on all content types.');
   }
 
@@ -96,6 +111,6 @@ async function configurePermissions(strapi: Core.Strapi) {
     strapi.log.info('User registration enabled.');
   }
 
-  await pluginStore.set({ key: 'permissions_v3', value: true });
+  await pluginStore.set({ key: 'permissions_v6', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }

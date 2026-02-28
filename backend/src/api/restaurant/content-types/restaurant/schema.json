@@ -80,6 +80,27 @@
       "relation": "oneToMany",
       "target": "api::guest-feedback.guest-feedback",
       "mappedBy": "restaurant"
+    },
+    "user": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "plugin::users-permissions.user"
+    },
+    "onboardingCompleted": {
+      "type": "boolean",
+      "default": false
+    },
+    "featureSheAnswers": {
+      "type": "boolean",
+      "default": false
+    },
+    "featureCustomerPage": {
+      "type": "boolean",
+      "default": false
+    },
+    "featurePOS": {
+      "type": "boolean",
+      "default": false
     }
   }
 }

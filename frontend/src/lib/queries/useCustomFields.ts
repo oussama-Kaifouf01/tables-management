@@ -1,17 +1,21 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { strapiGet, strapiPost, strapiPut, strapiDelete } from '@/lib/strapi'
 import type { CustomField, ChoiceOption } from '@/lib/types/customField'
+import { useAppStore } from '@/lib/store/useAppStore'
 import { toast } from 'sonner'
 
 export function useCustomFields() {
+  const restaurantId = useAppStore((s) => s.restaurantId)
   return useQuery({
-    queryKey: ['customFields'],
+    queryKey: ['customFields', restaurantId],
     queryFn: () =>
       strapiGet<CustomField[]>('/api/custom-fields', {
+        filters: { restaurant: { documentId: { $eq: restaurantId } } },
         populate: { choiceOptions: true, openingHours: true },
         sort: ['sortIndex:asc'],
         pagination: { pageSize: 100 },
       }),
+    enabled: !!restaurantId,
     staleTime: 10 * 60_000,
   })
 }
@@ -19,8 +23,12 @@ export function useCustomFields() {
 export function useCreateCustomField() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: Partial<CustomField>) =>
-      strapiPost<CustomField>('/api/custom-fields', { data }),
+    mutationFn: (data: Partial<CustomField>) => {
+      const restaurantId = useAppStore.getState().restaurantId
+      return strapiPost<CustomField>('/api/custom-fields', {
+        data: { ...data, restaurant: restaurantId },
+      })
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['customFields'] })
       toast.success('Custom field created')
@@ -32,8 +40,8 @@ export function useCreateCustomField() {
 export function useUpdateCustomField() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...data }: { id: number } & Partial<CustomField>) =>
-      strapiPut<CustomField>(`/api/custom-fields/${id}`, { data }),
+    mutationFn: ({ documentId, ...data }: { documentId: string } & Partial<CustomField>) =>
+      strapiPut<CustomField>(`/api/custom-fields/${documentId}`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['customFields'] })
       toast.success('Custom field updated')
@@ -45,7 +53,7 @@ export function useUpdateCustomField() {
 export function useDeleteCustomField() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => strapiDelete(`/api/custom-fields/${id}`),
+    mutationFn: (documentId: string) => strapiDelete(`/api/custom-fields/${documentId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['customFields'] })
       toast.success('Custom field deleted')
@@ -70,7 +78,7 @@ export function useCreateChoiceOption() {
 export function useDeleteChoiceOption() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => strapiDelete(`/api/choice-options/${id}`),
+    mutationFn: (documentId: string) => strapiDelete(`/api/choice-options/${documentId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['customFields'] })
       toast.success('Option removed')

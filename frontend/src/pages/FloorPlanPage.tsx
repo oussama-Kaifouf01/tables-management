@@ -3,111 +3,756 @@ import type { DragEndEvent } from '@dnd-kit/core'
 import { FloorPlanCanvas } from '@/components/floor-plan/FloorPlanCanvas'
 import { FloorPlanToolbar } from '@/components/floor-plan/FloorPlanToolbar'
 import { TableDetailPanel } from '@/components/floor-plan/TableDetailPanel'
+import { AreaDetailPanel } from '@/components/floor-plan/AreaDetailPanel'
 import { Modal } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useFloorPlanStore } from '@/lib/store/useFloorPlanStore'
-import { useAppStore } from '@/lib/store/useAppStore'
-import { useAreas } from '@/lib/queries/useAreas'
-import { useTables, useCreateTable, useBatchUpdateTablePositions } from '@/lib/queries/useTables'
+import { useAreas, useCreateArea } from '@/lib/queries/useAreas'
+import {
+  useTables,
+  useCreateTable,
+  useBatchUpdateTablePositions,
+  useTableCombinations,
+  useCreateTableCombination,
+  useUpdateTableCombination,
+  useDeleteTableCombination,
+} from '@/lib/queries/useTables'
 import { useBookings } from '@/lib/queries/useBookings'
+import { format, addDays, parseISO, addMinutes, isBefore } from 'date-fns'
+import {
+  useFloorPlanLayouts,
+  useCreateFloorPlanLayout,
+  useUpdateFloorPlanLayout,
+  useDeleteFloorPlanLayout,
+} from '@/lib/queries/useFloorPlanLayouts'
 import { useIsMobile } from '@/hooks/useMediaQuery'
-import { format } from 'date-fns'
-import type { Table, TableMetadata } from '@/lib/types/table'
+import { useAppStore } from '@/lib/store/useAppStore'
+import type { TableMetadata, TableShape } from '@/lib/types/table'
+import { AREA_HEIGHT, AREA_HEADER, AREA_WIDTH } from '@/components/floor-plan/AreaLayer'
+import { getShape } from '@/components/floor-plan/TableShapeRenderer'
+import { ShapePicker } from '@/components/floor-plan/ShapePicker'
+import { toast } from 'sonner'
+
+function findFreePosition(
+  areaTables: Array<{ id: number; seatsMax: number; shape?: TableShape }>,
+  currentPositions: Record<string, { x: number; y: number }>,
+  newDims: { width: number; height: number },
+  areaW: number,
+  areaH: number,
+  gs: number,
+): { x: number; y: number } {
+  for (let y = gs; y + newDims.height + gs <= areaH; y += gs) {
+    for (let x = gs; x + newDims.width + gs <= areaW; x += gs) {
+      const blocked = areaTables.some((t) => {
+        const tPos = currentPositions[String(t.id)]
+        if (!tPos) return false
+        const { width: tw, height: th } = getShape(t.seatsMax, t.shape)
+        return (
+          x < tPos.x + tw &&
+          x + newDims.width > tPos.x &&
+          y < tPos.y + th &&
+          y + newDims.height > tPos.y
+        )
+      })
+      if (!blocked) return { x, y }
+    }
+  }
+  return { x: gs, y: gs }
+}
+
+function snapAdjacentTo(
+  dragPos: { x: number; y: number },
+  dw: number,
+  dh: number,
+  targetPos: { x: number; y: number },
+  tw: number,
+  th: number,
+): { x: number; y: number } {
+  const centerDx = (dragPos.x + dw / 2) - (targetPos.x + tw / 2)
+  const centerDy = (dragPos.y + dh / 2) - (targetPos.y + th / 2)
+  if (Math.abs(centerDx) >= Math.abs(centerDy)) {
+    return centerDx >= 0
+      ? { x: targetPos.x + tw, y: dragPos.y }
+      : { x: targetPos.x - dw, y: dragPos.y }
+  }
+  return centerDy >= 0
+    ? { x: dragPos.x, y: targetPos.y + th }
+    : { x: dragPos.x, y: targetPos.y - dh }
+}
 
 export default function FloorPlanPage() {
   const isMobile = useIsMobile()
-  const { activeDate } = useAppStore()
   const { data: areasResp, isLoading: loadingAreas } = useAreas()
   const { data: tablesResp } = useTables()
-  const dateStr = format(activeDate, 'yyyy-MM-dd')
-  const { data: bookingsResp } = useBookings({ date: dateStr })
+  const { data: combinationsResp } = useTableCombinations()
+  const { data: layoutsResp } = useFloorPlanLayouts()
   const batchSave = useBatchUpdateTablePositions()
   const createTable = useCreateTable()
-
-  const areas = areasResp?.data ?? []
-  const tables = tablesResp?.data ?? []
-  const bookings = bookingsResp?.data ?? []
+  const createArea = useCreateArea()
+  const createCombination = useCreateTableCombination()
+  const updateCombination = useUpdateTableCombination()
+  const deleteCombination = useDeleteTableCombination()
+  const createLayout = useCreateFloorPlanLayout()
+  const updateLayout = useUpdateFloorPlanLayout()
+  const deleteLayout = useDeleteFloorPlanLayout()
+  const { restaurantId } = useAppStore()
 
   const {
     positions,
     selectedTableId,
+    selectedAreaId,
     selectTable,
+    selectArea,
     setPosition,
     initPositions,
     dirtyIds,
     clearDirty,
     zoom,
+    snapToGrid,
+    gridSize,
+    timelineDate,
+    setTimelineDate,
+    timelineHour,
+    mode,
+    setMode,
+    activeLayoutId,
+    setActiveLayoutId,
+    isEditingDateLayout,
+    setIsEditingDateLayout,
+    setRejectedTableIds,
   } = useFloorPlanStore()
 
-  // Initialize positions from table metadata (only when table IDs change)
-  const prevTableIdsRef = useRef<string>('')
-  useEffect(() => {
-    const tableIds = tables.map((t) => t.id).sort().join(',')
-    if (tableIds === prevTableIdsRef.current || tables.length === 0) return
-    prevTableIdsRef.current = tableIds
+  const { data: bookingsResp } = useBookings({ date: timelineDate })
+  const { data: upcomingResp } = useBookings({
+    dateFrom: format(new Date(), 'yyyy-MM-dd'),
+    dateTo: format(addDays(new Date(), 60), 'yyyy-MM-dd'),
+    pageSize: 200,
+  })
 
-    const posMap: Record<string, { x: number; y: number }> = {}
-    for (const t of tables) {
-      const meta = t.metadata as TableMetadata | null
-      posMap[String(t.id)] = {
-        x: meta?.posX ?? (Math.random() * 600 + 80),
-        y: meta?.posY ?? (Math.random() * 400 + 80),
+  const areas = areasResp?.data ?? []
+  const tables = tablesResp?.data ?? []
+  const bookings = bookingsResp?.data ?? []
+  const combinations = combinationsResp?.data ?? []
+  const layouts = layoutsResp?.data ?? []
+
+  // Local state for the date-specific time range being edited
+  const [editingTimeAllDay, setEditingTimeAllDay] = useState(true)
+  const [editingTimeStart, setEditingTimeStart] = useState('12:00')
+  const [editingTimeEnd, setEditingTimeEnd] = useState('16:00')
+
+  // Save confirmation modal (shown when saving a date-specific layout)
+  const [showSaveConfirmModal, setShowSaveConfirmModal] = useState(false)
+
+  // Timeout ref for clearing rejected table IDs after the animation completes
+  const rejectionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Reset to layout mode default editing when entering layout mode
+  const prevModeRef = useRef(mode)
+  useEffect(() => {
+    if (mode === 'layout' && prevModeRef.current !== 'layout') {
+      setIsEditingDateLayout(false)
+      setActiveLayoutId(null)
+    }
+    prevModeRef.current = mode
+  }, [mode, setIsEditingDateLayout, setActiveLayoutId])
+
+  // Resolve the effective layout for the current context
+  const resolvedLayout = useMemo(() => {
+    if (mode === 'layout') {
+      if (!isEditingDateLayout) return null
+      return layouts.find((l) => l.documentId === activeLayoutId) ?? null
+    }
+    // Live mode: auto-resolve most specific layout for current date+hour
+    const timeMatch = layouts.find((l) => {
+      if (!l.date || l.date !== timelineDate || !l.startTime || !l.endTime) return false
+      const start = parseInt(l.startTime.split(':')[0])
+      const end = parseInt(l.endTime.split(':')[0])
+      return timelineHour != null && timelineHour >= start && timelineHour < end
+    })
+    if (timeMatch) return timeMatch
+    return layouts.find((l) => l.date === timelineDate && !l.startTime) ?? null
+  }, [mode, isEditingDateLayout, layouts, activeLayoutId, timelineDate, timelineHour])
+
+  // Combos disabled only for the active date layout (documentIds of global combos to suppress)
+  const [localDisabledCombos, setLocalDisabledCombos] = useState(() => new Set<string>())
+
+  // Reset local disabled combos whenever the active layout changes
+  useEffect(() => {
+    setLocalDisabledCombos(new Set(resolvedLayout?.disabledCombinations ?? []))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolvedLayout?.documentId])
+
+  // Effective combinations: global list minus those disabled by the current date layout
+  const effectiveCombinations = useMemo(() => {
+    if (localDisabledCombos.size === 0 && !(resolvedLayout?.disabledCombinations?.length)) {
+      return combinations
+    }
+    const disabledIds = new Set([
+      ...(resolvedLayout?.disabledCombinations ?? []),
+      ...localDisabledCombos,
+    ])
+    return combinations.filter((c) => !disabledIds.has(c.documentId))
+  }, [combinations, resolvedLayout, localDisabledCombos])
+
+  // When time range changes in date-editing mode, find the matching layout
+  useEffect(() => {
+    if (!isEditingDateLayout || mode !== 'layout') return
+    const existing = layouts.find((l) => {
+      if (l.date !== timelineDate) return false
+      if (editingTimeAllDay) return !l.startTime
+      return l.startTime === editingTimeStart && l.endTime === editingTimeEnd
+    }) ?? null
+    const newId = existing?.documentId ?? null
+    if (newId !== activeLayoutId) {
+      setActiveLayoutId(newId)
+      prevKeyRef.current = ''
+    }
+  }, [editingTimeAllDay, editingTimeStart, editingTimeEnd, isEditingDateLayout, mode, timelineDate, layouts])
+
+  // Initialize positions when tables change OR the effective layout changes
+  const prevKeyRef = useRef<string>('')
+  useEffect(() => {
+    if (tables.length === 0) return
+    const editingKey = mode === 'layout' && isEditingDateLayout
+      ? resolvedLayout?.documentId ?? `new-date-${timelineDate}`
+      : 'default'
+    const key = `${tables.map((t) => t.id).sort().join(',')}_${editingKey}`
+    if (key === prevKeyRef.current) return
+    prevKeyRef.current = key
+
+    const snapTo = (v: number) => Math.round(v / gridSize) * gridSize
+
+    if (resolvedLayout?.positions) {
+      // Load from layout override, fallback per-table to table.metadata
+      const posMap: Record<string, { x: number; y: number }> = {}
+      for (const t of tables) {
+        const saved = resolvedLayout.positions[t.documentId]
+        if (saved) {
+          posMap[String(t.id)] = { x: snapTo(saved.posX), y: snapTo(saved.posY) }
+        } else {
+          const meta = t.metadata as TableMetadata | null
+          posMap[String(t.id)] =
+            meta?.posX != null ? { x: snapTo(meta.posX), y: snapTo(meta.posY) } : { x: 48, y: 48 }
+        }
+      }
+      // Preserve unsaved drag positions so adding a table doesn't snap others back
+      const { positions: curPos, dirtyIds: curDirty } = useFloorPlanStore.getState()
+      for (const dirtyId of curDirty) {
+        if (curPos[dirtyId]) posMap[dirtyId] = curPos[dirtyId]
+      }
+      initPositions(posMap)
+    } else {
+      // Default: load from table.metadata, auto-save unpositioned tables
+      const posMap: Record<string, { x: number; y: number }> = {}
+      const tablesToSave: Array<{ documentId: string; metadata: { posX: number; posY: number; rotation: number } }> = []
+      const maxW = AREA_WIDTH - 100
+      const maxH = AREA_HEIGHT - AREA_HEADER - 80
+
+      for (const t of tables) {
+        const meta = t.metadata as TableMetadata | null
+        if (meta?.posX != null && meta?.posY != null) {
+          posMap[String(t.id)] = { x: snapTo(meta.posX), y: snapTo(meta.posY) }
+        } else {
+          const idx = tables.filter((tt) => tt.area?.id === t.area?.id).indexOf(t)
+          const col = idx % 4
+          const row = Math.floor(idx / 4)
+          const defaultPos = {
+            x: snapTo(Math.min(40 + col * 120, maxW)),
+            y: snapTo(Math.min(40 + row * 100, maxH)),
+          }
+          posMap[String(t.id)] = defaultPos
+          // Only auto-save positions for the default layout (not when editing a date)
+          if (!isEditingDateLayout) {
+            tablesToSave.push({
+              documentId: t.documentId,
+              metadata: { posX: defaultPos.x, posY: defaultPos.y, rotation: 0 },
+            })
+          }
+        }
+      }
+      // Preserve unsaved drag positions so adding a table doesn't snap others back
+      const { positions: curPos, dirtyIds: curDirty } = useFloorPlanStore.getState()
+      for (const dirtyId of curDirty) {
+        if (curPos[dirtyId]) posMap[dirtyId] = curPos[dirtyId]
+      }
+      initPositions(posMap)
+      if (tablesToSave.length > 0) {
+        batchSave.mutate(tablesToSave)
       }
     }
-    initPositions(posMap)
-  }, [tables, initPositions])
+  }, [tables, resolvedLayout, isEditingDateLayout, timelineDate, mode, gridSize, initPositions])
 
   const selectedTable = useMemo(
     () => tables.find((t) => String(t.id) === selectedTableId) ?? null,
     [tables, selectedTableId],
   )
 
+  const selectedArea = useMemo(
+    () => areas.find((a) => String(a.id) === selectedAreaId) ?? null,
+    [areas, selectedAreaId],
+  )
+
   const currentBooking = useMemo(() => {
     if (!selectedTable) return null
-    return bookings.find(
+    const tableBookings = bookings.filter(
       (b) =>
-        ['arrived', 'seated'].includes(b.status) &&
+        !['canceled', 'no_show'].includes(b.status) &&
         b.bookingTables?.some((bt) => bt.table?.id === selectedTable.id),
-    ) ?? null
-  }, [selectedTable, bookings])
+    )
+    if (tableBookings.length === 0) return null
+    if (timelineHour === null) return tableBookings[0]
+    const viewTime = new Date(
+      `${timelineDate}T${String(timelineHour).padStart(2, '0')}:00:00`,
+    )
+    const atHour = tableBookings.find((b) => {
+      if (!b.dateTime) return false
+      const start = parseISO(b.dateTime)
+      const end = addMinutes(start, b.duration || 90)
+      return !isBefore(viewTime, start) && isBefore(viewTime, end)
+    })
+    return atHour ?? tableBookings[0]
+  }, [selectedTable, bookings, timelineDate, timelineHour])
 
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, delta } = event
       if (!delta) return
       const id = String(active.id)
+
+      // Combination container drag — move all constituent tables by the same delta
+      if (id.startsWith('combo-')) {
+        const data = active.data.current as { areaId?: string; tableIds?: number[] }
+        const comboAreaId = data?.areaId
+        const tableIds = data?.tableIds ?? []
+        for (const tableId of tableIds) {
+          const cur = positions[String(tableId)] ?? { x: 0, y: 0 }
+          setPosition(String(tableId), {
+            x: cur.x + delta.x / zoom,
+            y: cur.y + delta.y / zoom,
+          }, comboAreaId)
+        }
+        return
+      }
+
+      const areaId = (active.data.current as any)?.areaId as string | undefined
       const current = positions[id] ?? { x: 0, y: 0 }
-      setPosition(id, {
+
+      const rawPos = {
         x: current.x + delta.x / zoom,
         y: current.y + delta.y / zoom,
-      })
+      }
+
+      // Snapped position for overlap detection (always snap regardless of snapToGrid toggle)
+      const snappedPos = {
+        x: Math.round(rawPos.x / gridSize) * gridSize,
+        y: Math.round(rawPos.y / gridSize) * gridSize,
+      }
+
+      // Overlap detection + sibling list (needed for both overlap check and combination creation)
+      const draggedTable = tables.find((t) => String(t.id) === id)
+      let siblings: typeof tables = []
+      if (draggedTable && areaId) {
+        const { width: dw, height: dh } = getShape(draggedTable.seatsMax, draggedTable.shape)
+        siblings = tables.filter((t) => String(t.area?.id) === areaId && String(t.id) !== id)
+        const overlappingSiblings = siblings.filter((t) => {
+          const tPos = positions[String(t.id)]
+          if (!tPos) return false
+          const { width: tw, height: th } = getShape(t.seatsMax, t.shape)
+          return (
+            snappedPos.x <= tPos.x + tw &&
+            snappedPos.x + dw >= tPos.x &&
+            snappedPos.y <= tPos.y + th &&
+            snappedPos.y + dh >= tPos.y
+          )
+        })
+        if (overlappingSiblings.length > 0) {
+          if (mode === 'layout' && !isEditingDateLayout) {
+            const allCombinable =
+              draggedTable.combinable !== false &&
+              overlappingSiblings.every((s) => s.combinable !== false)
+
+            if (allCombinable) {
+              // Check if all overlapping siblings belong to the same existing combo
+              const sharedCombo = combinations.find((c) =>
+                overlappingSiblings.every((s) => c.tables?.some((t) => t.id === s.id)),
+              )
+
+              if (sharedCombo) {
+                // Drop onto an existing container → add dragged table if not already in it
+                if (!sharedCombo.tables?.some((t) => t.id === draggedTable.id)) {
+                  const existingIds = sharedCombo.tables?.map((t) => t.id) ?? []
+                  updateCombination.mutate({
+                    documentId: sharedCombo.documentId,
+                    name: [...(sharedCombo.tables?.map((t) => t.name) ?? []), draggedTable.name].join('+'),
+                    seatsMin: (sharedCombo.seatsMin ?? 0) + draggedTable.seatsMin,
+                    seatsMax: (sharedCombo.seatsMax ?? 0) + draggedTable.seatsMax,
+                    tables: [...existingIds, draggedTable.id],
+                  })
+                }
+                // Snap dragged table to the closest side of the anchor
+                const anchor = overlappingSiblings[0]
+                const anchorPos = positions[String(anchor.id)]!
+                const { width: aw, height: ah } = getShape(anchor.seatsMax, anchor.shape)
+                setPosition(id, snapAdjacentTo(snappedPos, dw, dh, anchorPos, aw, ah), areaId)
+                return
+              } else if (overlappingSiblings.length === 1) {
+                // Single standalone sibling → create new combo
+                const target = overlappingSiblings[0]
+                const existingCombo = combinations.find(
+                  (c) =>
+                    c.tables?.some((t) => t.id === draggedTable.id) &&
+                    c.tables?.some((t) => t.id === target.id),
+                )
+                if (!existingCombo) {
+                  createCombination.mutate({
+                    bookosId: `combo-${Date.now()}`,
+                    name: `${draggedTable.name}+${target.name}`,
+                    seatsMin: draggedTable.seatsMin + target.seatsMin,
+                    seatsMax: draggedTable.seatsMax + target.seatsMax,
+                    bookable: true,
+                    bookableOnline: true,
+                    bookingPriority: Math.max(
+                      draggedTable.bookingPriority ?? 5,
+                      target.bookingPriority ?? 5,
+                    ),
+                    tables: [draggedTable.id, target.id],
+                    area: Number(areaId),
+                  })
+                }
+                const tPos = positions[String(target.id)]!
+                const { width: tw, height: th } = getShape(target.seatsMax, target.shape)
+                setPosition(id, snapAdjacentTo(snappedPos, dw, dh, tPos, tw, th), areaId)
+                return
+              }
+            }
+          }
+          // Cannot resolve overlap → reject animation + cancel move
+          const rejectedIds = new Set<string>([id, ...overlappingSiblings.map((t) => String(t.id))])
+          if (rejectionTimeoutRef.current) clearTimeout(rejectionTimeoutRef.current)
+          setRejectedTableIds(rejectedIds)
+          rejectionTimeoutRef.current = setTimeout(() => {
+            setRejectedTableIds(new Set())
+            rejectionTimeoutRef.current = null
+          }, 1000)
+          return
+        }
+      }
+
+      // Combined-table protection: when editing a date-specific layout, prevent moving
+      // a table that is part of an *active* combination booked on this date
+      // (uses effectiveCombinations so locally-disabled combos are already excluded)
+      if (isEditingDateLayout && draggedTable) {
+        const relatedCombos = effectiveCombinations.filter((c) =>
+          c.tables?.some((t) => t.id === draggedTable.id),
+        )
+        for (const combo of relatedCombos) {
+          if (!combo.tables || combo.tables.length < 2) continue
+          const activeBookings = bookings.filter(
+            (b) => !['canceled', 'no_show'].includes(b.status),
+          )
+          for (const booking of activeBookings) {
+            const bookedTableIds = new Set(
+              booking.bookingTables?.map((bt) => bt.table?.id).filter(Boolean),
+            )
+            const allComboTablesBooked = combo.tables.every((t) => bookedTableIds.has(t.id))
+            if (allComboTablesBooked) {
+              const guestName = booking.guest?.name ?? 'Unknown'
+              const time = booking.time ?? ''
+              toast.error(
+                `Can't separate ${combo.tables.map((t) => t.name).join(' & ')} — booked by ${guestName} at ${time}`,
+              )
+              return
+            }
+          }
+        }
+      }
+
+      setPosition(id, rawPos, areaId)
+
+      // Proximity interaction — in any layout editing mode
+      if (mode === 'layout' && draggedTable && areaId) {
+        const finalPos = snappedPos
+        const { width: dw, height: dh } = getShape(draggedTable.seatsMax, draggedTable.shape)
+        const rejectedIds = new Set<string>()
+        // Track combos already processed to avoid duplicate mutations for 3+ table combos
+        const processedComboIds = new Set<string>()
+
+        for (const sibling of siblings) {
+          const sibPos = positions[String(sibling.id)]
+          if (!sibPos) continue
+
+          // Always search the global list (regardless of disabled state)
+          const existingCombo = combinations.find(
+            (c) =>
+              c.tables?.some((t) => t.id === draggedTable.id) &&
+              c.tables?.some((t) => t.id === sibling.id),
+          )
+
+          const isEffectivelyActive =
+            existingCombo &&
+            !localDisabledCombos.has(existingCombo.documentId) &&
+            !(resolvedLayout?.disabledCombinations?.includes(existingCombo.documentId))
+
+          if (isEffectivelyActive && !processedComboIds.has(existingCombo.documentId)) {
+            // Table is in an active combo — only break if it physically exits the container box
+            const comboTables = existingCombo.tables ?? []
+            let cMinX = Infinity, cMinY = Infinity, cMaxX = -Infinity, cMaxY = -Infinity
+            for (const ct of comboTables) {
+              if (ct.id === draggedTable.id) continue
+              const cp = positions[String(ct.id)]
+              if (!cp) continue
+              const { width: ctw, height: cth } = getShape(ct.seatsMax, ct.shape)
+              if (cp.x < cMinX) cMinX = cp.x
+              if (cp.y < cMinY) cMinY = cp.y
+              if (cp.x + ctw > cMaxX) cMaxX = cp.x + ctw
+              if (cp.y + cth > cMaxY) cMaxY = cp.y + cth
+            }
+            if (isFinite(cMinX)) {
+              // Only break the combo when the table is entirely outside the container bounding box
+              const stillInside =
+                finalPos.x < cMaxX &&
+                finalPos.x + dw > cMinX &&
+                finalPos.y < cMaxY &&
+                finalPos.y + dh > cMinY
+              if (!stillInside) {
+                processedComboIds.add(existingCombo.documentId)
+                if (isEditingDateLayout) {
+                  setLocalDisabledCombos((prev) => {
+                    const s = new Set(prev)
+                    s.add(existingCombo.documentId)
+                    return s
+                  })
+                } else {
+                  const remainingTables = (existingCombo.tables ?? []).filter(
+                    (t) => t.id !== draggedTable.id,
+                  )
+                  if (remainingTables.length >= 2) {
+                    // Remove just this table — keep the rest as a combo
+                    updateCombination.mutate({
+                      documentId: existingCombo.documentId,
+                      name: remainingTables.map((t) => t.name).join('+'),
+                      seatsMin: remainingTables.reduce((s, t) => s + (t.seatsMin ?? 0), 0),
+                      seatsMax: remainingTables.reduce((s, t) => s + (t.seatsMax ?? 0), 0),
+                      tables: remainingTables.map((t) => t.id),
+                    })
+                  } else {
+                    // Only 1 table would remain — delete the combo entirely
+                    deleteCombination.mutate(existingCombo.documentId)
+                  }
+                }
+              }
+            }
+          } else if (existingCombo && isEditingDateLayout &&
+            localDisabledCombos.has(existingCombo.documentId)) {
+            // Disabled combo — re-enable if user drags tables back adjacent or overlapping
+            const { width: sw, height: sh } = getShape(sibling.seatsMax, sibling.shape)
+            if (
+              finalPos.x <= sibPos.x + sw &&
+              finalPos.x + dw >= sibPos.x &&
+              finalPos.y <= sibPos.y + sh &&
+              finalPos.y + dh >= sibPos.y
+            ) {
+              setLocalDisabledCombos((prev) => {
+                const s = new Set(prev)
+                s.delete(existingCombo.documentId)
+                return s
+              })
+            }
+          } else if (!existingCombo) {
+            // No combo — combine only when tables are adjacent or overlapping
+            const { width: sw, height: sh } = getShape(sibling.seatsMax, sibling.shape)
+            if (
+              finalPos.x <= sibPos.x + sw &&
+              finalPos.x + dw >= sibPos.x &&
+              finalPos.y <= sibPos.y + sh &&
+              finalPos.y + dh >= sibPos.y
+            ) {
+              const bothCombinable = sibling.combinable !== false && draggedTable.combinable !== false
+              if (bothCombinable && !isEditingDateLayout) {
+                createCombination.mutate({
+                  bookosId: `combo-${Date.now()}`,
+                  name: `${draggedTable.name}+${sibling.name}`,
+                  seatsMin: draggedTable.seatsMin + sibling.seatsMin,
+                  seatsMax: draggedTable.seatsMax + sibling.seatsMax,
+                  bookable: true,
+                  bookableOnline: true,
+                  bookingPriority: Math.max(
+                    draggedTable.bookingPriority ?? 5,
+                    sibling.bookingPriority ?? 5,
+                  ),
+                  tables: [draggedTable.id, sibling.id],
+                  area: Number(areaId),
+                })
+              } else if (!bothCombinable) {
+                rejectedIds.add(String(draggedTable.id))
+                rejectedIds.add(String(sibling.id))
+              }
+            }
+          }
+        }
+
+        if (rejectedIds.size > 0) {
+          if (rejectionTimeoutRef.current) clearTimeout(rejectionTimeoutRef.current)
+          setRejectedTableIds(rejectedIds)
+          rejectionTimeoutRef.current = setTimeout(() => {
+            setRejectedTableIds(new Set())
+            rejectionTimeoutRef.current = null
+          }, 1000)
+        }
+      }
     },
-    [positions, setPosition, zoom],
+    [positions, setPosition, zoom, gridSize, tables, mode, isEditingDateLayout, combinations, effectiveCombinations, bookings, createCombination, updateCombination, deleteCombination, setRejectedTableIds, localDisabledCombos, setLocalDisabledCombos],
   )
 
+  // Handle clicking a date pill in Layout mode
+  const handleLayoutDateSelect = useCallback(
+    (date: string | 'default') => {
+      if (date === 'default') {
+        setIsEditingDateLayout(false)
+        setActiveLayoutId(null)
+        prevKeyRef.current = ''
+      } else {
+        setTimelineDate(date)
+        setIsEditingDateLayout(true)
+        // Find existing layout for this date + current time range
+        const existing = layouts.find((l) => {
+          if (l.date !== date) return false
+          if (editingTimeAllDay) return !l.startTime
+          return l.startTime === editingTimeStart && l.endTime === editingTimeEnd
+        }) ?? null
+        setActiveLayoutId(existing?.documentId ?? null)
+        prevKeyRef.current = ''
+      }
+      clearDirty()
+    },
+    [layouts, editingTimeAllDay, editingTimeStart, editingTimeEnd, setTimelineDate, setIsEditingDateLayout, setActiveLayoutId, clearDirty],
+  )
+
+  // Reset to default positions for the current date (without saving)
+  const handleResetToDefault = useCallback(() => {
+    const posMap: Record<string, { x: number; y: number }> = {}
+    for (const t of tables) {
+      const meta = t.metadata as TableMetadata | null
+      posMap[String(t.id)] = meta?.posX != null ? { x: meta.posX, y: meta.posY } : { x: 40, y: 40 }
+    }
+    initPositions(posMap)
+    clearDirty()
+    setActiveLayoutId(null)
+    setLocalDisabledCombos(new Set())
+    prevKeyRef.current = `reset-${Date.now()}`
+  }, [tables, initPositions, clearDirty, setActiveLayoutId])
+
+  // Build a full positions snapshot from current canvas state
+  const buildPositionsSnapshot = useCallback(() =>
+    Object.fromEntries(
+      tables.map((t) => [
+        t.documentId,
+        {
+          posX: Math.round(positions[String(t.id)]?.x ?? 0),
+          posY: Math.round(positions[String(t.id)]?.y ?? 0),
+          rotation: 0,
+        },
+      ]),
+    ),
+  [tables, positions])
+
+  // Primary save handler
   const handleSave = useCallback(() => {
-    const updates = Array.from(dirtyIds).map((id) => ({
-      id: Number(id),
-      metadata: {
-        posX: Math.round(positions[id]?.x ?? 0),
-        posY: Math.round(positions[id]?.y ?? 0),
-        rotation: 0,
-      },
-    }))
-    batchSave.mutate(updates, { onSuccess: () => clearDirty() })
-  }, [dirtyIds, positions, batchSave, clearDirty])
+    if (isEditingDateLayout) {
+      // Show confirmation modal before committing the date-specific save
+      setShowSaveConfirmModal(true)
+    } else {
+      // Default layout: save dirty positions to table.metadata
+      const updates = Array.from(dirtyIds)
+        .map((id) => {
+          const table = tables.find((t) => String(t.id) === id)
+          if (!table) return null
+          return {
+            documentId: table.documentId,
+            metadata: {
+              posX: Math.round(positions[id]?.x ?? 0),
+              posY: Math.round(positions[id]?.y ?? 0),
+              rotation: 0,
+            },
+          }
+        })
+        .filter(Boolean) as Array<{ documentId: string; metadata: { posX: number; posY: number; rotation: number } }>
+      batchSave.mutate(updates, { onSuccess: () => clearDirty() })
+    }
+  }, [isEditingDateLayout, dirtyIds, tables, positions, batchSave, clearDirty])
+
+  // Confirmed save for date-specific layout
+  const handleConfirmSave = useCallback(() => {
+    const allPositions = buildPositionsSnapshot()
+    const name = editingTimeAllDay
+      ? `Override ${timelineDate}`
+      : `Override ${timelineDate} ${editingTimeStart}-${editingTimeEnd}`
+
+    const allDisabledCombinations = Array.from(
+      new Set([...(resolvedLayout?.disabledCombinations ?? []), ...localDisabledCombos]),
+    )
+
+    if (activeLayoutId) {
+      updateLayout.mutate(
+        { documentId: activeLayoutId, positions: allPositions, disabledCombinations: allDisabledCombinations },
+        {
+          onSuccess: () => {
+            clearDirty()
+            setShowSaveConfirmModal(false)
+          },
+        },
+      )
+    } else {
+      createLayout.mutate(
+        {
+          name,
+          date: timelineDate,
+          startTime: editingTimeAllDay ? null : editingTimeStart,
+          endTime: editingTimeAllDay ? null : editingTimeEnd,
+          positions: allPositions,
+          disabledCombinations: allDisabledCombinations,
+        },
+        {
+          onSuccess: (resp: any) => {
+            setActiveLayoutId(resp?.data?.documentId ?? null)
+            clearDirty()
+            setShowSaveConfirmModal(false)
+          },
+        },
+      )
+    }
+  }, [activeLayoutId, resolvedLayout, localDisabledCombos, buildPositionsSnapshot, updateLayout, createLayout, clearDirty, timelineDate, editingTimeAllDay, editingTimeStart, editingTimeEnd, setActiveLayoutId])
+
+  const handleAreaClick = useCallback(
+    (areaId: string) => {
+      selectArea(selectedAreaId === areaId ? null : areaId)
+    },
+    [selectArea, selectedAreaId],
+  )
 
   // Add table modal
   const [showAddTable, setShowAddTable] = useState(false)
+  const [addTableAreaId, setAddTableAreaId] = useState<string>('')
   const [newTableName, setNewTableName] = useState('')
   const [newTableSeats, setNewTableSeats] = useState('4')
-  const [newTableArea, setNewTableArea] = useState('')
+  const [newTableCombinable, setNewTableCombinable] = useState(true)
+  const [newTableShape, setNewTableShape] = useState<TableShape>('square')
+
+  const openAddTable = (areaId?: number) => {
+    setAddTableAreaId(areaId ? String(areaId) : '')
+    setShowAddTable(true)
+  }
 
   const handleAddTable = () => {
-    if (!newTableName || !newTableArea) return
+    if (!newTableName || !addTableAreaId) return
+    const areaTables = tables.filter((t) => String(t.area?.id) === addTableAreaId)
+    const newDims = getShape(Number(newTableSeats), newTableShape)
+    const { positions: curPositions, areaBounds: curAreaBounds, gridSize: gs } = useFloorPlanStore.getState()
+    const bounds = curAreaBounds[addTableAreaId] ?? { width: AREA_WIDTH, height: AREA_HEIGHT - AREA_HEADER }
+    const freePos = findFreePosition(areaTables, curPositions, newDims, bounds.width, bounds.height, gs)
     createTable.mutate(
       {
         name: newTableName,
@@ -116,22 +761,72 @@ export default function FloorPlanPage() {
         bookable: true,
         bookableOnline: true,
         bookingPriority: 5,
+        combinable: newTableCombinable,
+        shape: newTableShape,
         type: 'single',
         deleted: false,
-        area: Number(newTableArea),
+        area: Number(addTableAreaId),
         bookosId: `new-${Date.now()}`,
-        metadata: { posX: 200, posY: 200, rotation: 0 },
+        metadata: { posX: freePos.x, posY: freePos.y, rotation: 0 },
       } as any,
       {
         onSuccess: () => {
           setShowAddTable(false)
           setNewTableName('')
           setNewTableSeats('4')
-          setNewTableArea('')
+          setNewTableCombinable(true)
+          setNewTableShape('square')
+          setAddTableAreaId('')
         },
       },
     )
   }
+
+  // Add area modal
+  const [showAddArea, setShowAddArea] = useState(false)
+  const [newAreaName, setNewAreaName] = useState('')
+
+  const handleAddArea = () => {
+    if (!newAreaName) return
+    createArea.mutate(
+      {
+        bookosId: `a-${Date.now()}`,
+        name: newAreaName,
+        bookable: true,
+        bookableOnline: true,
+        bookingPriority: 5,
+        restaurant: restaurantId ?? undefined,
+      } as any,
+      {
+        onSuccess: () => {
+          setShowAddArea(false)
+          setNewAreaName('')
+        },
+      },
+    )
+  }
+
+  // Booking dates for timeline navigation — sourced from upcoming 60-day window
+  const bookingDates = useMemo(() => {
+    const dates = new Set<string>()
+    ;(upcomingResp?.data ?? []).forEach((b) => dates.add(b.date))
+    return Array.from(dates).sort()
+  }, [upcomingResp])
+
+  // Booking hours for the selected date
+  const bookingHours = useMemo(() => {
+    const hours = new Set<number>()
+    bookings.forEach((b) => {
+      if (b.time) hours.add(parseInt(b.time.split(':')[0]))
+    })
+    return Array.from(hours).sort((a, b) => a - b)
+  }, [bookings])
+
+  const isSaving = activeLayoutId ? updateLayout.isPending : batchSave.isPending || createLayout.isPending
+
+  const saveConfirmLabel = editingTimeAllDay
+    ? `All day — ${format(new Date(timelineDate + 'T12:00:00'), 'EEEE, MMMM d')}`
+    : `${editingTimeStart} – ${editingTimeEnd} on ${format(new Date(timelineDate + 'T12:00:00'), 'EEEE, MMMM d')}`
 
   if (loadingAreas) {
     return (
@@ -151,33 +846,50 @@ export default function FloorPlanPage() {
 
       <FloorPlanToolbar
         onSave={handleSave}
-        onAddTable={() => setShowAddTable(true)}
-        saving={batchSave.isPending}
+        onAddTable={() => openAddTable()}
+        onAddArea={() => setShowAddArea(true)}
+        saving={isSaving}
         dirty={dirtyIds.size > 0}
+        bookingDates={bookingDates}
+        bookingHours={bookingHours}
+        editingTimeAllDay={editingTimeAllDay}
+        editingTimeStart={editingTimeStart}
+        editingTimeEnd={editingTimeEnd}
+        onTimeAllDayChange={setEditingTimeAllDay}
+        onTimeStartChange={setEditingTimeStart}
+        onTimeEndChange={setEditingTimeEnd}
+        onLayoutDateSelect={handleLayoutDateSelect}
+        onResetToDefault={handleResetToDefault}
+        resolvedLayoutName={resolvedLayout?.name ?? null}
       />
 
       <div className="flex-1 flex overflow-hidden relative">
         <FloorPlanCanvas
           areas={areas}
-          tables={tables}
           bookings={bookings}
+          combinations={effectiveCombinations}
           onDragEnd={handleDragEnd}
+          onAreaClick={handleAreaClick}
         />
 
         <TableDetailPanel
           table={selectedTable}
           currentBooking={currentBooking}
+          combinations={effectiveCombinations}
           onClose={() => selectTable(null)}
           onNewBooking={() => {}}
         />
+
+        <AreaDetailPanel
+          area={selectedArea}
+          combinations={effectiveCombinations}
+          onClose={() => selectArea(null)}
+          onAddTable={(areaId) => openAddTable(areaId)}
+        />
       </div>
 
-      <Modal
-        open={showAddTable}
-        onClose={() => setShowAddTable(false)}
-        title="Add Table"
-        size="sm"
-      >
+      {/* Add Table Modal — only available when editing default layout */}
+      <Modal open={showAddTable} onClose={() => setShowAddTable(false)} title="Add Table" size="sm">
         <div className="space-y-4">
           <Input
             label="Table Name"
@@ -191,21 +903,99 @@ export default function FloorPlanPage() {
             value={newTableSeats}
             onChange={(e) => setNewTableSeats(e.target.value)}
           />
-          <Select
-            label="Area"
-            placeholder="Select area..."
-            value={newTableArea}
-            onChange={(e) => setNewTableArea(e.target.value)}
-            options={areas.map((a) => ({ value: String(a.id), label: a.name }))}
-          />
+          <ShapePicker value={newTableShape} onChange={setNewTableShape} />
+          {!addTableAreaId && (
+            <Select
+              label="Area"
+              placeholder="Select area..."
+              value={addTableAreaId}
+              onChange={(e) => setAddTableAreaId(e.target.value)}
+              options={areas.map((a) => ({ value: String(a.id), label: a.name }))}
+            />
+          )}
+          <div className="flex items-center justify-between py-1">
+            <div>
+              <span className="text-sm text-[var(--color-text-secondary)]">Combinable</span>
+              <p className="text-xs text-[var(--color-text-muted)]">Allow combining with other tables</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNewTableCombinable((v) => !v)}
+              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer ${
+                newTableCombinable ? 'bg-[var(--color-accent-amber)]' : 'bg-[var(--color-bg-elevated)]'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                  newTableCombinable ? 'translate-x-4' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+          </div>
           <Button
             className="w-full"
             onClick={handleAddTable}
             loading={createTable.isPending}
-            disabled={!newTableName || !newTableArea}
+            disabled={!newTableName || !addTableAreaId}
           >
             Create Table
           </Button>
+        </div>
+      </Modal>
+
+      {/* Add Area Modal */}
+      <Modal open={showAddArea} onClose={() => setShowAddArea(false)} title="Add Area" size="sm">
+        <div className="space-y-4">
+          <Input
+            label="Area Name"
+            placeholder="e.g. Terrace, Bar, Private Room"
+            value={newAreaName}
+            onChange={(e) => setNewAreaName(e.target.value)}
+          />
+          <Button
+            className="w-full"
+            onClick={handleAddArea}
+            loading={createArea.isPending}
+            disabled={!newAreaName}
+          >
+            Create Area
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Save confirmation modal for date-specific layout */}
+      <Modal
+        open={showSaveConfirmModal}
+        onClose={() => setShowSaveConfirmModal(false)}
+        title="Save date layout?"
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--color-text-secondary)]">
+            Save this table arrangement as a layout override for:
+          </p>
+          <div className="bg-[var(--color-bg-elevated)] rounded-[var(--radius-md)] px-4 py-3 text-sm font-medium text-[var(--color-text-primary)]">
+            {saveConfirmLabel}
+          </div>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            The default layout is not affected. This override only applies to the date and time window shown above.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              className="flex-1"
+              onClick={() => setShowSaveConfirmModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="flex-1"
+              onClick={handleConfirmSave}
+              loading={updateLayout.isPending || createLayout.isPending}
+            >
+              Confirm
+            </Button>
+          </div>
         </div>
       </Modal>
     </div>

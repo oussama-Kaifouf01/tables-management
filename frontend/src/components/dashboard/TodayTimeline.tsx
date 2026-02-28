@@ -9,7 +9,7 @@ import { fadeInUp } from '@/lib/motion'
 
 interface TodayTimelineProps {
   bookings: Booking[]
-  onBookingClick: (id: number) => void
+  onBookingClick: (documentId: string) => void
 }
 
 export function TodayTimeline({ bookings, onBookingClick }: TodayTimelineProps) {
@@ -53,7 +53,7 @@ export function TodayTimeline({ bookings, onBookingClick }: TodayTimelineProps) 
                           return (
                             <button
                               key={b.id}
-                              onClick={() => onBookingClick(b.id)}
+                              onClick={() => onBookingClick(b.documentId)}
                               className={`h-8 px-2 rounded-[var(--radius-sm)] text-[10px] font-medium truncate max-w-[80px] ${cfg.color} ${cfg.textColor} hover:opacity-80 transition-opacity cursor-pointer`}
                               title={`${b.guest.name} - ${b.people}p`}
                             >

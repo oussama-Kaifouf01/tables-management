@@ -1,27 +1,12 @@
-import { format } from 'date-fns'
-import { Bell, Calendar, LogOut } from 'lucide-react'
-import { useAppStore } from '@/lib/store/useAppStore'
+import { Bell, LogOut } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/Button'
 
 export function Topbar() {
-  const { activeDate, setActiveDate } = useAppStore()
   const { user, logout } = useAuth()
 
   return (
-    <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-6 bg-[var(--color-bg-base)]/80 backdrop-blur-md border-b border-[var(--color-border-subtle)]">
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 py-1.5 border border-[var(--color-border-default)]">
-          <Calendar className="h-4 w-4 text-[var(--color-accent-amber)]" />
-          <input
-            type="date"
-            value={format(activeDate, 'yyyy-MM-dd')}
-            onChange={(e) => setActiveDate(new Date(e.target.value))}
-            className="bg-transparent text-sm text-[var(--color-text-primary)] focus:outline-none"
-          />
-        </div>
-      </div>
-
+    <header className="sticky top-0 z-30 flex items-center justify-end h-16 px-6 bg-[var(--color-bg-base)]/80 backdrop-blur-md border-b border-[var(--color-border-subtle)]">
       <div className="flex items-center gap-2">
         <Button variant="ghost" size="icon-sm">
           <Bell className="h-4 w-4" />

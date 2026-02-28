@@ -71,7 +71,7 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <TodayTimeline bookings={bookings} onBookingClick={(id) => navigate(`/bookings/${id}`)} />
+          <TodayTimeline bookings={bookings} onBookingClick={(documentId) => navigate(`/bookings/${documentId}`)} />
           <OccupancyChart bookings={bookings} />
         </div>
 
@@ -96,7 +96,7 @@ export default function DashboardPage() {
                       <motion.button
                         key={b.id}
                         variants={fadeInUp}
-                        onClick={() => navigate(`/bookings/${b.id}`)}
+                        onClick={() => navigate(`/bookings/${b.documentId}`)}
                         className="flex items-center gap-3 w-full rounded-[var(--radius-md)] p-3 hover:bg-[var(--color-bg-elevated)] transition-colors text-left cursor-pointer"
                       >
                         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-bg-elevated)] text-sm font-semibold text-[var(--color-text-primary)]">

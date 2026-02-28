@@ -12,6 +12,9 @@ import OpeningHoursPage from './pages/OpeningHoursPage'
 import CustomersPage from './pages/CustomersPage'
 import CustomFieldsPage from './pages/CustomFieldsPage'
 import SettingsPage from './pages/SettingsPage'
+import SheAnswersPage from './pages/SheAnswersPage'
+import CustomerBookingPage from './pages/CustomerBookingPage'
+import POSPage from './pages/POSPage'
 
 function App() {
   return (
@@ -22,7 +25,7 @@ function App() {
           <Route
             path="/onboarding"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute requireOnboarding={false}>
                 <OnboardingPage />
               </ProtectedRoute>
             }
@@ -42,6 +45,9 @@ function App() {
             <Route path="/customers" element={<CustomersPage />} />
             <Route path="/custom-fields" element={<CustomFieldsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/she-answers" element={<SheAnswersPage />} />
+            <Route path="/booking-page" element={<CustomerBookingPage />} />
+            <Route path="/pos" element={<POSPage />} />
           </Route>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

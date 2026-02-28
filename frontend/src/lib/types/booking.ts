@@ -17,6 +17,7 @@ export interface Guest {
 
 export interface Booking {
   id: number
+  documentId: string
   bookosId: string
   date: string
   time: string
@@ -95,6 +96,8 @@ export interface GuestFeedback {
 
 export interface BookingFilters {
   date?: string
+  dateFrom?: string
+  dateTo?: string
   status?: BookingStatus[]
   search?: string
   page?: number

@@ -20,7 +20,7 @@ import type { BookingStatus } from '@/lib/types/booking'
 export default function BookingDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { data: resp, isLoading } = useBooking(Number(id))
+  const { data: resp, isLoading } = useBooking(id!)
   const updateStatus = useUpdateBookingStatus()
   const deleteBooking = useDeleteBooking()
   const [showEdit, setShowEdit] = useState(false)
@@ -151,7 +151,7 @@ export default function BookingDetailPage() {
                 <Button
                   key={a.targetStatus}
                   variant={a.variant === 'primary' ? 'primary' : a.variant === 'danger' ? 'danger' : 'secondary'}
-                  onClick={() => updateStatus.mutate({ id: booking.id, status: a.targetStatus })}
+                  onClick={() => updateStatus.mutate({ documentId: booking.documentId, status: a.targetStatus })}
                   loading={updateStatus.isPending}
                 >
                   {a.label}
@@ -184,7 +184,7 @@ export default function BookingDetailPage() {
             variant="danger"
             size="sm"
             loading={deleteBooking.isPending}
-            onClick={() => deleteBooking.mutate(booking.id, { onSuccess: () => navigate('/bookings') })}
+            onClick={() => deleteBooking.mutate(booking.documentId, { onSuccess: () => navigate('/bookings') })}
           >
             Delete
           </Button>

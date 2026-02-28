@@ -1,0 +1,40 @@
+{
+  "kind": "collectionType",
+  "collectionName": "floor_plan_layouts",
+  "info": {
+    "singularName": "floor-plan-layout",
+    "pluralName": "floor-plan-layouts",
+    "displayName": "Floor Plan Layout",
+    "description": "Named table position snapshots scoped to a date or time window"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant"
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "date": {
+      "type": "date"
+    },
+    "startTime": {
+      "type": "string"
+    },
+    "endTime": {
+      "type": "string"
+    },
+    "positions": {
+      "type": "json"
+    },
+    "disabledCombinations": {
+      "type": "json"
+    }
+  }
+}

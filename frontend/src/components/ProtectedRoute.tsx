@@ -1,12 +1,16 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useAppStore } from '@/lib/store/useAppStore';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
+  requireOnboarding?: boolean;
 }
 
-export default function ProtectedRoute({ children }: ProtectedRouteProps) {
+export default function ProtectedRoute({ children, requireOnboarding = true }: ProtectedRouteProps) {
   const { isAuthenticated, isLoading } = useAuth();
+  const { onboardingCompleted } = useAppStore();
+  const location = useLocation();
 
   if (isLoading) {
     return (
@@ -18,6 +22,16 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  // Already completed onboarding → redirect away from onboarding page
+  if (location.pathname === '/onboarding' && onboardingCompleted) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  // Onboarding not done → redirect to onboarding (except when on the onboarding page itself)
+  if (requireOnboarding && !onboardingCompleted && location.pathname !== '/onboarding') {
+    return <Navigate to="/onboarding" replace />;
   }
 
   return <>{children}</>;

@@ -2,6 +2,8 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 import type { ReactNode } from 'react';
 import { authService } from '../services/auth.service';
 import { storage } from '../utils/storage';
+import { strapiGet } from '@/lib/strapi';
+import { useAppStore } from '@/lib/store/useAppStore';
 import type {
   LoginCredentials,
   RegisterCredentials,
@@ -9,11 +11,36 @@ import type {
   AuthState,
   User,
 } from '../types/auth.types';
+import type { Restaurant } from '@/lib/queries/useRestaurants';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 interface AuthProviderProps {
   children: ReactNode;
+}
+
+async function syncRestaurant(_userId: number): Promise<void> {
+  const store = useAppStore.getState();
+  try {
+    const res = await strapiGet<Restaurant[]>('/api/restaurants/me');
+    const list = res.data;
+    if (Array.isArray(list) && list.length > 0) {
+      const restaurant = list[0];
+      store.setRestaurantId(restaurant.documentId);
+      store.setOnboardingCompleted(restaurant.onboardingCompleted ?? false);
+      store.setFeatures({
+        sheAnswers: restaurant.featureSheAnswers ?? false,
+        customerPage: restaurant.featureCustomerPage ?? false,
+        pos: restaurant.featurePOS ?? false,
+      });
+    } else {
+      store.setRestaurantId(null);
+      store.setOnboardingCompleted(false);
+      store.setFeatures({ sheAnswers: false, customerPage: false, pos: false });
+    }
+  } catch {
+    // Keep persisted store values on network/auth errors
+  }
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
@@ -36,6 +63,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
           // Verify token is still valid by fetching current user
           try {
             const currentUser = await authService.getCurrentUser();
+            storage.setUser(currentUser);
+            await syncRestaurant(currentUser.id);
             setState({
               user: currentUser,
               token,
@@ -43,10 +72,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
               isLoading: false,
               error: null,
             });
-            storage.setUser(currentUser);
-          } catch (error) {
+          } catch {
             // Token is invalid, clear storage
             storage.clear();
+            const store = useAppStore.getState();
+            store.setRestaurantId(null);
+            store.setOnboardingCompleted(false);
+            store.setFeatures({ sheAnswers: false, customerPage: false, pos: false });
             setState({
               user: null,
               token: null,
@@ -58,8 +90,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         } else {
           setState((prev) => ({ ...prev, isLoading: false }));
         }
-      } catch (error) {
-        console.error('Auth initialization error:', error);
+      } catch {
         storage.clear();
         setState({
           user: null,
@@ -79,10 +110,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
       const response = await authService.login(credentials);
-
-      // Store token and user
       storage.setToken(response.jwt);
       storage.setUser(response.user);
+
+      await syncRestaurant(response.user.id);
 
       setState({
         user: response.user,
@@ -93,16 +124,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       });
     } catch (error) {
       const errorMessage =
-        error instanceof Error
-          ? error.message
-          : 'Login failed. Please check your credentials.';
-
-      setState((prev) => ({
-        ...prev,
-        isLoading: false,
-        error: errorMessage,
-      }));
-
+        error instanceof Error ? error.message : 'Login failed. Please check your credentials.';
+      setState((prev) => ({ ...prev, isLoading: false, error: errorMessage }));
       throw error;
     }
   };
@@ -112,10 +135,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
       const response = await authService.register(credentials);
-
-      // Store token and user
       storage.setToken(response.jwt);
       storage.setUser(response.user);
+
+      // New user has no restaurant yet
+      const store = useAppStore.getState();
+      store.setRestaurantId(null);
+      store.setOnboardingCompleted(false);
 
       setState({
         user: response.user,
@@ -126,22 +152,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
       });
     } catch (error) {
       const errorMessage =
-        error instanceof Error
-          ? error.message
-          : 'Registration failed. Please try again.';
-
-      setState((prev) => ({
-        ...prev,
-        isLoading: false,
-        error: errorMessage,
-      }));
-
+        error instanceof Error ? error.message : 'Registration failed. Please try again.';
+      setState((prev) => ({ ...prev, isLoading: false, error: errorMessage }));
       throw error;
     }
   };
 
   const logout = useCallback((): void => {
     storage.clear();
+    const store = useAppStore.getState();
+    store.setRestaurantId(null);
+    store.setOnboardingCompleted(false);
+    store.setFeatures({ sheAnswers: false, customerPage: false, pos: false });
     setState({
       user: null,
       token: null,

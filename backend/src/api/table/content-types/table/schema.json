@@ -37,6 +37,10 @@
       "type": "boolean",
       "default": true
     },
+    "combinable": {
+      "type": "boolean",
+      "default": true
+    },
     "bookableOnline": {
       "type": "boolean",
       "default": true
@@ -58,6 +62,10 @@
     },
     "metadata": {
       "type": "json"
+    },
+    "shape": {
+      "type": "enumeration",
+      "enum": ["circle", "square", "rectangle"]
     },
     "combineableWith": {
       "type": "relation",

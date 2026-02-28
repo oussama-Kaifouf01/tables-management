@@ -1,21 +1,49 @@
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 
 interface AppStore {
-  activeDate: Date
-  restaurantId: number | null
+  restaurantId: string | null
+  onboardingCompleted: boolean
   sidebarCollapsed: boolean
+  featureSheAnswers: boolean
+  featureCustomerPage: boolean
+  featurePOS: boolean
 
-  setActiveDate: (d: Date) => void
-  setRestaurantId: (id: number) => void
+  setRestaurantId: (id: string | null) => void
+  setOnboardingCompleted: (v: boolean) => void
   toggleSidebar: () => void
+  setFeatures: (f: { sheAnswers: boolean; customerPage: boolean; pos: boolean }) => void
 }
 
-export const useAppStore = create<AppStore>((set) => ({
-  activeDate: new Date(),
-  restaurantId: null,
-  sidebarCollapsed: false,
+export const useAppStore = create<AppStore>()(
+  persist(
+    (set) => ({
+      restaurantId: null,
+      onboardingCompleted: false,
+      sidebarCollapsed: false,
+      featureSheAnswers: false,
+      featureCustomerPage: false,
+      featurePOS: false,
 
-  setActiveDate: (d) => set({ activeDate: d }),
-  setRestaurantId: (id) => set({ restaurantId: id }),
-  toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
-}))
+      setRestaurantId: (id) => set({ restaurantId: id }),
+      setOnboardingCompleted: (v) => set({ onboardingCompleted: v }),
+      toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
+      setFeatures: (f) => set({
+        featureSheAnswers: f.sheAnswers,
+        featureCustomerPage: f.customerPage,
+        featurePOS: f.pos,
+      }),
+    }),
+    {
+      name: 'app-store',
+      partialize: (state) => ({
+        restaurantId: state.restaurantId,
+        onboardingCompleted: state.onboardingCompleted,
+        sidebarCollapsed: state.sidebarCollapsed,
+        featureSheAnswers: state.featureSheAnswers,
+        featureCustomerPage: state.featureCustomerPage,
+        featurePOS: state.featurePOS,
+      }),
+    },
+  ),
+)

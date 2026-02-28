@@ -1,10 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { strapiGet, strapiPost, strapiPut, strapiDelete } from '@/lib/strapi'
 import type { Booking, BookingFilters, BookingStatus } from '@/lib/types/booking'
+import { useAppStore } from '@/lib/store/useAppStore'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
 
-function buildBookingParams(filters: BookingFilters) {
+function buildBookingParams(filters: BookingFilters, restaurantId: string | null) {
   const params: Record<string, unknown> = {
     populate: {
       guest: true,
@@ -20,7 +21,14 @@ function buildBookingParams(filters: BookingFilters) {
     },
   }
   const filtersObj: Record<string, unknown> = {}
+  if (restaurantId) filtersObj['restaurant'] = { documentId: { $eq: restaurantId } }
   if (filters.date) filtersObj['date'] = { $eq: filters.date }
+  if (filters.dateFrom || filters.dateTo) {
+    const range: Record<string, string> = {}
+    if (filters.dateFrom) range['$gte'] = filters.dateFrom
+    if (filters.dateTo) range['$lte'] = filters.dateTo
+    filtersObj['date'] = range
+  }
   if (filters.status?.length) filtersObj['status'] = { $in: filters.status }
   if (filters.search) {
     filtersObj['$or'] = [
@@ -33,19 +41,21 @@ function buildBookingParams(filters: BookingFilters) {
 }
 
 export function useBookings(filters: BookingFilters) {
+  const restaurantId = useAppStore((s) => s.restaurantId)
   return useQuery({
-    queryKey: ['bookings', filters],
-    queryFn: () => strapiGet<Booking[]>('/api/bookings', buildBookingParams(filters)),
+    queryKey: ['bookings', restaurantId, filters],
+    queryFn: () => strapiGet<Booking[]>('/api/bookings', buildBookingParams(filters, restaurantId)),
+    enabled: !!restaurantId,
     staleTime: 30_000,
     refetchInterval: 30_000,
   })
 }
 
-export function useBooking(id: number | string) {
+export function useBooking(documentId: string) {
   return useQuery({
-    queryKey: ['booking', id],
+    queryKey: ['booking', documentId],
     queryFn: () =>
-      strapiGet<Booking>(`/api/bookings/${id}`, {
+      strapiGet<Booking>(`/api/bookings/${documentId}`, {
         populate: {
           guest: true,
           bookingTables: { populate: { table: true, areaSnapshot: true } },
@@ -55,7 +65,7 @@ export function useBooking(id: number | string) {
           guestFeedback: true,
         },
       }),
-    enabled: !!id,
+    enabled: !!documentId,
     staleTime: 30_000,
   })
 }
@@ -68,7 +78,10 @@ export function useTodayBookings() {
 export function useCreateBooking() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: Partial<Booking>) => strapiPost<Booking>('/api/bookings', { data }),
+    mutationFn: (data: Partial<Booking>) => {
+      const restaurantId = useAppStore.getState().restaurantId
+      return strapiPost<Booking>('/api/bookings', { data: { ...data, restaurant: restaurantId } })
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bookings'] })
       toast.success('Booking created')
@@ -80,8 +93,8 @@ export function useCreateBooking() {
 export function useUpdateBooking() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...data }: { id: number } & Partial<Booking>) =>
-      strapiPut<Booking>(`/api/bookings/${id}`, { data }),
+    mutationFn: ({ documentId, ...data }: { documentId: string } & Partial<Booking>) =>
+      strapiPut<Booking>(`/api/bookings/${documentId}`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bookings'] })
       toast.success('Booking updated')
@@ -93,9 +106,9 @@ export function useUpdateBooking() {
 export function useUpdateBookingStatus() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, status }: { id: number; status: BookingStatus }) =>
-      strapiPut<Booking>(`/api/bookings/${id}`, { data: { status } }),
-    onMutate: async ({ id, status }) => {
+    mutationFn: ({ documentId, status }: { documentId: string; status: BookingStatus }) =>
+      strapiPut<Booking>(`/api/bookings/${documentId}`, { data: { status } }),
+    onMutate: async ({ documentId, status }) => {
       await qc.cancelQueries({ queryKey: ['bookings'] })
       const prev = qc.getQueriesData({ queryKey: ['bookings'] })
       qc.setQueriesData({ queryKey: ['bookings'] }, (old: unknown) => {
@@ -104,7 +117,7 @@ export function useUpdateBookingStatus() {
         if (!Array.isArray(typed.data)) return old
         return {
           ...typed,
-          data: typed.data.map((b: Booking) => (b.id === id ? { ...b, status } : b)),
+          data: typed.data.map((b: Booking) => (b.documentId === documentId ? { ...b, status } : b)),
         }
       })
       return { prev }
@@ -125,7 +138,7 @@ export function useUpdateBookingStatus() {
 export function useDeleteBooking() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: number) => strapiDelete(`/api/bookings/${id}`),
+    mutationFn: (documentId: string) => strapiDelete(`/api/bookings/${documentId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bookings'] })
       toast.success('Booking deleted')

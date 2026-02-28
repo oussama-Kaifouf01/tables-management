@@ -10,11 +10,14 @@ import {
   Settings,
   ChevronLeft,
   UtensilsCrossed,
+  Phone,
+  Globe,
+  ShoppingCart,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/lib/store/useAppStore'
 
-const navItems = [
+const coreNavItems = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/floor-plan', icon: Map, label: 'Floor Plan' },
   { to: '/bookings', icon: CalendarDays, label: 'Bookings' },
@@ -25,7 +28,13 @@ const navItems = [
 ]
 
 export function Sidebar() {
-  const { sidebarCollapsed, toggleSidebar } = useAppStore()
+  const { sidebarCollapsed, toggleSidebar, featureSheAnswers, featureCustomerPage, featurePOS } = useAppStore()
+
+  const featureNavItems = [
+    featureSheAnswers && { to: '/she-answers', icon: Phone, label: 'SheAnswers' },
+    featureCustomerPage && { to: '/booking-page', icon: Globe, label: 'Booking Page' },
+    featurePOS && { to: '/pos', icon: ShoppingCart, label: 'POS' },
+  ].filter(Boolean) as Array<{ to: string; icon: React.ElementType; label: string }>
 
   return (
     <motion.aside
@@ -49,7 +58,7 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 py-4 space-y-1 px-2 overflow-y-auto">
-        {navItems.map(({ to, icon: Icon, label }) => (
+        {coreNavItems.map(({ to, icon: Icon, label }) => (
           <NavLink
             key={to}
             to={to}
@@ -66,6 +75,29 @@ export function Sidebar() {
             {!sidebarCollapsed && <span>{label}</span>}
           </NavLink>
         ))}
+
+        {featureNavItems.length > 0 && (
+          <>
+            <div className="mx-1 my-2 border-t border-[var(--color-border-subtle)]" />
+            {featureNavItems.map(({ to, icon: Icon, label }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-all duration-200',
+                    isActive
+                      ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]'
+                      : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]',
+                  )
+                }
+              >
+                <Icon className="h-5 w-5 shrink-0" />
+                {!sidebarCollapsed && <span>{label}</span>}
+              </NavLink>
+            ))}
+          </>
+        )}
       </nav>
 
       <div className="p-2 border-t border-[var(--color-border-subtle)]">

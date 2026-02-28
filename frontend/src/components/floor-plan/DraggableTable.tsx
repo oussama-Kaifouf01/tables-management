@@ -3,20 +3,26 @@ import { CSS } from '@dnd-kit/utilities'
 import { TableShapeRenderer } from './TableShapeRenderer'
 import { useFloorPlanStore } from '@/lib/store/useFloorPlanStore'
 import type { Table, TableState } from '@/lib/types/table'
+import type { NearbyInfo } from './FloorPlanCanvas'
 
 interface DraggableTableProps {
   table: Table
   state: TableState
   guestName?: string
+  areaId: string
+  combineInfo?: NearbyInfo
+  overridePos?: { x: number; y: number }
 }
 
-export function DraggableTable({ table, state, guestName }: DraggableTableProps) {
-  const { positions, selectedTableId, selectTable, mode } = useFloorPlanStore()
-  const pos = positions[String(table.id)] ?? { x: 0, y: 0 }
+export function DraggableTable({ table, state, guestName, areaId, combineInfo, overridePos }: DraggableTableProps) {
+  const { positions, selectedTableId, selectTable, mode, rejectedTableIds } = useFloorPlanStore()
+  const isRejected = rejectedTableIds.has(String(table.id))
+  const pos = overridePos ?? positions[String(table.id)] ?? { x: 40, y: 40 }
   const isSelected = selectedTableId === String(table.id)
 
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: String(table.id),
+    data: { areaId },
     disabled: mode === 'live',
   })
 
@@ -36,17 +42,32 @@ export function DraggableTable({ table, state, guestName }: DraggableTableProps)
       style={style}
       {...listeners}
       {...attributes}
+      data-table-node
       onClick={(e) => {
         e.stopPropagation()
         selectTable(isSelected ? null : String(table.id))
       }}
     >
+      {combineInfo && (
+        <div
+          className={`absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded-full text-[9px] font-semibold z-10 ${
+            combineInfo.glow === 'green'
+              ? 'bg-green-500/20 text-green-400 border border-green-400/30'
+              : 'bg-red-500/20 text-red-400 border border-red-400/30'
+          }`}
+        >
+          {combineInfo.glow === 'green' ? combineInfo.names.join('+') : '⊘ Not combinable'}
+        </div>
+      )}
       <TableShapeRenderer
         name={table.name}
         seatsMax={table.seatsMax}
+        shape={table.shape}
         state={state}
         guestName={guestName}
         isSelected={isSelected}
+        combineGlow={combineInfo?.glow ?? null}
+        isRejected={isRejected}
       />
     </div>
   )

@@ -1,12 +1,19 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import Inspector from 'vite-plugin-react-inspector'
 import path from 'path'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), Inspector()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
+  },
+  build: {
+    sourcemap: true,
+  },
+  css: {
+    devSourcemap: true,
   },
 })

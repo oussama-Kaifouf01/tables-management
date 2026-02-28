@@ -2,12 +2,14 @@ export type CustomFieldType = 'string' | 'number' | 'checkbox' | 'radio' | 'sele
 
 export interface ChoiceOption {
   id: number
+  documentId: string
   bookosId: string
   name: string
 }
 
 export interface CustomField {
   id: number
+  documentId: string
   bookosId: string
   name: string
   label: string

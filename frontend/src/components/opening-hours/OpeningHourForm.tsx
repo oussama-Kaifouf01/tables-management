@@ -48,7 +48,7 @@ export function OpeningHourForm({ open, onClose, hour, defaultDay }: OpeningHour
 
   const onSubmit = (data: any) => {
     if (isEdit && hour) {
-      update.mutate({ id: hour.id, ...data } as any, { onSuccess: onClose })
+      update.mutate({ documentId: hour.documentId, ...data } as any, { onSuccess: onClose })
     } else {
       create.mutate({ ...data, bookosId: `oh-${Date.now()}`, special: false } as any, { onSuccess: onClose })
     }

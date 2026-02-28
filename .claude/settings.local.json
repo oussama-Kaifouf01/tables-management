@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la c:/TablesManagement/frontend/src/components/*/)",
+      "Bash(wc -l /c/TablesManagement/frontend/src/**/*.tsx /c/TablesManagement/frontend/src/**/*.ts)",
+      "Bash(npm install -D vite-plugin-react-inspector)"
+    ]
+  }
+}

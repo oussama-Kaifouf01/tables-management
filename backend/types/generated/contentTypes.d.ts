@@ -491,6 +491,7 @@ export interface ApiAreaArea extends Struct.CollectionTypeSchema {
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<'oneToMany', 'api::area.area'> &
       Schema.Attribute.Private;
+    metadata: Schema.Attribute.JSON;
     name: Schema.Attribute.String & Schema.Attribute.Required;
     openingHours: Schema.Attribute.Relation<
       'manyToMany',
@@ -857,6 +858,45 @@ export interface ApiCustomerCustomer extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiFloorPlanLayoutFloorPlanLayout
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'floor_plan_layouts';
+  info: {
+    description: 'Named table position snapshots scoped to a date or time window';
+    displayName: 'Floor Plan Layout';
+    pluralName: 'floor-plan-layouts';
+    singularName: 'floor-plan-layout';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    date: Schema.Attribute.Date;
+    disabledCombinations: Schema.Attribute.JSON;
+    endTime: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::floor-plan-layout.floor-plan-layout'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    positions: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    startTime: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiGuestFeedbackGuestFeedback
   extends Struct.CollectionTypeSchema {
   collectionName: 'guest_feedbacks';
@@ -995,6 +1035,11 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
       'api::custom-field.custom-field'
     >;
     email: Schema.Attribute.Email;
+    featureCustomerPage: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    featurePOS: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    featureSheAnswers: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     guestFeedbacks: Schema.Attribute.Relation<
       'oneToMany',
       'api::guest-feedback.guest-feedback'
@@ -1007,6 +1052,8 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Private;
     name: Schema.Attribute.String & Schema.Attribute.Required;
+    onboardingCompleted: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     openingHours: Schema.Attribute.Relation<
       'oneToMany',
       'api::opening-hour.opening-hour'
@@ -1017,6 +1064,10 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'oneToOne',
+      'plugin::users-permissions.user'
+    >;
   };
 }
 
@@ -1084,6 +1135,7 @@ export interface ApiTableTable extends Struct.CollectionTypeSchema {
     bookosId: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.Unique;
+    combinable: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
     combineableWith: Schema.Attribute.Relation<
       'manyToMany',
       'api::table.table'
@@ -1101,6 +1153,7 @@ export interface ApiTableTable extends Struct.CollectionTypeSchema {
     publishedAt: Schema.Attribute.DateTime;
     seatsMax: Schema.Attribute.Integer;
     seatsMin: Schema.Attribute.Integer;
+    shape: Schema.Attribute.Enumeration<['circle', 'square', 'rectangle']>;
     tableCombinations: Schema.Attribute.Relation<
       'manyToMany',
       'api::table-combination.table-combination'
@@ -1631,6 +1684,7 @@ declare module '@strapi/strapi' {
       'api::comment.comment': ApiCommentComment;
       'api::custom-field.custom-field': ApiCustomFieldCustomField;
       'api::customer.customer': ApiCustomerCustomer;
+      'api::floor-plan-layout.floor-plan-layout': ApiFloorPlanLayoutFloorPlanLayout;
       'api::guest-feedback.guest-feedback': ApiGuestFeedbackGuestFeedback;
       'api::opening-hour.opening-hour': ApiOpeningHourOpeningHour;
       'api::restaurant.restaurant': ApiRestaurantRestaurant;
