@@ -101,6 +101,32 @@
     "featurePOS": {
       "type": "boolean",
       "default": false
+    },
+    "bookingPageConfig": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::booking-page-config.booking-page-config",
+      "mappedBy": "restaurant"
+    },
+    "elevenlabsAgentId": {
+      "type": "string"
+    },
+    "elevenlabsPhoneNumberId": {
+      "type": "string"
+    },
+    "sheAnswersPhoneNumber": {
+      "type": "string"
+    },
+    "elevenlabsKnowledgeBaseId": {
+      "type": "string"
+    },
+    "sheAnswersMood": {
+      "type": "string",
+      "default": "professional"
+    },
+    "timezoneId": {
+      "type": "string",
+      "default": "UTC"
     }
   }
 }

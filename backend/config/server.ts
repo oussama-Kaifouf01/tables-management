@@ -4,4 +4,6 @@ export default ({ env }) => ({
   app: {
     keys: env.array('APP_KEYS'),
   },
+  proxy: true,
+  url: env('STRAPI_PUBLIC_URL', ''),
 });

@@ -12,9 +12,10 @@ interface CombinationContainerProps {
   combo: TableCombination
   areaId: string
   tableStates: Map<number, { state: TableState; guestName?: string }>
+  onBreakCombo?: (documentId: string) => void
 }
 
-export function CombinationContainer({ combo, areaId, tableStates }: CombinationContainerProps) {
+export function CombinationContainer({ combo, areaId, tableStates, onBreakCombo }: CombinationContainerProps) {
   const { positions, mode } = useFloorPlanStore()
   const comboTables = combo.tables ?? []
 
@@ -39,7 +40,7 @@ export function CombinationContainer({ combo, areaId, tableStates }: Combination
   const containerH = maxY - minY + PADDING * 2 + HEADER_H
 
   const { setNodeRef, listeners, attributes, transform, isDragging } = useDraggable({
-    id: `combo-${combo.id}`,
+    id: `combo-${combo.documentId}`,
     data: { areaId, tableIds: comboTables.map((t) => t.id) },
     disabled: mode === 'live',
   })
@@ -89,6 +90,34 @@ export function CombinationContainer({ combo, areaId, tableStates }: Combination
       >
         {combo.name} · {combo.seatsMax}p
       </span>
+      {/* Break combo button — layout mode only */}
+      {mode === 'layout' && onBreakCombo && (
+        <button
+          style={{
+            position: 'absolute',
+            top: 3,
+            right: 3,
+            width: 16,
+            height: 16,
+            borderRadius: 4,
+            backgroundColor: 'rgba(239,68,68,0.15)',
+            border: '1px solid rgba(239,68,68,0.35)',
+            color: 'rgba(239,68,68,0.85)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 12,
+            lineHeight: 1,
+            cursor: 'pointer',
+            zIndex: 20,
+          }}
+          onClick={(e) => { e.stopPropagation(); onBreakCombo(combo.documentId) }}
+          onPointerDown={(e) => e.stopPropagation()}
+          title="Break combination"
+        >
+          ×
+        </button>
+      )}
       {/* Individual tables at relative positions */}
       {comboTables.map((t) => {
         const pos = positions[String(t.id)]

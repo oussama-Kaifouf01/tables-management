@@ -15,6 +15,8 @@ import SettingsPage from './pages/SettingsPage'
 import SheAnswersPage from './pages/SheAnswersPage'
 import CustomerBookingPage from './pages/CustomerBookingPage'
 import POSPage from './pages/POSPage'
+import PublicBookingPage from './pages/PublicBookingPage'
+import PlatformAdminPage from './pages/PlatformAdminPage'
 
 function App() {
   return (
@@ -48,9 +50,12 @@ function App() {
             <Route path="/she-answers" element={<SheAnswersPage />} />
             <Route path="/booking-page" element={<CustomerBookingPage />} />
             <Route path="/pos" element={<POSPage />} />
+            <Route path="/platform" element={<PlatformAdminPage />} />
           </Route>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          {/* Public booking page — /:slug must come after all static routes so
+              React Router's score-based matching always prefers specific paths */}
+          <Route path="/:slug" element={<PublicBookingPage />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

@@ -29,9 +29,10 @@ interface AreaContainerProps {
   nearbyGroups: Map<string, NearbyInfo>
   onAreaClick: (areaId: string) => void
   combinations: TableCombination[]
+  onBreakCombo?: (documentId: string) => void
 }
 
-function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClick, combinations }: AreaContainerProps) {
+function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClick, combinations, onBreakCombo }: AreaContainerProps) {
   const color = areaColors[colorIndex % areaColors.length]
   const { setAreaBounds, selectedAreaId, zoom, gridSize, mode } = useFloorPlanStore()
   const updateArea = useUpdateArea()
@@ -159,10 +160,11 @@ function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClic
         })}
         {visibleCombos.map((combo) => (
           <CombinationContainer
-            key={combo.id}
+            key={combo.documentId}
             combo={combo}
             areaId={String(area.id)}
             tableStates={tableStates}
+            onBreakCombo={onBreakCombo}
           />
         ))}
       </div>
@@ -204,9 +206,10 @@ interface AreaLayerProps {
   nearbyGroups: Map<string, NearbyInfo>
   onAreaClick: (areaId: string) => void
   combinations: TableCombination[]
+  onBreakCombo?: (documentId: string) => void
 }
 
-export function AreaLayer({ areas, tableStates, nearbyGroups, onAreaClick, combinations }: AreaLayerProps) {
+export function AreaLayer({ areas, tableStates, nearbyGroups, onAreaClick, combinations, onBreakCombo }: AreaLayerProps) {
   return (
     <div className="flex gap-6 p-6 min-w-max">
       {areas.map((area, i) => (
@@ -218,6 +221,7 @@ export function AreaLayer({ areas, tableStates, nearbyGroups, onAreaClick, combi
           nearbyGroups={nearbyGroups}
           onAreaClick={onAreaClick}
           combinations={combinations}
+          onBreakCombo={onBreakCombo}
         />
       ))}
     </div>

@@ -551,6 +551,46 @@ export interface ApiBookingCustomFieldBookingCustomField
   };
 }
 
+export interface ApiBookingPageConfigBookingPageConfig
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'booking_page_configs';
+  info: {
+    description: 'Public booking page configuration per restaurant';
+    displayName: 'Booking Page Config';
+    pluralName: 'booking-page-configs';
+    singularName: 'booking-page-config';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bookosId: Schema.Attribute.String & Schema.Attribute.Unique;
+    coverImage: Schema.Attribute.Media<'images'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    customQuestions: Schema.Attribute.JSON;
+    enabled: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking-page-config.booking-page-config'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    requireEmail: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    restaurant: Schema.Attribute.Relation<
+      'oneToOne',
+      'api::restaurant.restaurant'
+    >;
+    showEmail: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    termsAndConditions: Schema.Attribute.Text;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiBookingTableBookingTable
   extends Struct.CollectionTypeSchema {
   collectionName: 'booking_tables';
@@ -1024,6 +1064,10 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     address: Schema.Attribute.Component<'shared.address', false>;
     apiKeys: Schema.Attribute.Relation<'oneToMany', 'api::api-key.api-key'>;
     areas: Schema.Attribute.Relation<'oneToMany', 'api::area.area'>;
+    bookingPageConfig: Schema.Attribute.Relation<
+      'oneToOne',
+      'api::booking-page-config.booking-page-config'
+    >;
     bookings: Schema.Attribute.Relation<'oneToMany', 'api::booking.booking'>;
     bookosId: Schema.Attribute.String &
       Schema.Attribute.Required &
@@ -1036,6 +1080,9 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
       'oneToMany',
       'api::custom-field.custom-field'
     >;
+    elevenlabsAgentId: Schema.Attribute.String;
+    elevenlabsKnowledgeBaseId: Schema.Attribute.String;
+    elevenlabsPhoneNumberId: Schema.Attribute.String;
     email: Schema.Attribute.Email;
     featureCustomerPage: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
@@ -1062,7 +1109,11 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     >;
     phone: Schema.Attribute.String;
     publishedAt: Schema.Attribute.DateTime;
+    sheAnswersMood: Schema.Attribute.String &
+      Schema.Attribute.DefaultTo<'professional'>;
+    sheAnswersPhoneNumber: Schema.Attribute.String;
     slug: Schema.Attribute.UID<'name'>;
+    timezoneId: Schema.Attribute.String & Schema.Attribute.DefaultTo<'UTC'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1680,6 +1731,7 @@ declare module '@strapi/strapi' {
       'api::api-key.api-key': ApiApiKeyApiKey;
       'api::area.area': ApiAreaArea;
       'api::booking-custom-field.booking-custom-field': ApiBookingCustomFieldBookingCustomField;
+      'api::booking-page-config.booking-page-config': ApiBookingPageConfigBookingPageConfig;
       'api::booking-table.booking-table': ApiBookingTableBookingTable;
       'api::booking.booking': ApiBookingBooking;
       'api::choice-option.choice-option': ApiChoiceOptionChoiceOption;

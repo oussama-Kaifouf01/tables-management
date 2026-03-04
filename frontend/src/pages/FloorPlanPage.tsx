@@ -123,6 +123,7 @@ export default function FloorPlanPage() {
     isEditingDateLayout,
     setIsEditingDateLayout,
     setRejectedTableIds,
+    markDirty,
   } = useFloorPlanStore()
 
   const { data: bookingsResp } = useBookings({ date: timelineDate })
@@ -824,6 +825,24 @@ export default function FloorPlanPage() {
     [layouts, editingTimeStart, editingTimeEnd, setTimelineDate, setIsEditingDateLayout, setActiveLayoutId, clearDirty],
   )
 
+  // Break (dissolve) a combination — permanent delete in default mode, local disable in date mode
+  const handleBreakCombo = useCallback((documentId: string) => {
+    if (!isEditingDateLayout) {
+      // Default layout: permanently delete the combination record via API
+      deleteCombination.mutate(documentId)
+    } else {
+      // Date-specific layout: is it a local-only combo or a permanent one?
+      const isLocal = localAddedCombos.some((lc) => lc.tempId === documentId)
+      if (isLocal) {
+        setLocalAddedCombos((prev) => prev.filter((lc) => lc.tempId !== documentId))
+      } else {
+        setLocalDisabledCombos((prev) => new Set([...prev, documentId]))
+      }
+      // Mark dirty so the Save button activates for the date-specific layout
+      markDirty('__combo__')
+    }
+  }, [isEditingDateLayout, deleteCombination, localAddedCombos, setLocalAddedCombos, setLocalDisabledCombos, markDirty])
+
   // Cancel date-specific layout editing — discard unsaved changes and return to Live mode
   const handleCancelDateEdit = useCallback(() => {
     clearDirty()                 // clear dirty BEFORE re-init so dragged positions aren't preserved
@@ -1064,6 +1083,7 @@ export default function FloorPlanPage() {
           combinations={effectiveCombinations}
           onDragEnd={handleDragEnd}
           onAreaClick={handleAreaClick}
+          onBreakCombo={handleBreakCombo}
         />
 
         <TableDetailPanel

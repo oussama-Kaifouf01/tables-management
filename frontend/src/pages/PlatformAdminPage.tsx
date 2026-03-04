@@ -1,0 +1,775 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  Bot, Phone, BookOpen, Wrench, Search, ChevronRight,
+  Save, Loader2, Trash2, Plus, X, Check, ChevronDown, ChevronUp,
+  Settings, Headphones,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import {
+  usePlatformAdminAgents,
+  usePlatformAdminAgent,
+  usePlatformAdminPhoneNumbers,
+  useAdminUpdatePrompt,
+  useAdminUpdateTools,
+  useAdminUpdateKnowledgeBase,
+  useAdminAssignPhone,
+  useAdminRestaurantAgents,
+  useAdminGlobalConfig,
+  useAdminUpdateGlobalConfig,
+  useAdminAgentSignedUrl,
+  type AdminAgent,
+  type AdminAgentTool,
+  type AdminAgentKbDoc,
+} from '@/lib/queries/usePlatformAdmin'
+import { storage } from '@/utils/storage'
+
+const STRAPI_URL =
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/api\/?$/, '') ??
+  'http://localhost:1337'
+
+// ── Global Config Panel ────────────────────────────────────────
+
+function GlobalConfigPanel() {
+  const { data: config, isLoading } = useAdminGlobalConfig()
+  const [promptTemplate, setPromptTemplate] = useState('')
+  const update = useAdminUpdateGlobalConfig()
+
+  useEffect(() => {
+    if (config) setPromptTemplate(config.promptTemplate ?? '')
+  }, [config])
+
+  async function save() {
+    try {
+      await update.mutateAsync({ promptTemplate })
+      toast.success('Global config saved')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to save')
+    }
+  }
+
+  if (isLoading) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" /></div>
+
+  return (
+    <div className="flex flex-col h-full p-5 gap-4">
+      <div>
+        <h2 className="text-base font-semibold text-[var(--color-text-primary)]">Global Agent Config</h2>
+        <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+          Prompt template applied to new agents on provision. Supports{' '}
+          <code className="text-purple-400">{'{restaurant_name}'}</code>,{' '}
+          <code className="text-purple-400">{'{restaurant_slug}'}</code>,{' '}
+          <code className="text-purple-400">{'{phone}'}</code>,{' '}
+          <code className="text-purple-400">{'{timezone}'}</code>.{' '}
+          Leave empty to use the built-in default.
+        </p>
+      </div>
+      <div className="flex-1 flex flex-col gap-2">
+        <label className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide">Prompt Template</label>
+        <textarea
+          value={promptTemplate}
+          onChange={(e) => setPromptTemplate(e.target.value)}
+          placeholder="Leave empty to use built-in default prompt…"
+          className="flex-1 w-full p-3 text-sm font-mono rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60 resize-none"
+          style={{ minHeight: 320 }}
+        />
+      </div>
+      {config && config.tools.length > 0 && (
+        <div>
+          <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide mb-1.5">Global Tools ({config.tools.length})</p>
+          <div className="flex flex-wrap gap-1.5">
+            {config.tools.map((t: AdminAgentTool, i: number) => (
+              <span key={i} className="px-2 py-1 rounded text-xs bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)]">
+                {t.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="flex items-center justify-between pt-2 border-t border-[var(--color-border-subtle)]">
+        <p className="text-xs text-amber-400/80">Changes apply to new agents and manual syncs only.</p>
+        <Button
+          onClick={save}
+          disabled={update.isPending || promptTemplate === (config?.promptTemplate ?? '')}
+          className="bg-purple-600 hover:bg-purple-500 text-white"
+        >
+          {update.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+          Save
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+// ── Agent List ─────────────────────────────────────────────────
+
+function AgentList({
+  agents,
+  saAgentIds,
+  restaurantAgents,
+  selectedId,
+  onSelect,
+  onSelectGlobalConfig,
+  showGlobalConfig,
+  phoneNumbers,
+}: {
+  agents: AdminAgent[]
+  saAgentIds: Set<string>
+  restaurantAgents: { agentId: string; name: string; phone: string | null }[]
+  selectedId: string | null
+  onSelect: (id: string) => void
+  onSelectGlobalConfig: () => void
+  showGlobalConfig: boolean
+  phoneNumbers: { agent_id: string; phone_number: string }[]
+}) {
+  const [search, setSearch] = useState('')
+  const [saOpen, setSaOpen] = useState(true)
+  const [otherOpen, setOtherOpen] = useState(true)
+
+  const q = search.toLowerCase()
+  const saAgents = agents.filter((a) => saAgentIds.has(a.agent_id) && a.name.toLowerCase().includes(q))
+  const otherAgents = agents.filter((a) => !saAgentIds.has(a.agent_id) && a.name.toLowerCase().includes(q))
+
+  function AgentRow({ agent }: { agent: AdminAgent }) {
+    const phone = phoneNumbers.find((p) => p.agent_id === agent.agent_id)
+    const raInfo = restaurantAgents.find((r) => r.agentId === agent.agent_id)
+    const isSelected = selectedId === agent.agent_id
+    return (
+      <button
+        onClick={() => onSelect(agent.agent_id)}
+        className={`w-full text-left px-3 py-2.5 border-b border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-elevated)] transition-colors flex items-center justify-between gap-2 ${
+          isSelected ? 'bg-purple-500/8 border-l-2 border-l-purple-500' : ''
+        }`}
+      >
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">
+              {raInfo?.name ?? agent.name}
+            </p>
+            {saAgentIds.has(agent.agent_id) && (
+              <span className="shrink-0 px-1 py-0.5 rounded text-[0.55rem] font-bold uppercase tracking-wide bg-purple-500/20 text-purple-400">SA</span>
+            )}
+          </div>
+          {phone && (
+            <p className="text-xs text-purple-400 mt-0.5">{phone.phone_number}</p>
+          )}
+        </div>
+        <ChevronRight className="h-3.5 w-3.5 text-[var(--color-text-muted)] shrink-0" />
+      </button>
+    )
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Global Config button */}
+      <button
+        onClick={onSelectGlobalConfig}
+        className={`w-full text-left px-3 py-2.5 border-b border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-elevated)] transition-colors flex items-center gap-2 ${
+          showGlobalConfig ? 'bg-purple-500/8 border-l-2 border-l-purple-500' : ''
+        }`}
+      >
+        <Settings className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+        <span className="text-sm font-medium text-[var(--color-text-primary)]">Global Config</span>
+      </button>
+
+      {/* Search */}
+      <div className="p-3 border-b border-[var(--color-border-subtle)]">
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search agents…"
+            className="w-full pl-8 pr-3 py-1.5 text-sm rounded-md bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-purple-500/60"
+          />
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto">
+        {/* SheAnswers Agents */}
+        <button
+          onClick={() => setSaOpen((v) => !v)}
+          className="w-full flex items-center justify-between px-3 py-2 bg-[var(--color-bg-subtle)] border-b border-[var(--color-border-subtle)] text-xs font-semibold uppercase tracking-wide text-purple-400"
+        >
+          <span>SheAnswers Agents ({saAgents.length})</span>
+          {saOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        </button>
+        {saOpen && saAgents.map((agent) => <AgentRow key={agent.agent_id} agent={agent} />)}
+        {saOpen && saAgents.length === 0 && (
+          <p className="text-xs text-[var(--color-text-muted)] text-center py-4">No SheAnswers agents.</p>
+        )}
+
+        {/* Other Agents */}
+        {otherAgents.length > 0 && (
+          <>
+            <button
+              onClick={() => setOtherOpen((v) => !v)}
+              className="w-full flex items-center justify-between px-3 py-2 bg-[var(--color-bg-subtle)] border-b border-[var(--color-border-subtle)] text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]"
+            >
+              <span>Other Agents ({otherAgents.length})</span>
+              {otherOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            </button>
+            {otherOpen && otherAgents.map((agent) => <AgentRow key={agent.agent_id} agent={agent} />)}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ── Prompt Tab ─────────────────────────────────────────────────
+
+function PromptTab({ agentId, prompt }: { agentId: string; prompt: string }) {
+  const [value, setValue] = useState(prompt)
+  const update = useAdminUpdatePrompt(agentId)
+
+  async function save() {
+    try {
+      await update.mutateAsync(value)
+      toast.success('Prompt saved')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to save prompt')
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3 h-full">
+      <textarea
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        className="flex-1 w-full p-3 text-sm font-mono rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60 resize-none"
+        style={{ minHeight: 400 }}
+      />
+      <div className="flex justify-end">
+        <Button
+          onClick={save}
+          disabled={update.isPending || value === prompt}
+          className="bg-purple-600 hover:bg-purple-500 text-white"
+        >
+          {update.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+          Save Prompt
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+// ── Tools Tab ──────────────────────────────────────────────────
+
+function ToolsTab({ agentId, tools }: { agentId: string; tools: AdminAgentTool[] }) {
+  const [localTools, setLocalTools] = useState<AdminAgentTool[]>(tools)
+  const [expandedIdx, setExpandedIdx] = useState<number | null>(null)
+  const [showAdd, setShowAdd] = useState(false)
+  const [newTool, setNewTool] = useState({ name: '', description: '', url: '', method: 'GET' as 'GET' | 'POST' })
+  const update = useAdminUpdateTools(agentId)
+
+  async function save(updated: AdminAgentTool[]) {
+    try {
+      await update.mutateAsync(updated)
+      toast.success('Tools saved')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to save tools')
+    }
+  }
+
+  function removeTool(idx: number) {
+    const updated = localTools.filter((_, i) => i !== idx)
+    setLocalTools(updated)
+    save(updated)
+  }
+
+  function addTool() {
+    if (!newTool.name || !newTool.url) { toast.error('Name and URL are required'); return }
+    const tool: AdminAgentTool = {
+      type: 'webhook',
+      name: newTool.name,
+      description: newTool.description,
+      api_schema: {
+        url: newTool.url,
+        method: newTool.method,
+        ...(newTool.method === 'GET'
+          ? { query_params_schema: { properties: {}, required: [] } }
+          : { request_body_schema: { type: 'object', properties: {}, required: [] } }),
+      },
+    }
+    const updated = [...localTools, tool]
+    setLocalTools(updated)
+    save(updated)
+    setNewTool({ name: '', description: '', url: '', method: 'GET' })
+    setShowAdd(false)
+  }
+
+  function updateToolUrl(idx: number, url: string) {
+    const updated = localTools.map((t, i) =>
+      i === idx ? { ...t, api_schema: { ...t.api_schema, url } } : t,
+    )
+    setLocalTools(updated)
+  }
+
+  return (
+    <div className="space-y-2">
+      {localTools.map((tool, idx) => (
+        <div key={idx} className="border border-[var(--color-border-subtle)] rounded-lg overflow-hidden">
+          <button
+            onClick={() => setExpandedIdx(expandedIdx === idx ? null : idx)}
+            className="w-full flex items-center gap-3 p-3 hover:bg-[var(--color-bg-elevated)] transition-colors text-left"
+          >
+            <span className={`px-1.5 py-0.5 rounded text-[0.6rem] font-bold uppercase tracking-wide shrink-0 ${
+              tool.api_schema.method === 'GET' ? 'bg-blue-500/15 text-blue-400' : 'bg-green-500/15 text-green-400'
+            }`}>
+              {tool.api_schema.method}
+            </span>
+            <span className="text-sm font-medium text-[var(--color-text-primary)] flex-1 truncate">{tool.name}</span>
+            <button
+              onClick={(e) => { e.stopPropagation(); removeTool(idx) }}
+              className="p-1 rounded hover:bg-red-500/10 text-[var(--color-text-muted)] hover:text-red-400 transition-colors shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </button>
+          {expandedIdx === idx && (
+            <div className="border-t border-[var(--color-border-subtle)] p-3 space-y-2 bg-[var(--color-bg-subtle)]">
+              <p className="text-xs text-[var(--color-text-muted)]">{tool.description}</p>
+              <div className="flex gap-2">
+                <input
+                  value={tool.api_schema.url}
+                  onChange={(e) => updateToolUrl(idx, e.target.value)}
+                  className="flex-1 px-2 py-1 text-xs font-mono rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60"
+                />
+                <Button size="sm" variant="outline" onClick={() => save(localTools)} disabled={update.isPending}>
+                  <Save className="h-3 w-3" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+
+      {showAdd ? (
+        <div className="border border-purple-500/30 rounded-lg p-3 space-y-2 bg-purple-500/5">
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              placeholder="Tool name"
+              value={newTool.name}
+              onChange={(e) => setNewTool((p) => ({ ...p, name: e.target.value }))}
+              className="px-2 py-1.5 text-sm rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60"
+            />
+            <select
+              value={newTool.method}
+              onChange={(e) => setNewTool((p) => ({ ...p, method: e.target.value as 'GET' | 'POST' }))}
+              className="px-2 py-1.5 text-sm rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none"
+            >
+              <option>GET</option>
+              <option>POST</option>
+            </select>
+          </div>
+          <input
+            placeholder="URL"
+            value={newTool.url}
+            onChange={(e) => setNewTool((p) => ({ ...p, url: e.target.value }))}
+            className="w-full px-2 py-1.5 text-sm font-mono rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60"
+          />
+          <input
+            placeholder="Description"
+            value={newTool.description}
+            onChange={(e) => setNewTool((p) => ({ ...p, description: e.target.value }))}
+            className="w-full px-2 py-1.5 text-sm rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60"
+          />
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" size="sm" onClick={() => setShowAdd(false)}><X className="h-3.5 w-3.5" /></Button>
+            <Button size="sm" className="bg-purple-600 hover:bg-purple-500 text-white" onClick={addTool}>
+              <Check className="h-3.5 w-3.5 mr-1" /> Add
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => setShowAdd(true)}>
+          <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Tool
+        </Button>
+      )}
+    </div>
+  )
+}
+
+// ── Knowledge Base Tab ─────────────────────────────────────────
+
+function KnowledgeBaseTab({ agentId, kbDocs }: { agentId: string; kbDocs: AdminAgentKbDoc[] }) {
+  const [localDocs, setLocalDocs] = useState<AdminAgentKbDoc[]>(kbDocs)
+  const [showAdd, setShowAdd] = useState(false)
+  const [newDocName, setNewDocName] = useState('')
+  const [newDocText, setNewDocText] = useState('')
+  const [addingDoc, setAddingDoc] = useState(false)
+  const updateKb = useAdminUpdateKnowledgeBase(agentId)
+
+  async function removeDoc(doc: AdminAgentKbDoc) {
+    const updated = localDocs.filter((d) => d.id !== doc.id)
+    try {
+      await updateKb.mutateAsync(updated)
+      setLocalDocs(updated)
+      toast.success('Document removed')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to remove document')
+    }
+  }
+
+  async function addDoc() {
+    if (!newDocName || !newDocText) { toast.error('Name and content are required'); return }
+    setAddingDoc(true)
+    try {
+      const token = storage.getToken()
+      const formData = new FormData()
+      const blob = new Blob([newDocText], { type: 'text/plain' })
+      formData.append('file', blob, `${newDocName}.txt`)
+      formData.append('name', newDocName)
+      const res = await fetch(`${STRAPI_URL}/api/she-answers/admin/agents/${agentId}/knowledge-base/add`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      })
+      if (!res.ok) throw new Error('Upload failed')
+      const json = await res.json()
+      const newDoc: AdminAgentKbDoc = { id: json.data?.id ?? json.id, name: newDocName, type: 'file' }
+      const updated = [...localDocs, newDoc]
+      await updateKb.mutateAsync(updated)
+      setLocalDocs(updated)
+      setNewDocName('')
+      setNewDocText('')
+      setShowAdd(false)
+      toast.success('Document added')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to add document')
+    } finally {
+      setAddingDoc(false)
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {localDocs.length === 0 && (
+        <p className="text-sm text-[var(--color-text-muted)] py-4 text-center">No knowledge base documents attached.</p>
+      )}
+      {localDocs.map((doc) => (
+        <div key={doc.id} className="flex items-center justify-between gap-3 p-3 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)]">
+          <div className="flex items-center gap-2 min-w-0">
+            <BookOpen className="h-4 w-4 text-purple-400 shrink-0" />
+            <span className="text-sm text-[var(--color-text-primary)] truncate">{doc.name}</span>
+            <span className="px-1.5 py-0.5 rounded text-[0.6rem] font-bold uppercase tracking-wide bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)]">
+              {doc.type}
+            </span>
+          </div>
+          <button
+            onClick={() => removeDoc(doc)}
+            disabled={updateKb.isPending}
+            className="p-1 rounded hover:bg-red-500/10 text-[var(--color-text-muted)] hover:text-red-400 transition-colors shrink-0"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ))}
+
+      {showAdd ? (
+        <div className="border border-purple-500/30 rounded-lg p-3 space-y-2 bg-purple-500/5">
+          <input
+            placeholder="Document name"
+            value={newDocName}
+            onChange={(e) => setNewDocName(e.target.value)}
+            className="w-full px-2 py-1.5 text-sm rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60"
+          />
+          <textarea
+            placeholder="Paste document content here…"
+            value={newDocText}
+            onChange={(e) => setNewDocText(e.target.value)}
+            rows={6}
+            className="w-full px-2 py-1.5 text-sm rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60 resize-none"
+          />
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" size="sm" onClick={() => setShowAdd(false)}><X className="h-3.5 w-3.5" /></Button>
+            <Button size="sm" className="bg-purple-600 hover:bg-purple-500 text-white" onClick={addDoc} disabled={addingDoc}>
+              {addingDoc ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
+              Upload
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => setShowAdd(true)}>
+          <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Document
+        </Button>
+      )}
+    </div>
+  )
+}
+
+// ── Phone Number Tab ───────────────────────────────────────────
+
+function PhoneNumberTab({ agentId }: { agentId: string }) {
+  const { data: phoneNumbers = [], isLoading } = usePlatformAdminPhoneNumbers()
+  const assignPhone = useAdminAssignPhone()
+
+  const assigned = phoneNumbers.find((p) => p.assigned_agent?.agent_id === agentId)
+
+  async function handleAssign(phoneNumberId: string) {
+    try {
+      await assignPhone.mutateAsync({ phoneNumberId, agentId })
+      toast.success('Phone number assigned')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to assign')
+    }
+  }
+
+  async function handleUnassign() {
+    if (!assigned) return
+    try {
+      await assignPhone.mutateAsync({ phoneNumberId: assigned.phone_number_id, agentId: null })
+      toast.success('Phone number unassigned')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to unassign')
+    }
+  }
+
+  if (isLoading) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" /></div>
+
+  const free = phoneNumbers.filter((p) => !p.assigned_agent)
+
+  return (
+    <div className="space-y-4">
+      <div className={`p-3 rounded-lg border ${assigned ? 'border-purple-500/30 bg-purple-500/5' : 'border-[var(--color-border-subtle)]'}`}>
+        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)] mb-1">Current Assignment</p>
+        {assigned ? (
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-bold text-[var(--color-text-primary)] tracking-wide">{assigned.phone_number}</span>
+            <Button variant="outline" size="sm" onClick={handleUnassign} disabled={assignPhone.isPending} className="text-red-400 border-red-500/30 hover:border-red-500/50">
+              Unassign
+            </Button>
+          </div>
+        ) : (
+          <p className="text-sm text-[var(--color-text-muted)]">No phone number assigned</p>
+        )}
+      </div>
+
+      {free.length > 0 && (
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)] mb-2">Available Numbers</p>
+          <div className="space-y-1.5">
+            {free.map((p) => (
+              <div key={p.phone_number_id} className="flex items-center justify-between p-2.5 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)]">
+                <div>
+                  <span className="text-sm font-medium text-[var(--color-text-primary)]">{p.phone_number}</span>
+                  {p.label && <span className="ml-2 text-xs text-[var(--color-text-muted)]">{p.label}</span>}
+                </div>
+                <Button size="sm" variant="outline" onClick={() => handleAssign(p.phone_number_id)} disabled={assignPhone.isPending}>
+                  Assign
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)] mb-2">All Numbers</p>
+        <div className="space-y-1">
+          {phoneNumbers.map((p) => (
+            <div key={p.phone_number_id} className="flex items-center justify-between px-2.5 py-1.5 rounded text-sm">
+              <span className="text-[var(--color-text-primary)]">{p.phone_number}</span>
+              <span className={`text-xs ${p.assigned_agent ? 'text-[var(--color-text-muted)]' : 'text-green-400'}`}>
+                {p.assigned_agent ? p.assigned_agent.agent_name : 'Free'}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── Test Tab ───────────────────────────────────────────────────
+
+function TestTab({ agentId }: { agentId: string }) {
+  const { data: signedUrl, isLoading, error } = useAdminAgentSignedUrl(agentId, true)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!signedUrl) return
+
+    // Load ElevenLabs Convai widget script once
+    const existing = document.getElementById('el-convai-script')
+    if (!existing) {
+      const script = document.createElement('script')
+      script.id = 'el-convai-script'
+      script.src = 'https://elevenlabs.io/convai-widget/index.js'
+      script.async = true
+      document.body.appendChild(script)
+    }
+
+    // Render widget into container
+    if (containerRef.current) {
+      containerRef.current.innerHTML = ''
+      const widget = document.createElement('elevenlabs-convai') as any
+      widget.setAttribute('signed-url', signedUrl)
+      containerRef.current.appendChild(widget)
+    }
+  }, [signedUrl])
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full gap-3">
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--color-text-muted)]" />
+        <p className="text-sm text-[var(--color-text-muted)]">Loading test widget…</p>
+      </div>
+    )
+  }
+
+  if (error || !signedUrl) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full gap-2 text-center px-6">
+        <Headphones className="h-8 w-8 text-[var(--color-text-muted)] opacity-30" />
+        <p className="text-sm text-[var(--color-text-muted)]">Could not load test widget.</p>
+        <p className="text-xs text-[var(--color-text-muted)]">{(error as any)?.message}</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col items-center justify-start pt-8 gap-4">
+      <p className="text-xs text-[var(--color-text-muted)]">Click the widget below to start a test conversation with this agent.</p>
+      <div ref={containerRef} className="w-full flex justify-center" />
+    </div>
+  )
+}
+
+// ── Detail Panel ───────────────────────────────────────────────
+
+const TABS = [
+  { id: 'prompt', label: 'Prompt', icon: Bot },
+  { id: 'tools', label: 'Tools', icon: Wrench },
+  { id: 'kb', label: 'Knowledge Base', icon: BookOpen },
+  { id: 'phone', label: 'Phone Number', icon: Phone },
+  { id: 'test', label: 'Test', icon: Headphones },
+] as const
+
+type TabId = (typeof TABS)[number]['id']
+
+function AgentDetail({ agentId }: { agentId: string }) {
+  const [activeTab, setActiveTab] = useState<TabId>('prompt')
+  const { data: agent, isLoading } = usePlatformAdminAgent(agentId)
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="h-6 w-6 animate-spin text-[var(--color-text-muted)]" />
+      </div>
+    )
+  }
+
+  if (!agent) return null
+
+  const cfg = agent.conversation_config.agent
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="px-5 pt-5 pb-3 border-b border-[var(--color-border-subtle)]">
+        <h2 className="text-base font-semibold text-[var(--color-text-primary)]">{agent.name}</h2>
+        <p className="text-xs text-[var(--color-text-muted)] mt-0.5 font-mono">{agent.agent_id}</p>
+      </div>
+
+      <div className="flex gap-0 border-b border-[var(--color-border-subtle)] px-5 overflow-x-auto">
+        {TABS.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => setActiveTab(id)}
+            className={`flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+              activeTab === id
+                ? 'border-purple-500 text-purple-400'
+                : 'border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-5">
+        {activeTab === 'prompt' && <PromptTab agentId={agentId} prompt={cfg.prompt.prompt} />}
+        {activeTab === 'tools' && <ToolsTab agentId={agentId} tools={cfg.prompt.tools ?? []} />}
+        {activeTab === 'kb' && <KnowledgeBaseTab agentId={agentId} kbDocs={cfg.prompt.knowledge_base ?? []} />}
+        {activeTab === 'phone' && <PhoneNumberTab agentId={agentId} />}
+        {activeTab === 'test' && <TestTab agentId={agentId} />}
+      </div>
+    </div>
+  )
+}
+
+// ── Main Page ──────────────────────────────────────────────────
+
+export default function PlatformAdminPage() {
+  const { data: agents = [], isLoading: isLoadingAgents } = usePlatformAdminAgents()
+  const { data: restaurantAgents = [] } = useAdminRestaurantAgents()
+  const { data: phoneNumbers = [] } = usePlatformAdminPhoneNumbers()
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
+  const [showGlobalConfig, setShowGlobalConfig] = useState(false)
+
+  const saAgentIds = new Set(restaurantAgents.map((r) => r.agentId))
+
+  const phoneMap = phoneNumbers
+    .filter((p) => p.assigned_agent)
+    .map((p) => ({ agent_id: p.assigned_agent!.agent_id, phone_number: p.phone_number }))
+
+  function selectAgent(id: string) {
+    setSelectedAgentId(id)
+    setShowGlobalConfig(false)
+  }
+
+  function selectGlobalConfig() {
+    setShowGlobalConfig(true)
+    setSelectedAgentId(null)
+  }
+
+  return (
+    <div className="flex flex-col h-full -m-4 sm:-m-6">
+      <div className="px-6 pt-6 pb-0">
+        <PageHeader title="Platform Admin" description="Manage ElevenLabs agents, prompts, tools and phone numbers" />
+      </div>
+
+      <div className="flex flex-1 overflow-hidden mt-4 border-t border-[var(--color-border-subtle)]">
+        {/* Left — Agents list */}
+        <div className="w-72 shrink-0 border-r border-[var(--color-border-subtle)] flex flex-col overflow-hidden">
+          {isLoadingAgents ? (
+            <div className="flex items-center justify-center flex-1">
+              <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" />
+            </div>
+          ) : (
+            <AgentList
+              agents={agents}
+              saAgentIds={saAgentIds}
+              restaurantAgents={restaurantAgents}
+              selectedId={selectedAgentId}
+              onSelect={selectAgent}
+              onSelectGlobalConfig={selectGlobalConfig}
+              showGlobalConfig={showGlobalConfig}
+              phoneNumbers={phoneMap}
+            />
+          )}
+        </div>
+
+        {/* Right — Detail panel */}
+        <div className="flex-1 overflow-hidden">
+          {showGlobalConfig ? (
+            <GlobalConfigPanel />
+          ) : selectedAgentId ? (
+            <AgentDetail key={selectedAgentId} agentId={selectedAgentId} />
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full gap-3 text-center px-8">
+              <Bot className="h-10 w-10 text-[var(--color-text-muted)] opacity-30" />
+              <p className="text-sm text-[var(--color-text-muted)]">
+                Select an agent from the list to view and edit its configuration, or open Global Config.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

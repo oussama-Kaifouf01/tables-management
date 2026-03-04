@@ -74,6 +74,18 @@ export async function strapiPost<T>(
   return handleResponse<StrapiResponse<T>>(res)
 }
 
+export async function strapiPatch<T>(
+  path: string,
+  body: unknown,
+): Promise<StrapiResponse<T>> {
+  const res = await fetch(`${STRAPI_URL}${path}`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(body),
+  })
+  return handleResponse<StrapiResponse<T>>(res)
+}
+
 export async function strapiPut<T>(
   path: string,
   body: unknown,

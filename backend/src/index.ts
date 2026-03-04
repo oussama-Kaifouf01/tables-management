@@ -16,10 +16,38 @@ const CONTENT_TYPES = [
   'comment',
   'guest-feedback',
   'floor-plan-layout',
+  'booking-page-config',
 ];
 
 const ACTIONS = ['find', 'findOne', 'create', 'update', 'delete'];
 const RESTAURANT_EXTRA_ACTIONS = ['findMe'];
+
+const SHE_ANSWERS_ACTIONS = [
+  'provision',
+  'deprovision',
+  'sync',
+  'listConversations',
+  'getConversation',
+  'previewVoice',
+  'availableNumber',
+  'signedUrl',
+  'getAgentConfig',
+  'updateAgentConfig',
+];
+
+const PLATFORM_ADMIN_ACTIONS = [
+  'adminListAgents',
+  'adminGetAgent',
+  'adminUpdatePrompt',
+  'adminUpdateTools',
+  'adminUpdateKnowledgeBase',
+  'adminListPhoneNumbers',
+  'adminAssignPhone',
+  'adminListRestaurantAgents',
+  'adminGetAgentSignedUrl',
+  'adminGetGlobalConfig',
+  'adminUpdateGlobalConfig',
+];
 
 const PUBLIC_READ_TYPES = [
   'restaurant',
@@ -27,6 +55,7 @@ const PUBLIC_READ_TYPES = [
   'area',
   'table',
   'custom-field',
+  'booking-page-config',
 ];
 
 export default {
@@ -43,7 +72,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v6' });
+  const marker = await pluginStore.get({ key: 'permissions_v13' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -71,6 +100,32 @@ async function configurePermissions(strapi: Core.Strapi) {
     // Grant extra custom actions on restaurant
     for (const action of RESTAURANT_EXTRA_ACTIONS) {
       const actionStr = `api::restaurant.restaurant.${action}`;
+      const existing = await permissionQuery.findOne({
+        where: { action: actionStr, role: authenticatedRole.id },
+      });
+      if (!existing) {
+        await permissionQuery.create({
+          data: { action: actionStr, role: authenticatedRole.id },
+        });
+      }
+    }
+
+    // Grant SheAnswers custom controller actions
+    for (const action of SHE_ANSWERS_ACTIONS) {
+      const actionStr = `api::she-answers.she-answers.${action}`;
+      const existing = await permissionQuery.findOne({
+        where: { action: actionStr, role: authenticatedRole.id },
+      });
+      if (!existing) {
+        await permissionQuery.create({
+          data: { action: actionStr, role: authenticatedRole.id },
+        });
+      }
+    }
+
+    // Grant Platform Admin actions
+    for (const action of PLATFORM_ADMIN_ACTIONS) {
+      const actionStr = `api::she-answers.she-answers.${action}`;
       const existing = await permissionQuery.findOne({
         where: { action: actionStr, role: authenticatedRole.id },
       });
@@ -111,6 +166,6 @@ async function configurePermissions(strapi: Core.Strapi) {
     strapi.log.info('User registration enabled.');
   }
 
-  await pluginStore.set({ key: 'permissions_v6', value: true });
+  await pluginStore.set({ key: 'permissions_v13', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }

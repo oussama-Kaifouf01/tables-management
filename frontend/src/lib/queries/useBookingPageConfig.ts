@@ -1,0 +1,191 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
+import { useAppStore } from '@/lib/store/useAppStore'
+import { toast } from 'sonner'
+import type { Restaurant } from '@/lib/queries/useRestaurants'
+import type { OpeningHour } from '@/lib/types/openingHour'
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+export interface CustomQuestion {
+  id: string
+  label: string
+  type: 'text' | 'select'
+  options?: string[]
+  required: boolean
+}
+
+export interface BookingPageConfig {
+  id: number
+  documentId: string
+  bookosId?: string
+  enabled: boolean
+  coverImage?: {
+    id: number
+    url: string
+    formats?: Record<string, { url: string }>
+  } | null
+  termsAndConditions?: string
+  showEmail: boolean
+  requireEmail: boolean
+  customQuestions?: CustomQuestion[]
+  restaurant?: { documentId: string }
+}
+
+export interface PublicRestaurant extends Restaurant {
+  bookingPageConfig?: BookingPageConfig | null
+}
+
+// ─── Staff: Booking Page Config ───────────────────────────────────────────────
+
+export function useBookingPageConfig() {
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  return useQuery({
+    queryKey: ['bookingPageConfig', restaurantId],
+    queryFn: () =>
+      strapiGet<BookingPageConfig[]>('/api/booking-page-configs', {
+        filters: { restaurant: { documentId: { $eq: restaurantId } } },
+        populate: { coverImage: true, restaurant: true },
+      }),
+    enabled: !!restaurantId,
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useUpsertBookingPageConfig() {
+  const qc = useQueryClient()
+  const restaurantId = useAppStore.getState().restaurantId
+
+  return useMutation({
+    mutationFn: async (data: Partial<BookingPageConfig> & { coverImageId?: number | null }) => {
+      // Check if config already exists
+      const existing = await strapiGet<BookingPageConfig[]>('/api/booking-page-configs', {
+        filters: { restaurant: { documentId: { $eq: restaurantId } } },
+      })
+      const configs = (existing as any).data ?? []
+      const existingConfig = Array.isArray(configs) ? configs[0] : null
+
+      const payload: Record<string, unknown> = {
+        enabled: data.enabled ?? false,
+        termsAndConditions: data.termsAndConditions ?? '',
+        showEmail: data.showEmail ?? true,
+        requireEmail: data.requireEmail ?? false,
+        customQuestions: data.customQuestions ?? [],
+        restaurant: restaurantId,
+      }
+
+      if ('coverImageId' in data) {
+        payload.coverImage = data.coverImageId ?? null
+      }
+
+      if (existingConfig) {
+        return strapiPut<BookingPageConfig>(
+          `/api/booking-page-configs/${existingConfig.documentId}`,
+          { data: payload },
+        )
+      } else {
+        return strapiPost<BookingPageConfig>('/api/booking-page-configs', {
+          data: {
+            ...payload,
+            bookosId: `bpc-${Date.now()}`,
+          },
+        })
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['bookingPageConfig'] })
+      toast.success('Booking page settings saved')
+    },
+    onError: () => toast.error('Failed to save booking page settings'),
+  })
+}
+
+// ─── Public: no auth, identify by slug ───────────────────────────────────────
+
+export function usePublicRestaurant(slug: string) {
+  return useQuery({
+    queryKey: ['publicRestaurant', slug],
+    queryFn: () =>
+      strapiGet<PublicRestaurant[]>('/api/restaurants', {
+        filters: { slug: { $eq: slug } },
+        populate: { address: true, bookingPageConfig: { populate: { coverImage: true } } },
+      }),
+    enabled: !!slug,
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function usePublicOpeningHours(restaurantDocumentId: string | null) {
+  return useQuery({
+    queryKey: ['publicOpeningHours', restaurantDocumentId],
+    queryFn: () =>
+      strapiGet<OpeningHour[]>('/api/opening-hours', {
+        filters: { restaurant: { documentId: { $eq: restaurantDocumentId } } },
+        pagination: { pageSize: 100 },
+        sort: ['day:asc', 'open:asc'],
+      }),
+    enabled: !!restaurantDocumentId,
+    staleTime: 10 * 60_000,
+  })
+}
+
+// ─── Public booking submission ─────────────────────────────────────────────
+
+interface PublicBookingPayload {
+  restaurantSlug: string
+  date: string
+  time: string
+  people: number
+  guest: { name: string; phone: string; email?: string }
+  message?: string
+  customAnswers?: Record<string, unknown>
+  acceptedTerms: boolean
+}
+
+interface PublicBookingResult {
+  documentId: string
+  bookosId: string
+  date: string
+  time: string
+  people: number
+  status: string
+}
+
+export function useCreatePublicBooking() {
+  return useMutation({
+    mutationFn: async (payload: PublicBookingPayload) => {
+      const STRAPI_URL =
+        import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
+      const res = await fetch(`${STRAPI_URL}/api/public/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}))
+        throw new Error(body?.error?.message ?? 'Failed to submit booking')
+      }
+      return res.json() as Promise<{ data: PublicBookingResult }>
+    },
+  })
+}
+
+// ─── Cover image upload ───────────────────────────────────────────────────────
+
+export async function uploadCoverImage(file: File): Promise<number> {
+  const STRAPI_URL =
+    import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
+  const token = (await import('@/utils/storage')).storage.getToken()
+
+  const form = new FormData()
+  form.append('files', file)
+
+  const res = await fetch(`${STRAPI_URL}/api/upload`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  })
+  if (!res.ok) throw new Error('Image upload failed')
+  const data = await res.json()
+  return data[0]?.id as number
+}

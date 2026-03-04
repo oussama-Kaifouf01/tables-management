@@ -15,6 +15,10 @@ export interface Restaurant {
   featureSheAnswers?: boolean
   featureCustomerPage?: boolean
   featurePOS?: boolean
+  elevenlabsAgentId?: string
+  elevenlabsPhoneNumberId?: string
+  sheAnswersPhoneNumber?: string
+  elevenlabsKnowledgeBaseId?: string
   address?: {
     address1?: string
     address2?: string

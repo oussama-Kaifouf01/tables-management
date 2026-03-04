@@ -1,0 +1,443 @@
+export default {
+
+  async checkAvailability(ctx: any) {
+    const strapiInstance = strapi as any;
+    const { slug, date, people, time: timeFilter } = ctx.query as {
+      slug?: string;
+      date?: string;
+      people?: string;
+      time?: string;
+    };
+
+    if (!slug || !date) {
+      return ctx.badRequest('Missing required query params: slug, date.');
+    }
+
+    const peopleCount = people ? parseInt(people as string, 10) : 0;
+
+    // Resolve restaurant by slug
+    const restaurants = await strapiInstance
+      .documents('api::restaurant.restaurant')
+      .findMany({
+        filters: { slug: { $eq: slug } },
+        fields: ['documentId', 'name', 'slug'],
+      });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    // Fetch opening hours for this restaurant
+    const openingHours = await strapiInstance
+      .documents('api::opening-hour.opening-hour')
+      .findMany({
+        filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      });
+
+    // Parse YYYY-MM-DD in UTC to avoid timezone-based day-of-week errors
+    const [yr, mo, dy] = (date as string).split('-').map(Number);
+    if (!yr || !mo || !dy) return ctx.badRequest('Invalid date format. Expected YYYY-MM-DD.');
+    const utcDate = new Date(Date.UTC(yr, mo - 1, dy));
+    const jsDay = utcDate.getUTCDay();
+    const storedDay = jsDay === 0 ? 7 : jsDay;
+
+    // Filter to non-special opening hours matching the day
+    const dayOHs = (openingHours as any[]).filter(
+      (oh) => !oh.special && oh.day === storedDay,
+    );
+
+    if (dayOHs.length === 0) {
+      ctx.body = { data: { open: false, date, slots: [] } };
+      return;
+    }
+
+    // Build slotToOH map — tracks which opening hour governs each slot
+    // (needed to compute the correct duration per party size later)
+    const slotToOH = new Map<string, any>();
+    const allSlots = new Set<string>();
+
+    for (const oh of dayOHs) {
+      const interval = oh.seatingInterval > 0 ? oh.seatingInterval : 30;
+      const duration = oh.seatingDuration > 0 ? oh.seatingDuration : 90;
+
+      const openMins  = Math.floor(oh.open / 100) * 60 + (oh.open % 100);
+      const closeMins = Math.floor(oh.close / 100) * 60 + (oh.close % 100);
+      const latestStart = closeMins - duration;
+
+      for (let mins = openMins; mins <= latestStart; mins += interval) {
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        const s = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        allSlots.add(s);
+        if (!slotToOH.has(s)) slotToOH.set(s, oh); // first OH wins on overlap
+      }
+    }
+
+    const slots = Array.from(allSlots).sort();
+
+    // ── Table-aware availability (only when people count is provided) ──────────
+
+    if (peopleCount <= 0) {
+      // Backward-compatible response when people is absent
+      ctx.body = { data: { open: true, date, restaurantName: restaurant.name, slots } };
+      return;
+    }
+
+    // Fetch all bookable, non-deleted tables for this restaurant (with area)
+    const allTables = await strapiInstance.documents('api::table.table').findMany({
+      filters: {
+        area: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+        bookable: { $eq: true },
+        bookableOnline: { $eq: true },
+        deleted: { $eq: false },
+      },
+      populate: { area: true },
+    });
+
+    // Fetch all pre-defined bookable combinations (with member tables)
+    const allCombinations = await strapiInstance.documents('api::table-combination.table-combination').findMany({
+      filters: {
+        area: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+        bookable: { $eq: true },
+        bookableOnline: { $eq: true },
+      },
+      populate: { tables: true },
+    });
+
+    // Fetch all active bookings on this date with their table assignments
+    const dayBookings = await strapiInstance.documents('api::booking.booking').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        date: { $eq: date },
+        status: { $notIn: ['canceled', 'no_show'] },
+      },
+      populate: { bookingTables: { populate: { table: { fields: ['documentId'] } } } },
+      fields: ['time', 'duration'],
+    });
+
+    // ── Helper functions ───────────────────────────────────────────────────────
+
+    const toMins = (t: string) => {
+      const [h, m] = t.split(':').map(Number);
+      return h * 60 + m;
+    };
+
+    // Dynamic duration — same logic as createPublic (respects useDurationByPeople)
+    function getDurationForParty(oh: any, ppl: number): number {
+      if (oh.useDurationByPeople && Array.isArray(oh.durationByPeople) && oh.durationByPeople.length > 0) {
+        const sorted = [...oh.durationByPeople].sort((a: any, b: any) => b.people - a.people);
+        const rule = sorted.find((r: any) => ppl >= r.people);
+        if (rule) return rule.duration;
+      }
+      return oh.seatingDuration > 0 ? oh.seatingDuration : 90;
+    }
+
+    // Set of table documentIds occupied during [slotStart, slotStart+duration)
+    function getBookedDocIds(slotTime: string, duration: number): Set<string> {
+      const slotStart = toMins(slotTime);
+      const slotEnd   = slotStart + duration;
+      const booked    = new Set<string>();
+      for (const booking of dayBookings as any[]) {
+        if (!booking.time) continue;
+        const bStart = toMins(booking.time);
+        const bEnd   = bStart + (booking.duration ?? 90);
+        if (bStart < slotEnd && bEnd > slotStart) {
+          for (const bt of booking.bookingTables ?? []) {
+            if (bt.table?.documentId) booked.add(bt.table.documentId);
+          }
+        }
+      }
+      return booked;
+    }
+
+    // Select the best available seating for the party (3-priority algorithm)
+    function selectSeating(
+      ppl: number,
+      booked: Set<string>,
+      freeTables: any[],
+      combos: any[],
+    ): { tableDocumentIds: string; description: string } | null {
+
+      // Priority 1: pre-defined table-combination — all member tables free, seats fit party
+      const viableCombos = combos
+        .filter((c) =>
+          (c.seatsMin ?? 0) <= ppl &&
+          (c.seatsMax ?? 0) >= ppl &&
+          (c.tables ?? []).every((t: any) => !booked.has(t.documentId)),
+        )
+        .sort((a, b) =>
+          (a.bookingPriority ?? 5) - (b.bookingPriority ?? 5) ||
+          (a.seatsMax ?? 0) - (b.seatsMax ?? 0),
+        );
+
+      if (viableCombos.length > 0) {
+        const best  = viableCombos[0];
+        const ids   = (best.tables ?? []).map((t: any) => t.documentId).join(',');
+        const names = (best.tables ?? []).map((t: any) => t.name).join(' + ');
+        return {
+          tableDocumentIds: ids,
+          description: `${names} (seats ${best.seatsMin}–${best.seatsMax})`,
+        };
+      }
+
+      // Priority 2: single table that fits
+      const singles = freeTables
+        .filter((t) => (t.seatsMin ?? 0) <= ppl && (t.seatsMax ?? 0) >= ppl)
+        .sort((a, b) =>
+          (a.bookingPriority ?? 5) - (b.bookingPriority ?? 5) ||
+          (a.seatsMax ?? 0) - (b.seatsMax ?? 0),
+        );
+
+      if (singles.length > 0) {
+        const best = singles[0];
+        return {
+          tableDocumentIds: best.documentId,
+          description: `${best.name} (seats ${best.seatsMin ?? '?'}–${best.seatsMax ?? '?'})`,
+        };
+      }
+
+      // Priority 3: dynamic combination of combinable free tables (greedy, largest first)
+      const pool = freeTables
+        .filter((t) => t.combinable === true)
+        .sort((a, b) => (b.seatsMax ?? 0) - (a.seatsMax ?? 0));
+
+      const selected: any[] = [];
+      let totalMax = 0;
+      for (const t of pool) {
+        selected.push(t);
+        totalMax += t.seatsMax ?? 0;
+        if (totalMax >= ppl) break;
+      }
+
+      if (totalMax >= ppl) {
+        const minSum = selected.reduce((s, t) => s + (t.seatsMin ?? 0), 0);
+        return {
+          tableDocumentIds: selected.map((t) => t.documentId).join(','),
+          description: `${selected.map((t) => t.name).join(' + ')} (seats ${minSum}–${totalMax})`,
+        };
+      }
+
+      return null; // no seating found for this slot
+    }
+
+    // ── Build availableSlots ───────────────────────────────────────────────────
+
+    const availableSlots: { time: string; tableDocumentIds: string; description: string }[] = [];
+
+    for (const slotTime of slots) {
+      const oh = slotToOH.get(slotTime);
+      if (!oh) continue;
+
+      const duration = getDurationForParty(oh, peopleCount);
+
+      // Skip slot if party duration extends past closing (base duration may differ from party duration)
+      const ohCloseMins = Math.floor(oh.close / 100) * 60 + (oh.close % 100);
+      if (toMins(slotTime) + duration > ohCloseMins) continue;
+
+      const booked     = getBookedDocIds(slotTime, duration);
+      const freeTables = (allTables as any[]).filter((t) => !booked.has(t.documentId));
+      const result     = selectSeating(peopleCount, booked, freeTables, allCombinations as any[]);
+
+      if (result) availableSlots.push({ time: slotTime, ...result });
+    }
+
+    // When a specific time was requested, surface it as a top-level field
+    // so callers don't have to search through availableSlots themselves.
+    const requestedSlot = timeFilter
+      ? (availableSlots.find((s) => s.time === timeFilter) ?? null)
+      : undefined;
+
+    ctx.body = {
+      data: {
+        open: true,
+        date,
+        restaurantName: restaurant.name,
+        slots,            // all opening-hour slots (unchanged)
+        availableSlots,   // all slots with real available seating for the party
+        ...(timeFilter !== undefined && {
+          requestedTime: timeFilter,
+          requestedSlot,  // the exact slot object if available, null if that time is booked/closed
+        }),
+      },
+    };
+  },
+
+  async createPublic(ctx: any) {
+    const strapiInstance = strapi as any;
+    const body = ctx.request.body as Record<string, unknown>;
+
+    const {
+      restaurantSlug,
+      date,
+      time,
+      people,
+      message,
+      customAnswers,
+    } = body as {
+      restaurantSlug: string;
+      date: string;
+      time: string;
+      people: number;
+      message?: string;
+      customAnswers?: Record<string, unknown>;
+    };
+
+    // Support both nested guest object (web form) and flat fields (ElevenLabs tool call)
+    const guestObj = body.guest as { name?: string; phone?: string; email?: string } | undefined;
+    const guestName = guestObj?.name ?? (body.guestName as string | undefined);
+    const guestPhone = guestObj?.phone ?? (body.guestPhone as string | undefined);
+    const guestEmail = guestObj?.email ?? (body.guestEmail as string | undefined);
+
+    const source = (body.source as string) || 'website';
+    const acceptedTerms = body.acceptedTerms as boolean | undefined;
+    const tableDocumentIds = body.tableDocumentIds as string | undefined;
+
+    // Validate required fields
+    if (!acceptedTerms) {
+      return ctx.badRequest('You must accept the terms and conditions.');
+    }
+    if (!restaurantSlug || !date || !time || !people || !guestName) {
+      return ctx.badRequest('Missing required fields: restaurantSlug, date, time, people, guest.name.');
+    }
+    if (!guestPhone) {
+      return ctx.badRequest('Phone number is required.');
+    }
+
+    // Resolve restaurant by slug
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      filters: { slug: { $eq: restaurantSlug } },
+      populate: { bookingPageConfig: true },
+    });
+
+    const restaurant = restaurants?.[0];
+    if (!restaurant) {
+      return ctx.notFound('Restaurant not found.');
+    }
+    // Phone bookings (source=phone) bypass the bookingPageConfig gate — the agent is always authorised
+    if (source !== 'phone' && !restaurant.bookingPageConfig?.enabled) {
+      return ctx.forbidden('Online booking is not enabled for this restaurant.');
+    }
+
+    // Find opening hour for the given date + time (parse in UTC to avoid TZ issues)
+    const [bYr, bMo, bDy] = (date as string).split('-').map(Number);
+    const utcBookDate = new Date(Date.UTC(bYr, bMo - 1, bDy));
+    const jsDay = utcBookDate.getUTCDay();
+    const dayOfWeek = jsDay === 0 ? 7 : jsDay;
+
+    const openingHours = await strapiInstance.documents('api::opening-hour.opening-hour').findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+    });
+
+    // Convert "HH:MM" to HHMM integer for comparison
+    const [hh, mm] = (time as string).split(':').map(Number);
+    const timeHHMM = hh * 100 + mm;
+
+    const matchingOH = openingHours.find((oh: any) => {
+      return oh.day === dayOfWeek && oh.open <= timeHHMM && oh.close > timeHHMM;
+    });
+
+    if (!matchingOH) {
+      return ctx.badRequest('Selected date/time is outside restaurant opening hours.');
+    }
+
+    // Determine booking duration
+    let duration = matchingOH.seatingDuration || 90;
+    if (matchingOH.useDurationByPeople && Array.isArray(matchingOH.durationByPeople)) {
+      const rule = matchingOH.durationByPeople
+        .sort((a: any, b: any) => b.people - a.people)
+        .find((r: any) => people >= r.people);
+      if (rule) duration = rule.duration;
+    }
+
+    // Build dateTime strings
+    const dateTimeStr = `${date}T${time}:00.000Z`;
+    const endMs = new Date(dateTimeStr).getTime() + duration * 60 * 1000;
+    const endDateTimeStr = new Date(endMs).toISOString();
+
+    // Build bookosId
+    const bookosId = `public-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    // Create booking
+    const booking = await strapiInstance.documents('api::booking.booking').create({
+      data: {
+        bookosId,
+        restaurant: restaurant.documentId,
+        openingHour: matchingOH.documentId,
+        date,
+        time,
+        dateTime: dateTimeStr,
+        endDateTime: endDateTimeStr,
+        people: Number(people),
+        duration,
+        status: 'request',
+        source,
+        comment: message || '',
+        guest: {
+          name: guestName,
+          email: guestEmail || null,
+          phone: guestPhone || '',
+          notificationSms: false,
+          notificationEmail: false,
+        },
+        metadata: customAnswers ? { customAnswers } : {},
+        sendNotification: true,
+        seenByRestaurant: false,
+        activityAt: new Date().toISOString(),
+      },
+    });
+
+    // ── Auto-assign tables from check_availability response ───────────────────
+    // tableDocumentIds is a comma-separated string, e.g. "abc123" or "abc123,def456"
+    // The booking-table beforeCreate lifecycle is the authoritative conflict guard.
+    if (tableDocumentIds && tableDocumentIds.trim().length > 0) {
+      const docIds = tableDocumentIds.split(',').map((s) => s.trim()).filter(Boolean);
+
+      for (const tableDocId of docIds) {
+        try {
+          const tableRecord = await strapiInstance.documents('api::table.table').findOne({
+            documentId: tableDocId,
+            populate: { area: true },
+          });
+
+          if (!tableRecord) continue; // table not found — skip silently
+
+          const area = tableRecord.area;
+
+          await strapiInstance.documents('api::booking-table.booking-table').create({
+            data: {
+              booking: booking.documentId,
+              table: tableDocId,
+              name: tableRecord.name,
+              seatsMin: tableRecord.seatsMin ?? null,
+              seatsMax: tableRecord.seatsMax ?? null,
+              areaSnapshot: area
+                ? {
+                    bookosId: area.bookosId ?? '',
+                    name: area.name ?? '',
+                    internalNote: area.internalNote ?? '',
+                    bookingPriority: area.bookingPriority ?? 5,
+                  }
+                : null,
+            },
+          });
+        } catch (err: any) {
+          // The beforeCreate lifecycle may throw a conflict error.
+          // Log and continue — the booking is already created; don't abort the whole response.
+          (strapi as any).log.warn(
+            `[createPublic] table assignment skipped for ${tableDocId}: ${err?.message}`,
+          );
+        }
+      }
+    }
+
+    ctx.status = 201;
+    return {
+      data: {
+        documentId: booking.documentId,
+        bookosId: booking.bookosId,
+        date: booking.date,
+        time: booking.time,
+        people: booking.people,
+        status: booking.status,
+      },
+    };
+  },
+};

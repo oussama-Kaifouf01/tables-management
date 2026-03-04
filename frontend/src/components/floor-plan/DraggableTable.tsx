@@ -23,7 +23,7 @@ export function DraggableTable({ table, state, guestName, areaId, combineInfo, o
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: String(table.id),
     data: { areaId },
-    disabled: mode === 'live',
+    disabled: mode === 'live' || overridePos !== undefined,
   })
 
   const style: React.CSSProperties = {

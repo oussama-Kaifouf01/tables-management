@@ -1,0 +1,50 @@
+{
+  "kind": "collectionType",
+  "collectionName": "booking_page_configs",
+  "info": {
+    "singularName": "booking-page-config",
+    "pluralName": "booking-page-configs",
+    "displayName": "Booking Page Config",
+    "description": "Public booking page configuration per restaurant"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "coverImage": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "termsAndConditions": {
+      "type": "text"
+    },
+    "showEmail": {
+      "type": "boolean",
+      "default": true
+    },
+    "requireEmail": {
+      "type": "boolean",
+      "default": false
+    },
+    "customQuestions": {
+      "type": "json"
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "oneToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "bookingPageConfig"
+    }
+  }
+}

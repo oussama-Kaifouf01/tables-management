@@ -17,6 +17,7 @@ interface FloorPlanCanvasProps {
   combinations: TableCombination[]
   onDragEnd: (event: DragEndEvent) => void
   onAreaClick: (areaId: string) => void
+  onBreakCombo?: (documentId: string) => void
 }
 
 function getTableStateAtTime(
@@ -179,7 +180,7 @@ function computeNearbyGroups(
   return result
 }
 
-export function FloorPlanCanvas({ areas, bookings, combinations, onDragEnd, onAreaClick }: FloorPlanCanvasProps) {
+export function FloorPlanCanvas({ areas, bookings, combinations, onDragEnd, onAreaClick, onBreakCombo }: FloorPlanCanvasProps) {
   const { zoom, positions, timelineDate, timelineHour, mode } = useFloorPlanStore()
   const [dragState, setDragState] = useState<{ id: string; delta: { x: number; y: number } } | null>(null)
 
@@ -264,6 +265,7 @@ export function FloorPlanCanvas({ areas, bookings, combinations, onDragEnd, onAr
             nearbyGroups={nearbyGroups}
             onAreaClick={onAreaClick}
             combinations={combinations}
+            onBreakCombo={onBreakCombo}
           />
         </div>
       </div>
