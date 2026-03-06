@@ -5,11 +5,13 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Modal } from '@/components/ui/Modal'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { fadeInUp } from '@/lib/motion'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { useMyRestaurant, useUpdateRestaurant } from '@/lib/queries/useRestaurants'
+import { useApiKeys, useGenerateApiKey, useRevokeApiKey } from '@/lib/queries/useApiKeys'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -296,38 +298,68 @@ function FeaturesTab() {
 // ─── API Keys Tab ──────────────────────────────────────────────────────────────
 
 function ApiKeysTab() {
-  const [keys] = useState([
-    { id: 1, hash: '••••••••pZN', active: true, createdAt: '2025-12-01' },
-    { id: 2, hash: '••••••••xK4', active: false, createdAt: '2025-06-15' },
-  ])
+  const { data, isLoading } = useApiKeys()
+  const generateKey = useGenerateApiKey()
+  const revokeKey = useRevokeApiKey()
+  const [revealedKey, setRevealedKey] = useState<string | null>(null)
+
+  const keys = (data as any)?.data ?? []
+
+  const handleGenerate = () => {
+    generateKey.mutate(undefined, {
+      onSuccess: (res: any) => setRevealedKey(res.plainKey),
+    })
+  }
 
   return (
     <motion.div {...fadeInUp} className="space-y-4">
+      {/* One-time key reveal modal */}
+      <Modal open={!!revealedKey} onClose={() => setRevealedKey(null)} title="API Key Generated" size="sm">
+        <p className="text-sm text-[var(--color-text-secondary)] mb-3">
+          Copy this key now — it will never be shown again.
+        </p>
+        <div className="flex items-center gap-2 p-3 rounded-[var(--radius-md)] bg-[var(--color-bg-base)] border border-[var(--color-border-default)] mb-4">
+          <code className="flex-1 text-sm font-mono text-[var(--color-accent-amber)] break-all">{revealedKey}</code>
+          <Button variant="ghost" size="icon-sm" onClick={() => { navigator.clipboard.writeText(revealedKey!); toast.success('Copied!') }}>
+            <Copy className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+        <Button onClick={() => setRevealedKey(null)}>Done</Button>
+      </Modal>
+
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <CardTitle>API Keys</CardTitle>
-          <Button size="sm" onClick={() => toast.success('Key generated')}>
+          <Button size="sm" loading={generateKey.isPending} onClick={handleGenerate}>
             <Plus className="h-3.5 w-3.5" /> Generate Key
           </Button>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
-            {keys.map((key) => (
-              <div key={key.id} className="flex items-center gap-3 p-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)]">
-                <code className="flex-1 text-sm font-mono text-[var(--color-text-primary)]">{key.hash}</code>
-                <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${key.active ? 'bg-green-500/10 text-green-400' : 'bg-[var(--color-bg-base)] text-[var(--color-text-muted)]'}`}>
-                  {key.active ? 'Active' : 'Inactive'}
-                </span>
-                <span className="text-xs text-[var(--color-text-muted)]">{key.createdAt}</span>
-                <Button variant="ghost" size="icon-sm" onClick={() => { navigator.clipboard.writeText(key.hash); toast.success('Copied to clipboard') }}>
-                  <Copy className="h-3.5 w-3.5" />
-                </Button>
-                <Button variant="ghost" size="icon-sm">
-                  <Trash2 className="h-3.5 w-3.5 text-[var(--color-accent-red)]" />
-                </Button>
-              </div>
-            ))}
-          </div>
+          {isLoading ? (
+            <div className="space-y-2">
+              {[1, 2].map((i) => <div key={i} className="h-12 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] animate-pulse" />)}
+            </div>
+          ) : keys.length === 0 ? (
+            <p className="text-sm text-[var(--color-text-muted)] text-center py-4">No API keys yet. Generate one to get started.</p>
+          ) : (
+            <div className="space-y-3">
+              {keys.map((key: any) => (
+                <div key={key.documentId} className="flex items-center gap-3 p-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)]">
+                  <code className="flex-1 text-sm font-mono text-[var(--color-text-primary)]">••••••••{key.displaySuffix}</code>
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-green-500/10 text-green-400">Active</span>
+                  <span className="text-xs text-[var(--color-text-muted)]">{new Date(key.createdAt).toLocaleDateString()}</span>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    loading={revokeKey.isPending}
+                    onClick={() => revokeKey.mutate(key.documentId, { onSuccess: () => toast.success('Key revoked') })}
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-[var(--color-accent-red)]" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </motion.div>
@@ -337,8 +369,30 @@ function ApiKeysTab() {
 // ─── Notifications Tab ─────────────────────────────────────────────────────────
 
 function NotificationsTab() {
+  const { data: resp } = useMyRestaurant()
+  const updateRestaurant = useUpdateRestaurant()
+  const restaurant = Array.isArray((resp as any)?.data) ? (resp as any).data[0] : null
+
   const [emailOnBooking, setEmailOnBooking] = useState(true)
   const [smsOnChange, setSmsOnChange] = useState(false)
+
+  useEffect(() => {
+    if (restaurant) {
+      setEmailOnBooking(restaurant.notifyEmailOnBooking ?? true)
+      setSmsOnChange(restaurant.notifySmsOnChange ?? false)
+    }
+  }, [restaurant?.documentId])
+
+  const save = () => {
+    if (!restaurant) return
+    updateRestaurant.mutate({
+      documentId: restaurant.documentId,
+      notifyEmailOnBooking: emailOnBooking,
+      notifySmsOnChange: smsOnChange,
+    } as any, {
+      onSuccess: () => toast.success('Preferences saved'),
+    })
+  }
 
   return (
     <motion.div {...fadeInUp}>
@@ -360,7 +414,7 @@ function NotificationsTab() {
               </div>
               <input type="checkbox" checked={smsOnChange} onChange={(e) => setSmsOnChange(e.target.checked)} className="accent-[var(--color-accent-amber)] h-4 w-4" />
             </label>
-            <Button onClick={() => toast.success('Preferences saved')}>Save Preferences</Button>
+            <Button onClick={save} loading={updateRestaurant.isPending}>Save Preferences</Button>
           </div>
         </CardContent>
       </Card>

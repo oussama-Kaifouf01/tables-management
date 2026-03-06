@@ -1,4 +1,6 @@
 import type { Core } from '@strapi/strapi';
+import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
+import { createMcpServer } from './mcp/server';
 
 const CONTENT_TYPES = [
   'restaurant',
@@ -35,6 +37,8 @@ const SHE_ANSWERS_ACTIONS = [
   'updateAgentConfig',
 ];
 
+const API_KEY_ACTIONS = ['list', 'generate', 'revoke'];
+
 const PLATFORM_ADMIN_ACTIONS = [
   'adminListAgents',
   'adminGetAgent',
@@ -58,13 +62,61 @@ const PUBLIC_READ_TYPES = [
   'booking-page-config',
 ];
 
+const mcpTransports = new Map<string, SSEServerTransport>();
+
 export default {
   register(/* { strapi }: { strapi: Core.Strapi } */) {},
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await configurePermissions(strapi);
+    registerMcpMiddleware(strapi);
   },
 };
+
+function registerMcpMiddleware(strapi: Core.Strapi) {
+  const app = (strapi as any).server.app;
+
+  app.use(async (ctx: any, next: any) => {
+    // SSE connection — Claude connects here
+    if (ctx.path === '/mcp/sse' && ctx.method === 'GET') {
+      ctx.set({
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'Access-Control-Allow-Origin': '*',
+      });
+      ctx.status = 200;
+      ctx.respond = false;
+
+      const transport = new SSEServerTransport('/mcp/messages', ctx.res);
+      const server = createMcpServer(strapi);
+      await server.connect(transport);
+
+      mcpTransports.set(transport.sessionId, transport);
+      ctx.req.on('close', () => mcpTransports.delete(transport.sessionId));
+      ctx.req.on('error', () => mcpTransports.delete(transport.sessionId));
+      return;
+    }
+
+    // Message endpoint — Claude posts tool calls here
+    if (ctx.path === '/mcp/messages' && ctx.method === 'POST') {
+      const sessionId = ctx.query.sessionId as string;
+      const transport = mcpTransports.get(sessionId);
+      if (transport) {
+        await transport.handlePostMessage(ctx.req, ctx.res, ctx.request.body);
+        ctx.respond = false;
+      } else {
+        ctx.status = 404;
+        ctx.body = { error: 'MCP session not found' };
+      }
+      return;
+    }
+
+    await next();
+  });
+
+  strapi.log.info('MCP server registered at /mcp/sse');
+}
 
 async function configurePermissions(strapi: Core.Strapi) {
   const pluginStore = strapi.store({
@@ -72,7 +124,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v13' });
+  const marker = await pluginStore.get({ key: 'permissions_v14' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -113,6 +165,19 @@ async function configurePermissions(strapi: Core.Strapi) {
     // Grant SheAnswers custom controller actions
     for (const action of SHE_ANSWERS_ACTIONS) {
       const actionStr = `api::she-answers.she-answers.${action}`;
+      const existing = await permissionQuery.findOne({
+        where: { action: actionStr, role: authenticatedRole.id },
+      });
+      if (!existing) {
+        await permissionQuery.create({
+          data: { action: actionStr, role: authenticatedRole.id },
+        });
+      }
+    }
+
+    // Grant API Key custom actions
+    for (const action of API_KEY_ACTIONS) {
+      const actionStr = `api::api-key.api-key.${action}`;
       const existing = await permissionQuery.findOne({
         where: { action: actionStr, role: authenticatedRole.id },
       });
@@ -166,6 +231,6 @@ async function configurePermissions(strapi: Core.Strapi) {
     strapi.log.info('User registration enabled.');
   }
 
-  await pluginStore.set({ key: 'permissions_v13', value: true });
+  await pluginStore.set({ key: 'permissions_v14', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }

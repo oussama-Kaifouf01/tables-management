@@ -127,6 +127,14 @@
     "timezoneId": {
       "type": "string",
       "default": "UTC"
+    },
+    "notifyEmailOnBooking": {
+      "type": "boolean",
+      "default": true
+    },
+    "notifySmsOnChange": {
+      "type": "boolean",
+      "default": false
     }
   }
 }

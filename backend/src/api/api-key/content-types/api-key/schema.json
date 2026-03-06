@@ -19,6 +19,9 @@
     "keyHash": {
       "type": "string"
     },
+    "displaySuffix": {
+      "type": "string"
+    },
     "active": {
       "type": "boolean",
       "default": true

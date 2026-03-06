@@ -448,6 +448,7 @@ export interface ApiApiKeyApiKey extends Struct.CollectionTypeSchema {
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     deletedAt: Schema.Attribute.DateTime;
+    displaySuffix: Schema.Attribute.String;
     keyHash: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
@@ -1101,6 +1102,10 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Private;
     name: Schema.Attribute.String & Schema.Attribute.Required;
+    notifyEmailOnBooking: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<true>;
+    notifySmsOnChange: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     onboardingCompleted: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     openingHours: Schema.Attribute.Relation<

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowLeft, Trash2, MessageSquare, Send } from 'lucide-react'
@@ -11,7 +11,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { useBooking, useUpdateBookingStatus, useDeleteBooking } from '@/lib/queries/useBookings'
+import { useBooking, useUpdateBookingStatus, useDeleteBooking, useUpdateBooking } from '@/lib/queries/useBookings'
+import { useCreateComment } from '@/lib/queries/useComments'
 import { getStatusActions, STATUS_CONFIG } from '@/lib/utils/booking'
 import { formatDate, formatRelative } from '@/lib/utils/date'
 import { fadeInUp } from '@/lib/motion'
@@ -22,11 +23,17 @@ export default function BookingDetailPage() {
   const navigate = useNavigate()
   const { data: resp, isLoading } = useBooking(id!)
   const updateStatus = useUpdateBookingStatus()
+  const updateBooking = useUpdateBooking()
   const deleteBooking = useDeleteBooking()
+  const createComment = useCreateComment()
   const [showEdit, setShowEdit] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
+  const [note, setNote] = useState('')
+  const [commentText, setCommentText] = useState('')
 
   const booking = resp?.data
+
+  useEffect(() => { if (booking) setNote(booking.note ?? '') }, [booking?.documentId])
 
   if (isLoading || !booking) {
     return (
@@ -105,10 +112,21 @@ export default function BookingDetailPage() {
         {/* Internal Note */}
         <motion.div {...fadeInUp}>
           <Card>
-            <CardHeader><CardTitle>Internal Note</CardTitle></CardHeader>
+            <CardHeader className="flex-row items-center justify-between">
+              <CardTitle>Internal Note</CardTitle>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={updateBooking.isPending}
+                onClick={() => updateBooking.mutate({ documentId: booking.documentId, note } as any)}
+              >
+                Save
+              </Button>
+            </CardHeader>
             <CardContent>
               <textarea
-                defaultValue={booking.note ?? ''}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
                 placeholder="Add internal note..."
                 className="w-full h-20 bg-[var(--color-bg-elevated)] rounded-[var(--radius-md)] p-3 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 resize-none"
               />
@@ -134,10 +152,26 @@ export default function BookingDetailPage() {
               </div>
               <div className="flex gap-2">
                 <input
+                  value={commentText}
+                  onChange={(e) => setCommentText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && commentText.trim()) {
+                      createComment.mutate({ bookingDocumentId: booking.documentId, text: commentText.trim() }, { onSuccess: () => setCommentText('') })
+                    }
+                  }}
                   placeholder="Add a comment..."
                   className="flex-1 h-9 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] focus:outline-none focus:border-[var(--color-accent-amber)]/50"
                 />
-                <Button size="icon-sm"><Send className="h-3.5 w-3.5" /></Button>
+                <Button
+                  size="icon-sm"
+                  loading={createComment.isPending}
+                  onClick={() => {
+                    if (!commentText.trim()) return
+                    createComment.mutate({ bookingDocumentId: booking.documentId, text: commentText.trim() }, { onSuccess: () => setCommentText('') })
+                  }}
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </Button>
               </div>
             </CardContent>
           </Card>

@@ -156,12 +156,31 @@ export default {
       combos: any[],
     ): { tableDocumentIds: string; description: string } | null {
 
-      // Priority 1: pre-defined table-combination — all member tables free, seats fit party
+      // freeTableIds: tables that are non-booked + non-deleted + bookable (all guaranteed by freeTables)
+      const freeTableIds = new Set(freeTables.map((t) => t.documentId));
+
+      // Priority 1: single table that fits (smallest adequate table first)
+      const singles = freeTables
+        .filter((t) => (t.seatsMin ?? 0) <= ppl && (t.seatsMax ?? 0) >= ppl)
+        .sort((a, b) =>
+          (a.bookingPriority ?? 5) - (b.bookingPriority ?? 5) ||
+          (a.seatsMax ?? 0) - (b.seatsMax ?? 0),
+        );
+
+      if (singles.length > 0) {
+        const best = singles[0];
+        return {
+          tableDocumentIds: best.documentId,
+          description: `${best.name} (seats ${best.seatsMin ?? '?'}–${best.seatsMax ?? '?'})`,
+        };
+      }
+
+      // Priority 2: pre-defined combo — all member tables free+non-deleted, seats fit party
       const viableCombos = combos
         .filter((c) =>
           (c.seatsMin ?? 0) <= ppl &&
           (c.seatsMax ?? 0) >= ppl &&
-          (c.tables ?? []).every((t: any) => !booked.has(t.documentId)),
+          (c.tables ?? []).every((t: any) => freeTableIds.has(t.documentId)),
         )
         .sort((a, b) =>
           (a.bookingPriority ?? 5) - (b.bookingPriority ?? 5) ||
@@ -178,40 +197,52 @@ export default {
         };
       }
 
-      // Priority 2: single table that fits
-      const singles = freeTables
-        .filter((t) => (t.seatsMin ?? 0) <= ppl && (t.seatsMax ?? 0) >= ppl)
-        .sort((a, b) =>
-          (a.bookingPriority ?? 5) - (b.bookingPriority ?? 5) ||
-          (a.seatsMax ?? 0) - (b.seatsMax ?? 0),
-        );
-
-      if (singles.length > 0) {
-        const best = singles[0];
-        return {
-          tableDocumentIds: best.documentId,
-          description: `${best.name} (seats ${best.seatsMin ?? '?'}–${best.seatsMax ?? '?'})`,
-        };
-      }
-
-      // Priority 3: dynamic combination of combinable free tables (greedy, largest first)
+      // Priority 3: dynamic combo
+      // Step 1 — find minimum number of tables needed (greedy descending by seatsMax)
+      // Step 2 — among all combos of that size, pick the one with least total seats (minimise waste)
+      // e.g. for 5 people: 4+2=6 beats 4+4=8 (same 2 tables, less waste)
       const pool = freeTables
         .filter((t) => t.combinable === true)
-        .sort((a, b) => (b.seatsMax ?? 0) - (a.seatsMax ?? 0));
+        .sort((a, b) =>
+          (b.seatsMax ?? 0) - (a.seatsMax ?? 0) ||
+          (a.bookingPriority ?? 5) - (b.bookingPriority ?? 5),
+        );
 
-      const selected: any[] = [];
-      let totalMax = 0;
+      // Step 1: minimum k
+      let minK = 0;
+      let runningTotal = 0;
       for (const t of pool) {
-        selected.push(t);
-        totalMax += t.seatsMax ?? 0;
-        if (totalMax >= ppl) break;
+        minK++;
+        runningTotal += t.seatsMax ?? 0;
+        if (runningTotal >= ppl) break;
       }
+      if (runningTotal < ppl) return null; // impossible even with all tables
 
-      if (totalMax >= ppl) {
-        const minSum = selected.reduce((s, t) => s + (t.seatsMin ?? 0), 0);
+      // Step 2: enumerate all C(pool, minK) combos, pick best
+      let bestCombo: any[] | null = null;
+      let bestTotal = Infinity;
+
+      function findBestCombo(start: number, chosen: any[], total: number) {
+        if (chosen.length === minK) {
+          if (total >= ppl && total < bestTotal) {
+            bestCombo = [...chosen];
+            bestTotal = total;
+          }
+          return;
+        }
+        const remaining = minK - chosen.length;
+        for (let i = start; i <= pool.length - remaining; i++) {
+          findBestCombo(i + 1, [...chosen, pool[i]], total + (pool[i].seatsMax ?? 0));
+        }
+      }
+      findBestCombo(0, [], 0);
+
+      if (bestCombo) {
+        const selected = bestCombo as any[];
+        const minSum = selected.reduce((s: number, t: any) => s + (t.seatsMin ?? 0), 0);
         return {
-          tableDocumentIds: selected.map((t) => t.documentId).join(','),
-          description: `${selected.map((t) => t.name).join(' + ')} (seats ${minSum}–${totalMax})`,
+          tableDocumentIds: selected.map((t: any) => t.documentId).join(','),
+          description: `${selected.map((t: any) => t.name).join(' + ')} (seats ${minSum}–${bestTotal})`,
         };
       }
 
