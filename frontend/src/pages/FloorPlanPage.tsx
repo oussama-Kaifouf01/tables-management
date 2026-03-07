@@ -186,25 +186,25 @@ export default function FloorPlanPage() {
     prevModeRef.current = mode
   }, [mode, setIsEditingDateLayout, setActiveLayoutId, setTimelineDate])
 
-  // Resolve the effective layout for the current context
-  const resolvedLayout = useMemo(() => {
+  // Resolve the effective layout(s) for the current context.
+  // overlappingLayouts: all layouts whose window covers the current time (may be >1 for :30 bookings).
+  // resolvedLayout: primary (first) layout used for editing/positions key.
+  const [resolvedLayout, overlappingLayouts] = useMemo((): [typeof layouts[0] | null, typeof layouts] => {
     if (mode === 'layout') {
-      if (!isEditingDateLayout) return null
-      return layouts.find((l) => l.documentId === activeLayoutId) ?? null
+      if (!isEditingDateLayout) return [null, []]
+      const layout = layouts.find((l) => l.documentId === activeLayoutId) ?? null
+      return [layout, layout ? [layout] : []]
     }
-    // Live mode: auto-resolve most specific layout for current date+hour.
-    // When a specific hour is selected, prefer the layout whose window covers it.
-    // When no hour is selected (null), fall back to the first time-windowed layout
-    // for the date so combinations are always visible.
-    const timeMatch = layouts.find((l) => {
+    // Live mode: collect ALL layouts whose window covers the current date+time.
+    // String comparison works correctly for HH:MM ("19:30" >= "19:00" && "19:30" < "20:30").
+    const timeMatches = layouts.filter((l) => {
       if (!l.date || l.date !== timelineDate || !l.startTime || !l.endTime) return false
       if (timelineHour === null) return true
-      const start = parseInt(l.startTime.split(':')[0])
-      const end = parseInt(l.endTime.split(':')[0])
-      return timelineHour >= start && timelineHour < end
+      return timelineHour >= l.startTime && timelineHour < l.endTime
     })
-    if (timeMatch) return timeMatch
-    return layouts.find((l) => l.date === timelineDate && !l.startTime) ?? null
+    if (timeMatches.length > 0) return [timeMatches[0], timeMatches]
+    const fallback = layouts.find((l) => l.date === timelineDate && !l.startTime) ?? null
+    return [fallback, fallback ? [fallback] : []]
   }, [mode, isEditingDateLayout, layouts, activeLayoutId, timelineDate, timelineHour])
 
   // Switch to default layout editing (permanent table positions + combinations)
@@ -227,11 +227,7 @@ export default function FloorPlanPage() {
   const handleEditLiveLayout = useCallback(() => {
     const layout = resolvedLayout
     const date = timelineDate
-    const startTime = layout?.startTime ?? (
-      timelineHour !== null
-        ? `${String(timelineHour).padStart(2, '0')}:00`
-        : editingTimeStart
-    )
+    const startTime = layout?.startTime ?? (timelineHour ?? editingTimeStart)
     const endTime = layout?.endTime ?? '23:59'
     const layoutId = layout?.documentId ?? null
 
@@ -266,10 +262,11 @@ export default function FloorPlanPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolvedLayout?.documentId])
 
-  // Effective combinations: permanent list (minus disabled) + local date-specific combos
+  // Effective combinations: permanent list (minus disabled) + local date-specific combos.
+  // In live mode, merges combos from ALL overlapping layouts so :30 bookings are always visible.
   const effectiveCombinations = useMemo(() => {
     const disabledIds = new Set([
-      ...(resolvedLayout?.disabledCombinations ?? []),
+      ...overlappingLayouts.flatMap((l) => l.disabledCombinations ?? []),
       ...localDisabledCombos,
     ])
     const permanent = combinations.filter((c) => !disabledIds.has(c.documentId))
@@ -289,8 +286,29 @@ export default function FloorPlanPage() {
       createdAt: '',
       updatedAt: '',
     }))
-    return [...permanent, ...localObjs] as typeof combinations
-  }, [combinations, resolvedLayout, localDisabledCombos, localAddedCombos, tables])
+    // In live mode, also include localCombinations from non-primary overlapping layouts
+    const extraObjs = mode === 'live'
+      ? overlappingLayouts.slice(1).flatMap((l) =>
+          (l.localCombinations ?? []).map((lc, i) => ({
+            id: -1 as const,
+            documentId: `extra-${l.documentId}-${i}`,
+            bookosId: `extra-${l.documentId}-${i}`,
+            name: lc.name,
+            seatsMin: lc.seatsMin,
+            seatsMax: lc.seatsMax,
+            bookable: true,
+            bookableOnline: true,
+            bookingPriority: 5 as const,
+            internalNote: '',
+            tables: tables.filter((t) => lc.tableDocumentIds.includes(t.documentId)),
+            area: null as any,
+            createdAt: '',
+            updatedAt: '',
+          })),
+        )
+      : []
+    return [...permanent, ...localObjs, ...extraObjs] as typeof combinations
+  }, [combinations, overlappingLayouts, localDisabledCombos, localAddedCombos, tables, mode])
 
   // When time range changes in date-editing mode, find the matching layout
   useEffect(() => {
@@ -312,24 +330,27 @@ export default function FloorPlanPage() {
     if (tables.length === 0) return
     const editingKey = mode === 'layout' && isEditingDateLayout
       ? resolvedLayout?.documentId ?? `new-date-${timelineDate}`
-      : resolvedLayout?.documentId ?? 'default'
+      : overlappingLayouts.map((l) => l.documentId).join(',') || 'default'
     const key = `${tables.map((t) => t.id).sort().join(',')}_${editingKey}`
     if (key === prevKeyRef.current) return
     prevKeyRef.current = key
 
     const snapTo = (v: number) => Math.round(v / gridSize) * gridSize
 
-    if (resolvedLayout?.positions) {
-      // Load from layout override, fallback per-table to table.metadata
+    if (overlappingLayouts.some((l) => l.positions)) {
+      // Merge positions from all overlapping layouts: start from table.metadata,
+      // then overlay each layout's saved positions (later layouts override earlier ones).
       const posMap: Record<string, { x: number; y: number }> = {}
       for (const t of tables) {
-        const saved = resolvedLayout.positions[t.documentId]
-        if (saved) {
-          posMap[String(t.id)] = { x: snapTo(saved.posX), y: snapTo(saved.posY) }
-        } else {
-          const meta = t.metadata as TableMetadata | null
-          posMap[String(t.id)] =
-            meta?.posX != null ? { x: snapTo(meta.posX), y: snapTo(meta.posY) } : { x: 48, y: 48 }
+        const meta = t.metadata as TableMetadata | null
+        posMap[String(t.id)] =
+          meta?.posX != null ? { x: snapTo(meta.posX), y: snapTo(meta.posY) } : { x: 48, y: 48 }
+      }
+      for (const layout of overlappingLayouts) {
+        if (!layout.positions) continue
+        for (const t of tables) {
+          const saved = layout.positions[t.documentId]
+          if (saved) posMap[String(t.id)] = { x: snapTo(saved.posX), y: snapTo(saved.posY) }
         }
       }
       // Preserve unsaved drag positions so adding a table doesn't snap others back
@@ -377,7 +398,7 @@ export default function FloorPlanPage() {
         batchSave.mutate(tablesToSave)
       }
     }
-  }, [tables, resolvedLayout, isEditingDateLayout, timelineDate, mode, gridSize, initPositions])
+  }, [tables, overlappingLayouts, isEditingDateLayout, timelineDate, mode, gridSize, initPositions])
 
   const selectedTable = useMemo(
     () => tables.find((t) => String(t.id) === selectedTableId) ?? null,
@@ -398,9 +419,7 @@ export default function FloorPlanPage() {
     )
     if (tableBookings.length === 0) return null
     if (timelineHour === null) return tableBookings[0]
-    const viewTime = new Date(
-      `${timelineDate}T${String(timelineHour).padStart(2, '0')}:00:00`,
-    )
+    const viewTime = new Date(`${timelineDate}T${timelineHour}:00`)
     return tableBookings.find((b) => {
       // Fall back to date+time when dateTime is not populated
       const isoStart = b.dateTime || (b.date && b.time ? `${b.date}T${b.time}:00` : null)
@@ -752,8 +771,8 @@ export default function FloorPlanPage() {
                   createCombination.mutate({
                     bookosId: `combo-${Date.now()}`,
                     name: `${draggedTable.name}+${sibling.name}`,
-                    seatsMin: draggedTable.seatsMin + sibling.seatsMin,
-                    seatsMax: draggedTable.seatsMax + sibling.seatsMax,
+                    seatsMin: (draggedTable.seatsMin ?? 0) + (sibling.seatsMin ?? 0),
+                    seatsMax: (draggedTable.seatsMax ?? 0) + (sibling.seatsMax ?? 0),
                     bookable: true,
                     bookableOnline: true,
                     bookingPriority: Math.max(
@@ -775,8 +794,8 @@ export default function FloorPlanPage() {
                         tempId: `local-combo-${Date.now()}`,
                         tableIds: [draggedTable.id, sibling.id],
                         name: `${draggedTable.name}+${sibling.name}`,
-                        seatsMin: draggedTable.seatsMin + sibling.seatsMin,
-                        seatsMax: draggedTable.seatsMax + sibling.seatsMax,
+                        seatsMin: (draggedTable.seatsMin ?? 0) + (sibling.seatsMin ?? 0),
+                        seatsMax: (draggedTable.seatsMax ?? 0) + (sibling.seatsMax ?? 0),
                       },
                     ])
                   }
@@ -850,22 +869,24 @@ export default function FloorPlanPage() {
     setMode('live')
   }, [clearDirty, setMode])
 
-  // Build a full positions snapshot from current canvas state
-  const buildPositionsSnapshot = useCallback(() =>
-    Object.fromEntries(
-      tables.map((t) => [
-        t.documentId,
-        {
-          posX: Math.round(positions[String(t.id)]?.x ?? 0),
-          posY: Math.round(positions[String(t.id)]?.y ?? 0),
-          rotation: 0,
-        },
-      ]),
-    ),
-  [tables, positions])
+  // Build a full positions snapshot from current canvas state (clamps to area bounds before persisting)
+  const buildPositionsSnapshot = useCallback(() => {
+    const { areaBounds } = useFloorPlanStore.getState()
+    return Object.fromEntries(
+      tables.map((t) => {
+        const bounds = areaBounds[String(t.area?.id)]
+        const raw = positions[String(t.id)] ?? { x: 0, y: 0 }
+        const clamped = bounds
+          ? { x: Math.max(0, Math.min(raw.x, bounds.width - 96)), y: Math.max(0, Math.min(raw.y, bounds.height - 64)) }
+          : raw
+        return [t.documentId, { posX: Math.round(clamped.x), posY: Math.round(clamped.y), rotation: 0 }]
+      }),
+    )
+  }, [tables, positions])
 
   // Primary save handler
   const handleSave = useCallback(() => {
+    if (batchSave.isPending) return
     if (isEditingDateLayout) {
       // Show confirmation modal before committing the date-specific save
       setShowSaveConfirmModal(true)
@@ -1027,13 +1048,14 @@ export default function FloorPlanPage() {
     return Array.from(dates).sort()
   }, [upcomingResp])
 
-  // Booking hours for the selected date
+  // Booking times for the selected date — exact HH:MM from each booking.
   const bookingHours = useMemo(() => {
-    const hours = new Set<number>()
+    const times = new Set<string>()
     bookings.forEach((b) => {
-      if (b.time) hours.add(parseInt(b.time.split(':')[0]))
+      if (!b.time) return
+      times.add(b.time)
     })
-    return Array.from(hours).sort((a, b) => a - b)
+    return Array.from(times).sort()
   }, [bookings])
 
   const isSaving = activeLayoutId ? updateLayout.isPending : batchSave.isPending || createLayout.isPending

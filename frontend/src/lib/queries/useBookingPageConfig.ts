@@ -140,6 +140,7 @@ interface PublicBookingPayload {
   message?: string
   customAnswers?: Record<string, unknown>
   acceptedTerms: boolean
+  tableDocumentIds?: string
 }
 
 interface PublicBookingResult {

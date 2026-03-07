@@ -1,16 +1,106 @@
-import { Bell, LogOut } from 'lucide-react'
+import { useState, useRef, useEffect } from 'react'
+import { Bell, LogOut, Users, Clock } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/Button'
+import { useNotificationStore } from '@/lib/store/useNotificationStore'
+import { format, isToday } from 'date-fns'
 
 export function Topbar() {
   const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const { notifications, unreadCount, markAllRead } = useNotificationStore()
+  const [open, setOpen] = useState(false)
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const handler = (e: MouseEvent) => {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [open])
+
+  const handleOpen = () => {
+    setOpen((v) => !v)
+    if (!open) markAllRead()
+  }
+
+  const handleGoToBooking = (documentId: string) => {
+    setOpen(false)
+    navigate(`/bookings/${documentId}`)
+  }
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-end h-16 px-6 bg-[var(--color-bg-base)]/80 backdrop-blur-md border-b border-[var(--color-border-subtle)]">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon-sm">
-          <Bell className="h-4 w-4" />
-        </Button>
+
+        {/* Bell */}
+        <div className="relative" ref={panelRef}>
+          <button
+            onClick={handleOpen}
+            className="relative flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] transition-colors"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white leading-none">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
+
+          {open && (
+            <div className="absolute right-0 top-10 w-80 rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-xl overflow-hidden z-50">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border-subtle)]">
+                <span className="text-sm font-semibold text-[var(--color-text-primary)]">Notifications</span>
+                {notifications.length > 0 && (
+                  <button
+                    onClick={() => useNotificationStore.getState().clear()}
+                    className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors"
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              {notifications.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-10 text-[var(--color-text-muted)]">
+                  <Bell className="h-6 w-6 mb-2 opacity-40" />
+                  <p className="text-sm">No notifications yet</p>
+                </div>
+              ) : (
+                <div className="max-h-96 overflow-y-auto divide-y divide-[var(--color-border-subtle)]">
+                  {notifications.map((n) => (
+                    <button
+                      key={n.id}
+                      onClick={() => handleGoToBooking(n.documentId)}
+                      className="w-full text-left px-4 py-3 hover:bg-[var(--color-bg-elevated)] transition-colors"
+                    >
+                      <div className="flex items-center gap-2 mb-1">
+                        <div className="h-2 w-2 rounded-full bg-[var(--color-accent-amber)] shrink-0" />
+                        <span className="text-sm font-medium text-[var(--color-text-primary)] truncate">
+                          {n.guestName}
+                        </span>
+                        <span className="ml-auto text-xs text-[var(--color-text-muted)] shrink-0">
+                          {isToday(n.createdAt)
+                            ? format(n.createdAt, 'HH:mm')
+                            : format(n.createdAt, 'MMM d')}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 pl-4 text-xs text-[var(--color-text-muted)]">
+                        <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{n.time}</span>
+                        <span className="flex items-center gap-1"><Users className="h-3 w-3" />{n.people} {n.people === 1 ? 'person' : 'people'}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="flex items-center gap-2 pl-2 ml-2 border-l border-[var(--color-border-subtle)]">
           <div className="h-8 w-8 rounded-full bg-[var(--color-accent-amber-dim)] flex items-center justify-center text-xs font-semibold text-[var(--color-accent-amber)]">

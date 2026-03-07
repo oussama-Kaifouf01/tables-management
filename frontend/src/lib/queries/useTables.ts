@@ -87,7 +87,7 @@ export function useBatchUpdateTablePositions() {
       qc.invalidateQueries({ queryKey: ['tables'] })
       toast.success('Layout saved')
     },
-    onError: () => toast.error('Failed to save layout'),
+    onError: () => toast.error('Failed to save layout — your changes are still pending, click Save to retry'),
   })
 }
 

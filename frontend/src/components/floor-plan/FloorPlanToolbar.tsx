@@ -15,7 +15,7 @@ interface FloorPlanToolbarProps {
   saving: boolean
   dirty: boolean
   bookingDates: string[]
-  bookingHours: number[]
+  bookingHours: string[]
   // Date layout editing
   editingTimeStart: string
   editingTimeEnd: string
@@ -285,25 +285,25 @@ export function FloorPlanToolbar({
           <ScrollRow label="Time" empty="No bookings on this day" isEmpty={false}>
             {timelineDate === today && (
               <button
-                onClick={() => setTimelineHour(new Date().getHours())}
+                onClick={() => setTimelineHour(format(new Date(), 'HH:mm'))}
                 className="px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
               >
                 Now
               </button>
             )}
-            {bookingHours.map((h) => {
-              const isActive = h === timelineHour
+            {bookingHours.map((t) => {
+              const isActive = t === timelineHour
               return (
                 <button
-                  key={h}
-                  onClick={() => setTimelineHour(h)}
+                  key={t}
+                  onClick={() => setTimelineHour(t)}
                   className={`px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'bg-[var(--color-accent-amber)] text-[#1a1714]'
                       : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
                   }`}
                 >
-                  {String(h).padStart(2, '0')}:00
+                  {t}
                 </button>
               )
             })}
@@ -342,12 +342,12 @@ export function FloorPlanToolbar({
             {bookingHours.length === 0 ? (
               <span className="text-[10px] text-[var(--color-text-muted)] italic px-1">No bookings on this day</span>
             ) : (
-              bookingHours.map((h) => (
+              bookingHours.map((t) => (
                 <span
-                  key={h}
+                  key={t}
                   className="px-2 py-1 rounded-full text-[10px] font-medium bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] whitespace-nowrap"
                 >
-                  {String(h).padStart(2, '0')}:00
+                  {t}
                 </span>
               ))
             )}

@@ -153,7 +153,13 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                         {booking.source && (
                           <div>
                             <p className="text-[var(--color-text-muted)] text-xs mb-0.5">Source</p>
-                            <p className="font-medium text-[var(--color-text-primary)] capitalize">{booking.source}</p>
+                            {booking.source === 'she_answers' ? (
+                              <span className="inline-block rounded-full bg-purple-600 px-2 py-0.5 text-[10px] font-medium text-white">
+                                SheAnswers
+                              </span>
+                            ) : (
+                              <p className="font-medium text-[var(--color-text-primary)] capitalize">{booking.source}</p>
+                            )}
                           </div>
                         )}
                         {booking.bookingTables && booking.bookingTables.length > 0 && (

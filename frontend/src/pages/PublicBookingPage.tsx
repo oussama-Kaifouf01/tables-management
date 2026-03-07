@@ -196,6 +196,9 @@ export default function PublicBookingPage() {
   const [people, setPeople] = useState(2)
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
+  const [tableDocumentIds, setTableDocumentIds] = useState('')
+  const [seatCheckLoading, setSeatCheckLoading] = useState(false)
+  const [seatCheckError, setSeatCheckError] = useState<string | null>(null)
 
   // Data fetching
   const { data: restaurantResp, isLoading: loadingRestaurant } = usePublicRestaurant(slug)
@@ -243,7 +246,30 @@ export default function PublicBookingPage() {
     return false
   }
 
-  const goNext = () => {
+  const goNext = async () => {
+    if (step === 3) {
+      // Fetch availability to get the right tableDocumentIds before asking for contact info
+      setSeatCheckLoading(true)
+      setSeatCheckError(null)
+      try {
+        const res = await fetch(
+          `${STRAPI_URL}/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}&people=${people}&time=${encodeURIComponent(time)}`,
+        )
+        const json = await res.json()
+        const slot = json?.data?.requestedSlot
+        if (!slot) {
+          setSeatCheckError('This time slot is no longer available. Please choose another time.')
+          return
+        }
+        setTableDocumentIds(slot.tableDocumentIds ?? '')
+        setStep(4)
+      } catch {
+        setSeatCheckError('Failed to check availability. Please try again.')
+      } finally {
+        setSeatCheckLoading(false)
+      }
+      return
+    }
     if (step < 4) setStep((s) => (s + 1) as Step)
   }
 
@@ -270,6 +296,7 @@ export default function PublicBookingPage() {
         message: data.message,
         customAnswers,
         acceptedTerms: true,
+        tableDocumentIds: tableDocumentIds || undefined,
       })
       setConfirmationId(result.data?.bookosId ?? result.data?.documentId ?? '')
       setConfirmed(true)
@@ -515,7 +542,7 @@ export default function PublicBookingPage() {
                       <button
                         key={slot}
                         type="button"
-                        onClick={() => setTime(slot)}
+                        onClick={() => { setTime(slot); setSeatCheckError(null) }}
                         className={`px-3 py-2.5 rounded-xl text-sm font-medium border transition-colors ${
                           time === slot
                             ? 'bg-gray-900 text-white border-gray-900'
@@ -528,11 +555,18 @@ export default function PublicBookingPage() {
                   </div>
                 )}
 
+                {seatCheckError && (
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-100 text-sm text-red-700 mb-4">
+                    <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                    {seatCheckError}
+                  </div>
+                )}
+
                 <div className="flex gap-3">
                   <Button variant="ghost" className="flex-1" onClick={goBack}>
                     <ChevronLeft className="h-4 w-4 mr-1" /> Back
                   </Button>
-                  <Button className="flex-1" onClick={goNext} disabled={!time}>
+                  <Button className="flex-1" onClick={goNext} disabled={!time || seatCheckLoading} loading={seatCheckLoading}>
                     Continue <ChevronRight className="h-4 w-4 ml-1" />
                   </Button>
                 </div>

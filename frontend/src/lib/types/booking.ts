@@ -5,7 +5,7 @@ export type BookingStatus =
 
 export type BookingSource =
   | 'api' | 'email' | 'facebook' | 'google' | 'import'
-  | 'instagram' | 'message' | 'other' | 'phone' | 'walkin' | 'website'
+  | 'instagram' | 'message' | 'other' | 'phone' | 'walkin' | 'website' | 'she_answers'
 
 export interface Guest {
   name: string

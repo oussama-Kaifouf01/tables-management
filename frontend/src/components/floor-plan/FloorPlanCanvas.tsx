@@ -24,7 +24,7 @@ function getTableStateAtTime(
   table: Table,
   bookings: Booking[],
   timelineDate: string,
-  timelineHour: number | null,
+  timelineHour: string | null,
 ): { state: TableState; guestName?: string } {
   if (!table.bookable) return { state: 'not_bookable' }
 
@@ -50,16 +50,19 @@ function getTableStateAtTime(
     return { state: 'available' }
   }
 
-  const viewTime = new Date(`${timelineDate}T${String(timelineHour).padStart(2, '0')}:00:00`)
+  const viewTime = new Date(`${timelineDate}T${timelineHour}:00`)
 
   const isoStart = (b: Booking) =>
     b.dateTime || (b.date && b.time ? `${b.date}T${b.time}:00` : null)
+
+  const getEnd = (b: Booking, start: Date) =>
+    b.endDateTime ? parseISO(b.endDateTime) : addMinutes(start, b.duration || 90)
 
   for (const b of tableBookings) {
     const iso = isoStart(b)
     if (!iso) continue
     const start = parseISO(iso)
-    const end = addMinutes(start, b.duration || 90)
+    const end = getEnd(b, start)
 
     const activeStatuses: BookingStatus[] = ['arrived', 'seated']
     if (activeStatuses.includes(b.status) && isBefore(viewTime, end) && isAfter(viewTime, start)) {
@@ -89,7 +92,7 @@ function getTableStateAtTime(
     if (!iso) continue
     if (['request', 'approved'].includes(b.status)) {
       const start = parseISO(iso)
-      const end = addMinutes(start, b.duration || 90)
+      const end = getEnd(b, start)
       if (!isBefore(viewTime, start) && isBefore(viewTime, end)) {
         return { state: 'reserved', guestName: b.guest?.name }
       }

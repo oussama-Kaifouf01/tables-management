@@ -130,7 +130,7 @@ function buildServerTools(strapiPublicBase: string, restaurantSlug: string) {
         {
           name: 'guestPhone',
           type: 'string' as const,
-          description: "Guest's phone number",
+          description: "Guest's phone number. You do NOT have access to the caller's number — you MUST explicitly ask the guest for their phone number before calling this tool.",
           required: true,
         },
         {
@@ -148,7 +148,7 @@ function buildServerTools(strapiPublicBase: string, restaurantSlug: string) {
         {
           name: 'source',
           type: 'string' as const,
-          description: 'Booking source — always use the value: phone',
+          description: 'Booking source — always use the value: she_answers',
           required: true,
         },
         {

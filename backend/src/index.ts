@@ -1,6 +1,7 @@
 import type { Core } from '@strapi/strapi';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { createMcpServer } from './mcp/server';
+import { Server as SocketIOServer } from 'socket.io';
 
 const CONTENT_TYPES = [
   'restaurant',
@@ -70,8 +71,25 @@ export default {
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await configurePermissions(strapi);
     registerMcpMiddleware(strapi);
+    attachSocketIO(strapi);
   },
 };
+
+function attachSocketIO(strapi: Core.Strapi) {
+  const httpServer = (strapi as any).server?.httpServer;
+  if (!httpServer) {
+    strapi.log.warn('Socket.IO: no httpServer found, skipping');
+    return;
+  }
+  const io = new SocketIOServer(httpServer, {
+    cors: {
+      origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+      methods: ['GET', 'POST'],
+    },
+  });
+  (strapi as any).io = io;
+  strapi.log.info('Socket.IO attached');
+}
 
 function registerMcpMiddleware(strapi: Core.Strapi) {
   const app = (strapi as any).server.app;

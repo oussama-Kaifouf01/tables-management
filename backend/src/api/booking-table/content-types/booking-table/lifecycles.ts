@@ -99,11 +99,15 @@ export default {
     // In Strapi 5, event.result.booking is always undefined — read from the write payload instead
     const ctx = await getBookingContext(event.params.data?.booking)
     if (ctx) await rebuildDayLayouts(strapi, ctx.date, ctx.restaurantId)
+    const io = (strapi as any).io
+    if (io) io.emit('bookings:changed', { date: ctx?.date })
   },
 
   async afterDelete(event: any) {
     const ctx = await getBookingContext(event.state?.bookingRef)
     if (ctx) await rebuildDayLayouts(strapi, ctx.date, ctx.restaurantId)
+    const io = (strapi as any).io
+    if (io) io.emit('bookings:changed', { date: ctx?.date })
   },
 
   async beforeCreate(event: any) {

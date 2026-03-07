@@ -383,6 +383,44 @@ export default {
     const endMs = new Date(dateTimeStr).getTime() + duration * 60 * 1000;
     const endDateTimeStr = new Date(endMs).toISOString();
 
+    // ── Pre-flight table conflict check ──────────────────────────────────────
+    // Re-validate that requested tables are still free BEFORE creating the booking.
+    // This prevents the race condition where two simultaneous requests grab the same
+    // tables — previously the error was swallowed after the booking was already created.
+    if (tableDocumentIds && tableDocumentIds.trim().length > 0) {
+      const requestedIds = tableDocumentIds.split(',').map((s: string) => s.trim()).filter(Boolean);
+      const toMins = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+      const newStart = toMins(time as string);
+      const newEnd = newStart + duration;
+
+      const conflictBookings = await strapiInstance.documents('api::booking.booking').findMany({
+        filters: {
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+          date: { $eq: date },
+          status: { $notIn: ['canceled', 'no_show'] },
+        },
+        populate: { bookingTables: { populate: { table: { fields: ['documentId'] } } } },
+        fields: ['time', 'duration'],
+      });
+
+      const bookedNow = new Set<string>();
+      for (const b of conflictBookings as any[]) {
+        if (!b.time) continue;
+        const bStart = toMins(b.time);
+        const bEnd = bStart + (b.duration ?? 90);
+        if (bStart < newEnd && bEnd > newStart) {
+          for (const bt of b.bookingTables ?? []) {
+            if (bt.table?.documentId) bookedNow.add(bt.table.documentId);
+          }
+        }
+      }
+
+      const conflicted = requestedIds.filter((id: string) => bookedNow.has(id));
+      if (conflicted.length > 0) {
+        return ctx.conflict('The selected tables are no longer available. Please refresh and choose a different time or table.');
+      }
+    }
+
     // Build bookosId
     const bookosId = `public-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -422,40 +460,32 @@ export default {
       const docIds = tableDocumentIds.split(',').map((s) => s.trim()).filter(Boolean);
 
       for (const tableDocId of docIds) {
-        try {
-          const tableRecord = await strapiInstance.documents('api::table.table').findOne({
-            documentId: tableDocId,
-            populate: { area: true },
-          });
+        const tableRecord = await strapiInstance.documents('api::table.table').findOne({
+          documentId: tableDocId,
+          populate: { area: true },
+        });
 
-          if (!tableRecord) continue; // table not found — skip silently
+        if (!tableRecord) continue; // table not found — skip silently
 
-          const area = tableRecord.area;
+        const area = tableRecord.area;
 
-          await strapiInstance.documents('api::booking-table.booking-table').create({
-            data: {
-              booking: booking.documentId,
-              table: tableDocId,
-              name: tableRecord.name,
-              seatsMin: tableRecord.seatsMin ?? null,
-              seatsMax: tableRecord.seatsMax ?? null,
-              areaSnapshot: area
-                ? {
-                    bookosId: area.bookosId ?? '',
-                    name: area.name ?? '',
-                    internalNote: area.internalNote ?? '',
-                    bookingPriority: area.bookingPriority ?? 5,
-                  }
-                : null,
-            },
-          });
-        } catch (err: any) {
-          // The beforeCreate lifecycle may throw a conflict error.
-          // Log and continue — the booking is already created; don't abort the whole response.
-          (strapi as any).log.warn(
-            `[createPublic] table assignment skipped for ${tableDocId}: ${err?.message}`,
-          );
-        }
+        await strapiInstance.documents('api::booking-table.booking-table').create({
+          data: {
+            booking: booking.documentId,
+            table: tableDocId,
+            name: tableRecord.name,
+            seatsMin: tableRecord.seatsMin ?? null,
+            seatsMax: tableRecord.seatsMax ?? null,
+            areaSnapshot: area
+              ? {
+                  bookosId: area.bookosId ?? '',
+                  name: area.name ?? '',
+                  internalNote: area.internalNote ?? '',
+                  bookingPriority: area.bookingPriority ?? 5,
+                }
+              : null,
+          },
+        });
       }
     }
 

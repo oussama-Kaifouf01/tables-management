@@ -1,21 +1,20 @@
 import { rebuildDayLayouts } from '../../../../utils/rebuildDayLayouts'
 
-/**
- * Trigger a layout rebuild when a booking's status changes (e.g. cancelled)
- * or when a booking is hard-deleted.
- *
- * NOTE: afterCreate is intentionally omitted — at booking creation time the
- * booking-tables haven't been attached yet, so there are no tables to combine.
- * The rebuild is triggered from the booking-table lifecycle instead.
- */
-export default {
-  async afterUpdate(event: any) {
-    await triggerRebuild(event.result)
-  },
+function emitBookingsChanged(result: any) {
+  const io = (strapi as any).io
+  if (io) io.emit('bookings:changed', { date: result?.date })
+}
 
-  async afterDelete(event: any) {
-    await triggerRebuild(event.result)
-  },
+function emitBookingNew(result: any) {
+  const io = (strapi as any).io
+  if (!io || !result) return
+  io.emit('booking:new', {
+    guestName: result.guest?.name ?? 'Guest',
+    date: result.date,
+    time: result.time,
+    people: result.people,
+    documentId: result.documentId,
+  })
 }
 
 async function triggerRebuild(result: any) {
@@ -30,4 +29,21 @@ async function triggerRebuild(result: any) {
   } catch (err) {
     strapi.log.error('[rebuildDayLayouts] failed:', err)
   }
+}
+
+export default {
+  async afterCreate(event: any) {
+    emitBookingsChanged(event.result)
+    emitBookingNew(event.result)
+  },
+
+  async afterUpdate(event: any) {
+    await triggerRebuild(event.result)
+    emitBookingsChanged(event.result)
+  },
+
+  async afterDelete(event: any) {
+    await triggerRebuild(event.result)
+    emitBookingsChanged(event.result)
+  },
 }

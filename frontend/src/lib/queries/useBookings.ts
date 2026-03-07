@@ -46,8 +46,7 @@ export function useBookings(filters: BookingFilters) {
     queryKey: ['bookings', restaurantId, filters],
     queryFn: () => strapiGet<Booking[]>('/api/bookings', buildBookingParams(filters, restaurantId)),
     enabled: !!restaurantId,
-    staleTime: 30_000,
-    refetchInterval: 30_000,
+    staleTime: 10_000,
   })
 }
 

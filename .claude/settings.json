@@ -83,7 +83,11 @@
       "mcp__clickup__get_list",
       "mcp__clickup__create_list",
       "Bash(xargs -I {} sh -c 'echo \"\"=== {} ===\"\" && grep -E \"\"feature|Pos|pos|WIP|coming\"\" {} 2>/dev/null')",
-      "Bash(grep -n \"useCreateComment\\\\|useComment\" frontend/src/lib/queries/*.ts)"
+      "Bash(grep -n \"useCreateComment\\\\|useComment\" frontend/src/lib/queries/*.ts)",
+      "Bash(npm install socket.io)",
+      "Bash(npm install socket.io-client)",
+      "mcp__strapi__list_content_types",
+      "mcp__strapi-local__create_booking"
     ],
     "additionalDirectories": [
       "C:\\Users\\Akram Jad Houari\\.claude\\projects\\c--TablesManagement",

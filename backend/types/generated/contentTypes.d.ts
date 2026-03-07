@@ -705,6 +705,7 @@ export interface ApiBookingBooking extends Struct.CollectionTypeSchema {
         'phone',
         'walkin',
         'website',
+        'she_answers',
       ]
     >;
     status: Schema.Attribute.Enumeration<

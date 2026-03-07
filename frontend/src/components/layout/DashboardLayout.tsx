@@ -5,9 +5,11 @@ import { Topbar } from './Topbar'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useRestaurants } from '@/lib/queries/useRestaurants'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 
 export function DashboardLayout() {
   const { sidebarCollapsed, restaurantId, setRestaurantId } = useAppStore()
+  useRealtimeSync()
   const navigate = useNavigate()
   const { data: resp, isLoading } = useRestaurants()
 

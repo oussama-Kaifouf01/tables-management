@@ -17,7 +17,7 @@ interface FloorPlanStore {
   dirtyIds: Set<string>
   areaBounds: Record<string, AreaBounds>
   timelineDate: string
-  timelineHour: number | null   // null = All day
+  timelineHour: string | null   // null = All day; HH:MM when a specific time is selected
   activeLayoutId: string | null
   isEditingDateLayout: boolean  // true when editing a date-specific override (not the default layout)
   rejectedTableIds: Set<string>  // tables currently playing the rejection (red flash + shake) animation
@@ -33,7 +33,7 @@ interface FloorPlanStore {
   initPositions: (positions: Record<string, { x: number; y: number }>) => void
   setAreaBounds: (areaId: string, bounds: AreaBounds) => void
   setTimelineDate: (date: string) => void
-  setTimelineHour: (hour: number | null) => void
+  setTimelineHour: (hour: string | null) => void
   setActiveLayoutId: (id: string | null) => void
   setIsEditingDateLayout: (v: boolean) => void
   setRejectedTableIds: (ids: Set<string>) => void
@@ -58,7 +58,7 @@ export const useFloorPlanStore = create<FloorPlanStore>((set, get) => ({
   selectedAreaId: null,
   snapToGrid: true,
   gridSize: 16,
-  zoom: 1,
+  zoom: (() => { try { return Math.max(0.25, Math.min(2, Number(localStorage.getItem('fp_zoom')) || 1)) } catch { return 1 } })(),
   mode: 'live',
   dirtyIds: new Set(),
   areaBounds: {},
@@ -90,7 +90,11 @@ export const useFloorPlanStore = create<FloorPlanStore>((set, get) => ({
   selectTable: (id) => set({ selectedTableId: id, selectedAreaId: null }),
   selectArea: (id) => set({ selectedAreaId: id, selectedTableId: null }),
   toggleSnap: () => set((state) => ({ snapToGrid: !state.snapToGrid })),
-  setZoom: (z) => set({ zoom: Math.max(0.25, Math.min(2, z)) }),
+  setZoom: (z) => {
+    const clamped = Math.max(0.25, Math.min(2, z))
+    try { localStorage.setItem('fp_zoom', String(clamped)) } catch {}
+    set({ zoom: clamped })
+  },
   setMode: (m) => set({ mode: m }),
   markDirty: (id) => set((state) => ({ dirtyIds: new Set(state.dirtyIds).add(id) })),
   clearDirty: () => set({ dirtyIds: new Set() }),
@@ -100,7 +104,7 @@ export const useFloorPlanStore = create<FloorPlanStore>((set, get) => ({
       areaBounds: { ...state.areaBounds, [areaId]: bounds },
     })),
   setTimelineDate: (date) => set({ timelineDate: date }),
-  setTimelineHour: (hour) => set({ timelineHour: hour === null ? null : Math.max(0, Math.min(23, hour)) }),
+  setTimelineHour: (hour) => set({ timelineHour: hour }),
   setActiveLayoutId: (id) => set({ activeLayoutId: id }),
   setIsEditingDateLayout: (v) => set({ isEditingDateLayout: v }),
   setRejectedTableIds: (ids) => set({ rejectedTableIds: ids }),

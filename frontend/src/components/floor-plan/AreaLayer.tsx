@@ -71,6 +71,7 @@ function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClic
 
   // Resize state — uses pointer capture so no global listeners needed
   const resizeStartRef = useRef({ x: 0, y: 0, w: 0, h: 0 })
+  const prevSizeRef = useRef(size)
   const [isResizing, setIsResizing] = useState(false)
 
   const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -78,6 +79,7 @@ function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClic
     e.stopPropagation()
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
+    prevSizeRef.current = size
     resizeStartRef.current = { x: e.clientX, y: e.clientY, w: size.width, h: size.height }
     setIsResizing(true)
   }
@@ -97,10 +99,10 @@ function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClic
     if (!isResizing) return
     e.currentTarget.releasePointerCapture(e.pointerId)
     setIsResizing(false)
-    updateArea.mutate({
-      documentId: area.documentId,
-      metadata: { width: size.width, height: size.height },
-    } as any)
+    updateArea.mutate(
+      { documentId: area.documentId, metadata: { width: size.width, height: size.height } } as any,
+      { onError: () => setSize(prevSizeRef.current) },
+    )
   }
 
   const handleAreaClick = (e: React.MouseEvent) => {

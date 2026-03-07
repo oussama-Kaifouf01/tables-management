@@ -2,7 +2,6 @@ import { motion } from 'framer-motion'
 import { Users, Clock, MapPin } from 'lucide-react'
 import type { Booking } from '@/lib/types/booking'
 import { BookingStatusBadge } from './BookingStatusBadge'
-import { fadeInUp } from '@/lib/motion'
 
 interface BookingCardProps {
   booking: Booking
@@ -12,7 +11,9 @@ interface BookingCardProps {
 export function BookingCard({ booking, onClick }: BookingCardProps) {
   return (
     <motion.button
-      variants={fadeInUp}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, ease: [0.25, 0.46, 0.45, 0.94] }}
       layout
       onClick={onClick}
       className="flex items-center gap-4 w-full rounded-[var(--radius-md)] p-4 bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-default)] transition-all text-left cursor-pointer"
@@ -26,6 +27,11 @@ export function BookingCard({ booking, onClick }: BookingCardProps) {
             {booking.guest.name}
           </span>
           <BookingStatusBadge status={booking.status} />
+          {booking.source === 'she_answers' && (
+            <span className="shrink-0 rounded-full bg-purple-600 px-2 py-0.5 text-[10px] font-medium text-white">
+              SheAnswers
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-3 text-xs text-[var(--color-text-muted)]">
           <span>{booking.time}</span>
