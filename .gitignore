@@ -50,6 +50,12 @@ coverage/
 .tmp
 *.pid
 
+# Local agent/temp files
+agent_current.json
+agent_patch.json
+create_damimmo_agent.py
+easytable API.json
+
 # Strapi (backend)
 .strapi
 .strapi-updater.json
