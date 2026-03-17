@@ -3,8 +3,8 @@ import react from '@vitejs/plugin-react'
 import Inspector from 'vite-plugin-react-inspector'
 import path from 'path'
 
-export default defineConfig({
-  plugins: [react(), Inspector()],
+export default defineConfig(({ command }) => ({
+  plugins: [react(), ...(command === 'serve' ? [Inspector()] : [])],
   server: {
     allowedHosts: true,
   },
@@ -19,4 +19,4 @@ export default defineConfig({
   css: {
     devSourcemap: true,
   },
-})
+}))
