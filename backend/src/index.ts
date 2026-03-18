@@ -142,7 +142,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v15' });
+  const marker = await pluginStore.get({ key: 'permissions_v16' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -247,6 +247,6 @@ async function configurePermissions(strapi: Core.Strapi) {
   });
   strapi.log.info('User registration enabled.');
 
-  await pluginStore.set({ key: 'permissions_v15', value: true });
+  await pluginStore.set({ key: 'permissions_v16', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
