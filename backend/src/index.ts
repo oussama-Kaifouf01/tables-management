@@ -142,7 +142,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v14' });
+  const marker = await pluginStore.get({ key: 'permissions_v15' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -239,16 +239,14 @@ async function configurePermissions(strapi: Core.Strapi) {
     strapi.log.info('Public role: read-only granted on public content types.');
   }
 
-  // Enable user registration
-  const advancedSettings = await pluginStore.get({ key: 'advanced' });
-  if (advancedSettings && typeof advancedSettings === 'object') {
-    await pluginStore.set({
-      key: 'advanced',
-      value: { ...(advancedSettings as Record<string, unknown>), allow_register: true },
-    });
-    strapi.log.info('User registration enabled.');
-  }
+  // Enable user registration (default is disabled in Strapi 5)
+  const advancedSettings = (await pluginStore.get({ key: 'advanced' }) ?? {}) as Record<string, unknown>;
+  await pluginStore.set({
+    key: 'advanced',
+    value: { ...advancedSettings, allow_register: true },
+  });
+  strapi.log.info('User registration enabled.');
 
-  await pluginStore.set({ key: 'permissions_v14', value: true });
+  await pluginStore.set({ key: 'permissions_v15', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
