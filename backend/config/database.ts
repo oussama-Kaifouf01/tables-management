@@ -45,9 +45,10 @@ export default ({ env }) => {
     sqlite: {
       connection: {
         filename: path.join(__dirname, '..', '..', env('DATABASE_FILENAME', '.tmp/data.db')),
+        options: { timeout: 30000 },
       },
       useNullAsDefault: true,
-      pool: { min: 1, max: 3 },
+      pool: { min: 1, max: 1 },
     },
   };
 
