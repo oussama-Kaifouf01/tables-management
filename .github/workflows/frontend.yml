@@ -32,7 +32,7 @@ jobs:
           push: true
           tags: ghcr.io/oussama-kaifouf01/tables-management-frontend:latest
           build-args: |
-            VITE_API_URL=http://okcs88kccsggckcsooow0goc.31.97.56.24.sslip.io/api
+            VITE_API_URL=http://isk0okwgw0o888440cssskwg.31.97.56.24.sslip.io/api
 
       - name: Trigger Coolify deploy
         run: |
