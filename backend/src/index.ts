@@ -2,6 +2,8 @@ import type { Core } from '@strapi/strapi';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { createMcpServer } from './mcp/server';
 import { Server as SocketIOServer } from 'socket.io';
+import { WebSocket as WsClient, WebSocketServer } from 'ws';
+import * as el from './services/elevenlabs';
 
 const CONTENT_TYPES = [
   'restaurant',
@@ -23,7 +25,7 @@ const CONTENT_TYPES = [
 ];
 
 const ACTIONS = ['find', 'findOne', 'create', 'update', 'delete'];
-const RESTAURANT_EXTRA_ACTIONS = ['findMe'];
+const RESTAURANT_EXTRA_ACTIONS = ['findMe', 'findMeUsage'];
 
 const SHE_ANSWERS_ACTIONS = [
   'provision',
@@ -71,6 +73,7 @@ export default {
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await configurePermissions(strapi);
     registerMcpMiddleware(strapi);
+    attachElevenLabsWsProxy(strapi);
     attachSocketIO(strapi);
   },
 };
@@ -89,6 +92,82 @@ function attachSocketIO(strapi: Core.Strapi) {
   });
   (strapi as any).io = io;
   strapi.log.info('Socket.IO attached');
+}
+
+function attachElevenLabsWsProxy(strapi: Core.Strapi) {
+  const httpServer = (strapi as any).server?.httpServer;
+  if (!httpServer) {
+    strapi.log.warn('WS proxy: no httpServer found, skipping');
+    return;
+  }
+
+  const wss = new WebSocketServer({ noServer: true });
+
+  httpServer.on('upgrade', async (req: any, socket: any, head: any) => {
+    const url = new URL(req.url, 'http://localhost');
+
+    // /api/she-answers/ws?token=JWT  — regular user
+    const isUserProxy = url.pathname === '/api/she-answers/ws';
+    // /api/she-answers/admin/ws/:agentId?token=JWT  — platform admin
+    const adminMatch = url.pathname.match(/^\/api\/she-answers\/admin\/ws\/(.+)$/);
+
+    if (!isUserProxy && !adminMatch) return;
+
+    const token = url.searchParams.get('token');
+    if (!token) { socket.destroy(); return; }
+
+    try {
+      const jwtService = (strapi as any).plugin('users-permissions').service('jwt');
+      const payload = await jwtService.verify(token);
+      const userId = payload.id;
+
+      let agentId: string;
+
+      if (adminMatch) {
+        const user = await (strapi as any).db
+          .query('plugin::users-permissions.user')
+          .findOne({ where: { id: userId }, select: ['email'] });
+        const allowedEmail = process.env.PLATFORM_ADMIN_EMAIL;
+        if (!allowedEmail || user?.email !== allowedEmail) { socket.destroy(); return; }
+        agentId = adminMatch[1];
+      } else {
+        const restaurants = await (strapi as any)
+          .documents('api::restaurant.restaurant')
+          .findMany({ filters: { user: { id: { $eq: userId } } }, fields: ['elevenlabsAgentId'] });
+        const restaurant = restaurants?.[0];
+        if (!restaurant?.elevenlabsAgentId) { socket.destroy(); return; }
+        agentId = restaurant.elevenlabsAgentId;
+      }
+
+      const signedUrl = await el.getConversationSignedUrl(agentId);
+
+      wss.handleUpgrade(req, socket, head, (clientWs) => {
+        const elWs = new WsClient(signedUrl);
+
+        elWs.on('open', () => {
+          clientWs.on('message', (data, isBinary) => {
+            if (elWs.readyState === WsClient.OPEN) elWs.send(data, { binary: isBinary });
+          });
+          elWs.on('message', (data, isBinary) => {
+            if (clientWs.readyState === WsClient.OPEN) clientWs.send(data, { binary: isBinary });
+          });
+        });
+
+        clientWs.on('close', () => elWs.close());
+        elWs.on('close', () => { if (clientWs.readyState === WsClient.OPEN) clientWs.close(); });
+        clientWs.on('error', () => elWs.close());
+        elWs.on('error', (err) => {
+          strapi.log.error('ElevenLabs WS error:', err.message);
+          if (clientWs.readyState === WsClient.OPEN) clientWs.close();
+        });
+      });
+    } catch (err: any) {
+      strapi.log.error('WS proxy auth error:', err?.message);
+      socket.destroy();
+    }
+  });
+
+  strapi.log.info('ElevenLabs WebSocket proxy attached');
 }
 
 function registerMcpMiddleware(strapi: Core.Strapi) {
@@ -142,7 +221,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v16' });
+  const marker = await pluginStore.get({ key: 'permissions_v17' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -247,6 +326,6 @@ async function configurePermissions(strapi: Core.Strapi) {
   });
   strapi.log.info('User registration enabled.');
 
-  await pluginStore.set({ key: 'permissions_v16', value: true });
+  await pluginStore.set({ key: 'permissions_v17', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }

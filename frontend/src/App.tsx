@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -17,8 +18,16 @@ import CustomerBookingPage from './pages/CustomerBookingPage'
 import POSPage from './pages/POSPage'
 import PublicBookingPage from './pages/PublicBookingPage'
 import PlatformAdminPage from './pages/PlatformAdminPage'
+import i18next, { applyRTL } from './lib/i18n'
+import { useAppStore } from './lib/store/useAppStore'
 
 function App() {
+  const languageCode = useAppStore((s) => s.languageCode)
+  useEffect(() => {
+    i18next.changeLanguage(languageCode)
+    applyRTL(languageCode)
+  }, [languageCode])
+
   return (
     <AuthProvider>
       <BrowserRouter>

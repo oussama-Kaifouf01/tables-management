@@ -5,33 +5,44 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { UtensilsCrossed, Eye, EyeOff } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/contexts/AuthContext'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 
-const loginSchema = z.object({
-  identifier: z.string().min(1, 'Email is required'),
-  password: z.string().min(1, 'Password is required'),
-})
+type LoginForm = {
+  identifier: string
+  password: string
+}
 
-const registerSchema = z.object({
-  username: z.string().min(2, 'Username must be at least 2 characters'),
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
-  confirmPassword: z.string(),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: 'Passwords do not match',
-  path: ['confirmPassword'],
-})
-
-type LoginForm = z.infer<typeof loginSchema>
-type RegisterForm = z.infer<typeof registerSchema>
+type RegisterForm = {
+  username: string
+  email: string
+  password: string
+  confirmPassword: string
+}
 
 export default function LoginPage() {
+  const { t } = useTranslation()
   const { login, register: registerUser, isAuthenticated, isLoading } = useAuth()
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [showPassword, setShowPassword] = useState(false)
   const [shake, setShake] = useState(false)
+
+  const loginSchema = z.object({
+    identifier: z.string().min(1, t('auth.emailRequired')),
+    password: z.string().min(1, t('auth.passwordRequired')),
+  })
+
+  const registerSchema = z.object({
+    username: z.string().min(2, t('auth.usernameMin')),
+    email: z.string().email(t('auth.invalidEmail')),
+    password: z.string().min(6, t('auth.passwordMin')),
+    confirmPassword: z.string(),
+  }).refine((data) => data.password === data.confirmPassword, {
+    message: t('auth.passwordsMismatch'),
+    path: ['confirmPassword'],
+  })
 
   const loginForm = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
   const registerForm = useForm<RegisterForm>({ resolver: zodResolver(registerSchema) as any })
@@ -80,10 +91,10 @@ export default function LoginPage() {
               <UtensilsCrossed className="h-7 w-7 text-[var(--color-accent-amber)]" />
             </div>
             <h1 className="font-display text-2xl font-bold text-[var(--color-text-primary)]">
-              {mode === 'login' ? 'Welcome back' : 'Create your account'}
+              {mode === 'login' ? t('auth.welcomeBack') : t('auth.createAccount')}
             </h1>
             <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-              {mode === 'login' ? 'Sign in to your restaurant dashboard' : 'Get started with BookOS'}
+              {mode === 'login' ? t('auth.signInSubtitle') : t('auth.getStarted')}
             </p>
           </div>
 
@@ -98,7 +109,7 @@ export default function LoginPage() {
                   : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
               }`}
             >
-              Sign in
+              {t('auth.signIn')}
             </button>
             <button
               type="button"
@@ -109,14 +120,14 @@ export default function LoginPage() {
                   : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
               }`}
             >
-              Create account
+              {t('auth.createAccountBtn')}
             </button>
           </div>
 
           {mode === 'login' ? (
             <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-4">
               <Input
-                label="Email"
+                label={t('auth.email')}
                 type="email"
                 placeholder="you@restaurant.com"
                 error={loginForm.formState.errors.identifier?.message}
@@ -124,7 +135,7 @@ export default function LoginPage() {
               />
               <div className="relative">
                 <Input
-                  label="Password"
+                  label={t('auth.password')}
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
                   error={loginForm.formState.errors.password?.message}
@@ -139,19 +150,19 @@ export default function LoginPage() {
                 </button>
               </div>
               <Button type="submit" className="w-full" loading={isLoading} size="lg">
-                Sign in
+                {t('auth.signIn')}
               </Button>
             </form>
           ) : (
             <form onSubmit={registerForm.handleSubmit(onRegister)} className="space-y-4">
               <Input
-                label="Username"
+                label={t('auth.username')}
                 placeholder="your-name"
                 error={registerForm.formState.errors.username?.message}
                 {...registerForm.register('username')}
               />
               <Input
-                label="Email"
+                label={t('auth.email')}
                 type="email"
                 placeholder="you@restaurant.com"
                 error={registerForm.formState.errors.email?.message}
@@ -159,7 +170,7 @@ export default function LoginPage() {
               />
               <div className="relative">
                 <Input
-                  label="Password"
+                  label={t('auth.password')}
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Min 6 characters"
                   error={registerForm.formState.errors.password?.message}
@@ -174,14 +185,14 @@ export default function LoginPage() {
                 </button>
               </div>
               <Input
-                label="Confirm Password"
+                label={t('auth.confirmPassword')}
                 type="password"
                 placeholder="Re-enter your password"
                 error={(registerForm.formState.errors as any).confirmPassword?.message}
                 {...registerForm.register('confirmPassword')}
               />
               <Button type="submit" className="w-full" loading={isLoading} size="lg">
-                Create account
+                {t('auth.createAccountBtn')}
               </Button>
             </form>
           )}

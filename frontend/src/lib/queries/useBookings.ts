@@ -4,6 +4,7 @@ import type { Booking, BookingFilters, BookingStatus } from '@/lib/types/booking
 import { useAppStore } from '@/lib/store/useAppStore'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
+import { useMemo } from 'react'
 
 function buildBookingParams(filters: BookingFilters, restaurantId: string | null) {
   const params: Record<string, unknown> = {
@@ -30,6 +31,7 @@ function buildBookingParams(filters: BookingFilters, restaurantId: string | null
     filtersObj['date'] = range
   }
   if (filters.status?.length) filtersObj['status'] = { $in: filters.status }
+  if (filters.source) filtersObj['source'] = { $eq: filters.source }
   if (filters.search) {
     filtersObj['$or'] = [
       { 'guest.name': { $containsi: filters.search } },
@@ -83,6 +85,7 @@ export function useCreateBooking() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bookings'] })
+      qc.invalidateQueries({ queryKey: ['bookings-for-date'] })
       toast.success('Booking created')
     },
     onError: () => toast.error('Failed to create booking'),
@@ -94,8 +97,10 @@ export function useUpdateBooking() {
   return useMutation({
     mutationFn: ({ documentId, ...data }: { documentId: string } & Partial<Booking>) =>
       strapiPut<Booking>(`/api/bookings/${documentId}`, { data }),
-    onSuccess: () => {
+    onSuccess: (_data, { documentId }) => {
       qc.invalidateQueries({ queryKey: ['bookings'] })
+      qc.invalidateQueries({ queryKey: ['bookings-for-date'] })
+      qc.invalidateQueries({ queryKey: ['booking', documentId] })
       toast.success('Booking updated')
     },
     onError: () => toast.error('Failed to update booking'),
@@ -109,7 +114,9 @@ export function useUpdateBookingStatus() {
       strapiPut<Booking>(`/api/bookings/${documentId}`, { data: { status } }),
     onMutate: async ({ documentId, status }) => {
       await qc.cancelQueries({ queryKey: ['bookings'] })
+      await qc.cancelQueries({ queryKey: ['booking', documentId] })
       const prev = qc.getQueriesData({ queryKey: ['bookings'] })
+      const prevSingle = qc.getQueryData(['booking', documentId])
       qc.setQueriesData({ queryKey: ['bookings'] }, (old: unknown) => {
         if (!old || typeof old !== 'object') return old
         const typed = old as { data: Booking[]; meta: unknown }
@@ -119,17 +126,28 @@ export function useUpdateBookingStatus() {
           data: typed.data.map((b: Booking) => (b.documentId === documentId ? { ...b, status } : b)),
         }
       })
-      return { prev }
+      qc.setQueryData(['booking', documentId], (old: unknown) => {
+        if (!old || typeof old !== 'object') return old
+        const typed = old as { data: Booking }
+        if (!typed.data) return old
+        return { ...typed, data: { ...typed.data, status } }
+      })
+      return { prev, prevSingle }
     },
-    onError: (_err, _vars, ctx) => {
+    onError: (_err, { documentId }, ctx) => {
       if (ctx?.prev) {
         for (const [key, data] of ctx.prev) {
           qc.setQueryData(key, data)
         }
       }
+      if (ctx?.prevSingle) qc.setQueryData(['booking', documentId], ctx.prevSingle)
       toast.error('Failed to update status')
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ['bookings'] }),
+    onSettled: (_data, _err, { documentId }) => {
+      qc.invalidateQueries({ queryKey: ['bookings'] })
+      qc.invalidateQueries({ queryKey: ['bookings-for-date'] })
+      qc.invalidateQueries({ queryKey: ['booking', documentId] })
+    },
     onSuccess: () => toast.success('Status updated'),
   })
 }
@@ -140,8 +158,57 @@ export function useDeleteBooking() {
     mutationFn: (documentId: string) => strapiDelete(`/api/bookings/${documentId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bookings'] })
+      qc.invalidateQueries({ queryKey: ['bookings-for-date'] })
       toast.success('Booking deleted')
     },
     onError: () => toast.error('Failed to delete booking'),
   })
+}
+
+// Returns a Set of table documentIds that are occupied during [time, time+duration) on date
+export function useOccupiedTableIds(
+  date: string,
+  time: string,
+  duration: number,
+  excludeBookingDocId?: string,
+) {
+  const restaurantId = useAppStore((s) => s.restaurantId)
+
+  const { data: resp } = useQuery({
+    queryKey: ['bookings-for-date', restaurantId, date],
+    queryFn: () =>
+      strapiGet<Booking[]>('/api/bookings', {
+        filters: {
+          restaurant: { documentId: { $eq: restaurantId } },
+          date: { $eq: date },
+          status: { $notIn: ['canceled', 'no_show'] },
+        },
+        populate: { bookingTables: { populate: { table: true } } },
+        pagination: { pageSize: 200 },
+      }),
+    enabled: !!restaurantId && !!date,
+    staleTime: 0,
+  })
+
+  return useMemo(() => {
+    const bookings = resp?.data ?? []
+    const [h, m] = time.split(':').map(Number)
+    const newStart = h * 60 + m
+    const newEnd = newStart + duration
+    const occupied = new Set<string>()
+
+    for (const b of bookings) {
+      if (excludeBookingDocId && b.documentId === excludeBookingDocId) continue
+      if (!b.time) continue
+      const [bh, bm] = b.time.split(':').map(Number)
+      const bStart = bh * 60 + bm
+      const bEnd = bStart + (b.duration ?? 90)
+      if (newStart < bEnd && newEnd > bStart) {
+        for (const bt of b.bookingTables ?? []) {
+          if (bt.table?.documentId) occupied.add(bt.table.documentId)
+        }
+      }
+    }
+    return occupied
+  }, [resp?.data, time, duration, excludeBookingDocId])
 }

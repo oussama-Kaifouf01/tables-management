@@ -37,8 +37,11 @@ export function BookingCard({ booking, onClick }: BookingCardProps) {
           <span>{booking.time}</span>
           <span className="flex items-center gap-1"><Users className="h-3 w-3" />{booking.people}</span>
           <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{booking.duration}m</span>
-          {booking.bookingTables?.[0]?.name && (
-            <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{booking.bookingTables[0].name}</span>
+          {booking.bookingTables && booking.bookingTables.length > 0 && (
+            <span className="flex items-center gap-1">
+              <MapPin className="h-3 w-3" />
+              {booking.bookingTables.map((bt) => bt.name).join(', ')}
+            </span>
           )}
         </div>
       </div>

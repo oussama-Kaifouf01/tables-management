@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { motion } from 'framer-motion'
+import { Conversation } from '@11labs/client'
 import {
   Bot, Phone, BookOpen, Wrench, Search, ChevronRight,
   Save, Loader2, Trash2, Plus, X, Check, ChevronDown, ChevronUp,
-  Settings, Headphones,
+  Settings, Mic, MicOff, User, Headphones,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
 import {
   usePlatformAdminAgents,
   usePlatformAdminAgent,
@@ -20,7 +20,6 @@ import {
   useAdminRestaurantAgents,
   useAdminGlobalConfig,
   useAdminUpdateGlobalConfig,
-  useAdminAgentSignedUrl,
   type AdminAgent,
   type AdminAgentTool,
   type AdminAgentKbDoc,
@@ -338,7 +337,7 @@ function ToolsTab({ agentId, tools }: { agentId: string; tools: AdminAgentTool[]
                   onChange={(e) => updateToolUrl(idx, e.target.value)}
                   className="flex-1 px-2 py-1 text-xs font-mono rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60"
                 />
-                <Button size="sm" variant="outline" onClick={() => save(localTools)} disabled={update.isPending}>
+                <Button size="sm" variant="secondary" onClick={() => save(localTools)} disabled={update.isPending}>
                   <Save className="h-3 w-3" />
                 </Button>
               </div>
@@ -378,14 +377,14 @@ function ToolsTab({ agentId, tools }: { agentId: string; tools: AdminAgentTool[]
             className="w-full px-2 py-1.5 text-sm rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60"
           />
           <div className="flex gap-2 justify-end">
-            <Button variant="outline" size="sm" onClick={() => setShowAdd(false)}><X className="h-3.5 w-3.5" /></Button>
+            <Button variant="secondary" size="sm" onClick={() => setShowAdd(false)}><X className="h-3.5 w-3.5" /></Button>
             <Button size="sm" className="bg-purple-600 hover:bg-purple-500 text-white" onClick={addTool}>
               <Check className="h-3.5 w-3.5 mr-1" /> Add
             </Button>
           </div>
         </div>
       ) : (
-        <Button variant="outline" size="sm" onClick={() => setShowAdd(true)}>
+        <Button variant="secondary" size="sm" onClick={() => setShowAdd(true)}>
           <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Tool
         </Button>
       )}
@@ -485,7 +484,7 @@ function KnowledgeBaseTab({ agentId, kbDocs }: { agentId: string; kbDocs: AdminA
             className="w-full px-2 py-1.5 text-sm rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60 resize-none"
           />
           <div className="flex gap-2 justify-end">
-            <Button variant="outline" size="sm" onClick={() => setShowAdd(false)}><X className="h-3.5 w-3.5" /></Button>
+            <Button variant="secondary" size="sm" onClick={() => setShowAdd(false)}><X className="h-3.5 w-3.5" /></Button>
             <Button size="sm" className="bg-purple-600 hover:bg-purple-500 text-white" onClick={addDoc} disabled={addingDoc}>
               {addingDoc ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Check className="h-3.5 w-3.5 mr-1" />}
               Upload
@@ -493,7 +492,7 @@ function KnowledgeBaseTab({ agentId, kbDocs }: { agentId: string; kbDocs: AdminA
           </div>
         </div>
       ) : (
-        <Button variant="outline" size="sm" onClick={() => setShowAdd(true)}>
+        <Button variant="secondary" size="sm" onClick={() => setShowAdd(true)}>
           <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Document
         </Button>
       )}
@@ -539,7 +538,7 @@ function PhoneNumberTab({ agentId }: { agentId: string }) {
         {assigned ? (
           <div className="flex items-center justify-between">
             <span className="text-sm font-bold text-[var(--color-text-primary)] tracking-wide">{assigned.phone_number}</span>
-            <Button variant="outline" size="sm" onClick={handleUnassign} disabled={assignPhone.isPending} className="text-red-400 border-red-500/30 hover:border-red-500/50">
+            <Button variant="secondary" size="sm" onClick={handleUnassign} disabled={assignPhone.isPending} className="text-red-400 border-red-500/30 hover:border-red-500/50">
               Unassign
             </Button>
           </div>
@@ -558,7 +557,7 @@ function PhoneNumberTab({ agentId }: { agentId: string }) {
                   <span className="text-sm font-medium text-[var(--color-text-primary)]">{p.phone_number}</span>
                   {p.label && <span className="ml-2 text-xs text-[var(--color-text-muted)]">{p.label}</span>}
                 </div>
-                <Button size="sm" variant="outline" onClick={() => handleAssign(p.phone_number_id)} disabled={assignPhone.isPending}>
+                <Button size="sm" variant="secondary" onClick={() => handleAssign(p.phone_number_id)} disabled={assignPhone.isPending}>
                   Assign
                 </Button>
               </div>
@@ -586,55 +585,139 @@ function PhoneNumberTab({ agentId }: { agentId: string }) {
 
 // ── Test Tab ───────────────────────────────────────────────────
 
+type CallState = 'idle' | 'connecting' | 'connected' | 'error'
+type AgentMode = 'listening' | 'speaking'
+
+function SoundWave() {
+  const heights = [4, 10, 7, 12, 5, 9, 4]
+  return (
+    <div className="flex items-center gap-px h-4">
+      {heights.map((h, i) => (
+        <motion.div
+          key={i}
+          className="w-0.5 rounded-full bg-purple-400"
+          animate={{ height: [h * 0.5, h, h * 0.5] }}
+          transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.07, ease: 'easeInOut' }}
+          style={{ height: h * 0.5 }}
+        />
+      ))}
+    </div>
+  )
+}
+
 function TestTab({ agentId }: { agentId: string }) {
-  const { data: signedUrl, isLoading, error } = useAdminAgentSignedUrl(agentId, true)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const [callState, setCallState] = useState<CallState>('idle')
+  const [agentMode, setAgentMode] = useState<AgentMode>('listening')
+  const [transcript, setTranscript] = useState<{ role: 'agent' | 'user'; text: string }[]>([])
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const convRef = useRef<Awaited<ReturnType<typeof Conversation.startSession>> | null>(null)
 
-  useEffect(() => {
-    if (!signedUrl) return
+  const startCall = useCallback(async () => {
+    setCallState('connecting')
+    setErrorMsg(null)
+    setTranscript([])
+    try {
+      const token = storage.getToken()
+      if (!token) throw new Error('Not authenticated')
+      const wsUrl = `${STRAPI_URL.replace(/^http/, 'ws')}/api/she-answers/admin/ws/${agentId}?token=${token}`
 
-    // Load ElevenLabs Convai widget script once
-    const existing = document.getElementById('el-convai-script')
-    if (!existing) {
-      const script = document.createElement('script')
-      script.id = 'el-convai-script'
-      script.src = 'https://elevenlabs.io/convai-widget/index.js'
-      script.async = true
-      document.body.appendChild(script)
+      const conv = await Conversation.startSession({
+        signedUrl: wsUrl,
+        onConnect: () => setCallState('connected'),
+        onDisconnect: () => { setCallState('idle'); convRef.current = null },
+        onModeChange: ({ mode }) => setAgentMode(mode as AgentMode),
+        onMessage: ({ message, source }: { message: string; source: 'user' | 'ai' }) => {
+          setTranscript((prev) => [...prev, { role: source === 'ai' ? 'agent' : 'user', text: message }])
+        },
+        onError: (msg: string) => {
+          setErrorMsg(msg)
+          setCallState('error')
+        },
+      })
+      convRef.current = conv
+    } catch (err: any) {
+      setErrorMsg(err?.message ?? 'Failed to start session')
+      setCallState('error')
     }
+  }, [agentId])
 
-    // Render widget into container
-    if (containerRef.current) {
-      containerRef.current.innerHTML = ''
-      const widget = document.createElement('elevenlabs-convai') as any
-      widget.setAttribute('signed-url', signedUrl)
-      containerRef.current.appendChild(widget)
-    }
-  }, [signedUrl])
-
-  if (isLoading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full gap-3">
-        <Loader2 className="h-6 w-6 animate-spin text-[var(--color-text-muted)]" />
-        <p className="text-sm text-[var(--color-text-muted)]">Loading test widget…</p>
-      </div>
-    )
-  }
-
-  if (error || !signedUrl) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full gap-2 text-center px-6">
-        <Headphones className="h-8 w-8 text-[var(--color-text-muted)] opacity-30" />
-        <p className="text-sm text-[var(--color-text-muted)]">Could not load test widget.</p>
-        <p className="text-xs text-[var(--color-text-muted)]">{(error as any)?.message}</p>
-      </div>
-    )
-  }
+  const stopCall = useCallback(async () => {
+    await convRef.current?.endSession()
+    convRef.current = null
+    setCallState('idle')
+  }, [])
 
   return (
-    <div className="flex flex-col items-center justify-start pt-8 gap-4">
-      <p className="text-xs text-[var(--color-text-muted)]">Click the widget below to start a test conversation with this agent.</p>
-      <div ref={containerRef} className="w-full flex justify-center" />
+    <div className="space-y-4">
+      <p className="text-xs text-[var(--color-text-muted)]">
+        Talk directly to this agent from the browser — no phone call needed.
+      </p>
+
+      <div className="flex items-center gap-3">
+        {callState === 'idle' || callState === 'error' ? (
+          <button
+            onClick={startCall}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium transition-colors"
+          >
+            <Mic className="h-3.5 w-3.5" />
+            Start Test Call
+          </button>
+        ) : callState === 'connecting' ? (
+          <button disabled className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-purple-600/60 text-white text-sm font-medium">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Connecting…
+          </button>
+        ) : (
+          <>
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-purple-500/10 border border-purple-500/20">
+              {agentMode === 'speaking' ? (
+                <>
+                  <SoundWave />
+                  <span className="text-xs text-purple-400 font-medium">Agent speaking</span>
+                </>
+              ) : (
+                <>
+                  <span className="h-2 w-2 rounded-full bg-green-400 animate-pulse" />
+                  <span className="text-xs text-green-400 font-medium">Listening</span>
+                </>
+              )}
+            </div>
+            <button
+              onClick={stopCall}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-500/30 hover:border-red-500/50 text-red-400 text-sm transition-colors"
+            >
+              <MicOff className="h-3.5 w-3.5" />
+              End Call
+            </button>
+          </>
+        )}
+      </div>
+
+      {errorMsg && <p className="text-xs text-red-400">{errorMsg}</p>}
+
+      {transcript.length > 0 && (
+        <div className="space-y-2 max-h-64 overflow-y-auto pt-1">
+          {transcript.map((msg, i) => (
+            <div key={i} className={`flex gap-2 ${msg.role !== 'agent' ? 'flex-row-reverse' : ''}`}>
+              <div className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 ${
+                msg.role === 'agent' ? 'bg-purple-500/20' : 'bg-[var(--color-bg-elevated)]'
+              }`}>
+                {msg.role === 'agent'
+                  ? <Bot className="h-3.5 w-3.5 text-purple-400" />
+                  : <User className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+                }
+              </div>
+              <div className={`max-w-[80%] rounded-lg px-3 py-1.5 text-xs ${
+                msg.role === 'agent'
+                  ? 'bg-purple-500/10 text-[var(--color-text-primary)]'
+                  : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]'
+              }`}>
+                {msg.text}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

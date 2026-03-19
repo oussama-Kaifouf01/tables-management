@@ -3,6 +3,7 @@ import path from 'path';
 import * as el from '../../../services/elevenlabs';
 import { generateKnowledgeBaseText } from '../../../services/sheAnswersKnowledge';
 import { buildAgentSystemPrompt } from '../../../services/sheAnswersPrompt';
+import { PLAN_LIMITS, type Plan } from '../../../utils/planLimits';
 
 const GLOBAL_CONFIG_PATH = path.join(__dirname, '../../../../config/sheAnswersGlobalConfig.json');
 
@@ -48,6 +49,8 @@ async function getCallerRestaurant(ctx: any, strapiInstance: any) {
         'elevenlabsPhoneNumberId',
         'sheAnswersPhoneNumber',
         'elevenlabsKnowledgeBaseId',
+        'plan',
+        'sheAnswersTestCallsUsed',
       ],
       populate: { address: true },
     });
@@ -184,6 +187,15 @@ export default {
 
     if (restaurant.elevenlabsAgentId) {
       return ctx.badRequest('SheAnswers is already provisioned for this restaurant.');
+    }
+
+    const plan: Plan = (restaurant as any).plan ?? 'free';
+    const limits = PLAN_LIMITS[plan];
+
+    if (!limits.phoneNumberAllowed) {
+      return ctx.forbidden(
+        'Phone number assignment requires a Pro or Enterprise plan. Upgrade to assign a real phone number.',
+      );
     }
 
     const voiceId: string | undefined = (ctx.request.body as any)?.voiceId || undefined;
@@ -414,7 +426,43 @@ export default {
       pageSize ? parseInt(pageSize, 10) : 20,
     );
 
-    return { data: result };
+    // Fetch she_answers bookings for this restaurant (last 90 days) for time-window linking
+    const since = new Date();
+    since.setDate(since.getDate() - 90);
+    const sheBookings = await strapiInstance
+      .documents('api::booking.booking')
+      .findMany({
+        filters: {
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+          source: { $eq: 'she_answers' },
+          createdAt: { $gte: since.toISOString() },
+        },
+        fields: ['documentId', 'createdAt', 'date', 'time', 'people'],
+        populate: { guest: true },
+        pagination: { pageSize: 200 },
+      });
+
+    const enriched = (result.conversations ?? []).map((convo: any) => {
+      const startMs = convo.start_time_unix_secs * 1000 - 30_000;   // 30s before call (clock drift)
+      const endMs = (convo.start_time_unix_secs + (convo.call_duration_secs ?? 0)) * 1000 + 300_000; // 5min after
+      const matched = (sheBookings ?? []).find((b: any) => {
+        const createdMs = new Date(b.createdAt).getTime();
+        return createdMs >= startMs && createdMs <= endMs;
+      });
+      if (!matched) return convo;
+      return {
+        ...convo,
+        linkedBooking: {
+          documentId: matched.documentId,
+          guestName: matched.guest?.name ?? 'Guest',
+          date: matched.date,
+          time: matched.time,
+          people: matched.people,
+        },
+      };
+    });
+
+    return { data: { conversations: enriched, next_cursor: result.next_cursor } };
   },
 
   // GET /api/she-answers/conversations/:conversationId
@@ -428,14 +476,68 @@ export default {
     }
 
     const { conversationId } = ctx.params;
-    const detail = await el.getConversationTranscript(conversationId);
+    const raw = await el.getConversationTranscript(conversationId) as any;
 
     // Security: ensure this conversation belongs to this restaurant's agent
-    if (detail.agent_id !== restaurant.elevenlabsAgentId) {
+    if (raw.agent_id !== restaurant.elevenlabsAgentId) {
       return ctx.forbidden('This conversation does not belong to your restaurant.');
     }
 
-    return { data: detail };
+    // ElevenLabs detail endpoint nests timing fields inside `metadata` (unlike the list endpoint)
+    const startTimeSecs: number =
+      raw.start_time_unix_secs ??
+      raw.metadata?.start_time_unix_secs ??
+      0;
+    const durationSecs: number =
+      raw.call_duration_secs ??
+      raw.metadata?.call_duration_secs ??
+      0;
+    const callSuccessful: string =
+      raw.call_successful ??
+      raw.analysis?.call_successful ??
+      'unknown';
+
+    // Normalize to a flat shape the frontend expects
+    const detail = {
+      ...raw,
+      start_time_unix_secs: startTimeSecs,
+      call_duration_secs: durationSecs,
+      call_successful: callSuccessful,
+    };
+
+    // Attach linked booking via time-window matching (only if we have valid timestamps)
+    let linkedBooking: object | undefined;
+    if (startTimeSecs > 0) {
+      const startMs = startTimeSecs * 1000;
+      const endMs = (startTimeSecs + durationSecs + 120) * 1000;
+      const sheBookings = await strapiInstance
+        .documents('api::booking.booking')
+        .findMany({
+          filters: {
+            restaurant: { documentId: { $eq: restaurant.documentId } },
+            source: { $eq: 'she_answers' },
+            createdAt: {
+              $gte: new Date(startMs - 5000).toISOString(),
+              $lte: new Date(endMs).toISOString(),
+            },
+          },
+          fields: ['documentId', 'createdAt', 'date', 'time', 'people'],
+          populate: { guest: true },
+          pagination: { pageSize: 5 },
+        });
+      const matched = (sheBookings ?? [])[0];
+      if (matched) {
+        linkedBooking = {
+          documentId: matched.documentId,
+          guestName: matched.guest?.name ?? 'Guest',
+          date: matched.date,
+          time: matched.time,
+          people: matched.people,
+        };
+      }
+    }
+
+    return { data: linkedBooking ? { ...detail, linkedBooking } : detail };
   },
 
   // GET /api/she-answers/agent-config
@@ -500,7 +602,28 @@ export default {
     if (!restaurant.elevenlabsAgentId) {
       return ctx.badRequest('SheAnswers is not provisioned for this restaurant.');
     }
+
+    // Enforce test call cap for free plan
+    const plan: Plan = (restaurant as any).plan ?? 'free';
+    const limits = PLAN_LIMITS[plan];
+    const testCallsUsed: number = (restaurant as any).sheAnswersTestCallsUsed ?? 0;
+
+    if (limits.sheAnswersTestCalls !== Infinity && testCallsUsed >= limits.sheAnswersTestCalls) {
+      return ctx.forbidden(
+        `Test call limit reached (${limits.sheAnswersTestCalls}). Upgrade your plan for more calls.`,
+      );
+    }
+
     const signed_url = await el.getConversationSignedUrl(restaurant.elevenlabsAgentId);
+
+    // Increment counter for finite plans
+    if (limits.sheAnswersTestCalls !== Infinity) {
+      await strapiInstance.documents('api::restaurant.restaurant').update({
+        documentId: restaurant.documentId,
+        data: { sheAnswersTestCallsUsed: testCallsUsed + 1 },
+      });
+    }
+
     return { data: { signed_url } };
   },
 

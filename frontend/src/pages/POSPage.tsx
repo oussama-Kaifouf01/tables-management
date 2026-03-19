@@ -6,7 +6,7 @@ export default function POSPage() {
   return (
     <div>
       <PageHeader title="POS System" description="Offline-first point-of-sale" />
-      <div className="max-w-2xl space-y-4">
+      <div className="space-y-4">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

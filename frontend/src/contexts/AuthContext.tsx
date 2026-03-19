@@ -4,6 +4,7 @@ import { authService } from '../services/auth.service';
 import { storage } from '../utils/storage';
 import { strapiGet } from '@/lib/strapi';
 import { useAppStore } from '@/lib/store/useAppStore';
+import i18next, { applyRTL } from '@/lib/i18n';
 import type {
   LoginCredentials,
   RegisterCredentials,
@@ -33,6 +34,10 @@ async function syncRestaurant(_userId: number): Promise<void> {
         customerPage: restaurant.featureCustomerPage ?? false,
         pos: restaurant.featurePOS ?? false,
       });
+      const lang = restaurant.languageCode ?? 'en'
+      store.setLanguageCode(lang)
+      i18next.changeLanguage(lang)
+      applyRTL(lang)
     } else {
       store.setRestaurantId(null);
       store.setOnboardingCompleted(false);
@@ -164,6 +169,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
     store.setRestaurantId(null);
     store.setOnboardingCompleted(false);
     store.setFeatures({ sheAnswers: false, customerPage: false, pos: false });
+    store.setLanguageCode('en');
+    i18next.changeLanguage('en');
+    applyRTL('en');
     setState({
       user: null,
       token: null,

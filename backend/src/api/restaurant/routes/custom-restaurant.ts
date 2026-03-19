@@ -6,5 +6,11 @@ export default {
       handler: 'restaurant.findMe',
       config: { policies: [] },
     },
+    {
+      method: 'GET',
+      path: '/restaurants/me/usage',
+      handler: 'restaurant.findMeUsage',
+      config: { policies: [] },
+    },
   ],
 };

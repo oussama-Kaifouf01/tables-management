@@ -14,26 +14,28 @@ import {
   Globe,
   ShoppingCart,
 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/lib/store/useAppStore'
 
-const coreNavItems = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/floor-plan', icon: Map, label: 'Floor Plan' },
-  { to: '/bookings', icon: CalendarDays, label: 'Bookings' },
-  { to: '/opening-hours', icon: Clock, label: 'Hours' },
-  { to: '/customers', icon: Users, label: 'Customers' },
-  { to: '/custom-fields', icon: FormInput, label: 'Custom Fields' },
-  { to: '/settings', icon: Settings, label: 'Settings' },
-]
-
 export function Sidebar() {
+  const { t } = useTranslation()
   const { sidebarCollapsed, toggleSidebar, featureSheAnswers, featureCustomerPage, featurePOS } = useAppStore()
 
+  const coreNavItems = [
+    { to: '/dashboard', icon: LayoutDashboard, label: t('nav.dashboard') },
+    { to: '/floor-plan', icon: Map, label: t('nav.floorPlan') },
+    { to: '/bookings', icon: CalendarDays, label: t('nav.bookings') },
+    { to: '/opening-hours', icon: Clock, label: t('nav.openingHours') },
+    { to: '/customers', icon: Users, label: t('nav.customers') },
+    { to: '/custom-fields', icon: FormInput, label: t('nav.customFields') },
+    { to: '/settings', icon: Settings, label: t('nav.settings') },
+  ]
+
   const featureNavItems = [
-    featureSheAnswers && { to: '/she-answers', icon: Phone, label: 'SheAnswers' },
-    featureCustomerPage && { to: '/booking-page', icon: Globe, label: 'Booking Page' },
-    featurePOS && { to: '/pos', icon: ShoppingCart, label: 'POS' },
+    featureSheAnswers && { to: '/she-answers', icon: Phone, label: t('nav.sheAnswers') },
+    featureCustomerPage && { to: '/booking-page', icon: Globe, label: t('nav.bookingPage') },
+    featurePOS && { to: '/pos', icon: ShoppingCart, label: t('nav.pos') },
   ].filter(Boolean) as Array<{ to: string; icon: React.ElementType; label: string }>
 
   return (

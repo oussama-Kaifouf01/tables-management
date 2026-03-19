@@ -3,6 +3,14 @@ import { strapiGet, strapiPost, strapiPatch } from '@/lib/strapi'
 import { toast } from 'sonner'
 import { useAppStore } from '@/lib/store/useAppStore'
 
+export interface LinkedBooking {
+  documentId: string
+  guestName: string
+  date: string
+  time: string
+  people: number
+}
+
 export interface SheAnswersConversation {
   conversation_id: string
   agent_id: string
@@ -10,6 +18,7 @@ export interface SheAnswersConversation {
   call_duration_secs: number
   status: string
   call_successful: string
+  linkedBooking?: LinkedBooking
 }
 
 export interface SheAnswersTranscriptMessage {

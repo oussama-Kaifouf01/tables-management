@@ -50,10 +50,11 @@ export interface Booking {
 
 export interface BookingTable {
   id: number
+  documentId: string
   name: string
   seatsMin: number
   seatsMax: number
-  table?: { id: number; name: string }
+  table?: { id: number; documentId: string; name: string }
   areaSnapshot?: {
     bookosId: string
     name: string
@@ -94,11 +95,22 @@ export interface GuestFeedback {
   createdAt: string
 }
 
+export interface GuestProfile {
+  key: string           // "phone:{digits}" | "email:{addr}" | "name:{name}"
+  name: string          // most recent name used
+  phone: string
+  email: string
+  bookings: Booking[]   // all bookings, sorted newest → oldest
+  visitCount: number
+  totalPeople: number   // sum of booking.people
+}
+
 export interface BookingFilters {
   date?: string
   dateFrom?: string
   dateTo?: string
   status?: BookingStatus[]
+  source?: BookingSource
   search?: string
   page?: number
   pageSize?: number

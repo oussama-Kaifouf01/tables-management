@@ -28,7 +28,17 @@ import { useCreateArea } from '@/lib/queries/useAreas'
 import { useCreateTable } from '@/lib/queries/useTables'
 import { useCreateOpeningHour } from '@/lib/queries/useOpeningHours'
 import { useAppStore } from '@/lib/store/useAppStore'
+import i18next, { applyRTL } from '@/lib/i18n'
 import { toast } from 'sonner'
+
+const LANGUAGE_OPTIONS = [
+  { value: 'en', label: 'English' },
+  { value: 'it', label: 'Italiano' },
+  { value: 'es', label: 'Español' },
+  { value: 'fr', label: 'Français' },
+  { value: 'ar', label: 'العربية' },
+  { value: 'de', label: 'Deutsch' },
+]
 
 // ─── Schemas ─────────────────────────────────────────────────────────────────
 
@@ -135,11 +145,12 @@ function timeToSec(time: string): number {
 
 export default function OnboardingPage() {
   const navigate = useNavigate()
-  const { restaurantId, setRestaurantId, setOnboardingCompleted, setFeatures } = useAppStore()
+  const { restaurantId, setRestaurantId, setOnboardingCompleted, setFeatures, setLanguageCode } = useAppStore()
 
   // Resume from step 2 if restaurant already created in a previous session
   const [step, setStep] = useState<1 | 2 | 3 | 4>(restaurantId ? 2 : 1)
   const [restaurantDocumentId, setRestaurantDocumentId] = useState<string | null>(restaurantId)
+  const [selectedLang, setSelectedLang] = useState('en')
 
   const [features, setFeatureState] = useState<FeatureState>({ sheAnswers: false, customerPage: false, pos: false })
   const toggleFeature = (key: keyof FeatureState) =>
@@ -164,6 +175,7 @@ export default function OnboardingPage() {
         name: data.name,
         email: data.email || undefined,
         phone: data.phone || undefined,
+        languageCode: selectedLang,
         address: {
           city: data.city || undefined,
           country: data.country || undefined,
@@ -172,6 +184,7 @@ export default function OnboardingPage() {
       const restaurant = (result as any).data ?? result
       setRestaurantDocumentId(restaurant.documentId)
       setRestaurantId(restaurant.documentId)
+      setLanguageCode(selectedLang)
       setStep(2)
     } catch {
       // error toast handled by mutation
@@ -400,6 +413,22 @@ export default function OnboardingPage() {
                       placeholder="United States"
                       {...restaurantForm.register('country')}
                     />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">Language</label>
+                    <select
+                      value={selectedLang}
+                      onChange={(e) => {
+                        setSelectedLang(e.target.value)
+                        i18next.changeLanguage(e.target.value)
+                        applyRTL(e.target.value)
+                      }}
+                      className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
+                    >
+                      {LANGUAGE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
                   </div>
                   <Button
                     type="submit"

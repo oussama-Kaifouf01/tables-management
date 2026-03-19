@@ -87,7 +87,16 @@
       "Bash(npm install socket.io)",
       "Bash(npm install socket.io-client)",
       "mcp__strapi__list_content_types",
-      "mcp__strapi-local__create_booking"
+      "mcp__strapi-local__create_booking",
+      "Bash(curl -s -H \"xi-api-key: sk_2cbf0bfb470765b0ae359b6192ef5bb2e8ec06bcb24715e1\" \"https://api.elevenlabs.io/v1/convai/agents/HAkgDikzn6JnBb4Nblj1\")",
+      "Bash(curl -s -H \"X-Api-Key: b1328cac13673c1e9f68eb73adb3e24221b5be4290e5a776caecbdb4fd55cdda\" -H \"X-Place-Token: D23FA176-928E-479F-BF89-4903524DDEBE\" \"https://api.easytable.com/v2/availability?date=2026-03-20&persons=2\")",
+      "Read(//c/TablesManagement/**)",
+      "Bash(curl -s -X POST -H \"xi-api-key: sk_2cbf0bfb470765b0ae359b6192ef5bb2e8ec06bcb24715e1\" -H \"Content-Type: application/json\" -d '{\"\"\"\"name\"\"\"\":\"\"\"\"DAMIMMO_EASYTABLE_API_KEY\"\"\"\",\"\"\"\"value\"\"\"\":\"\"\"\"b1328cac13673c1e9f68eb73adb3e24221b5be4290e5a776caecbdb4fd55cdda\"\"\"\"}' \"https://api.elevenlabs.io/v1/convai/secrets\")",
+      "Bash(curl -s -X POST -H \"xi-api-key: sk_2cbf0bfb470765b0ae359b6192ef5bb2e8ec06bcb24715e1\" -H \"Content-Type: application/json\" -d '{\"\"name\"\":\"\"DAMIMMO_EASYTABLE_API_KEY\"\",\"\"value\"\":\"\"b1328cac13673c1e9f68eb73adb3e24221b5be4290e5a776caecbdb4fd55cdda\"\",\"\"type\"\":\"\"secret_value\"\"}' \"https://api.elevenlabs.io/v1/convai/secrets\")",
+      "Bash(curl -s -X POST -H \"xi-api-key: sk_2cbf0bfb470765b0ae359b6192ef5bb2e8ec06bcb24715e1\" -H \"Content-Type: application/json\" -d '{\"\"name\"\":\"\"DAMIMMO_EASYTABLE_API_KEY\"\",\"\"value\"\":\"\"b1328cac13673c1e9f68eb73adb3e24221b5be4290e5a776caecbdb4fd55cdda\"\",\"\"type\"\":\"\"new\"\"}' \"https://api.elevenlabs.io/v1/convai/secrets\")",
+      "Bash(__NEW_LINE_01d3b35c1900dc10__ curl:*)",
+      "mcp__ElevenLabs__list_conversations",
+      "mcp__ElevenLabs__get_conversation"
     ],
     "additionalDirectories": [
       "C:\\Users\\Akram Jad Houari\\.claude\\projects\\c--TablesManagement",

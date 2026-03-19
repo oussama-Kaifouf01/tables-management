@@ -22,6 +22,7 @@ import {
 } from '@/lib/queries/useTables'
 import { useBookings } from '@/lib/queries/useBookings'
 import { format, addDays, parseISO, addMinutes, isBefore } from 'date-fns'
+import { getDateLocale } from '@/lib/utils/date'
 import {
   useFloorPlanLayouts,
   useCreateFloorPlanLayout,
@@ -35,6 +36,7 @@ import { AREA_HEIGHT, AREA_HEADER, AREA_WIDTH } from '@/components/floor-plan/Ar
 import { getShape } from '@/components/floor-plan/TableShapeRenderer'
 import { ShapePicker } from '@/components/floor-plan/ShapePicker'
 import { toast } from 'sonner'
+import { useTranslation } from 'react-i18next'
 
 function findFreePosition(
   areaTables: Array<{ id: number; seatsMax: number; shape?: TableShape }>,
@@ -84,6 +86,7 @@ function snapAdjacentTo(
 }
 
 export default function FloorPlanPage() {
+  const { t } = useTranslation()
   const isMobile = useIsMobile()
   const { data: areasResp, isLoading: loadingAreas } = useAreas()
   const { data: tablesResp } = useTables()
@@ -1060,7 +1063,7 @@ export default function FloorPlanPage() {
 
   const isSaving = activeLayoutId ? updateLayout.isPending : batchSave.isPending || createLayout.isPending
 
-  const saveConfirmLabel = `${editingTimeStart} – ${editingTimeEnd} on ${format(new Date(timelineDate + 'T12:00:00'), 'EEEE, MMMM d')}`
+  const saveConfirmLabel = `${editingTimeStart} – ${editingTimeEnd} on ${format(new Date(timelineDate + 'T12:00:00'), 'EEEE, MMMM d', { locale: getDateLocale() })}`
 
   if (loadingAreas) {
     return (
@@ -1125,16 +1128,16 @@ export default function FloorPlanPage() {
       </div>
 
       {/* Add Table Modal — only available when editing default layout */}
-      <Modal open={showAddTable} onClose={() => setShowAddTable(false)} title="Add Table" size="sm">
+      <Modal open={showAddTable} onClose={() => setShowAddTable(false)} title={t('floorPlan.addTable')} size="sm">
         <div className="space-y-4">
           <Input
-            label="Table Name"
+            label={t('floorPlan.tableName')}
             placeholder="e.g. T1, Window 3"
             value={newTableName}
             onChange={(e) => setNewTableName(e.target.value)}
           />
           <Input
-            label="Max Seats"
+            label={t('floorPlan.maxSeats')}
             type="number"
             value={newTableSeats}
             onChange={(e) => setNewTableSeats(e.target.value)}
@@ -1174,16 +1177,16 @@ export default function FloorPlanPage() {
             loading={createTable.isPending}
             disabled={!newTableName || !addTableAreaId}
           >
-            Create Table
+            {t('floorPlan.addTable')}
           </Button>
         </div>
       </Modal>
 
       {/* Add Area Modal */}
-      <Modal open={showAddArea} onClose={() => setShowAddArea(false)} title="Add Area" size="sm">
+      <Modal open={showAddArea} onClose={() => setShowAddArea(false)} title={t('floorPlan.addArea')} size="sm">
         <div className="space-y-4">
           <Input
-            label="Area Name"
+            label={t('floorPlan.areaName')}
             placeholder="e.g. Terrace, Bar, Private Room"
             value={newAreaName}
             onChange={(e) => setNewAreaName(e.target.value)}
@@ -1194,7 +1197,7 @@ export default function FloorPlanPage() {
             loading={createArea.isPending}
             disabled={!newAreaName}
           >
-            Create Area
+            {t('floorPlan.addArea')}
           </Button>
         </div>
       </Modal>
@@ -1222,14 +1225,14 @@ export default function FloorPlanPage() {
               className="flex-1"
               onClick={() => setShowSaveConfirmModal(false)}
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               className="flex-1"
               onClick={handleConfirmSave}
               loading={updateLayout.isPending || createLayout.isPending}
             >
-              Confirm
+              {t('common.confirm')}
             </Button>
           </div>
         </div>

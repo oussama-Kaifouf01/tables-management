@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
 import { toast } from 'sonner'
 
+export type Plan = 'free' | 'pro' | 'enterprise'
+
 export interface Restaurant {
   id: number
   documentId: string
@@ -19,6 +21,8 @@ export interface Restaurant {
   elevenlabsPhoneNumberId?: string
   sheAnswersPhoneNumber?: string
   elevenlabsKnowledgeBaseId?: string
+  plan?: Plan
+  sheAnswersTestCallsUsed?: number
   address?: {
     address1?: string
     address2?: string
@@ -27,6 +31,27 @@ export interface Restaurant {
     postalCode?: string
     countryCode?: string
     country?: string
+  }
+}
+
+export interface UsageStat {
+  used: number
+  limit: number | null  // null = unlimited
+}
+
+export interface MyUsage {
+  plan: Plan
+  currentPeriod: { year: number; month: number }
+  usage: {
+    manualBookings: UsageStat
+    customerPageBookings: UsageStat
+    sheAnswersTestCalls: UsageStat
+  }
+  features: {
+    phoneNumberAllowed: boolean
+    whatsappAllowed: boolean
+    sheAnswersMonthlyCallCap: number | null
+    posEnabled: boolean
   }
 }
 
@@ -70,5 +95,13 @@ export function useUpdateRestaurant() {
       qc.invalidateQueries({ queryKey: ['my-restaurant'] })
     },
     onError: () => toast.error('Failed to update restaurant'),
+  })
+}
+
+export function useMyUsage() {
+  return useQuery({
+    queryKey: ['my-restaurant-usage'],
+    queryFn: () => strapiGet<MyUsage>('/api/restaurants/me/usage'),
+    staleTime: 2 * 60_000,
   })
 }

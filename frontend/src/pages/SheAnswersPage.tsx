@@ -1,5 +1,7 @@
 import { useState, useCallback, useRef } from 'react'
-import { motion } from 'framer-motion'
+import { Link } from 'react-router-dom'
+import { motion, AnimatePresence } from 'framer-motion'
+import { slideInRight } from '@/lib/motion'
 import { Conversation } from '@11labs/client'
 import {
   Phone,
@@ -11,9 +13,9 @@ import {
   Check,
   RefreshCw,
   PowerOff,
+  Clock,
   ChevronDown,
   ChevronUp,
-  Clock,
   User,
   Bot,
   Loader2,
@@ -24,12 +26,15 @@ import {
   AlertCircle,
   CheckCircle2,
   Volume2,
+  X,
+  CalendarCheck,
 } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { useOpeningHours } from '@/lib/queries/useOpeningHours'
+import { useBookings } from '@/lib/queries/useBookings'
 import { storage } from '@/utils/storage'
 import { toast } from 'sonner'
 import {
@@ -858,15 +863,11 @@ function TestAgentWidget({ agentId }: { agentId: string }) {
     setTranscript([])
     try {
       const token = storage.getToken()
-      const res = await fetch(`${STRAPI_URL}/api/she-answers/signed-url`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
-      const json = await res.json()
-      const signedUrl = json?.data?.signed_url
-      if (!signedUrl) throw new Error('Could not get session URL')
+      if (!token) throw new Error('Not authenticated')
+      const wsUrl = `${STRAPI_URL.replace(/^http/, 'ws')}/api/she-answers/ws?token=${token}`
 
       const conv = await Conversation.startSession({
-        signedUrl,
+        signedUrl: wsUrl,
         onConnect: () => setCallState('connected'),
         onDisconnect: () => { setCallState('idle'); convRef.current = null },
         onModeChange: ({ mode }) => setAgentMode(mode as AgentMode),
@@ -1074,119 +1075,281 @@ function PhoneNumberCard({
   )
 }
 
-function ConversationRow({ convo }: { convo: SheAnswersConversation }) {
-  const [open, setOpen] = useState(false)
-  const { data: detail, isLoading } = useSheAnswersConversation(
-    open ? convo.conversation_id : null,
-  )
+// ── Stats Row ───────────────────────────────────────────────────
 
-  const successful = convo.call_successful === 'success' || convo.call_successful === 'true'
+function SheAnswersStatsRow({
+  conversations,
+  isLoading,
+}: {
+  conversations: SheAnswersConversation[]
+  isLoading: boolean
+}) {
+  const bookingsQuery = useBookings({ source: 'she_answers', pageSize: 1 })
+  const totalCalls = conversations.length
+  const successfulCalls = conversations.filter(
+    (c) => c.call_successful === 'success' || c.call_successful === 'true',
+  ).length
+  const avgDuration =
+    conversations.length > 0
+      ? Math.round(
+          conversations.reduce((sum, c) => sum + c.call_duration_secs, 0) / conversations.length,
+        )
+      : 0
+  const bookingsCount = (bookingsQuery.data as any)?.meta?.pagination?.total ?? 0
+
+  if (isLoading) return null
+
+  const cards = [
+    { label: 'Total Calls', value: String(totalCalls), icon: Phone, color: '#9b7fe8' },
+    { label: 'Successful Calls', value: String(successfulCalls), icon: CheckCircle2, color: '#7a9e7e' },
+    { label: 'Avg Call Duration', value: formatDuration(avgDuration), icon: Clock, color: '#e8a838' },
+    { label: 'Bookings via SheAnswers', value: String(bookingsCount), icon: CalendarCheck, color: '#c0614a' },
+  ]
 
   return (
-    <div className="border border-[var(--color-border-subtle)] rounded-lg overflow-hidden">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between gap-3 p-3 hover:bg-[var(--color-bg-elevated)] transition-colors text-left"
-      >
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {cards.map(({ label, value, icon: Icon, color }) => (
+        <Card key={label} className="p-4">
           <div
-            className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 ${
-              successful ? 'bg-green-500/10' : 'bg-red-500/10'
-            }`}
+            className="h-8 w-8 rounded-lg flex items-center justify-center mb-2"
+            style={{ backgroundColor: `${color}20` }}
           >
-            <Phone
-              className={`h-4 w-4 ${successful ? 'text-green-400' : 'text-red-400'}`}
-            />
+            <Icon className="h-4 w-4" style={{ color }} />
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">
-              {formatTimestamp(convo.start_time_unix_secs)}
-            </p>
-            <div className="flex items-center gap-3 text-xs text-[var(--color-text-muted)]">
-              <span className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                {formatDuration(convo.call_duration_secs)}
-              </span>
-              <span
-                className={`capitalize ${
-                  successful ? 'text-green-400' : 'text-red-400'
-                }`}
-              >
-                {successful ? 'Successful' : 'Unsuccessful'}
-              </span>
-            </div>
-          </div>
-        </div>
-        {open ? (
-          <ChevronUp className="h-4 w-4 text-[var(--color-text-muted)] shrink-0" />
-        ) : (
-          <ChevronDown className="h-4 w-4 text-[var(--color-text-muted)] shrink-0" />
-        )}
-      </button>
-
-      {open && (
-        <div className="border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-3 space-y-2">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-4">
-              <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" />
-            </div>
-          ) : detail?.transcript && detail.transcript.length > 0 ? (
-            detail.transcript.map((msg, i) => (
-              <div
-                key={i}
-                className={`flex gap-2 ${msg.role === 'agent' ? '' : 'flex-row-reverse'}`}
-              >
-                <div
-                  className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                    msg.role === 'agent' ? 'bg-purple-500/20' : 'bg-[var(--color-bg-elevated)]'
-                  }`}
-                >
-                  {msg.role === 'agent' ? (
-                    <Bot className="h-3.5 w-3.5 text-purple-400" />
-                  ) : (
-                    <User className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
-                  )}
-                </div>
-                <div
-                  className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
-                    msg.role === 'agent'
-                      ? 'bg-purple-500/10 text-[var(--color-text-primary)]'
-                      : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]'
-                  }`}
-                >
-                  {msg.message}
-                </div>
-              </div>
-            ))
-          ) : (
-            <p className="text-xs text-[var(--color-text-muted)] text-center py-2">
-              No transcript available.
-            </p>
-          )}
-        </div>
-      )}
+          <div className="text-2xl font-bold text-[var(--color-text-primary)]">{value}</div>
+          <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{label}</p>
+        </Card>
+      ))}
     </div>
   )
 }
 
-function ConversationsList({ agentId }: { agentId: string }) {
-  const { data, isLoading } = useSheAnswersConversations(!!agentId)
+// ── Conversation Sidebar ─────────────────────────────────────────
+
+function ConversationSidebar({
+  conversationId,
+  onClose,
+}: {
+  conversationId: string | null
+  onClose: () => void
+}) {
+  const { data: detail, isLoading } = useSheAnswersConversation(conversationId)
+
+  const successful =
+    (detail as any)?.call_successful === 'success' ||
+    (detail as any)?.call_successful === 'true'
+
+  return (
+    <AnimatePresence>
+      {conversationId && (
+        <>
+      {/* Backdrop */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="fixed inset-0 bg-black/50 z-40"
+        onClick={onClose}
+      />
+      {/* Panel */}
+      <motion.div
+        {...slideInRight}
+        className="fixed right-0 top-0 bottom-0 w-full max-w-md bg-[var(--color-bg-surface)] border-l border-[var(--color-border-subtle)] z-50 flex flex-col shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border-subtle)] shrink-0">
+          {detail ? (
+            <div>
+              <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                {(detail as any).start_time_unix_secs > 0
+                  ? formatTimestamp((detail as any).start_time_unix_secs)
+                  : 'Call'}
+              </p>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-xs text-[var(--color-text-muted)]">
+                  {formatDuration((detail as any).call_duration_secs)}
+                </span>
+                <span className={`text-xs font-medium ${successful ? 'text-green-400' : 'text-red-400'}`}>
+                  {successful ? 'Successful' : 'Unsuccessful'}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <span className="text-sm text-[var(--color-text-muted)]">Loading…</span>
+          )}
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-md hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] transition-colors"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {isLoading ? (
+          <div className="flex items-center justify-center flex-1">
+            <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" />
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto p-4 space-y-5">
+            {/* Linked booking */}
+            {(detail as any)?.linkedBooking ? (
+              <div className="rounded-lg border border-purple-500/30 bg-purple-500/5 p-3 space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-purple-400">
+                  Booking Created
+                </p>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                    {(detail as any).linkedBooking.guestName}
+                  </p>
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    {(detail as any).linkedBooking.date} at {(detail as any).linkedBooking.time}
+                    {' · '}
+                    {(detail as any).linkedBooking.people} guest
+                    {(detail as any).linkedBooking.people !== 1 ? 's' : ''}
+                  </p>
+                </div>
+                <Link
+                  to={`/bookings/${(detail as any).linkedBooking.documentId}`}
+                  className="inline-flex items-center gap-1.5 text-xs text-purple-400 hover:text-purple-300 transition-colors"
+                >
+                  View Booking
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-[var(--color-border-subtle)] p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)] mb-1">
+                  Booking
+                </p>
+                <p className="text-sm text-[var(--color-text-muted)]">
+                  No booking was created during this call.
+                </p>
+              </div>
+            )}
+
+            {/* Transcript */}
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)] mb-3">
+                Transcript
+              </p>
+              {detail?.transcript && detail.transcript.length > 0 ? (
+                <div className="space-y-3">
+                  {detail.transcript.map((msg, i) => (
+                    <div key={i} className={`flex gap-2 ${msg.role === 'agent' ? '' : 'flex-row-reverse'}`}>
+                      <div
+                        className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                          msg.role === 'agent' ? 'bg-purple-500/20' : 'bg-[var(--color-bg-elevated)]'
+                        }`}
+                      >
+                        {msg.role === 'agent' ? (
+                          <Bot className="h-3.5 w-3.5 text-purple-400" />
+                        ) : (
+                          <User className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+                        )}
+                      </div>
+                      <div
+                        className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+                          msg.role === 'agent'
+                            ? 'bg-purple-500/10 text-[var(--color-text-primary)]'
+                            : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]'
+                        }`}
+                      >
+                        {msg.message}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--color-text-muted)]">No transcript available.</p>
+              )}
+            </div>
+          </div>
+        )}
+      </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  )
+}
+
+// ── Call History List ────────────────────────────────────────────
+
+function formatDateLabel(unixSecs: number): string {
+  const d = new Date(unixSecs * 1000)
+  const today = new Date()
+  const yesterday = new Date(today)
+  yesterday.setDate(today.getDate() - 1)
+
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+
+  if (sameDay(d, today)) return 'Today'
+  if (sameDay(d, yesterday)) return 'Yesterday'
+  return d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+}
+
+function formatTimeOnly(unixSecs: number): string {
+  return new Date(unixSecs * 1000).toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function getDateKey(unixSecs: number): string {
+  const d = new Date(unixSecs * 1000)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function ConversationsList({
+  conversations,
+  isLoading,
+  onSelectConversation,
+}: {
+  conversations: SheAnswersConversation[]
+  isLoading: boolean
+  onSelectConversation: (id: string) => void
+}) {
+  // Group by local date, sorted newest first
+  const groups = (() => {
+    const map = new Map<string, SheAnswersConversation[]>()
+    const sorted = [...conversations].sort((a, b) => b.start_time_unix_secs - a.start_time_unix_secs)
+    for (const c of sorted) {
+      const key = getDateKey(c.start_time_unix_secs)
+      if (!map.has(key)) map.set(key, [])
+      map.get(key)!.push(c)
+    }
+    return Array.from(map.entries()) // already insertion-ordered (newest key first)
+  })()
+
+  // Keep track of which date groups are open; today is open by default
+  const todayKey = getDateKey(Date.now() / 1000)
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set([todayKey]))
+
+  function toggleGroup(key: string) {
+    setOpenGroups((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="pb-3 border-b border-[var(--color-border-subtle)]">
         <CardTitle className="text-base flex items-center gap-2">
           <PhoneCall className="h-4 w-4 text-purple-400" />
           Call History
         </CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-0">
         {isLoading ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" />
           </div>
-        ) : !data?.conversations || data.conversations.length === 0 ? (
-          <div className="text-center py-8">
+        ) : conversations.length === 0 ? (
+          <div className="text-center py-8 px-4">
             <Phone className="h-8 w-8 text-[var(--color-text-muted)] mx-auto mb-2 opacity-40" />
             <p className="text-sm text-[var(--color-text-muted)]">No calls yet.</p>
             <p className="text-xs text-[var(--color-text-muted)] mt-1">
@@ -1194,10 +1357,89 @@ function ConversationsList({ agentId }: { agentId: string }) {
             </p>
           </div>
         ) : (
-          <div className="space-y-2">
-            {data.conversations.map((convo) => (
-              <ConversationRow key={convo.conversation_id} convo={convo} />
-            ))}
+          <div className="divide-y divide-[var(--color-border-subtle)]">
+            {groups.map(([dateKey, convos]) => {
+              const isOpen = openGroups.has(dateKey)
+              const successCount = convos.filter(
+                (c) => c.call_successful === 'success' || c.call_successful === 'true',
+              ).length
+              return (
+                <div key={dateKey}>
+                  {/* Date accordion header */}
+                  <button
+                    onClick={() => toggleGroup(dateKey)}
+                    className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-[var(--color-bg-elevated)] transition-colors text-left"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                        {formatDateLabel(convos[0].start_time_unix_secs)}
+                      </span>
+                      <span className="text-xs text-[var(--color-text-muted)]">
+                        {convos.length} call{convos.length !== 1 ? 's' : ''}
+                        {successCount > 0 && (
+                          <span className="ml-1.5 text-green-400">· {successCount} successful</span>
+                        )}
+                      </span>
+                    </div>
+                    {isOpen ? (
+                      <ChevronUp className="h-4 w-4 text-[var(--color-text-muted)] shrink-0" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-[var(--color-text-muted)] shrink-0" />
+                    )}
+                  </button>
+
+                  {/* Calls in this group */}
+                  {isOpen && (
+                    <div className="divide-y divide-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)]">
+                      {/* Column header */}
+                      <div className="grid grid-cols-[70px_80px_80px_1fr] gap-3 px-4 py-1.5">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Time</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Duration</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Status</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Booking</span>
+                      </div>
+                      {convos.map((convo) => {
+                        const successful =
+                          convo.call_successful === 'success' || convo.call_successful === 'true'
+                        return (
+                          <button
+                            key={convo.conversation_id}
+                            onClick={() => onSelectConversation(convo.conversation_id)}
+                            className="w-full grid grid-cols-[70px_80px_80px_1fr] gap-3 px-4 py-2.5 text-left hover:bg-[var(--color-bg-elevated)] transition-colors"
+                          >
+                            <span className="text-sm text-[var(--color-text-primary)]">
+                              {formatTimeOnly(convo.start_time_unix_secs)}
+                            </span>
+                            <span className="text-sm text-[var(--color-text-muted)] flex items-center gap-1">
+                              <Clock className="h-3 w-3 shrink-0" />
+                              {formatDuration(convo.call_duration_secs)}
+                            </span>
+                            <span>
+                              <span
+                                className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                                  successful
+                                    ? 'bg-green-500/10 text-green-400'
+                                    : 'bg-red-500/10 text-red-400'
+                                }`}
+                              >
+                                {successful ? 'Success' : 'Failed'}
+                              </span>
+                            </span>
+                            <span className="text-sm truncate">
+                              {convo.linkedBooking ? (
+                                <span className="text-purple-400">{convo.linkedBooking.guestName}</span>
+                              ) : (
+                                <span className="text-[var(--color-text-muted)]">—</span>
+                              )}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
           </div>
         )}
       </CardContent>
@@ -1221,6 +1463,13 @@ export default function SheAnswersPage() {
   const sync = useSyncSheAnswers()
 
   const [confirmDeprovision, setConfirmDeprovision] = useState(false)
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
+
+  // Lift conversations query to page level so stats row can share it (React Query deduplicates)
+  const conversationsQuery = useSheAnswersConversations(
+    isProvisioned && !!restaurant?.elevenlabsAgentId,
+  )
+  const conversations = conversationsQuery.data?.conversations ?? []
 
   function handleDeprovision() {
     if (!confirmDeprovision) {
@@ -1233,10 +1482,10 @@ export default function SheAnswersPage() {
   }
 
   return (
-    <div>
+    <div className="relative">
       <PageHeader title="SheAnswers" description="AI voice agent for phone reservations" />
 
-      <div className="max-w-2xl space-y-4">
+      <div className="space-y-4">
         {/* Loading state */}
         {isLoadingRestaurant && (
           <div className="flex items-center justify-center py-8">
@@ -1270,6 +1519,14 @@ export default function SheAnswersPage() {
           </p>
         )}
 
+        {/* Stats row */}
+        {!isLoadingRestaurant && isProvisioned && (
+          <SheAnswersStatsRow
+            conversations={conversations}
+            isLoading={conversationsQuery.isLoading}
+          />
+        )}
+
         {/* Agent settings — greeting, voice, mood */}
         {!isLoadingRestaurant && isProvisioned && restaurant?.elevenlabsAgentId && (
           <AgentSettingsCard />
@@ -1282,9 +1539,19 @@ export default function SheAnswersPage() {
 
         {/* Conversations list — only when provisioned */}
         {!isLoadingRestaurant && isProvisioned && restaurant?.elevenlabsAgentId && (
-          <ConversationsList agentId={restaurant.elevenlabsAgentId} />
+          <ConversationsList
+            conversations={conversations}
+            isLoading={conversationsQuery.isLoading}
+            onSelectConversation={setSelectedConversationId}
+          />
         )}
       </div>
+
+      {/* Conversation sidebar */}
+      <ConversationSidebar
+        conversationId={selectedConversationId}
+        onClose={() => setSelectedConversationId(null)}
+      />
     </div>
   )
 }

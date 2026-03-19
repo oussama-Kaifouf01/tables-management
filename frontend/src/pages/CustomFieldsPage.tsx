@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'framer-motion'
 import { GripVertical, Plus, Trash2, X } from 'lucide-react'
 import { useForm } from 'react-hook-form'
@@ -28,6 +29,7 @@ const fieldSchema = z.object({
 type FieldForm = z.infer<typeof fieldSchema>
 
 export default function CustomFieldsPage() {
+  const { t } = useTranslation()
   const { data: resp, isLoading } = useCustomFields()
   const fields = resp?.data ?? []
   const [selected, setSelected] = useState<CustomField | null>(null)
@@ -67,7 +69,7 @@ export default function CustomFieldsPage() {
   if (isLoading) {
     return (
       <div>
-        <PageHeader title="Custom Fields" description="Manage dynamic booking form fields" />
+        <PageHeader title={t('customFields.title')} description={t('customFields.description')} />
         <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} variant="rectangular" height={56} />)}</div>
       </div>
     )
@@ -76,15 +78,15 @@ export default function CustomFieldsPage() {
   return (
     <div>
       <PageHeader
-        title="Custom Fields"
-        description="Manage dynamic booking form fields"
-        actions={<Button onClick={() => { setShowNew(true); setSelected(null); reset({ name: '', label: '', helptext: '', type: 'string', isRequired: false, showAsBadge: false, badgeColor: '' }) }}><Plus className="h-4 w-4" /> Add Field</Button>}
+        title={t('customFields.title')}
+        description={t('customFields.description')}
+        actions={<Button onClick={() => { setShowNew(true); setSelected(null); reset({ name: '', label: '', helptext: '', type: 'string', isRequired: false, showAsBadge: false, badgeColor: '' }) }}><Plus className="h-4 w-4" /> {t('customFields.addField')}</Button>}
       />
 
       <div className="flex gap-6">
         <div className="flex-1 space-y-2">
           {fields.length === 0 ? (
-            <div className="text-center py-12 text-[var(--color-text-muted)]">No custom fields yet</div>
+            <div className="text-center py-12 text-[var(--color-text-muted)]">{t('customFields.noFieldsYet')}</div>
           ) : (
             fields.map((f) => (
               <motion.button
@@ -115,7 +117,7 @@ export default function CustomFieldsPage() {
               <Card>
                 <div className="flex items-center justify-between p-4 border-b border-[var(--color-border-subtle)]">
                   <h3 className="font-display font-semibold text-[var(--color-text-primary)]">
-                    {selected ? 'Edit Field' : 'New Field'}
+                    {selected ? t('customFields.editField') : t('customFields.newField')}
                   </h3>
                   <button onClick={() => { setSelected(null); setShowNew(false) }} className="p-1 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors">
                     <X className="h-4 w-4" />
@@ -123,26 +125,26 @@ export default function CustomFieldsPage() {
                 </div>
                 <CardContent className="pt-4">
                   <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
-                    <Input label="Internal Name" error={errors.name?.message} {...register('name')} />
-                    <Input label="Label" error={errors.label?.message} {...register('label')} />
-                    <Input label="Help Text" {...register('helptext')} />
-                    <Select label="Type" options={[
-                      { value: 'string', label: 'Text' },
-                      { value: 'number', label: 'Number' },
-                      { value: 'checkbox', label: 'Checkbox' },
-                      { value: 'radio', label: 'Radio' },
-                      { value: 'selector', label: 'Dropdown' },
+                    <Input label={t('customFields.internalName')} error={errors.name?.message} {...register('name')} />
+                    <Input label={t('customFields.label')} error={errors.label?.message} {...register('label')} />
+                    <Input label={t('customFields.helpText')} {...register('helptext')} />
+                    <Select label={t('customFields.type')} options={[
+                      { value: 'string', label: t('customFields.types.string') },
+                      { value: 'number', label: t('customFields.types.number') },
+                      { value: 'checkbox', label: t('customFields.types.checkbox') },
+                      { value: 'radio', label: t('customFields.types.radio') },
+                      { value: 'selector', label: t('customFields.types.selector') },
                     ]} {...register('type')} />
                     <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer">
-                      <input type="checkbox" className="accent-[var(--color-accent-amber)]" {...register('isRequired')} /> Required
+                      <input type="checkbox" className="accent-[var(--color-accent-amber)]" {...register('isRequired')} /> {t('customFields.required')}
                     </label>
                     <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer">
-                      <input type="checkbox" className="accent-[var(--color-accent-amber)]" {...register('showAsBadge')} /> Show as badge
+                      <input type="checkbox" className="accent-[var(--color-accent-amber)]" {...register('showAsBadge')} /> {t('customFields.showAsBadge')}
                     </label>
 
                     {selected && ['checkbox', 'radio', 'selector'].includes(selected.type) && (
                       <div className="border-t border-[var(--color-border-subtle)] pt-3 space-y-2">
-                        <h4 className="text-sm font-medium text-[var(--color-text-secondary)]">Options</h4>
+                        <h4 className="text-sm font-medium text-[var(--color-text-secondary)]">{t('customFields.options')}</h4>
                         {selected.choiceOptions?.map((opt) => (
                           <div key={opt.id} className="flex items-center gap-2">
                             <span className="flex-1 text-sm text-[var(--color-text-primary)]">{opt.name}</span>
@@ -153,7 +155,7 @@ export default function CustomFieldsPage() {
                           <input
                             value={newOption}
                             onChange={(e) => setNewOption(e.target.value)}
-                            placeholder="New option..."
+                            placeholder={t('customFields.newOption')}
                             className="flex-1 h-8 px-2 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] text-sm text-[var(--color-text-primary)] border border-[var(--color-border-default)] focus:outline-none"
                           />
                           <Button size="sm" variant="secondary" type="button" onClick={() => {
@@ -167,12 +169,12 @@ export default function CustomFieldsPage() {
                     )}
 
                     <Button type="submit" className="w-full" loading={createField.isPending || updateField.isPending}>
-                      {selected ? 'Update' : 'Create'}
+                      {t('customFields.saveField')}
                     </Button>
 
                     {selected && (
                       <Button variant="danger" size="sm" className="w-full" type="button" onClick={() => deleteField.mutate(selected.documentId, { onSuccess: () => setSelected(null) })}>
-                        <Trash2 className="h-3.5 w-3.5" /> Delete Field
+                        <Trash2 className="h-3.5 w-3.5" /> {t('customFields.deleteField')}
                       </Button>
                     )}
                   </form>

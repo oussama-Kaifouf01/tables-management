@@ -1,4 +1,13 @@
 import { format, formatDistanceToNow, isToday, isTomorrow, isYesterday, parseISO, startOfDay, endOfDay, addMinutes, differenceInMinutes, isBefore, isAfter } from 'date-fns'
+import { ar, it, es, fr, de, enUS } from 'date-fns/locale'
+import type { Locale } from 'date-fns'
+import i18next from '../i18n'
+
+const DATE_LOCALES: Record<string, Locale> = { ar, it, es, fr, de, en: enUS }
+
+export function getDateLocale(): Locale {
+  return DATE_LOCALES[i18next.language] ?? enUS
+}
 
 export function formatDate(dateStr: string): string {
   const d = parseISO(dateStr)

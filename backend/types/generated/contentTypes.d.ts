@@ -1114,10 +1114,15 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
       'api::opening-hour.opening-hour'
     >;
     phone: Schema.Attribute.String;
+    plan: Schema.Attribute.Enumeration<['free', 'pro', 'enterprise']> &
+      Schema.Attribute.DefaultTo<'free'>;
+    planActivatedAt: Schema.Attribute.DateTime;
     publishedAt: Schema.Attribute.DateTime;
     sheAnswersMood: Schema.Attribute.String &
       Schema.Attribute.DefaultTo<'professional'>;
     sheAnswersPhoneNumber: Schema.Attribute.String;
+    sheAnswersTestCallsUsed: Schema.Attribute.Integer &
+      Schema.Attribute.DefaultTo<0>;
     slug: Schema.Attribute.UID<'name'>;
     timezoneId: Schema.Attribute.String & Schema.Attribute.DefaultTo<'UTC'>;
     updatedAt: Schema.Attribute.DateTime;

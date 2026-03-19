@@ -1,4 +1,60 @@
 import { rebuildDayLayouts } from '../../../../utils/rebuildDayLayouts'
+import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../../utils/planLimits'
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function computeDateTimes(data: any) {
+  const { date, time, duration } = data
+  if (!date || !time) return
+
+  // Combine date + time into ISO datetime (treat as UTC)
+  const dateTime = new Date(`${date}T${time}:00.000Z`)
+  if (isNaN(dateTime.getTime())) return
+
+  data.dateTime = dateTime.toISOString()
+  data.endDateTime = new Date(dateTime.getTime() + (duration ?? 90) * 60_000).toISOString()
+}
+
+async function resolveOpeningHour(data: any) {
+  // Only resolve if openingHour not already supplied
+  if (data.openingHour || data.openingHour === null) return
+
+  const { date, time } = data
+  if (!date || !time) return
+
+  // day: 1=Mon … 6=Sat, 7=Sun (our convention)
+  const jsDay = new Date(`${date}T12:00:00Z`).getUTCDay()
+  const day = jsDay === 0 ? 7 : jsDay
+
+  // time as HHMM number e.g. "19:00" → 1900
+  const timeNum = parseInt(time.replace(':', ''), 10)
+
+  // Resolve restaurant id
+  const restaurantId: number | undefined =
+    typeof data.restaurant === 'object' ? data.restaurant?.id : data.restaurant
+
+  const filters: Record<string, unknown> = {
+    day: { $eq: day },
+    open: { $lte: timeNum },
+    close: { $gte: timeNum },
+  }
+  if (restaurantId) filters['restaurant'] = { id: { $eq: restaurantId } }
+
+  // Use db.query to get the integer id needed for the FK relation
+  const [oh] = await strapi.db.query('api::opening-hour.opening-hour').findMany({
+    where: {
+      day,
+      open: { $lte: timeNum },
+      close: { $gte: timeNum },
+      ...(restaurantId ? { restaurant: { id: restaurantId } } : {}),
+    },
+    limit: 1,
+  }) as Array<{ id: number }> | []
+
+  if (oh) data.openingHour = oh.id
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 function emitBookingsChanged(result: any) {
   const io = (strapi as any).io
@@ -32,6 +88,58 @@ async function triggerRebuild(result: any) {
 }
 
 export default {
+  async beforeCreate(event: any) {
+    const { data } = event.params
+    computeDateTimes(data)
+    await resolveOpeningHour(data)
+
+    // ── Plan enforcement ─────────────────────────────────────────────────────
+    // Skip limit checks for customer-page (enforced there) and SheAnswers bookings
+    const source = data.source as string | undefined
+    if (source !== 'website' && source !== 'she_answers') {
+      const restaurantRef = data.restaurant
+      const restaurantDocumentId: string | undefined =
+        typeof restaurantRef === 'string' ? restaurantRef : undefined
+
+      if (restaurantDocumentId) {
+        const restaurantRecord = await (strapi as any)
+          .documents('api::restaurant.restaurant')
+          .findOne({ documentId: restaurantDocumentId, fields: ['plan'] })
+
+        if (restaurantRecord) {
+          const plan: Plan = restaurantRecord.plan ?? 'free'
+          const limits = PLAN_LIMITS[plan]
+          if (limits.monthlyManualBookings !== Infinity) {
+            const { manual } = await getMonthlyBookingCounts(strapi as any, restaurantDocumentId)
+            if (manual >= limits.monthlyManualBookings) {
+              throw new Error(
+                `Monthly manual booking limit reached (${limits.monthlyManualBookings}). Upgrade your plan to add more bookings.`,
+              )
+            }
+          }
+        }
+      }
+    }
+  },
+
+  async beforeUpdate(event: any) {
+    const { data } = event.params
+    // Re-compute if date or time is being updated
+    if (data.date || data.time || data.duration) {
+      // Need full current record to fill in any missing fields
+      const existing = await strapi.documents('api::booking.booking').findOne({
+        documentId: event.params.where.documentId,
+      })
+      if (existing) {
+        data.date = data.date ?? existing.date
+        data.time = data.time ?? existing.time
+        data.duration = data.duration ?? existing.duration
+      }
+      computeDateTimes(data)
+      await resolveOpeningHour(data)
+    }
+  },
+
   async afterCreate(event: any) {
     emitBookingsChanged(event.result)
     emitBookingNew(event.result)

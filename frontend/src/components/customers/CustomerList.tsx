@@ -1,29 +1,68 @@
 import { useState, useMemo } from 'react'
-import { Search, Users, Calendar, ArrowRight } from 'lucide-react'
+import { Search, Users, Calendar, ArrowRight, Phone } from 'lucide-react'
+import { DatePicker } from '@/components/ui/DatePicker'
 import { motion } from 'framer-motion'
 import { format, addDays } from 'date-fns'
 import { SkeletonRow } from '@/components/ui/Skeleton'
 import { useBookings } from '@/lib/queries/useBookings'
 import { useDebounce } from '@/hooks/useDebounce'
-import { staggerContainer, fadeInUp } from '@/lib/motion'
-import type { Booking } from '@/lib/types/booking'
+import type { Booking, GuestProfile } from '@/lib/types/booking'
 
 const today = new Date()
 type Mode = 'upcoming' | 'all'
 
 interface CustomerListProps {
-  onSelectBooking: (booking: Booking) => void
-  selectedBookingId: string | null
+  onSelectGuest: (profile: GuestProfile) => void
+  selectedGuestKey: string | null
 }
 
-export function CustomerList({ onSelectBooking, selectedBookingId }: CustomerListProps) {
+/** Canonical identity key for a booking's guest — phone first, email second, name fallback */
+function guestKey(b: Booking): string {
+  const phone = (b.guest?.phone ?? '').replace(/\D/g, '')
+  if (phone.length >= 6) return `phone:${phone}`
+  const email = (b.guest?.email ?? '').toLowerCase().trim()
+  if (email) return `email:${email}`
+  return `name:${(b.guest?.name ?? '').toLowerCase().trim() || b.documentId}`
+}
+
+function buildProfiles(bookings: Booking[]): Map<string, GuestProfile> {
+  const map = new Map<string, GuestProfile>()
+  // Sort newest first so first-encountered = most recent
+  const sorted = [...bookings].sort((a, b) =>
+    b.date === a.date ? b.time.localeCompare(a.time) : b.date.localeCompare(a.date),
+  )
+  for (const b of sorted) {
+    const key = guestKey(b)
+    const existing = map.get(key)
+    if (!existing) {
+      map.set(key, {
+        key,
+        name: b.guest?.name ?? '',
+        phone: b.guest?.phone ?? '',
+        email: b.guest?.email ?? '',
+        bookings: [b],
+        visitCount: 1,
+        totalPeople: b.people,
+      })
+    } else {
+      existing.bookings.push(b)
+      existing.visitCount++
+      existing.totalPeople += b.people
+      // Use most recent contact details
+      if (!existing.phone && b.guest?.phone) existing.phone = b.guest.phone
+      if (!existing.email && b.guest?.email) existing.email = b.guest.email
+    }
+  }
+  return map
+}
+
+export function CustomerList({ onSelectGuest, selectedGuestKey }: CustomerListProps) {
   const [mode, setMode] = useState<Mode>('upcoming')
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState(today)
   const [dateTo, setDateTo] = useState(addDays(today, 30))
   const debouncedSearch = useDebounce(search)
 
-  // Upcoming: date-ranged bookings
   const { data: upcomingResp, isLoading: upcomingLoading } = useBookings({
     dateFrom: format(dateFrom, 'yyyy-MM-dd'),
     dateTo: format(dateTo, 'yyyy-MM-dd'),
@@ -31,40 +70,47 @@ export function CustomerList({ onSelectBooking, selectedBookingId }: CustomerLis
     pageSize: 200,
   })
 
-  // All: no date filter — fetch all bookings for this restaurant
   const { data: allResp, isLoading: allLoading } = useBookings({
     search: debouncedSearch || undefined,
     pageSize: 500,
   })
 
-  // Deduplicate all bookings by guest name → keep most recent booking per guest
-  const allGuests = useMemo(() => {
-    const bookings = allResp?.data ?? []
-    const map = new Map<string, Booking>()
-    for (const b of bookings) {
-      const key = (b.guest?.name ?? '').toLowerCase().trim() || b.documentId
-      const existing = map.get(key)
-      if (!existing || b.date > existing.date || (b.date === existing.date && b.time > existing.time)) {
-        map.set(key, b)
-      }
-    }
-    return Array.from(map.values()).sort((a, b) =>
-      (a.guest?.name ?? '').localeCompare(b.guest?.name ?? ''),
-    )
-  }, [allResp])
+  // Build the profile map from ALL bookings (used in both tabs for lookup)
+  const profileMap = useMemo(() => buildProfiles(allResp?.data ?? []), [allResp])
+
+  // All Guests list: sorted alphabetically by name
+  const allGuests = useMemo(
+    () => Array.from(profileMap.values()).sort((a, b) => a.name.localeCompare(b.name)),
+    [profileMap],
+  )
 
   const upcomingBookings = upcomingResp?.data ?? []
   const isLoading = mode === 'upcoming' ? upcomingLoading : allLoading
 
+  const handleUpcomingClick = (b: Booking) => {
+    const key = guestKey(b)
+    // Use the full profile if available; fall back to single-booking profile
+    const profile = profileMap.get(key) ?? {
+      key,
+      name: b.guest?.name ?? '',
+      phone: b.guest?.phone ?? '',
+      email: b.guest?.email ?? '',
+      bookings: [b],
+      visitCount: 1,
+      totalPeople: b.people,
+    }
+    onSelectGuest(profile)
+  }
+
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col flex-1 min-h-0">
       {/* Mode tabs */}
       <div className="flex border-b border-[var(--color-border-subtle)]">
         {(['upcoming', 'all'] as Mode[]).map((m) => (
           <button
             key={m}
             onClick={() => { setMode(m); setSearch('') }}
-            className={`flex-1 py-2.5 text-xs font-medium transition-colors ${
+            className={`flex-1 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
               mode === m
                 ? 'text-[var(--color-accent-amber)] border-b-2 border-[var(--color-accent-amber)]'
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
@@ -78,29 +124,27 @@ export function CustomerList({ onSelectBooking, selectedBookingId }: CustomerLis
       {/* Date range (upcoming mode only) */}
       {mode === 'upcoming' && (
         <div className="flex items-center gap-1.5 px-3 py-2 border-b border-[var(--color-border-subtle)]">
-          <Calendar className="h-3.5 w-3.5 text-[var(--color-accent-amber)] shrink-0" />
-          <input
-            type="date"
-            value={format(dateFrom, 'yyyy-MM-dd')}
-            onChange={(e) => {
-              const d = new Date(e.target.value)
-              setDateFrom(d)
-              if (d > dateTo) setDateTo(d)
-            }}
-            className="bg-transparent text-xs text-[var(--color-text-primary)] focus:outline-none flex-1 min-w-0"
-          />
+          <div className="flex-1 min-w-0">
+            <DatePicker
+              value={format(dateFrom, 'yyyy-MM-dd')}
+              onChange={(v) => {
+                const d = new Date(v + 'T12:00:00')
+                setDateFrom(d)
+                if (d > dateTo) setDateTo(d)
+              }}
+            />
+          </div>
           <ArrowRight className="h-3 w-3 text-[var(--color-text-muted)] shrink-0" />
-          <input
-            type="date"
-            value={format(dateTo, 'yyyy-MM-dd')}
-            min={format(dateFrom, 'yyyy-MM-dd')}
-            onChange={(e) => {
-              const d = new Date(e.target.value)
-              setDateTo(d)
-              if (d < dateFrom) setDateFrom(d)
-            }}
-            className="bg-transparent text-xs text-[var(--color-text-primary)] focus:outline-none flex-1 min-w-0"
-          />
+          <div className="flex-1 min-w-0">
+            <DatePicker
+              value={format(dateTo, 'yyyy-MM-dd')}
+              onChange={(v) => {
+                const d = new Date(v + 'T12:00:00')
+                setDateTo(d)
+                if (d < dateFrom) setDateFrom(d)
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -118,7 +162,7 @@ export function CustomerList({ onSelectBooking, selectedBookingId }: CustomerLis
       </div>
 
       {/* List */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto">
         {isLoading ? (
           <div className="space-y-1 p-2">
             {Array.from({ length: 8 }).map((_, i) => <SkeletonRow key={i} />)}
@@ -130,17 +174,24 @@ export function CustomerList({ onSelectBooking, selectedBookingId }: CustomerLis
               <p className="text-sm text-[var(--color-text-muted)]">No bookings in this range</p>
             </div>
           ) : (
-            <motion.div variants={staggerContainer} initial="initial" animate="animate" className="p-2 space-y-1">
-              {upcomingBookings.map((b) => (
-                <BookingRow
-                  key={b.documentId}
-                  booking={b}
-                  isSelected={selectedBookingId === b.documentId}
-                  onClick={() => onSelectBooking(b)}
-                  subtitle={`${b.date} · ${b.time} · ${b.people} guests`}
-                />
-              ))}
-            </motion.div>
+            <div className="p-2 space-y-1">
+              {upcomingBookings.map((b) => {
+                const key = guestKey(b)
+                const profile = profileMap.get(key)
+                const visits = profile?.visitCount ?? 1
+                return (
+                  <GuestRow
+                    key={b.documentId}
+                    name={b.guest?.name ?? 'Unknown'}
+                    subtitle={`${b.date} · ${b.time} · ${b.people} guests`}
+                    phone={b.guest?.phone}
+                    visits={visits}
+                    isSelected={selectedGuestKey === key}
+                    onClick={() => handleUpcomingClick(b)}
+                  />
+                )
+              })}
+            </div>
           )
         ) : allGuests.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
@@ -148,37 +199,40 @@ export function CustomerList({ onSelectBooking, selectedBookingId }: CustomerLis
             <p className="text-sm text-[var(--color-text-muted)]">No guests found</p>
           </div>
         ) : (
-          <motion.div variants={staggerContainer} initial="initial" animate="animate" className="p-2 space-y-1">
-            {allGuests.map((b) => (
-              <BookingRow
-                key={b.documentId}
-                booking={b}
-                isSelected={selectedBookingId === b.documentId}
-                onClick={() => onSelectBooking(b)}
-                subtitle={b.guest?.email || b.guest?.phone || 'No contact info'}
+          <div className="p-2 space-y-1">
+            {allGuests.map((profile) => (
+              <GuestRow
+                key={profile.key}
+                name={profile.name || 'Unknown'}
+                subtitle={profile.phone || profile.email || 'No contact info'}
+                phone={profile.phone}
+                visits={profile.visitCount}
+                isSelected={selectedGuestKey === profile.key}
+                onClick={() => onSelectGuest(profile)}
               />
             ))}
-          </motion.div>
+          </div>
         )}
       </div>
     </div>
   )
 }
 
-function BookingRow({
-  booking,
-  isSelected,
-  onClick,
-  subtitle,
+function GuestRow({
+  name, subtitle, phone, visits, isSelected, onClick,
 }: {
-  booking: Booking
+  name: string
+  subtitle: string
+  phone?: string
+  visits: number
   isSelected: boolean
   onClick: () => void
-  subtitle: string
 }) {
   return (
     <motion.button
-      variants={fadeInUp}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.15 }}
       onClick={onClick}
       className={`flex items-center gap-3 w-full rounded-[var(--radius-md)] p-3 text-left transition-colors cursor-pointer ${
         isSelected
@@ -187,14 +241,20 @@ function BookingRow({
       }`}
     >
       <div className="h-9 w-9 rounded-full bg-[var(--color-bg-elevated)] flex items-center justify-center text-sm font-semibold text-[var(--color-text-primary)] shrink-0">
-        {booking.guest?.name?.charAt(0).toUpperCase() ?? '?'}
+        {name.charAt(0).toUpperCase()}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">
-          {booking.guest?.name ?? 'Unknown'}
-        </p>
-        <p className="text-xs text-[var(--color-text-muted)] truncate">{subtitle}</p>
+        <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">{name}</p>
+        <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)] truncate">
+          {phone && <Phone className="h-3 w-3 shrink-0" />}
+          <span className="truncate">{subtitle}</span>
+        </div>
       </div>
+      {visits > 1 && (
+        <span className="shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)]">
+          {visits}×
+        </span>
+      )}
     </motion.button>
   )
 }

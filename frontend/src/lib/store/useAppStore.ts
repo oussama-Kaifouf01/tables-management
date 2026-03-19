@@ -8,11 +8,13 @@ interface AppStore {
   featureSheAnswers: boolean
   featureCustomerPage: boolean
   featurePOS: boolean
+  languageCode: string
 
   setRestaurantId: (id: string | null) => void
   setOnboardingCompleted: (v: boolean) => void
   toggleSidebar: () => void
   setFeatures: (f: { sheAnswers: boolean; customerPage: boolean; pos: boolean }) => void
+  setLanguageCode: (lang: string) => void
 }
 
 export const useAppStore = create<AppStore>()(
@@ -24,6 +26,7 @@ export const useAppStore = create<AppStore>()(
       featureSheAnswers: false,
       featureCustomerPage: false,
       featurePOS: false,
+      languageCode: 'en',
 
       setRestaurantId: (id) => set({ restaurantId: id }),
       setOnboardingCompleted: (v) => set({ onboardingCompleted: v }),
@@ -33,6 +36,7 @@ export const useAppStore = create<AppStore>()(
         featureCustomerPage: f.customerPage,
         featurePOS: f.pos,
       }),
+      setLanguageCode: (lang) => set({ languageCode: lang }),
     }),
     {
       name: 'app-store',
@@ -43,6 +47,7 @@ export const useAppStore = create<AppStore>()(
         featureSheAnswers: state.featureSheAnswers,
         featureCustomerPage: state.featureCustomerPage,
         featurePOS: state.featurePOS,
+        languageCode: state.languageCode,
       }),
     },
   ),

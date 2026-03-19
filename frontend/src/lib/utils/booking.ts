@@ -33,13 +33,10 @@ export function getStatusActions(status: BookingStatus): Array<{
         { label: 'Cancel', targetStatus: 'canceled', variant: 'danger' },
       ]
     case 'arrived':
-      return [
-        { label: 'Seat', targetStatus: 'seated', variant: 'primary' },
-        { label: 'No Show', targetStatus: 'no_show', variant: 'danger' },
-      ]
     case 'seated':
       return [
         { label: 'Mark Left', targetStatus: 'left', variant: 'default' },
+        { label: 'No Show', targetStatus: 'no_show', variant: 'danger' },
       ]
     case 'waitlist':
       return [

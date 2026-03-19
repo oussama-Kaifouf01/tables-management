@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { X, Trash2, MessageSquare, Send, ExternalLink, Check } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { slideInRight } from '@/lib/motion'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -10,9 +11,9 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { BookingStatusBadge } from './BookingStatusBadge'
 import { BookingForm } from './BookingForm'
 import { CustomFieldRenderer } from './CustomFieldRenderer'
-import { useBooking, useUpdateBooking, useUpdateBookingStatus, useDeleteBooking } from '@/lib/queries/useBookings'
+import { useBooking, useUpdateBooking, useDeleteBooking } from '@/lib/queries/useBookings'
 import { useCreateComment } from '@/lib/queries/useComments'
-import { getStatusActions } from '@/lib/utils/booking'
+import { BookingStatusTimeline } from './BookingStatusTimeline'
 import { formatDate, formatRelative } from '@/lib/utils/date'
 
 interface BookingDetailPanelProps {
@@ -22,9 +23,9 @@ interface BookingDetailPanelProps {
 
 export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelProps) {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const { data: resp, isLoading } = useBooking(documentId ?? '')
   const updateBooking = useUpdateBooking()
-  const updateStatus = useUpdateBookingStatus()
   const deleteBooking = useDeleteBooking()
   const createComment = useCreateComment()
 
@@ -104,7 +105,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                       variant="ghost"
                       size="icon-sm"
                       onClick={() => navigate(`/bookings/${booking.documentId}`)}
-                      title="Open full page"
+                      title={t('bookings.detail.openFullPage')}
                     >
                       <ExternalLink className="h-4 w-4" />
                     </Button>
@@ -131,28 +132,28 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                     {/* Booking Details */}
                     <section className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-4">
                       <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide mb-3">
-                        Booking Details
+                        {t('bookings.detail.bookingDetails')}
                       </p>
                       <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                         <div>
-                          <p className="text-[var(--color-text-muted)] text-xs mb-0.5">Date</p>
+                          <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.date')}</p>
                           <p className="font-medium text-[var(--color-text-primary)]">{formatDate(booking.date)}</p>
                         </div>
                         <div>
-                          <p className="text-[var(--color-text-muted)] text-xs mb-0.5">Time</p>
+                          <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.time')}</p>
                           <p className="font-medium text-[var(--color-text-primary)]">{booking.time}</p>
                         </div>
                         <div>
-                          <p className="text-[var(--color-text-muted)] text-xs mb-0.5">Party Size</p>
-                          <p className="font-medium text-[var(--color-text-primary)]">{booking.people} guests</p>
+                          <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.partySize')}</p>
+                          <p className="font-medium text-[var(--color-text-primary)]">{t('bookings.detail.guests', { count: booking.people })}</p>
                         </div>
                         <div>
-                          <p className="text-[var(--color-text-muted)] text-xs mb-0.5">Duration</p>
-                          <p className="font-medium text-[var(--color-text-primary)]">{booking.duration} min</p>
+                          <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.duration')}</p>
+                          <p className="font-medium text-[var(--color-text-primary)]">{t('bookings.detail.durationValue', { count: booking.duration })}</p>
                         </div>
                         {booking.source && (
                           <div>
-                            <p className="text-[var(--color-text-muted)] text-xs mb-0.5">Source</p>
+                            <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.source')}</p>
                             {booking.source === 'she_answers' ? (
                               <span className="inline-block rounded-full bg-purple-600 px-2 py-0.5 text-[10px] font-medium text-white">
                                 SheAnswers
@@ -164,11 +165,27 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                         )}
                         {booking.bookingTables && booking.bookingTables.length > 0 && (
                           <div>
-                            <p className="text-[var(--color-text-muted)] text-xs mb-0.5">Tables</p>
+                            <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.tables')}</p>
                             <p className="font-medium text-[var(--color-text-primary)]">
                               {booking.bookingTables.map((bt) => bt.name).join(', ')}
                             </p>
                           </div>
+                        )}
+                        {booking.status === 'left' && (
+                          <>
+                            <div>
+                              <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.amountSpent')}</p>
+                              <p className="font-medium text-[var(--color-text-primary)]">
+                                ${Number(booking.metadata?.spend ?? 0).toFixed(2)}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.tipLeft')}</p>
+                              <p className="font-medium text-[var(--color-text-primary)]">
+                                ${Number(booking.metadata?.tip ?? 0).toFixed(2)}
+                              </p>
+                            </div>
+                          </>
                         )}
                       </div>
                     </section>
@@ -176,7 +193,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                     {/* Guest Info */}
                     <section className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-4">
                       <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide mb-3">
-                        Guest
+                        {t('bookings.detail.guest')}
                       </p>
                       <div className="space-y-2 text-sm">
                         {booking.guest.email && (
@@ -192,7 +209,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                           </p>
                         )}
                         {!booking.guest.email && !booking.guest.phone && (
-                          <p className="text-[var(--color-text-muted)]">No contact info</p>
+                          <p className="text-[var(--color-text-muted)]">{t('bookings.detail.noContactInfo')}</p>
                         )}
                       </div>
                     </section>
@@ -208,7 +225,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                     {booking.comment && (
                       <section className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-4">
                         <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide mb-2">
-                          Guest Note
+                          {t('bookings.detail.guestNote')}
                         </p>
                         <p className="text-sm text-[var(--color-text-secondary)]">{booking.comment}</p>
                       </section>
@@ -218,11 +235,11 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                     <section className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-4">
                       <div className="flex items-center justify-between mb-2">
                         <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide">
-                          Internal Note
+                          {t('bookings.detail.internalNote')}
                         </p>
                         {noteSaved ? (
                           <span className="flex items-center gap-1 text-xs text-green-500">
-                            <Check className="h-3 w-3" /> Saved
+                            <Check className="h-3 w-3" /> {t('bookings.detail.saved')}
                           </span>
                         ) : (
                           <button
@@ -230,7 +247,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                             disabled={updateBooking.isPending || note === (booking.note ?? '')}
                             className="text-xs text-[var(--color-accent-amber)] hover:underline disabled:opacity-40 disabled:no-underline"
                           >
-                            {updateBooking.isPending ? 'Saving…' : 'Save'}
+                            {updateBooking.isPending ? t('bookings.detail.saving') : t('bookings.detail.save')}
                           </button>
                         )}
                       </div>
@@ -240,20 +257,20 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveNote()
                         }}
-                        placeholder="Add internal note…"
+                        placeholder={t('bookings.detail.addInternalNote')}
                         className="w-full h-20 bg-[var(--color-bg-base)] rounded-[var(--radius-sm)] p-3 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 resize-none"
                       />
-                      <p className="text-[0.65rem] text-[var(--color-text-muted)] mt-1">⌘ Enter to save</p>
+                      <p className="text-[0.65rem] text-[var(--color-text-muted)] mt-1">{t('bookings.detail.cmdEnterToSave')}</p>
                     </section>
 
                     {/* Comments */}
                     <section className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-4">
                       <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide mb-3 flex items-center gap-1.5">
-                        <MessageSquare className="h-3.5 w-3.5" /> Comments
+                        <MessageSquare className="h-3.5 w-3.5" /> {t('bookings.detail.comments')}
                       </p>
                       <div className="space-y-2 mb-3">
                         {(booking.comments ?? []).length === 0 ? (
-                          <p className="text-xs text-[var(--color-text-muted)]">No comments yet</p>
+                          <p className="text-xs text-[var(--color-text-muted)]">{t('bookings.detail.noComments')}</p>
                         ) : (
                           (booking.comments ?? []).map((c) => (
                             <div
@@ -278,7 +295,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                           value={commentText}
                           onChange={(e) => setCommentText(e.target.value)}
                           onKeyDown={(e) => { if (e.key === 'Enter') submitComment() }}
-                          placeholder="Add a comment…"
+                          placeholder={t('bookings.detail.addComment')}
                           className="flex-1 h-9 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-base)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] focus:outline-none focus:border-[var(--color-accent-amber)]/50"
                         />
                         <Button
@@ -292,27 +309,22 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                       </div>
                     </section>
 
-                    {/* Status Actions */}
-                    {getStatusActions(booking.status).length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {getStatusActions(booking.status).map((a) => (
-                          <Button
-                            key={a.targetStatus}
-                            variant={a.variant === 'primary' ? 'primary' : a.variant === 'danger' ? 'danger' : 'secondary'}
-                            size="sm"
-                            onClick={() => updateStatus.mutate({ documentId: booking.documentId, status: a.targetStatus })}
-                            loading={updateStatus.isPending}
-                          >
-                            {a.label}
-                          </Button>
-                        ))}
-                      </div>
-                    )}
+                    {/* Status Timeline */}
+                    <section className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-4">
+                      <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide mb-4">
+                        Status
+                      </p>
+                      <BookingStatusTimeline
+                        documentId={booking.documentId}
+                        status={booking.status}
+                        metadata={booking.metadata}
+                      />
+                    </section>
 
                     {/* Actions */}
                     <div className="flex gap-2 pt-2 border-t border-[var(--color-border-subtle)]">
                       <Button variant="secondary" size="sm" className="flex-1" onClick={() => setShowEdit(true)}>
-                        Edit Booking
+                        {t('bookings.editBooking')}
                       </Button>
                       <Button variant="danger" size="icon-sm" onClick={() => setShowDelete(true)}>
                         <Trash2 className="h-4 w-4" />
@@ -329,19 +341,19 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
       {booking && (
         <>
           <BookingForm open={showEdit} onClose={() => setShowEdit(false)} booking={booking} />
-          <Modal open={showDelete} onClose={() => setShowDelete(false)} title="Delete Booking?" size="sm">
+          <Modal open={showDelete} onClose={() => setShowDelete(false)} title={t('bookings.detail.deleteConfirmTitle')} size="sm">
             <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-              This action cannot be undone. The booking for {booking.guest.name} will be permanently removed.
+              {t('bookings.detail.deleteConfirmDesc', { name: booking.guest.name })}
             </p>
             <div className="flex gap-2 justify-end">
-              <Button variant="secondary" size="sm" onClick={() => setShowDelete(false)}>Cancel</Button>
+              <Button variant="secondary" size="sm" onClick={() => setShowDelete(false)}>{t('common.cancel')}</Button>
               <Button
                 variant="danger"
                 size="sm"
                 loading={deleteBooking.isPending}
                 onClick={() => deleteBooking.mutate(booking.documentId, { onSuccess: onClose })}
               >
-                Delete
+                {t('common.delete')}
               </Button>
             </div>
           </Modal>

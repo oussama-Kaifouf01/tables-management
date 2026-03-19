@@ -3,7 +3,15 @@
     "allow": [
       "Bash(ls -la c:/TablesManagement/frontend/src/components/*/)",
       "Bash(wc -l /c/TablesManagement/frontend/src/**/*.tsx /c/TablesManagement/frontend/src/**/*.ts)",
-      "Bash(npm install -D vite-plugin-react-inspector)"
+      "Bash(npm install -D vite-plugin-react-inspector)",
+      "Bash(git -C \"c:/TablesManagement\" remote -v)",
+      "Bash(python -c \"import json,sys; d=json.load\\(sys.stdin\\); print\\(''''Build:'''', d[''''scripts''''].get\\(''''build''''\\)\\); print\\(''''Preview:'''', d[''''scripts''''].get\\(''''preview''''\\)\\)\")",
+      "Bash(BASE=\"http://31.97.56.24:8000\" TOKEN=\"2|ECscqK7tA11M3KJYJyEwuOcXSByMwg7WD08NKQPp4366d20f\" __NEW_LINE_990d9e75a5fbd385__ echo \"=== GITHUB SOURCES ===\")",
+      "Bash(curl -s -H \"Authorization: Bearer $TOKEN\" \"$BASE/api/v1/security/keys\")",
+      "Read(//c/TablesManagement/**)",
+      "Bash(curl -s -H \"Authorization: Bearer $TOKEN\" \"$BASE/api/v1/applications\")",
+      "Bash(BASE=\"http://31.97.56.24:8000\" TOKEN=\"2|ECscqK7tA11M3KJYJyEwuOcXSByMwg7WD08NKQPp4366d20f\" __NEW_LINE_89512f446ff958fd__ curl -s -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -d '{\"\"\"\"name\"\"\"\":\"\"\"\"TablesManagement\"\"\"\",\"\"\"\"description\"\"\"\":\"\"\"\"Restaurant table management system\"\"\"\"}' \"$BASE/api/v1/projects\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" https://github.com/oussama-Kaifouf01/tables-management)"
     ]
   }
 }

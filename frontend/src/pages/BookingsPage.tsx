@@ -1,7 +1,9 @@
-import { useState, useMemo } from 'react'
-import { motion } from 'framer-motion'
-import { format, addDays, subDays, addMonths, subMonths, startOfMonth, endOfMonth, isToday } from 'date-fns'
-import { Plus, List, Clock, Calendar, Search, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react'
+import { useState, useMemo, useCallback } from 'react'
+import { useTranslation } from 'react-i18next'
+import { motion, AnimatePresence } from 'framer-motion'
+import { format, addDays, subDays, addMonths, subMonths, startOfMonth, endOfMonth, isToday, isTomorrow, parseISO } from 'date-fns'
+import { getDateLocale } from '@/lib/utils/date'
+import { Plus, List, Clock, Calendar, Search, ChevronLeft, ChevronRight, ArrowRight, ChevronDown } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { BookingCard } from '@/components/bookings/BookingCard'
 import { BookingTimeline } from '@/components/bookings/BookingTimeline'
@@ -9,8 +11,10 @@ import { BookingForm } from '@/components/bookings/BookingForm'
 import { BookingDetailPanel } from '@/components/bookings/BookingDetailPanel'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { DatePicker } from '@/components/ui/DatePicker'
 import { useBookings } from '@/lib/queries/useBookings'
 import { useAreas } from '@/lib/queries/useAreas'
+import { useOpeningHours } from '@/lib/queries/useOpeningHours'
 import { useDebounce } from '@/hooks/useDebounce'
 import { staggerContainer } from '@/lib/motion'
 import type { BookingStatus } from '@/lib/types/booking'
@@ -19,20 +23,16 @@ type ViewMode = 'list' | 'timeline' | 'calendar'
 
 const today = new Date()
 
-const inputClass =
-  'bg-transparent text-sm text-[var(--color-text-primary)] focus:outline-none'
-
-const datePickerPill =
-  'flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 py-1.5 border border-[var(--color-border-default)] h-9'
-
 const navBtn =
   'flex items-center justify-center h-7 w-7 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] transition-colors'
 
 export default function BookingsPage() {
+  const { t } = useTranslation()
   const [view, setView] = useState<ViewMode>('list')
   const [search, setSearch] = useState('')
   const [statusFilter] = useState<BookingStatus[]>([])
   const [showForm, setShowForm] = useState(false)
+  const [formDefaults, setFormDefaults] = useState<{ date?: string; time?: string; duration?: number; tableIds?: string[] } | undefined>()
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
   const debouncedSearch = useDebounce(search)
 
@@ -43,6 +43,11 @@ export default function BookingsPage() {
   const [calendarMonth, setCalendarMonth] = useState(startOfMonth(today))
 
   // ── Query filters derived from view ─────────────────────────────────────
+  const handleCreateBooking = (tableDocumentId: string, time: string, duration: number) => {
+    setFormDefaults({ date: format(timelineDate, 'yyyy-MM-dd'), time, duration, tableIds: [tableDocumentId] })
+    setShowForm(true)
+  }
+
   const bookingFilters = useMemo(() => {
     if (view === 'timeline') {
       return { date: format(timelineDate, 'yyyy-MM-dd') }
@@ -66,9 +71,11 @@ export default function BookingsPage() {
     status: statusFilter.length ? statusFilter : undefined,
   })
   const { data: areasResp } = useAreas()
+  const { data: ohResp } = useOpeningHours()
 
-  const bookings = bookingsResp?.data ?? []
-  const areas = areasResp?.data ?? []
+  const bookings     = bookingsResp?.data ?? []
+  const areas        = areasResp?.data   ?? []
+  const openingHours = ohResp?.data      ?? []
 
   // ── Calendar grid ────────────────────────────────────────────────────────
   const calendarDays = useMemo(() => {
@@ -94,31 +101,45 @@ export default function BookingsPage() {
     return map
   }, [bookings])
 
+  const sortedDates = useMemo(() => Object.keys(bookingsByDate).sort(), [bookingsByDate])
+
+  // All dates start expanded; user can collapse individual ones
+  const [collapsedDates, setCollapsedDates] = useState<Set<string>>(new Set())
+  const toggleDate = useCallback((date: string) => {
+    setCollapsedDates((prev) => {
+      const next = new Set(prev)
+      if (next.has(date)) next.delete(date)
+      else next.add(date)
+      return next
+    })
+  }, [])
+
   // ── Page description ─────────────────────────────────────────────────────
   const description = useMemo(() => {
-    if (view === 'timeline') return `${format(timelineDate, 'EEEE, MMMM d')} — ${bookings.length} reservations`
-    if (view === 'calendar') return format(calendarMonth, 'MMMM yyyy')
-    const from = format(listFrom, 'MMM d')
-    const to = format(listTo, 'MMM d')
+    const locale = getDateLocale()
+    if (view === 'timeline') return `${format(timelineDate, 'EEEE, MMMM d', { locale })} — ${t('bookings.reservations', { count: bookings.length })}`
+    if (view === 'calendar') return format(calendarMonth, 'MMMM yyyy', { locale })
+    const from = format(listFrom, 'MMM d', { locale })
+    const to = format(listTo, 'MMM d', { locale })
     return from === to
-      ? `${format(listFrom, 'EEEE, MMMM d')} — ${bookings.length} reservations`
-      : `${from} – ${to} — ${bookings.length} reservations`
-  }, [view, listFrom, listTo, timelineDate, calendarMonth, bookings.length])
+      ? `${format(listFrom, 'EEEE, MMMM d', { locale })} — ${t('bookings.reservations', { count: bookings.length })}`
+      : `${from} – ${to} — ${t('bookings.reservations', { count: bookings.length })}`
+  }, [view, listFrom, listTo, timelineDate, calendarMonth, bookings.length, t])
 
   const viewButtons: Array<{ mode: ViewMode; icon: React.ElementType; label: string }> = [
-    { mode: 'list', icon: List, label: 'List' },
-    { mode: 'timeline', icon: Clock, label: 'Timeline' },
-    { mode: 'calendar', icon: Calendar, label: 'Calendar' },
+    { mode: 'list', icon: List, label: t('bookings.views.list') },
+    { mode: 'timeline', icon: Clock, label: t('bookings.views.timeline') },
+    { mode: 'calendar', icon: Calendar, label: t('bookings.views.calendar') },
   ]
 
   return (
     <div>
       <PageHeader
-        title="Bookings"
+        title={t('bookings.title')}
         description={description}
         actions={
           <Button onClick={() => setShowForm(true)}>
-            <Plus className="h-4 w-4" /> New Booking
+            <Plus className="h-4 w-4" /> {t('bookings.newBooking')}
           </Button>
         }
       />
@@ -145,30 +166,28 @@ export default function BookingsPage() {
 
         {/* ── List: from → to date range ── */}
         {view === 'list' && (
-          <div className={datePickerPill}>
-            <Calendar className="h-4 w-4 text-[var(--color-accent-amber)] shrink-0" />
-            <input
-              type="date"
-              value={format(listFrom, 'yyyy-MM-dd')}
-              onChange={(e) => {
-                const d = new Date(e.target.value)
-                setListFrom(d)
-                if (d > listTo) setListTo(d)
-              }}
-              className={inputClass}
-            />
+          <div className="flex items-center gap-2">
+            <div className="w-44">
+              <DatePicker
+                value={format(listFrom, 'yyyy-MM-dd')}
+                onChange={(v) => {
+                  const d = new Date(v + 'T12:00:00')
+                  setListFrom(d)
+                  if (d > listTo) setListTo(d)
+                }}
+              />
+            </div>
             <ArrowRight className="h-3.5 w-3.5 text-[var(--color-text-muted)] shrink-0" />
-            <input
-              type="date"
-              value={format(listTo, 'yyyy-MM-dd')}
-              min={format(listFrom, 'yyyy-MM-dd')}
-              onChange={(e) => {
-                const d = new Date(e.target.value)
-                setListTo(d)
-                if (d < listFrom) setListFrom(d)
-              }}
-              className={inputClass}
-            />
+            <div className="w-44">
+              <DatePicker
+                value={format(listTo, 'yyyy-MM-dd')}
+                onChange={(v) => {
+                  const d = new Date(v + 'T12:00:00')
+                  setListTo(d)
+                  if (d < listFrom) setListFrom(d)
+                }}
+              />
+            </div>
           </div>
         )}
 
@@ -178,13 +197,10 @@ export default function BookingsPage() {
             <button className={navBtn} onClick={() => setTimelineDate((d) => subDays(d, 1))}>
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <div className={datePickerPill}>
-              <Calendar className="h-4 w-4 text-[var(--color-accent-amber)] shrink-0" />
-              <input
-                type="date"
+            <div className="w-52">
+              <DatePicker
                 value={format(timelineDate, 'yyyy-MM-dd')}
-                onChange={(e) => setTimelineDate(new Date(e.target.value))}
-                className={inputClass}
+                onChange={(v) => setTimelineDate(new Date(v + 'T12:00:00'))}
               />
             </div>
             <button className={navBtn} onClick={() => setTimelineDate((d) => addDays(d, 1))}>
@@ -195,7 +211,7 @@ export default function BookingsPage() {
                 onClick={() => setTimelineDate(today)}
                 className="ml-1 text-xs text-[var(--color-accent-amber)] hover:underline"
               >
-                Today
+                {t('bookings.today')}
               </button>
             )}
           </div>
@@ -208,7 +224,7 @@ export default function BookingsPage() {
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="px-3 text-sm font-medium text-[var(--color-text-primary)] min-w-[120px] text-center">
-              {format(calendarMonth, 'MMMM yyyy')}
+              {format(calendarMonth, 'MMMM yyyy', { locale: getDateLocale() })}
             </span>
             <button className={navBtn} onClick={() => setCalendarMonth((m) => startOfMonth(addMonths(m, 1)))}>
               <ChevronRight className="h-4 w-4" />
@@ -222,7 +238,7 @@ export default function BookingsPage() {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--color-text-muted)]" />
               <input
-                placeholder="Search guests..."
+                placeholder={t('bookings.searchPlaceholder')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="w-full h-9 pl-9 pr-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] focus:outline-none focus:border-[var(--color-accent-amber)]/50"
@@ -243,27 +259,89 @@ export default function BookingsPage() {
         bookings.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20">
             <Calendar className="h-12 w-12 text-[var(--color-text-muted)] mb-4" />
-            <p className="text-[var(--color-text-secondary)] mb-1">No bookings found</p>
-            <p className="text-sm text-[var(--color-text-muted)]">Try adjusting the date range or filters</p>
+            <p className="text-[var(--color-text-secondary)] mb-1">{t('bookings.noBookingsFound')}</p>
+            <p className="text-sm text-[var(--color-text-muted)]">{t('bookings.noBookingsHint')}</p>
           </div>
         ) : (
           <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-2">
-            {bookings.map((b) => (
-              <BookingCard key={b.id} booking={b} onClick={() => setSelectedDocumentId(b.documentId)} />
-            ))}
+            {sortedDates.map((dateStr) => {
+              const dayBookings = bookingsByDate[dateStr]
+              const date = parseISO(dateStr)
+              const isExpanded = !collapsedDates.has(dateStr)
+              const dateLabel = isToday(date)
+                ? `${t('bookings.today')} · ${format(date, 'EEEE, MMMM d', { locale: getDateLocale() })}`
+                : isTomorrow(date)
+                ? `${t('bookings.tomorrow')} · ${format(date, 'EEEE, MMMM d', { locale: getDateLocale() })}`
+                : format(date, 'EEEE, MMMM d', { locale: getDateLocale() })
+
+              return (
+                <div
+                  key={dateStr}
+                  className="rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] overflow-hidden"
+                >
+                  {/* Accordion header */}
+                  <button
+                    onClick={() => toggleDate(dateStr)}
+                    className="w-full flex items-center justify-between px-4 py-3 hover:bg-[var(--color-bg-elevated)] transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className={`text-sm font-semibold ${isToday(date) ? 'text-[var(--color-accent-amber)]' : 'text-[var(--color-text-primary)]'}`}>
+                        {dateLabel}
+                      </span>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] font-medium">
+                        {t('dashboard.bookings', { count: dayBookings.length })}
+                      </span>
+                    </div>
+                    <ChevronDown className={`h-4 w-4 text-[var(--color-text-muted)] transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {/* Accordion body */}
+                  <AnimatePresence initial={false}>
+                    {isExpanded && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: 'easeInOut' }}
+                        style={{ overflow: 'hidden' }}
+                      >
+                        <div className="px-3 pb-3 space-y-2">
+                          {dayBookings.map((b) => (
+                            <BookingCard key={b.id} booking={b} onClick={() => setSelectedDocumentId(b.documentId)} />
+                          ))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )
+            })}
           </motion.div>
         )
       ) : view === 'timeline' ? (
         <BookingTimeline
           bookings={bookings}
           areas={areas}
+          openingHours={openingHours}
+          date={format(timelineDate, 'yyyy-MM-dd')}
           onBookingClick={(documentId) => setSelectedDocumentId(documentId)}
+          onCreateBooking={handleCreateBooking}
         />
       ) : (
         /* Calendar grid */
         <div>
           <div className="grid grid-cols-7 gap-px mb-1">
-            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+            {(
+              [
+                t('bookings.days.mon'),
+                t('bookings.days.tue'),
+                t('bookings.days.wed'),
+                t('bookings.days.thu'),
+                t('bookings.days.fri'),
+                t('bookings.days.sat'),
+                t('bookings.days.sun'),
+              ] as string[]
+            ).map((d) => (
               <div key={d} className="text-center text-xs text-[var(--color-text-muted)] py-2 font-medium">
                 {d}
               </div>
@@ -309,7 +387,11 @@ export default function BookingsPage() {
         </div>
       )}
 
-      <BookingForm open={showForm} onClose={() => setShowForm(false)} />
+      <BookingForm
+        open={showForm}
+        onClose={() => { setShowForm(false); setFormDefaults(undefined) }}
+        defaults={formDefaults}
+      />
       <BookingDetailPanel documentId={selectedDocumentId} onClose={() => setSelectedDocumentId(null)} />
     </div>
   )

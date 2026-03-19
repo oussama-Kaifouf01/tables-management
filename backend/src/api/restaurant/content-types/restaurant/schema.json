@@ -135,6 +135,18 @@
     "notifySmsOnChange": {
       "type": "boolean",
       "default": false
+    },
+    "plan": {
+      "type": "enumeration",
+      "enum": ["free", "pro", "enterprise"],
+      "default": "free"
+    },
+    "planActivatedAt": {
+      "type": "datetime"
+    },
+    "sheAnswersTestCallsUsed": {
+      "type": "integer",
+      "default": 0
     }
   }
 }

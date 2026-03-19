@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus } from 'lucide-react'
+import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -10,28 +10,32 @@ import { Tooltip } from '@/components/ui/Tooltip'
 import { fadeInUp } from '@/lib/motion'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { useMyRestaurant, useUpdateRestaurant } from '@/lib/queries/useRestaurants'
+import { useMyRestaurant, useUpdateRestaurant, useMyUsage, type Plan } from '@/lib/queries/useRestaurants'
 import { useApiKeys, useGenerateApiKey, useRevokeApiKey } from '@/lib/queries/useApiKeys'
 import { useAppStore } from '@/lib/store/useAppStore'
+import i18next, { applyRTL } from '@/lib/i18n'
+import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
-type SettingsTab = 'identity' | 'features' | 'api-keys' | 'notifications'
-
-const tabs: Array<{ id: SettingsTab; label: string; icon: React.ElementType }> = [
-  { id: 'identity', label: 'Restaurant', icon: Building2 },
-  { id: 'features', label: 'Features', icon: Sparkles },
-  { id: 'api-keys', label: 'API Keys', icon: Key },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-]
+type SettingsTab = 'identity' | 'features' | 'api-keys' | 'notifications' | 'usage'
 
 export default function SettingsPage() {
+  const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<SettingsTab>('identity')
+
+  const tabs: Array<{ id: SettingsTab; label: string; icon: React.ElementType }> = [
+    { id: 'identity', label: t('settings.tabs.identity'), icon: Building2 },
+    { id: 'features', label: t('settings.tabs.features'), icon: Sparkles },
+    { id: 'api-keys', label: t('settings.tabs.apiKeys'), icon: Key },
+    { id: 'notifications', label: t('settings.tabs.notifications'), icon: Bell },
+    { id: 'usage', label: 'Plan & Usage', icon: BarChart2 },
+  ]
 
   return (
     <div>
-      <PageHeader title="Settings" description="Restaurant profile and configuration" />
+      <PageHeader title={t('settings.title')} description={t('settings.description')} />
       <div className="flex gap-6">
         <nav className="w-48 shrink-0 space-y-1">
           {tabs.map(({ id, label, icon: Icon }) => (
@@ -50,11 +54,12 @@ export default function SettingsPage() {
             </button>
           ))}
         </nav>
-        <div className="flex-1 max-w-2xl">
+        <div className="flex-1">
           {activeTab === 'identity' && <IdentityTab />}
           {activeTab === 'features' && <FeaturesTab />}
           {activeTab === 'api-keys' && <ApiKeysTab />}
           {activeTab === 'notifications' && <NotificationsTab />}
+          {activeTab === 'usage' && <UsageTab />}
         </div>
       </div>
     </div>
@@ -77,10 +82,21 @@ const identitySchema = z.object({
 })
 type IdentityForm = z.infer<typeof identitySchema>
 
+const LANGUAGE_OPTIONS = [
+  { value: 'en', label: 'English' },
+  { value: 'it', label: 'Italiano' },
+  { value: 'es', label: 'Español' },
+  { value: 'fr', label: 'Français' },
+  { value: 'ar', label: 'العربية' },
+  { value: 'de', label: 'Deutsch' },
+]
+
 function IdentityTab() {
+  const { t } = useTranslation()
   const { data: resp, isLoading } = useMyRestaurant()
   const updateRestaurant = useUpdateRestaurant()
   const restaurant = Array.isArray((resp as any)?.data) ? (resp as any).data[0] : null
+  const { setLanguageCode } = useAppStore()
 
   const form = useForm<IdentityForm>({
     resolver: zodResolver(identitySchema) as any,
@@ -124,7 +140,13 @@ function IdentityTab() {
         countryCode: data.countryCode || undefined,
       },
     } as any, {
-      onSuccess: () => toast.success('Restaurant profile saved'),
+      onSuccess: () => {
+        toast.success(t('settings.identity.saved'))
+        const lang = data.languageCode || 'en'
+        setLanguageCode(lang)
+        i18next.changeLanguage(lang)
+        applyRTL(lang)
+      },
     })
   }
 
@@ -141,31 +163,41 @@ function IdentityTab() {
   return (
     <motion.div {...fadeInUp}>
       <Card>
-        <CardHeader><CardTitle>Restaurant Identity</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{t('settings.identity.title')}</CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <Input label="Restaurant Name" error={form.formState.errors.name?.message} {...form.register('name')} />
+            <Input label={t('settings.identity.restaurantName')} error={form.formState.errors.name?.message} {...form.register('name')} />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Email" type="email" placeholder="contact@restaurant.com" {...form.register('email')} />
-              <Input label="Phone" placeholder="+1 234 567 890" {...form.register('phone')} />
+              <Input label={t('settings.identity.email')} type="email" placeholder="contact@restaurant.com" {...form.register('email')} />
+              <Input label={t('settings.identity.phone')} placeholder="+1 234 567 890" {...form.register('phone')} />
             </div>
-            <Input label="Language Code" placeholder="en" {...form.register('languageCode')} />
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-[var(--color-text-secondary)]">{t('settings.identity.language')}</label>
+              <select
+                {...form.register('languageCode')}
+                className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
             <div className="border-t border-[var(--color-border-subtle)] pt-4">
-              <h4 className="text-sm font-medium text-[var(--color-text-secondary)] mb-3">Address</h4>
+              <h4 className="text-sm font-medium text-[var(--color-text-secondary)] mb-3">{t('settings.identity.address')}</h4>
               <div className="space-y-3">
-                <Input label="Address Line 1" placeholder="Street address" {...form.register('address1')} />
-                <Input label="Address Line 2" placeholder="Suite, floor, etc." {...form.register('address2')} />
+                <Input label={t('settings.identity.addressLine1')} placeholder="Street address" {...form.register('address1')} />
+                <Input label={t('settings.identity.addressLine2')} placeholder="Suite, floor, etc." {...form.register('address2')} />
                 <div className="grid grid-cols-2 gap-3">
-                  <Input label="City" placeholder="City" {...form.register('city')} />
-                  <Input label="Postal Code" placeholder="12345" {...form.register('postalCode')} />
+                  <Input label={t('settings.identity.city')} placeholder="City" {...form.register('city')} />
+                  <Input label={t('settings.identity.postalCode')} placeholder="12345" {...form.register('postalCode')} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <Input label="Country" placeholder="United States" {...form.register('country')} />
-                  <Input label="Country Code" placeholder="US" {...form.register('countryCode')} />
+                  <Input label={t('settings.identity.country')} placeholder="United States" {...form.register('country')} />
+                  <Input label={t('settings.identity.countryCode')} placeholder="US" {...form.register('countryCode')} />
                 </div>
               </div>
             </div>
-            <Button type="submit" loading={updateRestaurant.isPending}>Save Changes</Button>
+            <Button type="submit" loading={updateRestaurant.isPending}>{t('settings.identity.saveChanges')}</Button>
           </form>
         </CardContent>
       </Card>
@@ -221,6 +253,7 @@ function FeatureToggle({ icon: Icon, iconColor, iconBg, name, description, toolt
 }
 
 function FeaturesTab() {
+  const { t } = useTranslation()
   const { data: resp, isLoading } = useMyRestaurant()
   const updateRestaurant = useUpdateRestaurant()
   const restaurant = Array.isArray((resp as any)?.data) ? (resp as any).data[0] : null
@@ -247,7 +280,7 @@ function FeaturesTab() {
     } as any, {
       onSuccess: () => {
         useAppStore.getState().setFeatures({ sheAnswers, customerPage, pos })
-        toast.success('Feature preferences saved')
+        toast.success(t('settings.features.saved'))
       },
     })
   }
@@ -265,7 +298,7 @@ function FeaturesTab() {
   return (
     <motion.div {...fadeInUp} className="space-y-4">
       <Card>
-        <CardHeader><CardTitle>Features & Add-ons</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{t('settings.features.title')}</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <FeatureToggle
             icon={Phone} iconColor="text-purple-400" iconBg="bg-purple-500/10"
@@ -290,7 +323,7 @@ function FeaturesTab() {
           />
         </CardContent>
       </Card>
-      <Button onClick={save} loading={updateRestaurant.isPending}>Save Preferences</Button>
+      <Button onClick={save} loading={updateRestaurant.isPending}>{t('settings.features.savePreferences')}</Button>
     </motion.div>
   )
 }
@@ -298,6 +331,7 @@ function FeaturesTab() {
 // ─── API Keys Tab ──────────────────────────────────────────────────────────────
 
 function ApiKeysTab() {
+  const { t } = useTranslation()
   const { data, isLoading } = useApiKeys()
   const generateKey = useGenerateApiKey()
   const revokeKey = useRevokeApiKey()
@@ -314,24 +348,24 @@ function ApiKeysTab() {
   return (
     <motion.div {...fadeInUp} className="space-y-4">
       {/* One-time key reveal modal */}
-      <Modal open={!!revealedKey} onClose={() => setRevealedKey(null)} title="API Key Generated" size="sm">
+      <Modal open={!!revealedKey} onClose={() => setRevealedKey(null)} title={t('settings.apiKeys.modalTitle')} size="sm">
         <p className="text-sm text-[var(--color-text-secondary)] mb-3">
-          Copy this key now — it will never be shown again.
+          {t('settings.apiKeys.modalHint')}
         </p>
         <div className="flex items-center gap-2 p-3 rounded-[var(--radius-md)] bg-[var(--color-bg-base)] border border-[var(--color-border-default)] mb-4">
           <code className="flex-1 text-sm font-mono text-[var(--color-accent-amber)] break-all">{revealedKey}</code>
-          <Button variant="ghost" size="icon-sm" onClick={() => { navigator.clipboard.writeText(revealedKey!); toast.success('Copied!') }}>
+          <Button variant="ghost" size="icon-sm" onClick={() => { navigator.clipboard.writeText(revealedKey!); toast.success(t('settings.apiKeys.copied')) }}>
             <Copy className="h-3.5 w-3.5" />
           </Button>
         </div>
-        <Button onClick={() => setRevealedKey(null)}>Done</Button>
+        <Button onClick={() => setRevealedKey(null)}>{t('settings.apiKeys.done')}</Button>
       </Modal>
 
       <Card>
         <CardHeader className="flex-row items-center justify-between">
-          <CardTitle>API Keys</CardTitle>
+          <CardTitle>{t('settings.apiKeys.title')}</CardTitle>
           <Button size="sm" loading={generateKey.isPending} onClick={handleGenerate}>
-            <Plus className="h-3.5 w-3.5" /> Generate Key
+            <Plus className="h-3.5 w-3.5" /> {t('settings.apiKeys.generateKey')}
           </Button>
         </CardHeader>
         <CardContent>
@@ -340,19 +374,19 @@ function ApiKeysTab() {
               {[1, 2].map((i) => <div key={i} className="h-12 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] animate-pulse" />)}
             </div>
           ) : keys.length === 0 ? (
-            <p className="text-sm text-[var(--color-text-muted)] text-center py-4">No API keys yet. Generate one to get started.</p>
+            <p className="text-sm text-[var(--color-text-muted)] text-center py-4">{t('settings.apiKeys.noKeysYet')}</p>
           ) : (
             <div className="space-y-3">
               {keys.map((key: any) => (
                 <div key={key.documentId} className="flex items-center gap-3 p-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)]">
                   <code className="flex-1 text-sm font-mono text-[var(--color-text-primary)]">••••••••{key.displaySuffix}</code>
-                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-green-500/10 text-green-400">Active</span>
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-green-500/10 text-green-400">{t('settings.apiKeys.active')}</span>
                   <span className="text-xs text-[var(--color-text-muted)]">{new Date(key.createdAt).toLocaleDateString()}</span>
                   <Button
                     variant="ghost"
                     size="icon-sm"
                     loading={revokeKey.isPending}
-                    onClick={() => revokeKey.mutate(key.documentId, { onSuccess: () => toast.success('Key revoked') })}
+                    onClick={() => revokeKey.mutate(key.documentId, { onSuccess: () => toast.success(t('settings.apiKeys.revoked')) })}
                   >
                     <Trash2 className="h-3.5 w-3.5 text-[var(--color-accent-red)]" />
                   </Button>
@@ -366,9 +400,160 @@ function ApiKeysTab() {
   )
 }
 
+// ─── Usage Tab ─────────────────────────────────────────────────────────────────
+
+const PLAN_META: Record<Plan, { label: string; color: string; bg: string; border: string }> = {
+  free: { label: 'Free', color: 'text-[var(--color-text-secondary)]', bg: 'bg-[var(--color-bg-elevated)]', border: 'border-[var(--color-border-default)]' },
+  pro: { label: 'Pro — €250/mo', color: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-500/30' },
+  enterprise: { label: 'Enterprise — €400/mo', color: 'text-[var(--color-accent-amber)]', bg: 'bg-[var(--color-accent-amber-dim)]', border: 'border-[var(--color-accent-amber)]' },
+}
+
+interface UsageBarProps {
+  label: string
+  used: number
+  limit: number | null
+  icon: React.ElementType
+}
+
+function UsageBar({ label, used, limit, icon: Icon }: UsageBarProps) {
+  const pct = limit == null ? 0 : Math.min(100, Math.round((used / limit) * 100))
+  const isUnlimited = limit == null
+  const isWarning = !isUnlimited && pct >= 80
+  const isFull = !isUnlimited && used >= limit
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-sm">
+        <span className="flex items-center gap-1.5 font-medium text-[var(--color-text-primary)]">
+          <Icon className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+          {label}
+        </span>
+        <span className={cn(
+          'text-xs font-mono',
+          isFull ? 'text-red-400' : isWarning ? 'text-amber-400' : 'text-[var(--color-text-secondary)]',
+        )}>
+          {isUnlimited ? <span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-green-400" /> Unlimited</span> : `${used} / ${limit}`}
+        </span>
+      </div>
+      {!isUnlimited && (
+        <div className="h-1.5 rounded-full bg-[var(--color-bg-base)] overflow-hidden">
+          <div
+            className={cn(
+              'h-full rounded-full transition-all',
+              isFull ? 'bg-red-500' : isWarning ? 'bg-amber-500' : 'bg-[var(--color-accent-amber)]',
+            )}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function UsageTab() {
+  const { data: resp, isLoading } = useMyUsage()
+  const usage = (resp as any)?.data as import('@/lib/queries/useRestaurants').MyUsage | undefined
+
+  if (isLoading) {
+    return (
+      <div className="space-y-3">
+        {[1, 2, 3].map((i) => <div key={i} className="h-16 rounded-[var(--radius-lg)] bg-[var(--color-bg-elevated)] animate-pulse" />)}
+      </div>
+    )
+  }
+
+  if (!usage) return null
+
+  const plan = usage.plan ?? 'free'
+  const meta = PLAN_META[plan]
+  const monthName = new Date(usage.currentPeriod.year, usage.currentPeriod.month - 1).toLocaleString('default', { month: 'long', year: 'numeric' })
+
+  return (
+    <motion.div {...fadeInUp} className="space-y-4">
+      {/* Plan badge */}
+      <Card>
+        <CardContent className="pt-5">
+          <div className={cn('flex items-center gap-3 p-4 rounded-[var(--radius-lg)] border', meta.bg, meta.border)}>
+            <div className={cn('flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)]', meta.bg)}>
+              {plan === 'enterprise' ? <Zap className={cn('h-5 w-5', meta.color)} /> : plan === 'pro' ? <Sparkles className={cn('h-5 w-5', meta.color)} /> : <BarChart2 className="h-5 w-5 text-[var(--color-text-muted)]" />}
+            </div>
+            <div>
+              <p className="text-xs text-[var(--color-text-muted)] uppercase tracking-wide font-semibold">Current Plan</p>
+              <p className={cn('text-lg font-bold', meta.color)}>{meta.label}</p>
+            </div>
+            {plan === 'free' && (
+              <div className="ml-auto text-xs text-[var(--color-text-muted)] bg-[var(--color-bg-base)] rounded-[var(--radius-md)] px-3 py-1.5 border border-[var(--color-border-subtle)]">
+                Contact us to upgrade
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Monthly usage */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Usage — {monthName}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <UsageBar
+            label="Manual bookings"
+            used={usage.usage.manualBookings.used}
+            limit={usage.usage.manualBookings.limit}
+            icon={Key}
+          />
+          <UsageBar
+            label="Online booking page"
+            used={usage.usage.customerPageBookings.used}
+            limit={usage.usage.customerPageBookings.limit}
+            icon={Globe}
+          />
+          <UsageBar
+            label="SheAnswers test calls"
+            used={usage.usage.sheAnswersTestCalls.used}
+            limit={usage.usage.sheAnswersTestCalls.limit}
+            icon={Phone}
+          />
+        </CardContent>
+      </Card>
+
+      {/* Features */}
+      <Card>
+        <CardHeader><CardTitle>Included features</CardTitle></CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { label: 'Phone number', ok: usage.features.phoneNumberAllowed },
+              { label: 'WhatsApp number', ok: usage.features.whatsappAllowed },
+              { label: 'POS system', ok: usage.features.posEnabled },
+              {
+                label: usage.features.sheAnswersMonthlyCallCap == null
+                  ? 'SheAnswers calls (unlimited)'
+                  : usage.features.sheAnswersMonthlyCallCap === 0
+                  ? 'SheAnswers phone calls'
+                  : `SheAnswers calls (${usage.features.sheAnswersMonthlyCallCap}/mo)`,
+                ok: usage.features.sheAnswersMonthlyCallCap !== 0,
+              },
+            ].map(({ label, ok }) => (
+              <div key={label} className={cn(
+                'flex items-center gap-2 px-3 py-2 rounded-[var(--radius-md)] border text-sm',
+                ok ? 'border-green-500/30 bg-green-500/5 text-green-400' : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)]',
+              )}>
+                {ok ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Lock className="h-4 w-4 shrink-0" />}
+                {label}
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
+
 // ─── Notifications Tab ─────────────────────────────────────────────────────────
 
 function NotificationsTab() {
+  const { t } = useTranslation()
   const { data: resp } = useMyRestaurant()
   const updateRestaurant = useUpdateRestaurant()
   const restaurant = Array.isArray((resp as any)?.data) ? (resp as any).data[0] : null
@@ -390,31 +575,31 @@ function NotificationsTab() {
       notifyEmailOnBooking: emailOnBooking,
       notifySmsOnChange: smsOnChange,
     } as any, {
-      onSuccess: () => toast.success('Preferences saved'),
+      onSuccess: () => toast.success(t('settings.notifications.saved')),
     })
   }
 
   return (
     <motion.div {...fadeInUp}>
       <Card>
-        <CardHeader><CardTitle>Notification Preferences</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{t('settings.notifications.title')}</CardTitle></CardHeader>
         <CardContent>
           <div className="space-y-4">
             <label className="flex items-center justify-between p-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] cursor-pointer">
               <div>
-                <p className="text-sm font-medium text-[var(--color-text-primary)]">Email on new booking request</p>
-                <p className="text-xs text-[var(--color-text-muted)]">Receive an email when a new booking request is submitted</p>
+                <p className="text-sm font-medium text-[var(--color-text-primary)]">{t('settings.notifications.emailOnBooking')}</p>
+                <p className="text-xs text-[var(--color-text-muted)]">{t('settings.notifications.emailOnBookingHint')}</p>
               </div>
               <input type="checkbox" checked={emailOnBooking} onChange={(e) => setEmailOnBooking(e.target.checked)} className="accent-[var(--color-accent-amber)] h-4 w-4" />
             </label>
             <label className="flex items-center justify-between p-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] cursor-pointer">
               <div>
-                <p className="text-sm font-medium text-[var(--color-text-primary)]">SMS on booking changes</p>
-                <p className="text-xs text-[var(--color-text-muted)]">Get a text message when bookings are modified or canceled</p>
+                <p className="text-sm font-medium text-[var(--color-text-primary)]">{t('settings.notifications.smsOnChange')}</p>
+                <p className="text-xs text-[var(--color-text-muted)]">{t('settings.notifications.smsOnChangeHint')}</p>
               </div>
               <input type="checkbox" checked={smsOnChange} onChange={(e) => setSmsOnChange(e.target.checked)} className="accent-[var(--color-accent-amber)] h-4 w-4" />
             </label>
-            <Button onClick={save} loading={updateRestaurant.isPending}>Save Preferences</Button>
+            <Button onClick={save} loading={updateRestaurant.isPending}>{t('settings.notifications.savePreferences')}</Button>
           </div>
         </CardContent>
       </Card>

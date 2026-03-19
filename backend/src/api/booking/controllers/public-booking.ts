@@ -1,3 +1,5 @@
+import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
+
 export default {
 
   async checkAvailability(ctx: any) {
@@ -335,6 +337,7 @@ export default {
     // Resolve restaurant by slug
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
       filters: { slug: { $eq: restaurantSlug } },
+      fields: ['documentId', 'name', 'slug', 'plan'],
       populate: { bookingPageConfig: true },
     });
 
@@ -342,8 +345,9 @@ export default {
     if (!restaurant) {
       return ctx.notFound('Restaurant not found.');
     }
-    // Phone bookings (source=phone) bypass the bookingPageConfig gate — the agent is always authorised
-    if (source !== 'phone' && !restaurant.bookingPageConfig?.enabled) {
+    // Internal agent sources bypass the bookingPageConfig gate — always authorised
+    const internalSources = ['phone', 'she_answers'];
+    if (!internalSources.includes(source) && !restaurant.bookingPageConfig?.enabled) {
       return ctx.forbidden('Online booking is not enabled for this restaurant.');
     }
 
@@ -418,6 +422,21 @@ export default {
       const conflicted = requestedIds.filter((id: string) => bookedNow.has(id));
       if (conflicted.length > 0) {
         return ctx.conflict('The selected tables are no longer available. Please refresh and choose a different time or table.');
+      }
+    }
+
+    // ── Plan enforcement for customer-page bookings ───────────────────────────
+    // Internal sources (phone, she_answers) bypass the customer-page limit.
+    if (!internalSources.includes(source)) {
+      const plan: Plan = restaurant.plan ?? 'free';
+      const limits = PLAN_LIMITS[plan];
+      if (limits.monthlyCustomerPageBookings !== Infinity) {
+        const { customerPage } = await getMonthlyBookingCounts(strapiInstance, restaurant.documentId);
+        if (customerPage >= limits.monthlyCustomerPageBookings) {
+          return ctx.tooManyRequests(
+            `Monthly online booking limit reached (${limits.monthlyCustomerPageBookings}). Please contact the restaurant directly.`,
+          );
+        }
       }
     }
 

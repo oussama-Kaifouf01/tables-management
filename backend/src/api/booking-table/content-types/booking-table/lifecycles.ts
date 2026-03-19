@@ -17,15 +17,31 @@ function toMinutes(time: string): number {
   return h * 60 + m
 }
 
+function extractDocId(ref: any): string | null {
+  if (!ref) return null
+  if (typeof ref === 'string') return ref
+  // Strapi 5 connect/set syntax: { set: [{ documentId }] } or { connect: [{ documentId }] }
+  const entry = ref.set?.[0] ?? ref.connect?.[0]
+  if (entry?.documentId) return entry.documentId
+  if (ref.documentId) return ref.documentId
+  return null
+}
+
 async function checkTableAvailability(
   tableDocId: string,
   bookingDocId: string,
   excludeBookingTableDocId?: string,
 ) {
-  // 1. Load the booking to know date, time, duration, status
-  const booking = await strapi.documents('api::booking.booking').findOne({
-    documentId: bookingDocId,
-    fields: ['date', 'time', 'duration', 'status'],
+  // 1. Resolve integer IDs from documentIds (db.query uses integer PKs)
+  const tableRow = await strapi.db.query('api::table.table').findOne({
+    where: { documentId: tableDocId },
+    select: ['id'],
+  }) as { id: number } | null
+  if (!tableRow) return
+
+  const booking = await strapi.db.query('api::booking.booking').findOne({
+    where: { documentId: bookingDocId },
+    select: ['date', 'time', 'duration', 'status'],
   }) as { date?: string; time?: string; duration?: number; status?: string } | null
 
   if (!booking?.date || !booking?.time) return
@@ -34,14 +50,13 @@ async function checkTableAvailability(
   const newStart = toMinutes(booking.time)
   const newEnd = newStart + (booking.duration ?? 90)
 
-  // 2. Find all existing booking-tables for the same physical table
-  const existingBts = await strapi.documents('api::booking-table.booking-table').findMany({
-    filters: { table: { documentId: { $eq: tableDocId } } } as any,
-    populate: { booking: { fields: ['date', 'time', 'duration', 'status'] } } as any,
+  // 2. Find all booking-tables assigned to this table using the integer id
+  const existingBts = await strapi.db.query('api::booking-table.booking-table').findMany({
+    where: { table: { id: tableRow.id } },
+    populate: { booking: true },
   }) as Array<{ documentId: string; booking?: { date?: string; time?: string; duration?: number; status?: string } }>
 
   for (const bt of existingBts) {
-    // Skip the record being updated (edit scenario)
     if (excludeBookingTableDocId && bt.documentId === excludeBookingTableDocId) continue
 
     const cb = bt.booking
@@ -52,7 +67,6 @@ async function checkTableAvailability(
     const cStart = toMinutes(cb.time)
     const cEnd = cStart + (cb.duration ?? 90)
 
-    // Overlap: [newStart, newEnd) intersects [cStart, cEnd)
     if (newStart < cEnd && newEnd > cStart) {
       const endH = Math.floor(newEnd / 60)
       const endM = newEnd % 60
@@ -112,8 +126,10 @@ export default {
 
   async beforeCreate(event: any) {
     const { data } = event.params
-    const tableDocId = typeof data.table === 'object' ? data.table?.documentId : data.table
-    const bookingDocId = typeof data.booking === 'object' ? data.booking?.documentId : data.booking
+    strapi.log.info('[booking-table beforeCreate] raw data.table=' + JSON.stringify(data.table) + ' data.booking=' + JSON.stringify(data.booking))
+    const tableDocId = extractDocId(data.table)
+    const bookingDocId = extractDocId(data.booking)
+    strapi.log.info('[booking-table beforeCreate] tableDocId=' + tableDocId + ' bookingDocId=' + bookingDocId)
     if (!tableDocId || !bookingDocId) return
     await checkTableAvailability(tableDocId, bookingDocId)
   },
@@ -123,8 +139,8 @@ export default {
     // Only re-check if the table or booking is being changed
     if (!data.table && !data.booking) return
 
-    const tableDocId = typeof data.table === 'object' ? data.table?.documentId : data.table
-    const bookingDocId = typeof data.booking === 'object' ? data.booking?.documentId : data.booking
+    const tableDocId = extractDocId(data.table)
+    const bookingDocId = extractDocId(data.booking)
     if (!tableDocId || !bookingDocId) return
 
     // Resolve the current booking-table's documentId to exclude it from the conflict check
