@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { BookingCard } from '@/components/bookings/BookingCard'
 import { BookingTimeline } from '@/components/bookings/BookingTimeline'
 import { BookingForm } from '@/components/bookings/BookingForm'
+import { WalkInModal } from '@/components/bookings/WalkInModal'
 import { BookingDetailPanel } from '@/components/bookings/BookingDetailPanel'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -16,31 +17,47 @@ import { useBookings } from '@/lib/queries/useBookings'
 import { useAreas } from '@/lib/queries/useAreas'
 import { useOpeningHours } from '@/lib/queries/useOpeningHours'
 import { useDebounce } from '@/hooks/useDebounce'
+import { useUIStore } from '@/lib/store/useUIStore'
 import { staggerContainer } from '@/lib/motion'
 import type { BookingStatus } from '@/lib/types/booking'
 
 type ViewMode = 'list' | 'timeline' | 'calendar'
 
 const today = new Date()
+const EMPTY: never[] = []
 
 const navBtn =
   'flex items-center justify-center h-7 w-7 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] transition-colors'
 
 export default function BookingsPage() {
   const { t } = useTranslation()
-  const [view, setView] = useState<ViewMode>('list')
+  const {
+    bookingsView: view, setBookingsView: setView,
+    bookingsListFrom, setBookingsListFrom,
+    bookingsListTo, setBookingsListTo,
+    bookingsTimelineDate, setBookingsTimelineDate,
+    bookingsCalendarMonth, setBookingsCalendarMonth,
+  } = useUIStore()
+
+  const listFrom = new Date(bookingsListFrom + 'T12:00:00')
+  const listTo = new Date(bookingsListTo + 'T12:00:00')
+  const timelineDate = new Date(bookingsTimelineDate + 'T12:00:00')
+  const calendarMonth = startOfMonth(new Date(bookingsCalendarMonth + 'T12:00:00'))
+
+  const setListFrom = (d: Date) => setBookingsListFrom(format(d, 'yyyy-MM-dd'))
+  const setListTo = (d: Date) => setBookingsListTo(format(d, 'yyyy-MM-dd'))
+  const setTimelineDate = (d: Date) => setBookingsTimelineDate(format(d, 'yyyy-MM-dd'))
+  const setCalendarMonth = (d: Date) => setBookingsCalendarMonth(format(startOfMonth(d), 'yyyy-MM-dd'))
+
   const [search, setSearch] = useState('')
   const [statusFilter] = useState<BookingStatus[]>([])
   const [showForm, setShowForm] = useState(false)
+  const [showWalkIn, setShowWalkIn] = useState(false)
   const [formDefaults, setFormDefaults] = useState<{ date?: string; time?: string; duration?: number; tableIds?: string[] } | undefined>()
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
+  const [clearPreviewSignal, setClearPreviewSignal] = useState(0)
+  const bumpClearPreview = () => setClearPreviewSignal((s) => s + 1)
   const debouncedSearch = useDebounce(search)
-
-  // ── Per-view date state ─────────────────────────────────────────────────
-  const [listFrom, setListFrom] = useState(today)
-  const [listTo, setListTo] = useState(addDays(today, 30))
-  const [timelineDate, setTimelineDate] = useState(today)
-  const [calendarMonth, setCalendarMonth] = useState(startOfMonth(today))
 
   // ── Query filters derived from view ─────────────────────────────────────
   const handleCreateBooking = (tableDocumentId: string, time: string, duration: number) => {
@@ -73,9 +90,9 @@ export default function BookingsPage() {
   const { data: areasResp } = useAreas()
   const { data: ohResp } = useOpeningHours()
 
-  const bookings     = bookingsResp?.data ?? []
-  const areas        = areasResp?.data   ?? []
-  const openingHours = ohResp?.data      ?? []
+  const bookings     = bookingsResp?.data ?? EMPTY
+  const areas        = areasResp?.data   ?? EMPTY
+  const openingHours = ohResp?.data      ?? EMPTY
 
   // ── Calendar grid ────────────────────────────────────────────────────────
   const calendarDays = useMemo(() => {
@@ -138,9 +155,14 @@ export default function BookingsPage() {
         title={t('bookings.title')}
         description={description}
         actions={
-          <Button onClick={() => setShowForm(true)}>
-            <Plus className="h-4 w-4" /> {t('bookings.newBooking')}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" onClick={() => setShowWalkIn(true)}>
+              Walk-in
+            </Button>
+            <Button onClick={() => setShowForm(true)}>
+              <Plus className="h-4 w-4" /> {t('bookings.newBooking')}
+            </Button>
+          </div>
         }
       />
 
@@ -194,7 +216,7 @@ export default function BookingsPage() {
         {/* ── Timeline: prev / date / next / Today ── */}
         {view === 'timeline' && (
           <div className="flex items-center gap-1">
-            <button className={navBtn} onClick={() => setTimelineDate((d) => subDays(d, 1))}>
+            <button className={navBtn} onClick={() => setTimelineDate(subDays(timelineDate, 1))}>
               <ChevronLeft className="h-4 w-4" />
             </button>
             <div className="w-52">
@@ -203,7 +225,7 @@ export default function BookingsPage() {
                 onChange={(v) => setTimelineDate(new Date(v + 'T12:00:00'))}
               />
             </div>
-            <button className={navBtn} onClick={() => setTimelineDate((d) => addDays(d, 1))}>
+            <button className={navBtn} onClick={() => setTimelineDate(addDays(timelineDate, 1))}>
               <ChevronRight className="h-4 w-4" />
             </button>
             {!isToday(timelineDate) && (
@@ -220,13 +242,13 @@ export default function BookingsPage() {
         {/* ── Calendar: prev / Month Year / next ── */}
         {view === 'calendar' && (
           <div className="flex items-center gap-1">
-            <button className={navBtn} onClick={() => setCalendarMonth((m) => startOfMonth(subMonths(m, 1)))}>
+            <button className={navBtn} onClick={() => setCalendarMonth(startOfMonth(subMonths(calendarMonth, 1)))}>
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="px-3 text-sm font-medium text-[var(--color-text-primary)] min-w-[120px] text-center">
               {format(calendarMonth, 'MMMM yyyy', { locale: getDateLocale() })}
             </span>
-            <button className={navBtn} onClick={() => setCalendarMonth((m) => startOfMonth(addMonths(m, 1)))}>
+            <button className={navBtn} onClick={() => setCalendarMonth(startOfMonth(addMonths(calendarMonth, 1)))}>
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
@@ -307,7 +329,7 @@ export default function BookingsPage() {
                       >
                         <div className="px-3 pb-3 space-y-2">
                           {dayBookings.map((b) => (
-                            <BookingCard key={b.id} booking={b} onClick={() => setSelectedDocumentId(b.documentId)} />
+                            <BookingCard key={b.documentId} booking={b} onClick={() => setSelectedDocumentId(b.documentId)} />
                           ))}
                         </div>
                       </motion.div>
@@ -326,6 +348,7 @@ export default function BookingsPage() {
           date={format(timelineDate, 'yyyy-MM-dd')}
           onBookingClick={(documentId) => setSelectedDocumentId(documentId)}
           onCreateBooking={handleCreateBooking}
+          clearPreviewSignal={clearPreviewSignal}
         />
       ) : (
         /* Calendar grid */
@@ -389,8 +412,13 @@ export default function BookingsPage() {
 
       <BookingForm
         open={showForm}
-        onClose={() => { setShowForm(false); setFormDefaults(undefined) }}
+        onClose={() => { setShowForm(false); setFormDefaults(undefined); bumpClearPreview() }}
         defaults={formDefaults}
+      />
+
+      <WalkInModal
+        open={showWalkIn}
+        onClose={() => { setShowWalkIn(false); bumpClearPreview() }}
       />
       <BookingDetailPanel documentId={selectedDocumentId} onClose={() => setSelectedDocumentId(null)} />
     </div>

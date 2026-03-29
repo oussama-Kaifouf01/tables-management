@@ -13,7 +13,7 @@ interface FloorPlanStore {
   snapToGrid: boolean
   gridSize: number
   zoom: number
-  mode: 'layout' | 'live'
+  mode: 'layout' | 'live' | 'pos'
   dirtyIds: Set<string>
   areaBounds: Record<string, AreaBounds>
   timelineDate: string
@@ -27,7 +27,7 @@ interface FloorPlanStore {
   selectArea: (id: string | null) => void
   toggleSnap: () => void
   setZoom: (z: number) => void
-  setMode: (m: 'layout' | 'live') => void
+  setMode: (m: 'layout' | 'live' | 'pos') => void
   markDirty: (id: string) => void
   clearDirty: () => void
   initPositions: (positions: Record<string, { x: number; y: number }>) => void
@@ -63,7 +63,7 @@ export const useFloorPlanStore = create<FloorPlanStore>((set, get) => ({
   dirtyIds: new Set(),
   areaBounds: {},
   timelineDate: format(new Date(), 'yyyy-MM-dd'),
-  timelineHour: null,
+  timelineHour: format(new Date(), 'HH:mm'),
   activeLayoutId: null,
   isEditingDateLayout: false,
   rejectedTableIds: new Set<string>(),

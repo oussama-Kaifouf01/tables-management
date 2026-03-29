@@ -3,7 +3,7 @@ import { Check, X, Ban, Clock } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import type { BookingStatus } from '@/lib/types/booking'
-import { useUpdateBookingStatus, useUpdateBooking } from '@/lib/queries/useBookings'
+import { useBookingActions } from '@/lib/hooks/useBookingActions'
 
 interface Props {
   documentId: string
@@ -29,8 +29,8 @@ const isOffPath  = (s: BookingStatus) => ['canceled', 'no_show', 'waitlist', 'se
 
 export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
   const { t } = useTranslation()
-  const updateStatus  = useUpdateBookingStatus()
-  const updateBooking = useUpdateBooking()
+  const bookingActions = useBookingActions()
+  const [isPending, setIsPending] = useState(false)
 
   const [spend, setSpend] = useState<string>(String(metadata?.spend ?? ''))
   const [tip,   setTip]   = useState<string>(String(metadata?.tip   ?? '0'))
@@ -47,19 +47,20 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
   ]
 
   function mutate(targetStatus: BookingStatus) {
-    updateStatus.mutate({ documentId, status: targetStatus })
+    setIsPending(true)
+    bookingActions.updateStatus(documentId, targetStatus).finally(() => setIsPending(false))
   }
 
   function markLeft() {
-    updateBooking.mutate({
-      documentId,
+    setIsPending(true)
+    bookingActions.update(documentId, {
       status: 'left' as BookingStatus,
       metadata: {
         ...(metadata ?? {}),
         spend: spend === '' ? 0 : parseFloat(spend) || 0,
         tip:   tip   === '' ? 0 : parseFloat(tip)   || 0,
       },
-    })
+    }).finally(() => setIsPending(false))
   }
 
   return (
@@ -107,7 +108,7 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
           </div>
           <button
             onClick={() => mutate('request')}
-            disabled={updateStatus.isPending}
+            disabled={isPending}
             className="ml-auto shrink-0 text-xs text-red-400 hover:text-red-300 underline underline-offset-2 disabled:opacity-40"
           >
             {t('bookings.statusTimeline.reopen')}
@@ -124,7 +125,7 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
           </div>
           <button
             onClick={() => mutate('arrived')}
-            disabled={updateStatus.isPending}
+            disabled={isPending}
             className="ml-auto shrink-0 text-xs text-orange-400 hover:text-orange-300 underline underline-offset-2 disabled:opacity-40"
           >
             {t('bookings.statusTimeline.undo')}
@@ -146,10 +147,10 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
           {status === 'request' && (
             <>
               <div className="grid grid-cols-2 gap-2">
-                <ActionBtn label={t('bookings.statusTimeline.approve')}  onClick={() => mutate('approved')} isPending={updateStatus.isPending} variant="success" />
-                <ActionBtn label={t('bookings.statusTimeline.decline')}  onClick={() => mutate('canceled')} isPending={updateStatus.isPending} variant="danger"  />
+                <ActionBtn label={t('bookings.statusTimeline.approve')}  onClick={() => mutate('approved')} isPending={isPending} variant="success" />
+                <ActionBtn label={t('bookings.statusTimeline.decline')}  onClick={() => mutate('canceled')} isPending={isPending} variant="danger"  />
               </div>
-              <CancelBtn onClick={() => mutate('canceled')} isPending={updateStatus.isPending} label={t('bookings.statusTimeline.cancelBooking')} />
+              <CancelBtn onClick={() => mutate('canceled')} isPending={isPending} label={t('bookings.statusTimeline.cancelBooking')} />
             </>
           )}
 
@@ -157,10 +158,10 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
           {(status === 'approved') && (
             <>
               <div className="grid grid-cols-2 gap-2">
-                <ActionBtn label={t('bookings.statusTimeline.markArrived')}  onClick={() => mutate('arrived')}  isPending={updateStatus.isPending} variant="primary" />
-                <ActionBtn label={t('bookings.statusTimeline.noShow')}        onClick={() => mutate('no_show')}  isPending={updateStatus.isPending} variant="ghost-danger" />
+                <ActionBtn label={t('bookings.statusTimeline.markArrived')}  onClick={() => mutate('arrived')}  isPending={isPending} variant="primary" />
+                <ActionBtn label={t('bookings.statusTimeline.noShow')}        onClick={() => mutate('no_show')}  isPending={isPending} variant="ghost-danger" />
               </div>
-              <CancelBtn onClick={() => mutate('canceled')} isPending={updateStatus.isPending} label={t('bookings.statusTimeline.cancelBooking')} />
+              <CancelBtn onClick={() => mutate('canceled')} isPending={isPending} label={t('bookings.statusTimeline.cancelBooking')} />
             </>
           )}
 
@@ -204,9 +205,9 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
                 </div>
               </div>
               <ActionBtn
-                label={updateBooking.isPending ? t('bookings.statusTimeline.markingLeft') : t('bookings.statusTimeline.markLeft')}
+                label={isPending ? t('bookings.statusTimeline.markingLeft') : t('bookings.statusTimeline.markLeft')}
                 onClick={markLeft}
-                isPending={updateBooking.isPending}
+                isPending={isPending}
                 variant="ghost"
                 fullWidth
               />
@@ -217,8 +218,8 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
           {status === 'waitlist' && (
             <>
               <div className="grid grid-cols-2 gap-2">
-                <ActionBtn label={t('bookings.statusTimeline.approve')} onClick={() => mutate('approved')} isPending={updateStatus.isPending} variant="success" />
-                <ActionBtn label={t('common.cancel')}                   onClick={() => mutate('canceled')} isPending={updateStatus.isPending} variant="danger"  />
+                <ActionBtn label={t('bookings.statusTimeline.approve')} onClick={() => mutate('approved')} isPending={isPending} variant="success" />
+                <ActionBtn label={t('common.cancel')}                   onClick={() => mutate('canceled')} isPending={isPending} variant="danger"  />
               </div>
             </>
           )}

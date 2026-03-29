@@ -21,6 +21,9 @@ import {
   useDeleteTableCombination,
 } from '@/lib/queries/useTables'
 import { useBookings } from '@/lib/queries/useBookings'
+import { usePOSOrders } from '@/lib/queries/usePOS'
+import { useUIStore } from '@/lib/store/useUIStore'
+import { useNavigate } from 'react-router-dom'
 import { format, addDays, parseISO, addMinutes, isBefore } from 'date-fns'
 import { getDateLocale } from '@/lib/utils/date'
 import {
@@ -135,6 +138,35 @@ export default function FloorPlanPage() {
     dateTo: format(addDays(new Date(), 60), 'yyyy-MM-dd'),
     pageSize: 200,
   })
+
+  // POS mode
+  const navigate = useNavigate()
+  const setPosSelectedTableDocumentId = useUIStore((s) => s.setPosSelectedTableDocumentId)
+  const setPosTab = useUIStore((s) => s.setPosTab)
+  const todayStr = format(new Date(), 'yyyy-MM-dd')
+  const { data: posOrdersResp } = usePOSOrders(mode === 'pos' ? todayStr : undefined)
+  const posOrders = (posOrdersResp as any)?.data ?? []
+
+  const posOrdersByTableDocumentId = useMemo(() => {
+    if (mode !== 'pos') return undefined
+    const map = new Map<string, 'none' | 'open' | 'in_progress' | 'paid'>()
+    for (const order of posOrders) {
+      if (!order.table?.documentId || order.status === 'voided') continue
+      const existing = map.get(order.table.documentId)
+      const statusKey = order.status === 'open' ? 'open'
+        : order.status === 'sent' || order.status === 'partially_paid' ? 'in_progress'
+        : order.status === 'paid' ? 'paid'
+        : 'none'
+      if (!existing || statusKey !== 'none') map.set(order.table.documentId, statusKey)
+    }
+    return map
+  }, [mode, posOrders])
+
+  const handlePOSTableClick = useCallback((tableDocumentId: string) => {
+    setPosTab('tables')
+    setPosSelectedTableDocumentId(tableDocumentId)
+    navigate('/pos')
+  }, [navigate, setPosTab, setPosSelectedTableDocumentId])
 
   const areas = areasResp?.data ?? []
   const tables = tablesResp?.data ?? []
@@ -424,8 +456,8 @@ export default function FloorPlanPage() {
     if (timelineHour === null) return tableBookings[0]
     const viewTime = new Date(`${timelineDate}T${timelineHour}:00`)
     return tableBookings.find((b) => {
-      // Fall back to date+time when dateTime is not populated
-      const isoStart = b.dateTime || (b.date && b.time ? `${b.date}T${b.time}:00` : null)
+      // Prefer b.date + b.time (local, no tz) over b.dateTime (UTC ISO) to avoid offset shift
+      const isoStart = b.date && b.time ? `${b.date}T${b.time}:00` : b.dateTime ?? null
       if (!isoStart) return false
       const start = parseISO(isoStart)
       const end = addMinutes(start, b.duration || 90)
@@ -1008,7 +1040,13 @@ export default function FloorPlanPage() {
         metadata: { posX: freePos.x, posY: freePos.y, rotation: 0 },
       } as any,
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
+          const newTable = (result as any).data ?? result
+          if (newTable?.id != null) {
+            // Immediately update position in store so table appears without waiting
+            // for the reactive tables→useEffect chain
+            useFloorPlanStore.getState().setPosition(String(newTable.id), freePos)
+          }
           setShowAddTable(false)
           setNewTableName('')
           setNewTableSeats('4')
@@ -1109,6 +1147,8 @@ export default function FloorPlanPage() {
           onDragEnd={handleDragEnd}
           onAreaClick={handleAreaClick}
           onBreakCombo={handleBreakCombo}
+          posOrdersByTableDocumentId={posOrdersByTableDocumentId}
+          onPOSTableClick={mode === 'pos' ? handlePOSTableClick : undefined}
         />
 
         <TableDetailPanel

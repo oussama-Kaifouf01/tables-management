@@ -12,9 +12,15 @@ interface DraggableTableProps {
   areaId: string
   combineInfo?: NearbyInfo
   overridePos?: { x: number; y: number }
+  posOrderStatus?: 'none' | 'open' | 'in_progress' | 'paid'
+  onPOSTableClick?: (tableDocumentId: string) => void
+  /** When true, disables all pointer interaction (used for tables inside a combination overlay) */
+  disableInteraction?: boolean
+  /** When true, suppresses all text labels (used for tables inside a combination overlay) */
+  hideLabel?: boolean
 }
 
-export function DraggableTable({ table, state, guestName, areaId, combineInfo, overridePos }: DraggableTableProps) {
+export function DraggableTable({ table, state, guestName, areaId, combineInfo, overridePos, posOrderStatus, onPOSTableClick, disableInteraction, hideLabel }: DraggableTableProps) {
   const { positions, selectedTableId, selectTable, mode, rejectedTableIds } = useFloorPlanStore()
   const isRejected = rejectedTableIds.has(String(table.id))
   const pos = overridePos ?? positions[String(table.id)] ?? { x: 40, y: 40 }
@@ -23,7 +29,7 @@ export function DraggableTable({ table, state, guestName, areaId, combineInfo, o
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: String(table.id),
     data: { areaId },
-    disabled: mode === 'live' || overridePos !== undefined,
+    disabled: mode === 'live' || mode === 'pos' || overridePos !== undefined,
   })
 
   const style: React.CSSProperties = {
@@ -34,6 +40,7 @@ export function DraggableTable({ table, state, guestName, areaId, combineInfo, o
     zIndex: isDragging ? 50 : isSelected ? 10 : 1,
     opacity: isDragging ? 0.8 : 1,
     transition: isDragging ? 'none' : 'opacity 0.2s',
+    pointerEvents: disableInteraction ? 'none' : undefined,
   }
 
   return (
@@ -45,6 +52,10 @@ export function DraggableTable({ table, state, guestName, areaId, combineInfo, o
       data-table-node
       onClick={(e) => {
         e.stopPropagation()
+        if (mode === 'pos' && onPOSTableClick) {
+          onPOSTableClick(table.documentId)
+          return
+        }
         selectTable(isSelected ? null : String(table.id))
       }}
     >
@@ -68,6 +79,8 @@ export function DraggableTable({ table, state, guestName, areaId, combineInfo, o
         isSelected={isSelected}
         combineGlow={combineInfo?.glow ?? null}
         isRejected={isRejected}
+        posOrderStatus={posOrderStatus}
+        hideLabel={hideLabel}
       />
     </div>
   )

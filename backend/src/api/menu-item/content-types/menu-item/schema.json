@@ -1,0 +1,56 @@
+{
+  "kind": "collectionType",
+  "collectionName": "menu_items",
+  "info": {
+    "singularName": "menu-item",
+    "pluralName": "menu-items",
+    "displayName": "Menu Item",
+    "description": "Individual orderable item on the POS menu"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": { "type": "string", "unique": true, "required": true },
+    "name": { "type": "string", "required": true },
+    "description": { "type": "text" },
+    "basePrice": { "type": "decimal", "required": true },
+    "taxClass": {
+      "type": "enumeration",
+      "enum": ["standard", "reduced", "zero"],
+      "default": "standard"
+    },
+    "isAvailable": { "type": "boolean", "default": true },
+    "stockTracking": { "type": "boolean", "default": false },
+    "stockCount": { "type": "integer" },
+    "prepStation": {
+      "type": "enumeration",
+      "enum": ["kitchen", "bar", "grill", "cold", "none"],
+      "default": "none"
+    },
+    "imageUrl": { "type": "text" },
+    "sortOrder": { "type": "integer", "default": 0 },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant"
+    },
+    "category": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::menu-category.menu-category",
+      "inversedBy": "menuItems"
+    },
+    "variants": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::menu-item-variant.menu-item-variant",
+      "mappedBy": "menuItem"
+    },
+    "modifiers": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::menu-modifier.menu-modifier",
+      "mappedBy": "menuItem"
+    }
+  }
+}

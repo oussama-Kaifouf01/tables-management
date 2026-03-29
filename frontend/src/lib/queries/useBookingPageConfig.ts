@@ -141,6 +141,7 @@ interface PublicBookingPayload {
   customAnswers?: Record<string, unknown>
   acceptedTerms: boolean
   tableDocumentIds?: string
+  preOrderItems?: { menuItemDocumentId: string; quantity: number; course?: string }[]
 }
 
 interface PublicBookingResult {

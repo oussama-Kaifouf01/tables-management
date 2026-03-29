@@ -33,7 +33,7 @@
       "type": "component",
       "repeatable": false,
       "component": "booking.guest",
-      "required": true
+      "required": false
     },
     "date": {
       "type": "date"
@@ -138,6 +138,12 @@
       "type": "relation",
       "relation": "oneToOne",
       "target": "api::guest-feedback.guest-feedback",
+      "mappedBy": "booking"
+    },
+    "preOrderItems": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::booking-pre-order-item.booking-pre-order-item",
       "mappedBy": "booking"
     }
   }

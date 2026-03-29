@@ -12,7 +12,9 @@ import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { TimePicker } from '@/components/ui/TimePicker'
 import { GuestFields } from './GuestFields'
-import { useCreateBooking, useUpdateBooking, useOccupiedTableIds } from '@/lib/queries/useBookings'
+import { useUpdateBooking, useOccupiedTableIds } from '@/lib/queries/useBookings'
+import { useBookingActions } from '@/lib/hooks/useBookingActions'
+import { eventBus } from '@/lib/eventBus/events'
 import { useCreateBookingTable, useDeleteBookingTable } from '@/lib/queries/useBookingTables'
 import { useAreas } from '@/lib/queries/useAreas'
 import { useOpeningHours } from '@/lib/queries/useOpeningHours'
@@ -42,7 +44,8 @@ interface BookingFormProps {
   open: boolean
   onClose: () => void
   booking?: Booking | null
-  defaults?: { date?: string; time?: string; duration?: number; tableIds?: string[] }
+  defaults?: { date?: string; time?: string; duration?: number; tableIds?: string[]; suggestWalkIn?: boolean }
+  onSwitchToWalkIn?: () => void
 }
 
 // ── Mini floor plan map view (SVG, viewBox = native floor-plan coordinates) ─
@@ -166,10 +169,10 @@ function MiniMapArea({ area, occupiedIds, selectedIds, shakingId, onTableClick }
 
 // ── Main form ──────────────────────────────────────────────────────────────
 
-export function BookingForm({ open, onClose, booking, defaults }: BookingFormProps) {
+export function BookingForm({ open, onClose, booking, defaults, onSwitchToWalkIn }: BookingFormProps) {
   const { t } = useTranslation()
   const isEdit = !!booking
-  const createBooking = useCreateBooking()
+  const bookingActions = useBookingActions()
   const updateBooking = useUpdateBooking()
   const createBookingTable = useCreateBookingTable()
   const deleteBookingTable = useDeleteBookingTable()
@@ -184,7 +187,7 @@ export function BookingForm({ open, onClose, booking, defaults }: BookingFormPro
   const [tableView, setTableView] = useState<'list' | 'map'>('list')
   const [shakingId, setShakingId] = useState<string | null>(null)
 
-  const { register, handleSubmit, control, reset, formState: { errors } } = useForm({
+  const { register, handleSubmit, control, setValue, reset, formState: { errors } } = useForm({
     resolver: zodResolver(bookingSchema) as any,
     defaultValues: booking
       ? {
@@ -195,11 +198,11 @@ export function BookingForm({ open, onClose, booking, defaults }: BookingFormPro
           status: booking.status,
           source: booking.source ?? 'phone',
           guest: {
-            name: booking.guest.name,
-            email: booking.guest.email ?? '',
-            phone: booking.guest.phone ?? '',
-            notificationSms: booking.guest.notificationSms,
-            notificationEmail: booking.guest.notificationEmail,
+            name: booking.guest?.name ?? '',
+            email: booking.guest?.email ?? '',
+            phone: booking.guest?.phone ?? '',
+            notificationSms: booking.guest?.notificationSms ?? false,
+            notificationEmail: booking.guest?.notificationEmail ?? false,
           },
         }
       : {
@@ -225,11 +228,11 @@ export function BookingForm({ open, onClose, booking, defaults }: BookingFormPro
         status: booking.status,
         source: booking.source ?? 'phone',
         guest: {
-          name: booking.guest.name,
-          email: booking.guest.email ?? '',
-          phone: booking.guest.phone ?? '',
-          notificationSms: booking.guest.notificationSms,
-          notificationEmail: booking.guest.notificationEmail,
+          name: booking.guest?.name ?? '',
+          email: booking.guest?.email ?? '',
+          phone: booking.guest?.phone ?? '',
+          notificationSms: booking.guest?.notificationSms ?? false,
+          notificationEmail: booking.guest?.notificationEmail ?? false,
         },
       })
       setSelectedTableIds(new Set(booking.bookingTables?.map((bt) => bt.table?.documentId).filter(Boolean) ?? []))
@@ -285,52 +288,63 @@ export function BookingForm({ open, onClose, booking, defaults }: BookingFormPro
     })
   }, [occupiedIds, shakeTable])
 
-  const findTableWithArea = (tableDocumentId: string) => {
-    for (const area of areas) {
-      const table = area.tables?.find((t) => t.documentId === tableDocumentId)
-      if (table) return { table, area }
+
+const onSubmit = (data: BookingFormData) => {
+    // Sanitize empty strings → null so Strapi doesn't reject them
+    data.guest.email = data.guest.email || (null as any)
+    data.guest.phone = data.guest.phone || (null as any)
+
+    // Capture component state before onClose() unmounts the form
+    const areasSnapshot = areas.map((a) => ({ ...a, tables: a.tables ?? [] }))
+    const tableIdsSnapshot = new Set(selectedTableIds)
+
+    const findTableInSnapshot = (tableDocId: string) => {
+      for (const area of areasSnapshot) {
+        const table = area.tables.find((t) => t.documentId === tableDocId)
+        if (table) return { table, area }
+      }
+      return { table: null, area: null }
     }
-    return { table: null, area: null }
-  }
 
-  const syncBookingTables = async (bookingDocumentId: string) => {
     if (isEdit && booking) {
-      const removed = (booking.bookingTables ?? []).filter(
-        (bt) => bt.table?.documentId && !selectedTableIds.has(bt.table.documentId),
-      )
-      await Promise.all(removed.map((bt) => deleteBookingTable.mutateAsync(bt.documentId)))
+      const existingTables = [...(booking.bookingTables ?? [])]
+      const bookingDocId = booking.documentId
 
-      const existingIds = new Set(
-        (booking.bookingTables ?? []).map((bt) => bt.table?.documentId).filter(Boolean),
-      )
-      for (const tableDocId of selectedTableIds) {
-        if (!existingIds.has(tableDocId)) {
-          const { area, table } = findTableWithArea(tableDocId)
-          if (table && area) await createBookingTable.mutateAsync({ bookingDocumentId, table, area })
+      updateBooking.mutate({ documentId: bookingDocId, ...data } as any, {
+        onSuccess: async () => {
+          // Remove de-selected tables
+          const removed = existingTables.filter(
+            (bt) => bt.table?.documentId && !tableIdsSnapshot.has(bt.table.documentId),
+          )
+          await Promise.all(removed.map((bt) => deleteBookingTable.mutateAsync(bt.documentId)))
+          // Add newly selected tables
+          const existingIds = new Set(existingTables.map((bt) => bt.table?.documentId).filter(Boolean))
+          for (const tableDocId of tableIdsSnapshot) {
+            if (existingIds.has(tableDocId)) continue
+            const { table, area } = findTableInSnapshot(tableDocId)
+            if (table && area) await createBookingTable.mutateAsync({ bookingDocumentId: bookingDocId, table, area })
+          }
+        },
+      })
+    } else {
+      bookingActions.create({ ...data, bookosId: `manual-${Date.now()}` } as any).then((tempId) => {
+        if (tableIdsSnapshot.size === 0) return
+        const handler = ({ tempId: t, serverDocumentId }: { tempId: string; serverDocumentId: string }) => {
+          if (t !== tempId) return
+          eventBus.off('booking:synced', handler)
+          for (const tableDocId of tableIdsSnapshot) {
+            const { table, area } = findTableInSnapshot(tableDocId)
+            if (table && area) createBookingTable.mutate({ bookingDocumentId: serverDocumentId, table, area })
+          }
         }
-      }
-    } else {
-      for (const tableDocId of selectedTableIds) {
-        const { area, table } = findTableWithArea(tableDocId)
-        if (table && area) await createBookingTable.mutateAsync({ bookingDocumentId, table, area })
-      }
+        eventBus.on('booking:synced', handler)
+      }).catch(console.error)
     }
-  }
 
-  const onSubmit = async (data: BookingFormData) => {
-    if (isEdit && booking) {
-      await updateBooking.mutateAsync({ documentId: booking.documentId, ...data } as any)
-      await syncBookingTables(booking.documentId)
-    } else {
-      const result = await createBooking.mutateAsync({ ...data, bookosId: `manual-${Date.now()}` } as any)
-      const bookingDocumentId = (result as any).data?.documentId ?? (result as any).documentId
-      if (bookingDocumentId) await syncBookingTables(bookingDocumentId)
-    }
     onClose()
   }
 
   const isPending =
-    createBooking.isPending ||
     updateBooking.isPending ||
     createBookingTable.isPending ||
     deleteBookingTable.isPending
@@ -357,9 +371,23 @@ export function BookingForm({ open, onClose, booking, defaults }: BookingFormPro
               <h3 className="font-display font-semibold text-[var(--color-text-primary)]">
                 {isEdit ? t('bookings.editBooking') : t('bookings.newBooking')}
               </h3>
-              <button onClick={onClose} className="p-1 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors">
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-3">
+                {!isEdit && defaults?.suggestWalkIn && onSwitchToWalkIn && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-[var(--color-text-muted)]">Walk-in?</span>
+                    <button
+                      type="button"
+                      onClick={onSwitchToWalkIn}
+                      className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-[var(--color-bg-base)] transition-colors hover:bg-[var(--color-bg-elevated)]"
+                    >
+                      <span className="pointer-events-none inline-block h-4 w-4 translate-x-0 transform rounded-full bg-[var(--color-text-muted)] shadow transition-transform" />
+                    </button>
+                  </div>
+                )}
+                <button onClick={onClose} className="p-1 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <form onSubmit={handleSubmit(onSubmit)} className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -532,7 +560,7 @@ export function BookingForm({ open, onClose, booking, defaults }: BookingFormPro
               )}
 
               <div className="border-t border-[var(--color-border-subtle)] pt-4">
-                <GuestFields register={register} errors={errors} />
+                <GuestFields register={register} setValue={setValue} errors={errors} />
               </div>
 
               <div className="pt-4">

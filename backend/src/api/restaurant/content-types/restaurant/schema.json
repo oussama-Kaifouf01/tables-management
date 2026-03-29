@@ -147,6 +147,24 @@
     "sheAnswersTestCallsUsed": {
       "type": "integer",
       "default": 0
+    },
+    "menuCategories": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::menu-category.menu-category",
+      "mappedBy": "restaurant"
+    },
+    "posOrders": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::pos-order.pos-order",
+      "mappedBy": "restaurant"
+    },
+    "cashSessions": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::cash-session.cash-session",
+      "mappedBy": "restaurant"
     }
   }
 }

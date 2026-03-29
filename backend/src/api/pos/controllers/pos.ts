@@ -1,0 +1,966 @@
+import { PLAN_LIMITS } from '../../../utils/planLimits';
+import { buildEndOfDayReport, buildShiftReport, buildItemSalesReport } from '../../../utils/posReports';
+
+// ── PAN guard: reject if gatewayRef looks like a raw card number ──────────────
+const PAN_PATTERN = /^\d{13,19}$/;
+
+// ── State machine: valid transitions ─────────────────────────────────────────
+const VALID_TRANSITIONS: Record<string, string[]> = {
+  open: ['sent', 'voided'],
+  sent: ['partially_paid', 'paid', 'voided'],
+  partially_paid: ['paid', 'voided'],
+  paid: ['closed'],
+  voided: [],
+  closed: [],
+};
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+async function assertPosEnabled(ctx: any, strapiInstance: any) {
+  const restaurants = await strapiInstance
+    .documents('api::restaurant.restaurant')
+    .findMany({
+      filters: { user: { id: { $eq: ctx.state.user.id } } },
+      fields: ['documentId', 'plan', 'featurePOS'],
+      pagination: { pageSize: 1 },
+    });
+  const restaurant = restaurants?.[0];
+  if (!restaurant) {
+    ctx.notFound('Restaurant not found');
+    return null;
+  }
+  const planAllowed = PLAN_LIMITS[restaurant.plan as keyof typeof PLAN_LIMITS]?.posEnabled ?? false;
+  if (!planAllowed && !restaurant.featurePOS) {
+    ctx.forbidden('POS requires a Pro or Enterprise plan.');
+    return null;
+  }
+  return restaurant;
+}
+
+async function writeAuditLog(
+  strapiInstance: any,
+  restaurantDocumentId: string,
+  action: string,
+  entityType: string,
+  entityId: string | null,
+  beforeState: unknown,
+  afterState: unknown,
+  terminalId?: string,
+) {
+  try {
+    await strapiInstance.documents('api::pos-audit-log.pos-audit-log').create({
+      data: {
+        action,
+        entityType,
+        entityId: entityId ?? '',
+        beforeState: beforeState ?? null,
+        afterState: afterState ?? null,
+        terminalId: terminalId ?? null,
+        occurredAt: new Date().toISOString(),
+        restaurant: restaurantDocumentId,
+      },
+    });
+  } catch (err: any) {
+    strapiInstance.log.warn('POS audit log write failed:', err?.message);
+  }
+}
+
+function computeOrderTotals(order: any) {
+  const items = (order.orderItems ?? []).filter((i: any) => i.status !== 'voided');
+  let subtotal = 0;
+  let taxTotal = 0;
+  for (const item of items) {
+    const qty = Number(item.quantity ?? 1);
+    const price = parseFloat(item.unitPrice ?? '0');
+    const tax = parseFloat(item.taxRate ?? '0');
+    subtotal += qty * price;
+    taxTotal += qty * price * tax;
+  }
+  const payments = (order.payments ?? []).filter((p: any) => p.status === 'completed');
+  let totalPaid = 0;
+  let tipTotal = 0;
+  for (const p of payments) {
+    totalPaid += parseFloat(p.amount ?? '0');
+    tipTotal += parseFloat(p.tipAmount ?? '0');
+  }
+  const round = (n: number) => Math.round(n * 100) / 100;
+  return {
+    subtotal: round(subtotal),
+    taxTotal: round(taxTotal),
+    tipTotal: round(tipTotal),
+    totalPaid: round(totalPaid),
+    balance: round(subtotal + taxTotal - totalPaid),
+  };
+}
+
+// ── Handlers ─────────────────────────────────────────────────────────────────
+
+export default {
+  // GET /pos/orders
+  async listOrders(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { page = 1, pageSize = 50 } = ctx.query;
+
+    const filters: any = { restaurant: { documentId: { $eq: restaurant.documentId } } };
+
+    // Apply optional filters passed from query params
+    const qFilters = ctx.query?.filters ?? {};
+    if (qFilters.openedAt) {
+      filters.openedAt = qFilters.openedAt;
+    }
+    if (qFilters.booking?.documentId) {
+      filters.booking = { documentId: qFilters.booking.documentId };
+    }
+    if (qFilters.status) {
+      filters.status = qFilters.status;
+    }
+
+    const orders = await strapi.documents('api::pos-order.pos-order').findMany({
+      filters,
+      populate: {
+        orderItems: { populate: { menuItem: true, variant: true } },
+        payments: true,
+        table: true,
+        booking: { fields: ['documentId', 'date', 'time', 'people'], populate: { bookingTables: { populate: { table: { fields: ['documentId', 'name'] } } } } },
+      },
+      sort: ['openedAt:desc'],
+      pagination: { page: Number(page), pageSize: Number(pageSize) },
+    });
+
+    return ctx.send({ data: orders });
+  },
+
+  // POST /pos/orders
+  async createOrder(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { tableDocumentId, bookingDocumentId, covers, notes } = ctx.request.body ?? {};
+    if (!tableDocumentId) {
+      return ctx.badRequest('tableDocumentId is required');
+    }
+
+    // Validate table belongs to this restaurant
+    const tables = await strapi.documents('api::table.table').findMany({
+      filters: {
+        documentId: { $eq: tableDocumentId },
+        area: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      },
+      fields: ['documentId'],
+      pagination: { pageSize: 1 },
+    });
+    if (!tables?.length) {
+      return ctx.badRequest('Table not found or does not belong to your restaurant');
+    }
+
+    // Validate booking if provided
+    if (bookingDocumentId) {
+      const bookings = await strapi.documents('api::booking.booking').findMany({
+        filters: {
+          documentId: { $eq: bookingDocumentId },
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+        },
+        fields: ['documentId'],
+        pagination: { pageSize: 1 },
+      });
+      if (!bookings?.length) {
+        return ctx.badRequest('Booking not found or does not belong to your restaurant');
+      }
+    }
+
+    const bookosId = `pord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const order = await strapi.documents('api::pos-order.pos-order').create({
+      data: {
+        bookosId,
+        status: 'open',
+        covers: covers ? Number(covers) : null,
+        notes: notes ?? null,
+        openedAt: new Date().toISOString(),
+        restaurant: restaurant.documentId,
+        table: tableDocumentId,
+        booking: bookingDocumentId ?? null,
+      },
+    });
+
+    writeAuditLog(strapi, restaurant.documentId, 'ORDER_CREATED', 'pos-order', order.documentId, null, { status: 'open' });
+
+    ctx.status = 201;
+    return ctx.send({ data: order });
+  },
+
+  // GET /pos/orders/:id
+  async getOrder(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+      documentId: ctx.params.id,
+      populate: {
+        orderItems: { populate: { menuItem: true, variant: true } },
+        payments: true,
+        table: true,
+        booking: { fields: ['documentId', 'date', 'time', 'people'] },
+        restaurant: { fields: ['documentId'] },
+      },
+    });
+
+    if (!order) return ctx.notFound('Order not found');
+    if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+
+    return ctx.send({ data: order });
+  },
+
+  // PATCH /pos/orders/:id/status
+  async updateOrderStatus(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { status: newStatus } = ctx.request.body ?? {};
+    if (!newStatus) return ctx.badRequest('status is required');
+
+    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+      documentId: ctx.params.id,
+      populate: { restaurant: { fields: ['documentId'] } },
+    });
+    if (!order) return ctx.notFound('Order not found');
+    if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+
+    const allowed = VALID_TRANSITIONS[order.status] ?? [];
+    if (!allowed.includes(newStatus)) {
+      return ctx.badRequest(`Cannot transition from '${order.status}' to '${newStatus}'`);
+    }
+
+    const before = { status: order.status };
+    const updateData: any = { status: newStatus };
+    if (newStatus === 'paid' || newStatus === 'voided' || newStatus === 'closed') {
+      updateData.closedAt = new Date().toISOString();
+    }
+
+    const updated = await strapi.documents('api::pos-order.pos-order').update({
+      documentId: ctx.params.id,
+      data: updateData,
+    });
+
+    writeAuditLog(strapi, restaurant.documentId, 'ORDER_STATUS_CHANGED', 'pos-order', ctx.params.id, before, { status: newStatus });
+
+    return ctx.send({ data: updated });
+  },
+
+  // POST /pos/orders/:id/send-to-kitchen
+  async sendToKitchen(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+      documentId: ctx.params.id,
+      populate: {
+        orderItems: true,
+        restaurant: { fields: ['documentId'] },
+      },
+    });
+    if (!order) return ctx.notFound('Order not found');
+    if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+    if (!['open', 'sent'].includes(order.status)) {
+      return ctx.badRequest('Order cannot send to kitchen in its current status');
+    }
+
+    const pendingItems = (order.orderItems ?? []).filter((i: any) => i.status === 'pending');
+    if (!pendingItems.length) {
+      return ctx.send({ data: { sentCount: 0, message: 'All items already sent' } });
+    }
+
+    const now = new Date().toISOString();
+    // Sequential writes — SQLite pool=1
+    for (const item of pendingItems) {
+      await strapi.documents('api::pos-order-item.pos-order-item').update({
+        documentId: item.documentId,
+        data: { status: 'sent', sentToKitchenAt: now },
+      });
+    }
+
+    if (order.status === 'open') {
+      await strapi.documents('api::pos-order.pos-order').update({
+        documentId: ctx.params.id,
+        data: { status: 'sent' },
+      });
+    }
+
+    writeAuditLog(strapi, restaurant.documentId, 'SENT_TO_KITCHEN', 'pos-order', ctx.params.id, null, { sentCount: pendingItems.length });
+
+    return ctx.send({ data: { sentCount: pendingItems.length } });
+  },
+
+  // POST /pos/orders/:id/checkout
+  async checkout(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+      documentId: ctx.params.id,
+      populate: {
+        orderItems: true,
+        payments: true,
+        restaurant: { fields: ['documentId'] },
+      },
+    });
+    if (!order) return ctx.notFound('Order not found');
+    if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+
+    const totals = computeOrderTotals(order);
+    return ctx.send({ data: { ...totals, currency: 'EUR' } });
+  },
+
+  // POST /pos/orders/:id/void
+  async voidOrder(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+      documentId: ctx.params.id,
+      populate: {
+        orderItems: true,
+        restaurant: { fields: ['documentId'] },
+      },
+    });
+    if (!order) return ctx.notFound('Order not found');
+    if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+    if (['paid', 'voided'].includes(order.status)) {
+      return ctx.badRequest(`Cannot void an order with status '${order.status}'`);
+    }
+
+    const before = { status: order.status, itemCount: (order.orderItems ?? []).length };
+    const now = new Date().toISOString();
+
+    // Sequential writes — SQLite pool=1
+    for (const item of order.orderItems ?? []) {
+      if (item.status !== 'voided') {
+        await strapi.documents('api::pos-order-item.pos-order-item').update({
+          documentId: item.documentId,
+          data: { status: 'voided' },
+        });
+      }
+    }
+
+    const updated = await strapi.documents('api::pos-order.pos-order').update({
+      documentId: ctx.params.id,
+      data: { status: 'voided', closedAt: now },
+    });
+
+    writeAuditLog(strapi, restaurant.documentId, 'ORDER_VOIDED', 'pos-order', ctx.params.id, before, { status: 'voided' });
+
+    return ctx.send({ data: updated });
+  },
+
+  // POST /pos/payments
+  async processPayment(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { orderDocumentId, amount, tenderType, tipAmount, gatewayRef } = ctx.request.body ?? {};
+    if (!orderDocumentId) return ctx.badRequest('orderDocumentId is required');
+    if (amount === undefined || amount === null) return ctx.badRequest('amount is required');
+    if (!tenderType) return ctx.badRequest('tenderType is required');
+
+    // PCI guard — reject raw PAN
+    if (gatewayRef && PAN_PATTERN.test(String(gatewayRef).trim())) {
+      return ctx.badRequest('gatewayRef must not be a raw card number');
+    }
+
+    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+      documentId: orderDocumentId,
+      populate: {
+        orderItems: true,
+        payments: true,
+        restaurant: { fields: ['documentId'] },
+      },
+    });
+    if (!order) return ctx.notFound('Order not found');
+    if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+    if (['paid', 'voided'].includes(order.status)) {
+      return ctx.badRequest(`Cannot add payment to an order with status '${order.status}'`);
+    }
+
+    const bookosId = `ppay-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const payment = await strapi.documents('api::pos-payment.pos-payment').create({
+      data: {
+        bookosId,
+        amount: parseFloat(String(amount)),
+        tenderType,
+        gatewayRef: gatewayRef ?? null,
+        tipAmount: tipAmount ? parseFloat(String(tipAmount)) : 0,
+        status: 'completed',
+        processedAt: new Date().toISOString(),
+        order: orderDocumentId,
+        restaurant: restaurant.documentId,
+      },
+    });
+
+    // Recompute balance server-side with fresh data
+    const refreshedOrder = await strapi.documents('api::pos-order.pos-order').findOne({
+      documentId: orderDocumentId,
+      populate: { orderItems: true, payments: true },
+    });
+    const totals = computeOrderTotals(refreshedOrder);
+
+    const newOrderStatus = totals.balance <= 0 ? 'paid' : 'partially_paid';
+    const updateData: any = { status: newOrderStatus };
+    if (newOrderStatus === 'paid') updateData.closedAt = new Date().toISOString();
+
+    await strapi.documents('api::pos-order.pos-order').update({
+      documentId: orderDocumentId,
+      data: updateData,
+    });
+
+    writeAuditLog(strapi, restaurant.documentId, 'PAYMENT_PROCESSED', 'pos-payment', payment.documentId, null, { amount, tenderType, orderStatus: newOrderStatus });
+
+    ctx.status = 201;
+    return ctx.send({ data: { payment, orderStatus: newOrderStatus, totals } });
+  },
+
+  // POST /pos/payments/:id/refund
+  async refundPayment(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const payment = await strapi.documents('api::pos-payment.pos-payment').findOne({
+      documentId: ctx.params.id,
+      populate: {
+        order: {
+          populate: { orderItems: true, payments: true },
+        },
+        restaurant: { fields: ['documentId'] },
+      },
+    });
+    if (!payment) return ctx.notFound('Payment not found');
+    if (payment.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+    if (payment.status !== 'completed') {
+      return ctx.badRequest(`Cannot refund a payment with status '${payment.status}'`);
+    }
+
+    const before = { status: payment.status, amount: payment.amount };
+    const updated = await strapi.documents('api::pos-payment.pos-payment').update({
+      documentId: ctx.params.id,
+      data: { status: 'refunded' },
+    });
+
+    // Recompute order status after refund
+    if (payment.order) {
+      const refreshedOrder = await strapi.documents('api::pos-order.pos-order').findOne({
+        documentId: payment.order.documentId,
+        populate: { orderItems: true, payments: true },
+      });
+      const totals = computeOrderTotals(refreshedOrder);
+      let newStatus = refreshedOrder.status;
+      if (totals.balance > 0 && newStatus === 'paid') {
+        newStatus = totals.totalPaid > 0 ? 'partially_paid' : 'sent';
+        await strapi.documents('api::pos-order.pos-order').update({
+          documentId: payment.order.documentId,
+          data: { status: newStatus, closedAt: null },
+        });
+      }
+    }
+
+    writeAuditLog(strapi, restaurant.documentId, 'PAYMENT_REFUNDED', 'pos-payment', ctx.params.id, before, { status: 'refunded' });
+
+    return ctx.send({ data: updated });
+  },
+
+  // POST /pos/cash-sessions/open
+  async openCashSession(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    // Check for existing open session
+    const existing = await strapi.documents('api::cash-session.cash-session').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        closedAt: { $null: true },
+      },
+      fields: ['documentId'],
+      pagination: { pageSize: 1 },
+    });
+    if (existing?.length) {
+      return ctx.badRequest('A cash session is already open. Close it before opening a new one.');
+    }
+
+    const { terminalId, openingFloat } = ctx.request.body ?? {};
+    if (openingFloat === undefined || openingFloat === null) {
+      return ctx.badRequest('openingFloat is required');
+    }
+
+    const bookosId = `csess-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const session = await strapi.documents('api::cash-session.cash-session').create({
+      data: {
+        bookosId,
+        terminalId: terminalId ?? null,
+        openingFloat: parseFloat(String(openingFloat)),
+        openedAt: new Date().toISOString(),
+        restaurant: restaurant.documentId,
+      },
+    });
+
+    writeAuditLog(strapi, restaurant.documentId, 'CASH_SESSION_OPENED', 'cash-session', session.documentId, null, { openingFloat });
+
+    ctx.status = 201;
+    return ctx.send({ data: session });
+  },
+
+  // POST /pos/cash-sessions/close
+  async closeCashSession(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const sessions = await strapi.documents('api::cash-session.cash-session').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        closedAt: { $null: true },
+      },
+      pagination: { pageSize: 1 },
+    });
+    const session = sessions?.[0];
+    if (!session) return ctx.notFound('No open cash session found');
+
+    const { closingCash } = ctx.request.body ?? {};
+    if (closingCash === undefined || closingCash === null) {
+      return ctx.badRequest('closingCash is required');
+    }
+
+    // Sum all completed cash payments since session opened
+    const cashPayments = await strapi.documents('api::pos-payment.pos-payment').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        tenderType: { $eq: 'cash' },
+        status: { $eq: 'completed' },
+        processedAt: { $gte: session.openedAt },
+      },
+      fields: ['amount'],
+      pagination: { pageSize: 10000 },
+    });
+    let expectedCash = parseFloat(String(session.openingFloat ?? '0'));
+    for (const p of cashPayments ?? []) {
+      expectedCash += parseFloat(String(p.amount ?? '0'));
+    }
+
+    const closing = parseFloat(String(closingCash));
+    const variance = Math.round((closing - expectedCash) * 100) / 100;
+    const now = new Date().toISOString();
+
+    const updated = await strapi.documents('api::cash-session.cash-session').update({
+      documentId: session.documentId,
+      data: {
+        closingCash: closing,
+        expectedCash: Math.round(expectedCash * 100) / 100,
+        variance,
+        closedAt: now,
+      },
+    });
+
+    writeAuditLog(strapi, restaurant.documentId, 'CASH_SESSION_CLOSED', 'cash-session', session.documentId, { openingFloat: session.openingFloat }, { closingCash: closing, expectedCash, variance });
+
+    return ctx.send({ data: updated });
+  },
+
+  // GET /pos/cash-sessions/current
+  async currentCashSession(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const sessions = await strapi.documents('api::cash-session.cash-session').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        closedAt: { $null: true },
+      },
+      pagination: { pageSize: 1 },
+    });
+
+    return ctx.send({ data: sessions?.[0] ?? null });
+  },
+
+  // PATCH /pos/menu-items/:id/availability
+  async setItemAvailability(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const item = await strapi.documents('api::menu-item.menu-item').findOne({
+      documentId: ctx.params.id,
+      populate: { restaurant: { fields: ['documentId'] } },
+    });
+    if (!item) return ctx.notFound('Menu item not found');
+    if (item.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+
+    const { isAvailable } = ctx.request.body ?? {};
+    if (typeof isAvailable !== 'boolean') {
+      return ctx.badRequest('isAvailable must be a boolean');
+    }
+
+    const before = { isAvailable: item.isAvailable };
+    const updated = await strapi.documents('api::menu-item.menu-item').update({
+      documentId: ctx.params.id,
+      data: { isAvailable },
+    });
+
+    writeAuditLog(strapi, restaurant.documentId, 'ITEM_AVAILABILITY_CHANGED', 'menu-item', ctx.params.id, before, { isAvailable });
+
+    return ctx.send({ data: updated });
+  },
+
+  // GET /pos/reports/end-of-day
+  async endOfDayReport(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { date } = ctx.query;
+    if (!date) return ctx.badRequest('date query param is required (YYYY-MM-DD)');
+
+    const start = `${date}T00:00:00.000Z`;
+    const end = `${date}T23:59:59.999Z`;
+
+    const orders = await strapi.documents('api::pos-order.pos-order').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        openedAt: { $gte: start, $lte: end },
+      },
+      populate: {
+        orderItems: { populate: { menuItem: { fields: ['documentId', 'name'] } } },
+        payments: true,
+      },
+      pagination: { pageSize: 10000 },
+    });
+
+    return ctx.send({ data: buildEndOfDayReport(orders ?? [], date) });
+  },
+
+  // GET /pos/reports/shift
+  async shiftReport(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { date } = ctx.query;
+    if (!date) return ctx.badRequest('date query param is required (YYYY-MM-DD)');
+
+    const start = `${date}T00:00:00.000Z`;
+    const end = `${date}T23:59:59.999Z`;
+
+    const orders = await strapi.documents('api::pos-order.pos-order').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        openedAt: { $gte: start, $lte: end },
+      },
+      populate: {
+        orderItems: { populate: { menuItem: { fields: ['documentId', 'name'] } } },
+        payments: true,
+      },
+      pagination: { pageSize: 10000 },
+    });
+
+    return ctx.send({ data: buildShiftReport(orders ?? [], date) });
+  },
+
+  // GET /pos/reports/item-sales
+  async itemSalesReport(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { dateFrom, dateTo } = ctx.query;
+    if (!dateFrom || !dateTo) return ctx.badRequest('dateFrom and dateTo query params are required (YYYY-MM-DD)');
+
+    const start = `${dateFrom}T00:00:00.000Z`;
+    const end = `${dateTo}T23:59:59.999Z`;
+
+    const orders = await strapi.documents('api::pos-order.pos-order').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        status: { $in: ['paid', 'closed'] },
+        openedAt: { $gte: start, $lte: end },
+      },
+      populate: {
+        orderItems: { populate: { menuItem: { fields: ['documentId', 'name'] } } },
+        payments: true,
+      },
+      pagination: { pageSize: 10000 },
+    });
+
+    return ctx.send({ data: buildItemSalesReport(orders ?? []) });
+  },
+
+  // ── Day Sessions ─────────────────────────────────────────────────────────
+
+  // GET /pos/day-sessions/:date
+  async getDaySession(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { date } = ctx.params;
+    if (!date) return ctx.badRequest('date param required (YYYY-MM-DD)');
+
+    const sessions = await strapi.documents('api::pos-day-session.pos-day-session').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        date: { $eq: date },
+      },
+      pagination: { pageSize: 1 },
+    });
+
+    const session = sessions?.[0] ?? null;
+    return ctx.send({ data: session ? { ...session, date, status: session.status } : { date, status: 'open', closedAt: null } });
+  },
+
+  // POST /pos/day-sessions/:date/close
+  async closeDaySession(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { date } = ctx.params;
+    if (!date) return ctx.badRequest('date param required (YYYY-MM-DD)');
+
+    const sessions = await strapi.documents('api::pos-day-session.pos-day-session').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        date: { $eq: date },
+      },
+      pagination: { pageSize: 1 },
+    });
+
+    const now = new Date().toISOString();
+    let session;
+    if (sessions?.[0]) {
+      session = await strapi.documents('api::pos-day-session.pos-day-session').update({
+        documentId: sessions[0].documentId,
+        data: { status: 'closed', closedAt: now },
+      });
+    } else {
+      session = await strapi.documents('api::pos-day-session.pos-day-session').create({
+        data: {
+          date,
+          status: 'closed',
+          closedAt: now,
+          restaurant: restaurant.documentId,
+        },
+      });
+    }
+
+    return ctx.send({ data: { ...session, date, status: 'closed' } });
+  },
+
+  // POST /pos/day-sessions/:date/reopen
+  async reopenDaySession(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { date } = ctx.params;
+    if (!date) return ctx.badRequest('date param required (YYYY-MM-DD)');
+
+    const sessions = await strapi.documents('api::pos-day-session.pos-day-session').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        date: { $eq: date },
+      },
+      pagination: { pageSize: 1 },
+    });
+
+    if (!sessions?.[0]) return ctx.send({ data: { date, status: 'open', closedAt: null } });
+
+    const session = await strapi.documents('api::pos-day-session.pos-day-session').update({
+      documentId: sessions[0].documentId,
+      data: { status: 'open', closedAt: null },
+    });
+
+    return ctx.send({ data: { ...session, date, status: 'open' } });
+  },
+
+  // GET /pos/reports/daily-summary?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD
+  async dailySummaryReport(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { dateFrom, dateTo } = ctx.query;
+    if (!dateFrom || !dateTo) return ctx.badRequest('dateFrom and dateTo query params are required (YYYY-MM-DD)');
+
+    const start = `${dateFrom}T00:00:00.000Z`;
+    const end = `${dateTo}T23:59:59.999Z`;
+
+    const [orders, sessions] = await Promise.all([
+      strapi.documents('api::pos-order.pos-order').findMany({
+        filters: {
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+          openedAt: { $gte: start, $lte: end },
+        },
+        populate: { orderItems: true, payments: true },
+        pagination: { pageSize: 10000 },
+      }),
+      strapi.documents('api::pos-day-session.pos-day-session').findMany({
+        filters: {
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+          date: { $gte: dateFrom, $lte: dateTo },
+        },
+        pagination: { pageSize: 1000 },
+      }),
+    ]);
+
+    // Group orders by day
+    const byDay = new Map<string, any[]>();
+    for (const o of orders ?? []) {
+      const day = (o.openedAt as string).slice(0, 10);
+      if (!byDay.has(day)) byDay.set(day, []);
+      byDay.get(day)!.push(o);
+    }
+
+    // Map sessions by date
+    const sessionByDay = new Map<string, string>();
+    for (const s of sessions ?? []) {
+      sessionByDay.set(s.date as string, s.status as string);
+    }
+
+    // Build per-day summary rows
+    const days: string[] = [];
+    const from = new Date(`${dateFrom}T00:00:00.000Z`);
+    const to = new Date(`${dateTo}T00:00:00.000Z`);
+    for (let d = new Date(from); d <= to; d.setUTCDate(d.getUTCDate() + 1)) {
+      days.push(d.toISOString().slice(0, 10));
+    }
+
+    const summary = days.map((day) => {
+      const dayOrders = byDay.get(day) ?? [];
+      const completed = dayOrders.filter((o: any) => !['voided'].includes(o.status));
+      let grossRevenue = 0;
+      let taxTotal = 0;
+      let tipTotal = 0;
+      let totalCovers = 0;
+      for (const o of completed) {
+        totalCovers += o.covers ?? 0;
+        const items = (o.orderItems ?? []).filter((i: any) => i.status !== 'voided');
+        for (const item of items) {
+          const qty = item.quantity ?? 1;
+          const price = parseFloat(item.unitPrice ?? '0');
+          const tax = parseFloat(item.taxRate ?? '0');
+          grossRevenue += qty * price;
+          taxTotal += qty * price * tax;
+        }
+        for (const p of o.payments ?? []) {
+          if (p.status === 'completed') tipTotal += parseFloat(p.tipAmount ?? '0');
+        }
+      }
+      return {
+        date: day,
+        totalOrders: completed.length,
+        totalCovers,
+        grossRevenue: Math.round(grossRevenue * 100) / 100,
+        netRevenue: Math.round((grossRevenue - taxTotal) * 100) / 100,
+        taxCollected: Math.round(taxTotal * 100) / 100,
+        totalTips: Math.round(tipTotal * 100) / 100,
+        voidedOrders: dayOrders.filter((o: any) => o.status === 'voided').length,
+        dayStatus: sessionByDay.get(day) ?? 'open',
+      };
+    });
+
+    return ctx.send({ data: summary });
+  },
+
+  // POST /pos/bookings/:documentId/ensure-order
+  // Idempotent: creates a POS order if none exists for this booking.
+  // Use when booking was already 'arrived'/'seated' before the lifecycle feature existed.
+  async ensureOrderForBooking(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+
+    const { documentId } = ctx.params;
+
+    const booking = await (strapi as any).documents('api::booking.booking').findOne({
+      documentId,
+      populate: {
+        restaurant: { fields: ['documentId'] },
+        bookingTables: { populate: { table: true } },
+        preOrderItems: { populate: { menuItem: { populate: ['variants'] }, variant: true } },
+      },
+      fields: ['documentId', 'status', 'people', 'comment', 'note'],
+    });
+
+    if (!booking || booking.restaurant?.documentId !== restaurant.documentId) {
+      return ctx.notFound('Booking not found');
+    }
+
+    // Idempotency: skip if active order already exists
+    const existing = await (strapi as any).documents('api::pos-order.pos-order').findMany({
+      filters: {
+        booking: { documentId: { $eq: documentId } },
+        status: { $notIn: ['voided', 'closed'] },
+      },
+      limit: 1,
+    });
+
+    if (existing.length === 0) {
+      // Accept optional tableDocumentId in body as fallback when bookingTable relation is broken
+      const { tableDocumentId: bodyTableId } = ctx.request.body ?? {};
+      let table = booking.bookingTables?.[0]?.table ?? null;
+
+      if (!table && bodyTableId) {
+        // Verify table belongs to this restaurant
+        const tables = await (strapi as any).documents('api::table.table').findMany({
+          filters: {
+            documentId: { $eq: bodyTableId },
+            area: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+          },
+          fields: ['documentId', 'name'],
+          pagination: { pageSize: 1 },
+        });
+        table = tables?.[0] ?? null;
+      }
+
+      if (!table) {
+        return ctx.badRequest('Booking has no table assigned — assign a table first.');
+      }
+
+      const TAX_RATES: Record<string, number> = { standard: 0.20, reduced: 0.10, zero: 0.00 };
+      const makeId = (p: string) => `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+      const order = await (strapi as any).documents('api::pos-order.pos-order').create({
+        data: {
+          bookosId: makeId('pos'),
+          status: 'open',
+          covers: booking.people ?? 2,
+          notes: booking.comment || booking.note || '',
+          openedAt: new Date().toISOString(),
+          restaurant: restaurant.documentId,
+          table: table.documentId,
+          booking: documentId,
+        },
+      });
+
+      for (const item of booking.preOrderItems ?? []) {
+        if (!item.menuItem) continue;
+        const priceDelta = item.variant?.priceDelta ?? 0;
+        const unitPrice = (item.menuItem.basePrice ?? 0) + priceDelta;
+        const taxRate = TAX_RATES[item.menuItem.taxClass ?? 'standard'] ?? 0.20;
+
+        await (strapi as any).documents('api::pos-order-item.pos-order-item').create({
+          data: {
+            bookosId: makeId('poi'),
+            order: order.documentId,
+            menuItem: item.menuItem.documentId,
+            variant: item.variant?.documentId ?? null,
+            quantity: item.quantity ?? 1,
+            unitPrice,
+            taxRate,
+            course: item.course ?? 'main',
+            notes: item.notes ?? '',
+            status: 'pending',
+          },
+        });
+      }
+    }
+
+    // Return the active order (populated)
+    const orders = await (strapi as any).documents('api::pos-order.pos-order').findMany({
+      filters: {
+        booking: { documentId: { $eq: documentId } },
+        status: { $notIn: ['voided', 'closed'] },
+      },
+      populate: { orderItems: { populate: { menuItem: true, variant: true } }, table: true },
+      limit: 1,
+    });
+
+    return ctx.send({ data: orders[0] ?? null });
+  },
+};

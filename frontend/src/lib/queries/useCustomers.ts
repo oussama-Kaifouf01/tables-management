@@ -12,16 +12,16 @@ export function useCustomers(search?: string, page = 1) {
         pagination: { page, pageSize: 30 },
         sort: ['name:asc'],
       }
-      const filtersObj: Record<string, unknown> = {
-        restaurant: { documentId: { $eq: restaurantId } },
-      }
+      const filtersObj: Record<string, unknown> = {}
       if (search) {
-        filtersObj['$or'] = [{ name: { $containsi: search } }]
+        filtersObj['name'] = { $containsi: search }
       }
-      params['filters'] = filtersObj
+      if (Object.keys(filtersObj).length) {
+        params['filters'] = filtersObj
+      }
       return strapiGet<Customer[]>('/api/customers', params)
     },
-    enabled: !!restaurantId,
-    staleTime: 2 * 60_000,
+    enabled: !!restaurantId && !!search && search.length >= 2,
+    staleTime: 30_000,
   })
 }

@@ -19,12 +19,12 @@ export function BookingCard({ booking, onClick }: BookingCardProps) {
       className="flex items-center gap-4 w-full rounded-[var(--radius-md)] p-4 bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border-default)] transition-all text-left cursor-pointer"
     >
       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-bg-elevated)] text-sm font-semibold text-[var(--color-text-primary)] shrink-0">
-        {booking.guest.name.charAt(0).toUpperCase()}
+        {(booking.guest?.name ?? 'W').charAt(0).toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-sm font-medium text-[var(--color-text-primary)] truncate">
-            {booking.guest.name}
+            {booking.guest?.name ?? 'Walk-in'}
           </span>
           <BookingStatusBadge status={booking.status} />
           {booking.source === 'she_answers' && (

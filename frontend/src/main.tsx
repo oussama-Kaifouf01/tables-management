@@ -1,4 +1,6 @@
 import './lib/i18n'
+// Import to register module-level event handlers (booking:synced, booking:sync-failed → Dexie updates)
+import './lib/store/useBookingStore'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -11,6 +13,14 @@ const queryClient = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
+      // Keep in-memory cache for a while; Dexie is now the persistence layer
+      gcTime: 5 * 60_000,
+      staleTime: 0,
+      // Don't throw on network failure — Dexie will serve data instead
+      networkMode: 'always',
+    },
+    mutations: {
+      networkMode: 'always',
     },
   },
 })

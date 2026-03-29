@@ -1,0 +1,143 @@
+export type POSOrderStatus = 'open' | 'sent' | 'partially_paid' | 'paid' | 'voided' | 'closed'
+export type POSItemStatus = 'pending' | 'sent' | 'in_progress' | 'ready' | 'served' | 'voided'
+export type TenderType = 'cash' | 'card' | 'digital_wallet' | 'loyalty_points' | 'voucher'
+export type TaxClass = 'standard' | 'reduced' | 'zero'
+export type PrepStation = 'kitchen' | 'bar' | 'grill' | 'cold' | 'none'
+export type ItemCourse = 'starter' | 'main' | 'dessert' | 'drink' | 'side'
+
+export interface MenuCategory {
+  id: number
+  documentId: string
+  bookosId: string
+  name: string
+  description: string
+  sortOrder: number
+}
+
+export interface MenuItemVariant {
+  id: number
+  documentId: string
+  bookosId: string
+  name: string
+  priceDelta: number
+  isAvailable: boolean
+}
+
+export interface MenuModifier {
+  id: number
+  documentId: string
+  bookosId: string
+  name: string
+  priceDelta: number
+}
+
+export interface MenuItem {
+  id: number
+  documentId: string
+  bookosId: string
+  name: string
+  description: string
+  basePrice: number
+  taxClass: TaxClass
+  isAvailable: boolean
+  stockTracking: boolean
+  stockCount: number | null
+  prepStation: PrepStation
+  imageUrl: string | null
+  sortOrder: number
+  category: MenuCategory | null
+  variants: MenuItemVariant[]
+  modifiers: MenuModifier[]
+}
+
+export interface POSOrderItem {
+  id: number
+  documentId: string
+  quantity: number
+  unitPrice: number
+  taxRate: number
+  modifiers: Record<string, unknown> | null
+  course: ItemCourse
+  seatNumber: number | null
+  notes: string
+  status: POSItemStatus
+  sentToKitchenAt: string | null
+  servedAt: string | null
+  menuItem: MenuItem
+  variant: MenuItemVariant | null
+}
+
+export interface POSPayment {
+  id: number
+  documentId: string
+  bookosId: string
+  amount: number
+  tenderType: TenderType
+  gatewayRef: string | null
+  status: 'pending' | 'completed' | 'failed' | 'refunded'
+  tipAmount: number
+  processedAt: string
+}
+
+export interface POSOrder {
+  id: number
+  documentId: string
+  bookosId: string
+  status: POSOrderStatus
+  covers: number | null
+  notes: string
+  openedAt: string
+  closedAt: string | null
+  table: { id: number; documentId: string; name: string; seatsMax: number }
+  booking: {
+    documentId: string
+    bookingTables?: { table: { documentId: string; name: string } | null }[]
+  } | null
+  orderItems: POSOrderItem[]
+  payments: POSPayment[]
+  /** Local-only: Dexie index field — mirrors table.documentId */
+  tableDocId?: string
+}
+
+export interface POSCheckoutTotals {
+  subtotal: number
+  taxTotal: number
+  tipTotal: number
+  totalPaid: number
+  balance: number
+  currency: string
+}
+
+export interface EndOfDayReport {
+  date: string
+  totalOrders: number
+  totalCovers: number
+  grossRevenue: number
+  taxCollected: number
+  totalTips: number
+  netRevenue: number
+  byTenderType: Record<string, number>
+  voidedOrders: number
+  voidedValue: number
+  topItems: { menuItemId: string; name: string; qty: number; revenue: number }[]
+}
+
+export interface BookingPreOrderItem {
+  id: number
+  documentId: string
+  quantity: number
+  course: ItemCourse
+  notes: string
+  menuItem: MenuItem
+  variant: MenuItemVariant | null
+  /** Local-only field used as Dexie index — populated from the booking relation */
+  bookingDocumentId?: string
+}
+
+export interface ItemSalesRow {
+  menuItemId: string
+  menuItemName: string
+  quantitySold: number
+  totalRevenue: number
+  taxRevenue: number
+}

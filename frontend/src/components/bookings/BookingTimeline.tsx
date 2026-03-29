@@ -12,6 +12,7 @@ interface BookingTimelineProps {
   date?: string
   onBookingClick: (documentId: string) => void
   onCreateBooking?: (tableDocumentId: string, time: string, duration: number) => void
+  clearPreviewSignal?: number
 }
 
 const DEFAULT_START = 8
@@ -50,7 +51,7 @@ interface DragPreview {
   endMinute: number
 }
 
-export function BookingTimeline({ bookings, areas, openingHours, date, onBookingClick, onCreateBooking }: BookingTimelineProps) {
+export function BookingTimeline({ bookings, areas, openingHours, date, onBookingClick, onCreateBooking, clearPreviewSignal }: BookingTimelineProps) {
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set())
 
   const toggle = (areaId: number) =>
@@ -85,7 +86,8 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
   const nowOffset  = nowMinutes - HOURS[0] * 60
   const nowPx      = (nowOffset / TOTAL_MINUTES) * (HOURS.length * COL_W)
-  const showNow    = !date || date === now.toISOString().slice(0, 10)
+  const localDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const showNow    = !date || date === localDateStr
   const nowVisible = showNow && nowOffset >= 0 && nowOffset <= TOTAL_MINUTES
 
   // Scroll refs
@@ -132,6 +134,8 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
   const dragEndMin = useRef<number>(0)
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null)
 
+  useEffect(() => { if (clearPreviewSignal) setDragPreview(null) }, [clearPreviewSignal])
+
   const clientXToMinute = useCallback((clientX: number): number => {
     if (!scrollRef.current) return 0
     const rect = scrollRef.current.getBoundingClientRect()
@@ -147,15 +151,17 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
     e.preventDefault()
     const startMinute = clientXToMinute(e.clientX)
     dragData.current  = { tableId, tableDocId, startMinute }
-    dragEndMin.current = startMinute + 15
-    setDragPreview({ tableId, startMinute, endMinute: startMinute + 15 })
+    dragEndMin.current = startMinute + 120
+    setDragPreview({ tableId, startMinute, endMinute: startMinute + 120 })
   }, [clientXToMinute])
 
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       if (!dragData.current) return
       const cur = clientXToMinute(e.clientX)
-      const end = Math.max(cur, dragData.current.startMinute + 15)
+      // Offset by 120 min so the cursor acts as if it's at the right edge of the 2h block:
+      // moving left shortens, moving right extends
+      const end = Math.max(dragData.current.startMinute + 15, Math.min(cur + 120, 1440))
       dragEndMin.current = end
       setDragPreview({ tableId: dragData.current.tableId, startMinute: dragData.current.startMinute, endMinute: end })
     }
@@ -163,11 +169,12 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
       if (!dragData.current) return
       const { tableDocId, startMinute } = dragData.current
       const duration = dragEndMin.current - startMinute
+      dragData.current = null
       if (duration >= 15 && onCreateRef.current) {
         onCreateRef.current(tableDocId, minuteToTime(startMinute), duration)
+      } else {
+        setDragPreview(null)
       }
-      dragData.current = null
-      setDragPreview(null)
     }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
@@ -324,14 +331,14 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
                         const cfg = STATUS_CONFIG[b.status]
                         return (
                           <button
-                            key={b.id}
+                            key={b.documentId}
                             data-booking
                             onClick={() => onBookingClick(b.documentId)}
                             className={`absolute top-1 h-8 rounded-[var(--radius-sm)] px-1.5 text-[10px] font-medium truncate ${cfg.color} ${cfg.textColor} hover:opacity-80 transition-opacity cursor-pointer`}
                             style={{ left: `${leftPct}%`, width: `${Math.max(widthPct, 2)}%` }}
-                            title={`${b.guest.name} (${b.people}p)`}
+                            title={`${b.guest?.name ?? 'Walk-in'} (${b.people}p)`}
                           >
-                            {b.guest.name.split(' ')[0]}
+                            {b.guest?.name?.split(' ')[0] ?? 'Walk-in'}
                           </button>
                         )
                       })}

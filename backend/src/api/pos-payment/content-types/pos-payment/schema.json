@@ -1,0 +1,40 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pos_payments",
+  "info": {
+    "singularName": "pos-payment",
+    "pluralName": "pos-payments",
+    "displayName": "POS Payment",
+    "description": "Payment tender record against a POS order"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": { "type": "string", "unique": true, "required": true },
+    "amount": { "type": "decimal", "required": true },
+    "tenderType": {
+      "type": "enumeration",
+      "enum": ["cash", "card", "digital_wallet", "loyalty_points", "voucher"],
+      "required": true
+    },
+    "gatewayRef": { "type": "string" },
+    "status": {
+      "type": "enumeration",
+      "enum": ["pending", "completed", "failed", "refunded"],
+      "default": "pending"
+    },
+    "tipAmount": { "type": "decimal", "default": 0 },
+    "processedAt": { "type": "datetime" },
+    "order": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::pos-order.pos-order",
+      "inversedBy": "payments"
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant"
+    }
+  }
+}

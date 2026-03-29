@@ -1,0 +1,26 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pos_audit_logs",
+  "info": {
+    "singularName": "pos-audit-log",
+    "pluralName": "pos-audit-logs",
+    "displayName": "POS Audit Log",
+    "description": "Immutable audit trail of POS financial actions"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "action": { "type": "string", "required": true },
+    "entityType": { "type": "string" },
+    "entityId": { "type": "string" },
+    "beforeState": { "type": "json" },
+    "afterState": { "type": "json" },
+    "terminalId": { "type": "string" },
+    "occurredAt": { "type": "datetime" },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant"
+    }
+  }
+}

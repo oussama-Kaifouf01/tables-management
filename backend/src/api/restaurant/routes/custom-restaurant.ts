@@ -12,5 +12,36 @@ export default {
       handler: 'restaurant.findMeUsage',
       config: { policies: [] },
     },
+    // ── Debug (accessible via ?debug=on, auth-scoped to own restaurant) ──────
+    {
+      method: 'POST',
+      path: '/restaurants/me/debug/clear-bookings',
+      handler: 'restaurant.debugClearBookings',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/restaurants/me/debug/clear-customers',
+      handler: 'restaurant.debugClearCustomers',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/restaurants/me/debug/clear-auto-layouts',
+      handler: 'restaurant.debugClearAutoLayouts',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/restaurants/me/debug/clear-pos-orders',
+      handler: 'restaurant.debugClearPOSOrders',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/restaurants/me/debug/clear-pos-order-history',
+      handler: 'restaurant.debugClearPOSOrderHistory',
+      config: { policies: [] },
+    },
   ],
 };

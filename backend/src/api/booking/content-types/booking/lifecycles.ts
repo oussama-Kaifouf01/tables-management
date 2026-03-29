@@ -1,6 +1,108 @@
 import { rebuildDayLayouts } from '../../../../utils/rebuildDayLayouts'
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../../utils/planLimits'
 
+// ── POS order automation ───────────────────────────────────────────────────────
+
+const TAX_RATES: Record<string, number> = { standard: 0.20, reduced: 0.10, zero: 0.00 }
+
+function makeId(prefix: string) {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+async function createPOSOrderFromBooking(bookingDocumentId: string) {
+  try {
+    const booking = await (strapi as any).documents('api::booking.booking').findOne({
+      documentId: bookingDocumentId,
+      populate: {
+        bookingTables: { populate: { table: true } },
+        preOrderItems: { populate: { menuItem: { populate: ['variants'] }, variant: true } },
+        restaurant: true,
+      },
+    })
+    if (!booking) return
+
+    // Only create if no active POS order already exists for this booking
+    const existing = await (strapi as any).documents('api::pos-order.pos-order').findMany({
+      filters: {
+        booking: { documentId: { $eq: bookingDocumentId } },
+        status: { $notIn: ['voided', 'closed'] },
+      },
+      limit: 1,
+    })
+    if (existing.length > 0) return
+
+    const table = booking.bookingTables?.[0]?.table
+    if (!table) {
+      strapi.log.warn(`[POS] Booking ${bookingDocumentId} arrived but has no table assigned — skipping POS order creation`)
+      return
+    }
+
+    const order = await (strapi as any).documents('api::pos-order.pos-order').create({
+      data: {
+        bookosId: makeId('pos'),
+        status: 'open',
+        covers: booking.people ?? 2,
+        notes: booking.comment || booking.note || '',
+        openedAt: new Date().toISOString(),
+        restaurant: booking.restaurant?.documentId,
+        table: table.documentId,
+        booking: bookingDocumentId,
+      },
+    })
+
+    for (const item of booking.preOrderItems ?? []) {
+      if (!item.menuItem) continue
+      const priceDelta = item.variant?.priceDelta ?? 0
+      const unitPrice = (item.menuItem.basePrice ?? 0) + priceDelta
+      const taxRate = TAX_RATES[item.menuItem.taxClass ?? 'standard'] ?? 0.20
+
+      await (strapi as any).documents('api::pos-order-item.pos-order-item').create({
+        data: {
+          bookosId: makeId('poi'),
+          order: order.documentId,
+          menuItem: item.menuItem.documentId,
+          variant: item.variant?.documentId ?? null,
+          quantity: item.quantity ?? 1,
+          unitPrice,
+          taxRate,
+          course: item.course ?? 'main',
+          notes: item.notes ?? '',
+          status: 'pending',
+        },
+      })
+    }
+
+    strapi.log.info(`[POS] Created order ${order.documentId} for booking ${bookingDocumentId} on table ${table.documentId}`)
+  } catch (err) {
+    strapi.log.error('[POS] createPOSOrderFromBooking failed:', err)
+  }
+}
+
+async function voidBookingPOSOrders(bookingDocumentId: string) {
+  try {
+    const orders = await (strapi as any).documents('api::pos-order.pos-order').findMany({
+      filters: {
+        booking: { documentId: { $eq: bookingDocumentId } },
+        status: { $in: ['open', 'sent', 'partially_paid'] },
+      },
+    })
+
+    const now = new Date().toISOString()
+    for (const o of orders) {
+      await (strapi as any).documents('api::pos-order.pos-order').update({
+        documentId: o.documentId,
+        data: { status: 'voided', closedAt: now },
+      })
+    }
+
+    if (orders.length > 0) {
+      strapi.log.info(`[POS] Voided ${orders.length} POS order(s) for booking ${bookingDocumentId}`)
+    }
+  } catch (err) {
+    strapi.log.error('[POS] voidBookingPOSOrders failed:', err)
+  }
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function computeDateTimes(data: any) {
@@ -138,16 +240,45 @@ export default {
       computeDateTimes(data)
       await resolveOpeningHour(data)
     }
+
+    // Capture previous status so afterUpdate can detect transitions
+    if (data.status) {
+      const cur = await strapi.documents('api::booking.booking').findOne({
+        documentId: event.params.where.documentId,
+        fields: ['status'],
+      })
+      event.state.previousStatus = cur?.status
+    }
   },
 
   async afterCreate(event: any) {
     emitBookingsChanged(event.result)
     emitBookingNew(event.result)
+    await triggerRebuild(event.result)
+
+    // Auto-create POS order for walk-in bookings created directly with arrived/seated status
+    const status = event.result?.status
+    if (status === 'arrived' || status === 'seated') {
+      await createPOSOrderFromBooking(event.result.documentId)
+    }
   },
 
   async afterUpdate(event: any) {
     await triggerRebuild(event.result)
     emitBookingsChanged(event.result)
+
+    // POS order automation on status transitions
+    const newStatus = event.result?.status
+    const prevStatus = event.state?.previousStatus
+    if (newStatus && prevStatus && newStatus !== prevStatus) {
+      const ARRIVED = ['arrived', 'seated']
+      const VOID    = ['no_show', 'canceled']
+      if (ARRIVED.includes(newStatus) && !ARRIVED.includes(prevStatus)) {
+        await createPOSOrderFromBooking(event.result.documentId)
+      } else if (VOID.includes(newStatus)) {
+        await voidBookingPOSOrders(event.result.documentId)
+      }
+    }
   },
 
   async afterDelete(event: any) {

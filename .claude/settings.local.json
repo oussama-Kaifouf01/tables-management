@@ -11,7 +11,25 @@
       "Read(//c/TablesManagement/**)",
       "Bash(curl -s -H \"Authorization: Bearer $TOKEN\" \"$BASE/api/v1/applications\")",
       "Bash(BASE=\"http://31.97.56.24:8000\" TOKEN=\"2|ECscqK7tA11M3KJYJyEwuOcXSByMwg7WD08NKQPp4366d20f\" __NEW_LINE_89512f446ff958fd__ curl -s -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -d '{\"\"\"\"name\"\"\"\":\"\"\"\"TablesManagement\"\"\"\",\"\"\"\"description\"\"\"\":\"\"\"\"Restaurant table management system\"\"\"\"}' \"$BASE/api/v1/projects\")",
-      "Bash(curl -s -o /dev/null -w \"%{http_code}\" https://github.com/oussama-Kaifouf01/tables-management)"
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" https://github.com/oussama-Kaifouf01/tables-management)",
+      "Bash(grep -E '\\\\.\\(ts|json\\)$')",
+      "mcp__strapi__create_entry",
+      "Bash(curl -s -X POST http://localhost:1337/api/auth/local -H \"Content-Type: application/json\" -d '{\"\"\"\"identifier\"\"\"\":\"\"\"\"oussama.kaifouf2@gmail.com\"\"\"\",\"\"\"\"password\"\"\"\":\"\"\"\"password\"\"\"\"}')",
+      "Bash(node -e \":*)",
+      "Bash(npx ts-node --project tsconfig.json -e \":*)",
+      "Bash(curl -s http://localhost:1337/_health)",
+      "Bash(sqlite3 data.db \":*)",
+      "Bash(sqlite3 data.db \".tables\")",
+      "Bash(sqlite3 \"c:/TablesManagement/backend/.tmp/data.db\" \":*)",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(d.get\\(''''jwt'''',''''NO_JWT''''\\)\\)\")",
+      "mcp__strapi__get_entry",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(''''draftAndPublish:'''', d.get\\(''''options'''',{}\\).get\\(''''draftAndPublish''''\\)\\); print\\(''''status field:'''', d.get\\(''''attributes'''',{}\\).get\\(''''status''''\\)\\)\")",
+      "mcp__strapi-local__list_bookings",
+      "Bash(python -c \"import json; s=json.load\\(open\\(''c:/TablesManagement/backend/src/api/pos-order/content-types/pos-order/schema.json''\\)\\); print\\(list\\(s[''attributes''].keys\\(\\)\\)\\)\")",
+      "Bash(sqlite3 /c/TablesManagement/backend/.tmp/data.db \"SELECT COUNT\\(*\\) FROM customers; SELECT * FROM customers LIMIT 5;\")",
+      "Bash(sqlite3 /c/TablesManagement/backend/.tmp/data.db \"SELECT id, document_id, date, status FROM bookings LIMIT 3; SELECT * FROM components_booking_guests LIMIT 3;\")",
+      "Bash(sqlite3 /c/TablesManagement/backend/.tmp/data.db \"SELECT COUNT\\(*\\) FROM bookings b JOIN bookings_restaurant_lnk l ON b.id=l.booking_id JOIN restaurants r ON l.restaurant_id=r.id WHERE r.document_id=''vwkatnzk1b6sztji18cjoqq5'';\")",
+      "Bash(grep -E '\"\"dexie\"\"' package.json)"
     ]
   }
 }

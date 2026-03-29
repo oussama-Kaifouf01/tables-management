@@ -1,0 +1,24 @@
+{
+  "kind": "collectionType",
+  "collectionName": "menu_item_variants",
+  "info": {
+    "singularName": "menu-item-variant",
+    "pluralName": "menu-item-variants",
+    "displayName": "Menu Item Variant",
+    "description": "Size or style variant for a menu item with price delta"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": { "type": "string", "unique": true, "required": true },
+    "name": { "type": "string", "required": true },
+    "priceDelta": { "type": "decimal", "default": 0 },
+    "isAvailable": { "type": "boolean", "default": true },
+    "menuItem": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::menu-item.menu-item",
+      "inversedBy": "variants"
+    }
+  }
+}

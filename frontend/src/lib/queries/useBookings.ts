@@ -1,59 +1,89 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { strapiGet, strapiPost, strapiPut, strapiDelete } from '@/lib/strapi'
+import { db } from '@/lib/db/database'
 import type { Booking, BookingFilters, BookingStatus } from '@/lib/types/booking'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
 import { useMemo } from 'react'
 
-function buildBookingParams(filters: BookingFilters, restaurantId: string | null) {
-  const params: Record<string, unknown> = {
-    populate: {
-      guest: true,
-      bookingTables: { populate: { table: true, areaSnapshot: true } },
-      bookingCustomFields: { populate: { customField: true } },
-      openingHour: true,
-      comments: true,
-    },
-    sort: ['dateTime:asc'],
-    pagination: {
-      page: filters.page ?? 1,
-      pageSize: filters.pageSize ?? 50,
-    },
-  }
-  const filtersObj: Record<string, unknown> = {}
-  if (restaurantId) filtersObj['restaurant'] = { documentId: { $eq: restaurantId } }
-  if (filters.date) filtersObj['date'] = { $eq: filters.date }
+// ── Read hooks — served from Dexie (useLiveQuery) ───────────────────────────
+
+function applyFilters(bookings: Booking[], filters: BookingFilters): Booking[] {
+  let result = bookings
+
+  if (filters.date)
+    result = result.filter((b) => b.date === filters.date)
+
   if (filters.dateFrom || filters.dateTo) {
-    const range: Record<string, string> = {}
-    if (filters.dateFrom) range['$gte'] = filters.dateFrom
-    if (filters.dateTo) range['$lte'] = filters.dateTo
-    filtersObj['date'] = range
+    if (filters.dateFrom) result = result.filter((b) => b.date >= filters.dateFrom!)
+    if (filters.dateTo)   result = result.filter((b) => b.date <= filters.dateTo!)
   }
-  if (filters.status?.length) filtersObj['status'] = { $in: filters.status }
-  if (filters.source) filtersObj['source'] = { $eq: filters.source }
+
+  if (filters.status?.length)
+    result = result.filter((b) => filters.status!.includes(b.status))
+
+  if (filters.source)
+    result = result.filter((b) => b.source === filters.source)
+
   if (filters.search) {
-    filtersObj['$or'] = [
-      { 'guest.name': { $containsi: filters.search } },
-      { 'guest.email': { $containsi: filters.search } },
-    ]
+    const q = filters.search.toLowerCase()
+    result = result.filter(
+      (b) =>
+        b.guest?.name?.toLowerCase().includes(q) ||
+        b.guest?.email?.toLowerCase().includes(q),
+    )
   }
-  if (Object.keys(filtersObj).length) params['filters'] = filtersObj
-  return params
+
+  // Sort by dateTime ascending (same as server default)
+  result = result.slice().sort((a, b) => a.dateTime.localeCompare(b.dateTime))
+
+  // Client-side pagination
+  const page = filters.page ?? 1
+  const pageSize = filters.pageSize ?? 50
+  const start = (page - 1) * pageSize
+  return result.slice(start, start + pageSize)
 }
 
 export function useBookings(filters: BookingFilters) {
-  const restaurantId = useAppStore((s) => s.restaurantId)
-  return useQuery({
-    queryKey: ['bookings', restaurantId, filters],
-    queryFn: () => strapiGet<Booking[]>('/api/bookings', buildBookingParams(filters, restaurantId)),
-    enabled: !!restaurantId,
-    staleTime: 10_000,
-  })
+  // Always read ALL bookings with a simple querier — Dexie reliably tracks the
+  // store this way. Conditional/chained queries can miss reactivity in Dexie 4.
+  const allBookings = useLiveQuery(() => db.bookings.toArray(), [])
+
+  const data = useMemo(() => {
+    if (allBookings === undefined) return undefined
+    return applyFilters(allBookings, filters)
+  }, [
+    allBookings,
+    filters.date,
+    filters.dateFrom,
+    filters.dateTo,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    JSON.stringify(filters.status),
+    filters.source,
+    filters.search,
+    filters.page,
+    filters.pageSize,
+  ])  // eslint-disable-line react-hooks/exhaustive-deps
+
+  return {
+    data:
+      data !== undefined
+        ? { data, meta: { pagination: { total: data.length, page: filters.page ?? 1, pageSize: filters.pageSize ?? 50, pageCount: 1 } } }
+        : undefined,
+    isLoading: data === undefined,
+  }
 }
 
 export function useBooking(documentId: string) {
-  return useQuery({
+  // Try Dexie first, fall back to network for bookings outside the synced window
+  const local = useLiveQuery(
+    () => (documentId ? db.bookings.get(documentId) : undefined),
+    [documentId],
+  )
+
+  const networkQuery = useQuery({
     queryKey: ['booking', documentId],
     queryFn: () =>
       strapiGet<Booking>(`/api/bookings/${documentId}`, {
@@ -66,9 +96,17 @@ export function useBooking(documentId: string) {
           guestFeedback: true,
         },
       }),
-    enabled: !!documentId,
+    enabled: !!documentId && local === undefined,
     staleTime: 30_000,
   })
+
+  if (local !== undefined) {
+    return {
+      data: { data: local },
+      isLoading: false,
+    }
+  }
+  return networkQuery
 }
 
 export function useTodayBookings() {
@@ -76,91 +114,66 @@ export function useTodayBookings() {
   return useBookings({ date: today })
 }
 
+// ── Mutation hooks — write to Dexie + server ─────────────────────────────────
+
 export function useCreateBooking() {
-  const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: Partial<Booking>) => {
+    mutationFn: async (data: Partial<Booking>) => {
       const restaurantId = useAppStore.getState().restaurantId
-      return strapiPost<Booking>('/api/bookings', { data: { ...data, restaurant: restaurantId } })
+      const resp = await strapiPost<Booking>('/api/bookings', { data: { ...data, restaurant: restaurantId } })
+      const booking = (resp as any).data ?? resp
+      if (booking?.documentId) await db.bookings.put(booking)
+      return resp
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['bookings'] })
-      qc.invalidateQueries({ queryKey: ['bookings-for-date'] })
-      toast.success('Booking created')
-    },
+    onSuccess: () => toast.success('Booking created'),
     onError: () => toast.error('Failed to create booking'),
   })
 }
 
 export function useUpdateBooking() {
-  const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ documentId, ...data }: { documentId: string } & Partial<Booking>) =>
-      strapiPut<Booking>(`/api/bookings/${documentId}`, { data }),
-    onSuccess: (_data, { documentId }) => {
-      qc.invalidateQueries({ queryKey: ['bookings'] })
-      qc.invalidateQueries({ queryKey: ['bookings-for-date'] })
-      qc.invalidateQueries({ queryKey: ['booking', documentId] })
-      toast.success('Booking updated')
+    mutationFn: async ({ documentId, ...data }: { documentId: string } & Partial<Booking>) => {
+      const resp = await strapiPut<Booking>(`/api/bookings/${documentId}`, { data })
+      const booking = (resp as any).data ?? resp
+      if (booking?.documentId) await db.bookings.put(booking)
+      return resp
     },
+    onSuccess: () => toast.success('Booking updated'),
     onError: () => toast.error('Failed to update booking'),
   })
 }
 
 export function useUpdateBookingStatus() {
-  const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ documentId, status }: { documentId: string; status: BookingStatus }) =>
-      strapiPut<Booking>(`/api/bookings/${documentId}`, { data: { status } }),
-    onMutate: async ({ documentId, status }) => {
-      await qc.cancelQueries({ queryKey: ['bookings'] })
-      await qc.cancelQueries({ queryKey: ['booking', documentId] })
-      const prev = qc.getQueriesData({ queryKey: ['bookings'] })
-      const prevSingle = qc.getQueryData(['booking', documentId])
-      qc.setQueriesData({ queryKey: ['bookings'] }, (old: unknown) => {
-        if (!old || typeof old !== 'object') return old
-        const typed = old as { data: Booking[]; meta: unknown }
-        if (!Array.isArray(typed.data)) return old
-        return {
-          ...typed,
-          data: typed.data.map((b: Booking) => (b.documentId === documentId ? { ...b, status } : b)),
-        }
-      })
-      qc.setQueryData(['booking', documentId], (old: unknown) => {
-        if (!old || typeof old !== 'object') return old
-        const typed = old as { data: Booking }
-        if (!typed.data) return old
-        return { ...typed, data: { ...typed.data, status } }
-      })
-      return { prev, prevSingle }
-    },
-    onError: (_err, { documentId }, ctx) => {
-      if (ctx?.prev) {
-        for (const [key, data] of ctx.prev) {
-          qc.setQueryData(key, data)
-        }
+    mutationFn: async ({ documentId, status }: { documentId: string; status: BookingStatus }) => {
+      const existing = await db.bookings.get(documentId)
+      const oldStatus = existing?.status
+      // Optimistic: update Dexie immediately
+      await db.bookings.update(documentId, { status })
+      try {
+        const resp = await strapiPut<Booking>(`/api/bookings/${documentId}`, { data: { status } })
+        const booking = (resp as any).data ?? resp
+        if (booking?.documentId) await db.bookings.put(booking)
+        return resp
+      } catch (err) {
+        // Network failed — revert optimistic Dexie update
+        if (oldStatus !== undefined) await db.bookings.update(documentId, { status: oldStatus })
+        throw err
       }
-      if (ctx?.prevSingle) qc.setQueryData(['booking', documentId], ctx.prevSingle)
-      toast.error('Failed to update status')
     },
-    onSettled: (_data, _err, { documentId }) => {
-      qc.invalidateQueries({ queryKey: ['bookings'] })
-      qc.invalidateQueries({ queryKey: ['bookings-for-date'] })
-      qc.invalidateQueries({ queryKey: ['booking', documentId] })
-    },
+    onError: () => toast.error('Failed to update status'),
     onSuccess: () => toast.success('Status updated'),
   })
 }
 
 export function useDeleteBooking() {
-  const qc = useQueryClient()
   return useMutation({
-    mutationFn: (documentId: string) => strapiDelete(`/api/bookings/${documentId}`),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['bookings'] })
-      qc.invalidateQueries({ queryKey: ['bookings-for-date'] })
-      toast.success('Booking deleted')
+    mutationFn: async (documentId: string) => {
+      const result = await strapiDelete(`/api/bookings/${documentId}`)
+      await db.bookings.delete(documentId)
+      return result
     },
+    onSuccess: () => toast.success('Booking deleted'),
     onError: () => toast.error('Failed to delete booking'),
   })
 }
@@ -172,32 +185,20 @@ export function useOccupiedTableIds(
   duration: number,
   excludeBookingDocId?: string,
 ) {
-  const restaurantId = useAppStore((s) => s.restaurantId)
-
-  const { data: resp } = useQuery({
-    queryKey: ['bookings-for-date', restaurantId, date],
-    queryFn: () =>
-      strapiGet<Booking[]>('/api/bookings', {
-        filters: {
-          restaurant: { documentId: { $eq: restaurantId } },
-          date: { $eq: date },
-          status: { $notIn: ['canceled', 'no_show'] },
-        },
-        populate: { bookingTables: { populate: { table: true } } },
-        pagination: { pageSize: 200 },
-      }),
-    enabled: !!restaurantId && !!date,
-    staleTime: 0,
-  })
+  const bookingsOnDate = useLiveQuery(
+    () => date ? db.bookings.where('date').equals(date).toArray() : Promise.resolve([]),
+    [date],
+  )
 
   return useMemo(() => {
-    const bookings = resp?.data ?? []
+    const bookings = bookingsOnDate ?? []
+    const filtered = bookings.filter((b) => b.status !== 'canceled' && b.status !== 'no_show')
     const [h, m] = time.split(':').map(Number)
     const newStart = h * 60 + m
     const newEnd = newStart + duration
     const occupied = new Set<string>()
 
-    for (const b of bookings) {
+    for (const b of filtered) {
       if (excludeBookingDocId && b.documentId === excludeBookingDocId) continue
       if (!b.time) continue
       const [bh, bm] = b.time.split(':').map(Number)
@@ -210,5 +211,5 @@ export function useOccupiedTableIds(
       }
     }
     return occupied
-  }, [resp?.data, time, duration, excludeBookingDocId])
+  }, [bookingsOnDate, time, duration, excludeBookingDocId])
 }

@@ -22,10 +22,30 @@ const CONTENT_TYPES = [
   'guest-feedback',
   'floor-plan-layout',
   'booking-page-config',
+  'booking-pre-order-item',
+  // POS
+  'menu-category',
+  'menu-item',
+  'menu-item-variant',
+  'menu-modifier',
+  'pos-order',
+  'pos-order-item',
+  'pos-payment',
+  'cash-session',
+  'pos-audit-log',
+  'pos-day-session',
 ];
 
 const ACTIONS = ['find', 'findOne', 'create', 'update', 'delete'];
-const RESTAURANT_EXTRA_ACTIONS = ['findMe', 'findMeUsage'];
+const RESTAURANT_EXTRA_ACTIONS = [
+  'findMe',
+  'findMeUsage',
+  'debugClearBookings',
+  'debugClearCustomers',
+  'debugClearAutoLayouts',
+  'debugClearPOSOrders',
+  'debugClearPOSOrderHistory',
+];
 
 const SHE_ANSWERS_ACTIONS = [
   'provision',
@@ -41,6 +61,30 @@ const SHE_ANSWERS_ACTIONS = [
 ];
 
 const API_KEY_ACTIONS = ['list', 'generate', 'revoke'];
+
+const POS_ACTIONS = [
+  'listOrders',
+  'createOrder',
+  'getOrder',
+  'updateOrderStatus',
+  'sendToKitchen',
+  'checkout',
+  'voidOrder',
+  'processPayment',
+  'refundPayment',
+  'openCashSession',
+  'closeCashSession',
+  'currentCashSession',
+  'setItemAvailability',
+  'endOfDayReport',
+  'shiftReport',
+  'itemSalesReport',
+  'getDaySession',
+  'closeDaySession',
+  'reopenDaySession',
+  'dailySummaryReport',
+  'ensureOrderForBooking',
+];
 
 const PLATFORM_ADMIN_ACTIONS = [
   'adminListAgents',
@@ -72,6 +116,7 @@ export default {
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await configurePermissions(strapi);
+    await seedDemoMenu(strapi);
     registerMcpMiddleware(strapi);
     attachElevenLabsWsProxy(strapi);
     attachSocketIO(strapi);
@@ -221,7 +266,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v17' });
+  const marker = await pluginStore.get({ key: 'permissions_v26' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -285,6 +330,19 @@ async function configurePermissions(strapi: Core.Strapi) {
       }
     }
 
+    // Grant POS custom controller actions
+    for (const action of POS_ACTIONS) {
+      const actionStr = `api::pos.pos.${action}`;
+      const existing = await permissionQuery.findOne({
+        where: { action: actionStr, role: authenticatedRole.id },
+      });
+      if (!existing) {
+        await permissionQuery.create({
+          data: { action: actionStr, role: authenticatedRole.id },
+        });
+      }
+    }
+
     // Grant Platform Admin actions
     for (const action of PLATFORM_ADMIN_ACTIONS) {
       const actionStr = `api::she-answers.she-answers.${action}`;
@@ -326,6 +384,93 @@ async function configurePermissions(strapi: Core.Strapi) {
   });
   strapi.log.info('User registration enabled.');
 
-  await pluginStore.set({ key: 'permissions_v17', value: true });
+  // Grant user update actions (updateMe custom route + built-in update)
+  const userActions = [
+    'plugin::users-permissions.user.updateMe',
+    'plugin::users-permissions.user.update',
+  ];
+  if (authenticatedRole) {
+    for (const action of userActions) {
+      const existing = await permissionQuery.findOne({
+        where: { action, role: authenticatedRole.id },
+      });
+      if (!existing) {
+        await permissionQuery.create({ data: { action, role: authenticatedRole.id } });
+      }
+    }
+  }
+
+  await pluginStore.set({ key: 'permissions_v26', value: true });
   strapi.log.info('Permission bootstrap complete.');
+}
+
+// ── Demo menu seed ────────────────────────────────────────────────────────────
+
+async function seedDemoMenu(strapi: Core.Strapi) {
+  const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
+  const marker = await pluginStore.get({ key: 'demo_menu_v1' });
+  if (marker) return;
+
+  // Find the first restaurant that has no menu categories
+  const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
+    populate: { menuCategories: { fields: ['id'] } },
+  });
+
+  const target = restaurants.find((r: any) => (r.menuCategories ?? []).length === 0);
+  if (!target) return;
+
+  strapi.log.info(`Seeding demo menu for restaurant: ${target.name}`);
+
+  const CATEGORIES = [
+    { name: 'Starters',  description: 'Appetisers and small plates', sortOrder: 1 },
+    { name: 'Mains',     description: 'Main courses',                sortOrder: 2 },
+    { name: 'Desserts',  description: 'Sweet endings',               sortOrder: 3 },
+    { name: 'Drinks',    description: 'Beverages',                   sortOrder: 4 },
+  ];
+
+  const ITEMS: Record<string, { name: string; description: string; basePrice: number; taxClass: string; prepStation: string; sortOrder: number }[]> = {
+    Starters: [
+      { name: 'Bruschetta',         description: 'Toasted bread with tomato & basil',    basePrice: 7.50,  taxClass: 'standard', prepStation: 'kitchen', sortOrder: 1 },
+      { name: 'Burrata',            description: 'Fresh burrata with truffle oil',        basePrice: 12.00, taxClass: 'standard', prepStation: 'cold',    sortOrder: 2 },
+      { name: 'Calamari Fritti',    description: 'Crispy fried squid with aioli',         basePrice: 11.00, taxClass: 'standard', prepStation: 'kitchen', sortOrder: 3 },
+      { name: 'Soup of the Day',    description: 'Ask your server for today\'s soup',     basePrice: 8.50,  taxClass: 'standard', prepStation: 'kitchen', sortOrder: 4 },
+    ],
+    Mains: [
+      { name: 'Grilled Salmon',     description: '200g salmon fillet with seasonal veg',  basePrice: 22.00, taxClass: 'standard', prepStation: 'grill',   sortOrder: 1 },
+      { name: 'Beef Tenderloin',    description: '250g tenderloin, sauce béarnaise',       basePrice: 32.00, taxClass: 'standard', prepStation: 'grill',   sortOrder: 2 },
+      { name: 'Pasta Carbonara',    description: 'Egg yolk, guanciale, pecorino',          basePrice: 16.00, taxClass: 'standard', prepStation: 'kitchen', sortOrder: 3 },
+      { name: 'Margherita Pizza',   description: 'San Marzano tomato, fior di latte',      basePrice: 14.50, taxClass: 'standard', prepStation: 'kitchen', sortOrder: 4 },
+      { name: 'Chicken Supreme',    description: 'Free-range chicken, truffle jus',        basePrice: 19.00, taxClass: 'standard', prepStation: 'kitchen', sortOrder: 5 },
+      { name: 'Vegetarian Risotto', description: 'Seasonal vegetables, parmesan',         basePrice: 15.50, taxClass: 'standard', prepStation: 'kitchen', sortOrder: 6 },
+    ],
+    Desserts: [
+      { name: 'Tiramisu',           description: 'Classic Italian mascarpone dessert',    basePrice: 8.00,  taxClass: 'standard', prepStation: 'cold',    sortOrder: 1 },
+      { name: 'Crème Brûlée',       description: 'Vanilla custard with caramel crust',    basePrice: 8.50,  taxClass: 'standard', prepStation: 'cold',    sortOrder: 2 },
+      { name: 'Chocolate Fondant',  description: 'Warm dark chocolate, vanilla ice cream', basePrice: 9.00, taxClass: 'standard', prepStation: 'kitchen', sortOrder: 3 },
+    ],
+    Drinks: [
+      { name: 'House Red Wine',     description: '175ml glass',                           basePrice: 7.00,  taxClass: 'standard', prepStation: 'bar',     sortOrder: 1 },
+      { name: 'House White Wine',   description: '175ml glass',                           basePrice: 7.00,  taxClass: 'standard', prepStation: 'bar',     sortOrder: 2 },
+      { name: 'Sparkling Water',    description: '750ml bottle',                          basePrice: 4.00,  taxClass: 'standard', prepStation: 'bar',     sortOrder: 3 },
+      { name: 'Still Water',        description: '750ml bottle',                          basePrice: 3.50,  taxClass: 'standard', prepStation: 'bar',     sortOrder: 4 },
+      { name: 'Espresso',           description: 'Single or double',                      basePrice: 3.00,  taxClass: 'standard', prepStation: 'bar',     sortOrder: 5 },
+      { name: 'Craft Beer',         description: '330ml — ask for today\'s selection',    basePrice: 6.50,  taxClass: 'standard', prepStation: 'bar',     sortOrder: 6 },
+    ],
+  };
+
+  const bId = () => `seed-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+
+  for (const cat of CATEGORIES) {
+    const category = await (strapi as any).documents('api::menu-category.menu-category').create({
+      data: { ...cat, bookosId: bId(), restaurant: target.documentId },
+    });
+    for (const item of ITEMS[cat.name] ?? []) {
+      await (strapi as any).documents('api::menu-item.menu-item').create({
+        data: { ...item, bookosId: bId(), isAvailable: true, stockTracking: false, category: category.documentId, restaurant: target.documentId },
+      });
+    }
+  }
+
+  await pluginStore.set({ key: 'demo_menu_v1', value: true });
+  strapi.log.info('Demo menu seeded successfully.');
 }

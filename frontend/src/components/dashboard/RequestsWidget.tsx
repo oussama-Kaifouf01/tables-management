@@ -3,7 +3,7 @@ import { X, Bell } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { useTranslation } from 'react-i18next'
 import type { Booking } from '@/lib/types/booking'
-import { useUpdateBookingStatus } from '@/lib/queries/useBookings'
+import { useBookingActions } from '@/lib/hooks/useBookingActions'
 
 interface Props {
   requests: Booking[]
@@ -11,7 +11,7 @@ interface Props {
 
 export function RequestsWidget({ requests }: Props) {
   const { t } = useTranslation()
-  const updateStatus = useUpdateBookingStatus()
+  const bookingActions = useBookingActions()
   const [dismissed, setDismissed] = useState<Set<string>>(new Set())
 
   const items = useMemo(() =>
@@ -22,7 +22,7 @@ export function RequestsWidget({ requests }: Props) {
 
   const dismiss = (id: string) => setDismissed((prev) => new Set(prev).add(id))
   const mutate  = (id: string, status: 'approved' | 'canceled') =>
-    updateStatus.mutate({ documentId: id, status })
+    bookingActions.updateStatus(id, status)
 
   return (
     <div className="rounded-[var(--radius-lg)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] overflow-hidden">
@@ -46,7 +46,7 @@ export function RequestsWidget({ requests }: Props) {
             <div key={b.documentId} className="p-3 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">{b.guest.name}</p>
+                  <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">{b.guest?.name ?? 'Walk-in'}</p>
                   <p className="text-xs text-[var(--color-text-muted)]">
                     {format(parseISO(b.date), 'MMM d')} · {b.time} · {t('requests.guest', { count: b.people })}
                   </p>
@@ -61,14 +61,14 @@ export function RequestsWidget({ requests }: Props) {
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   onClick={() => mutate(b.documentId, 'approved')}
-                  disabled={updateStatus.isPending}
+                  disabled={false}
                   className="h-8 rounded-[var(--radius-md)] text-xs font-medium bg-[var(--color-accent-green)] text-white hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
                 >
                   {t('requests.approve')}
                 </button>
                 <button
                   onClick={() => mutate(b.documentId, 'canceled')}
-                  disabled={updateStatus.isPending}
+                  disabled={false}
                   className="h-8 rounded-[var(--radius-md)] text-xs font-medium bg-red-500/15 text-red-400 border border-red-500/20 hover:bg-red-500/25 transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {t('requests.decline')}

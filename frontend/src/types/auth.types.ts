@@ -3,6 +3,7 @@ export interface User {
   documentId: string;
   username: string;
   email: string;
+  fullName?: string;
   provider: string;
   confirmed: boolean;
   blocked: boolean;
@@ -16,7 +17,6 @@ export interface LoginCredentials {
 }
 
 export interface RegisterCredentials {
-  username: string;
   email: string;
   password: string;
 }
@@ -39,4 +39,5 @@ export interface AuthContextType extends AuthState {
   logout: () => void;
   register: (credentials: RegisterCredentials) => Promise<void>;
   clearError: () => void;
+  updateUser: (patch: Partial<User>) => void;
 }

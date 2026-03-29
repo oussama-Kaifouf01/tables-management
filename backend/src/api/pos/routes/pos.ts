@@ -1,0 +1,137 @@
+export default {
+  routes: [
+    // ── Booking → POS ────────────────────────────────────────────────────────
+    {
+      method: 'POST',
+      path: '/pos/bookings/:documentId/ensure-order',
+      handler: 'pos.ensureOrderForBooking',
+      config: { policies: [] },
+    },
+    // ── Orders ──────────────────────────────────────────────────────────────
+    {
+      method: 'GET',
+      path: '/pos/orders',
+      handler: 'pos.listOrders',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/orders',
+      handler: 'pos.createOrder',
+      config: { policies: [] },
+    },
+    {
+      method: 'GET',
+      path: '/pos/orders/:id',
+      handler: 'pos.getOrder',
+      config: { policies: [] },
+    },
+    {
+      method: 'PATCH',
+      path: '/pos/orders/:id/status',
+      handler: 'pos.updateOrderStatus',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/orders/:id/send-to-kitchen',
+      handler: 'pos.sendToKitchen',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/orders/:id/checkout',
+      handler: 'pos.checkout',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/orders/:id/void',
+      handler: 'pos.voidOrder',
+      config: { policies: [] },
+    },
+    // ── Payments ─────────────────────────────────────────────────────────────
+    {
+      method: 'POST',
+      path: '/pos/payments',
+      handler: 'pos.processPayment',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/payments/:id/refund',
+      handler: 'pos.refundPayment',
+      config: { policies: [] },
+    },
+    // ── Cash Sessions ────────────────────────────────────────────────────────
+    {
+      method: 'POST',
+      path: '/pos/cash-sessions/open',
+      handler: 'pos.openCashSession',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/cash-sessions/close',
+      handler: 'pos.closeCashSession',
+      config: { policies: [] },
+    },
+    {
+      method: 'GET',
+      path: '/pos/cash-sessions/current',
+      handler: 'pos.currentCashSession',
+      config: { policies: [] },
+    },
+    // ── Menu ─────────────────────────────────────────────────────────────────
+    {
+      method: 'PATCH',
+      path: '/pos/menu-items/:id/availability',
+      handler: 'pos.setItemAvailability',
+      config: { policies: [] },
+    },
+    // ── Day Sessions ─────────────────────────────────────────────────────────
+    {
+      method: 'GET',
+      path: '/pos/day-sessions/:date',
+      handler: 'pos.getDaySession',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/day-sessions/:date/close',
+      handler: 'pos.closeDaySession',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/day-sessions/:date/reopen',
+      handler: 'pos.reopenDaySession',
+      config: { policies: [] },
+    },
+    // ── Reports ──────────────────────────────────────────────────────────────
+    {
+      method: 'GET',
+      path: '/pos/reports/end-of-day',
+      handler: 'pos.endOfDayReport',
+      config: { policies: [] },
+    },
+    {
+      method: 'GET',
+      path: '/pos/reports/shift',
+      handler: 'pos.shiftReport',
+      config: { policies: [] },
+    },
+    {
+      method: 'GET',
+      path: '/pos/reports/item-sales',
+      handler: 'pos.itemSalesReport',
+      config: { policies: [] },
+    },
+    {
+      method: 'GET',
+      path: '/pos/reports/daily-summary',
+      handler: 'pos.dailySummaryReport',
+      config: { policies: [] },
+    },
+  ],
+};

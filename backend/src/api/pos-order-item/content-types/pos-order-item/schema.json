@@ -1,0 +1,48 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pos_order_items",
+  "info": {
+    "singularName": "pos-order-item",
+    "pluralName": "pos-order-items",
+    "displayName": "POS Order Item",
+    "description": "Line item within a POS order"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "quantity": { "type": "integer", "required": true, "default": 1 },
+    "unitPrice": { "type": "decimal", "required": true },
+    "taxRate": { "type": "decimal", "default": 0 },
+    "modifiers": { "type": "json" },
+    "course": {
+      "type": "enumeration",
+      "enum": ["starter", "main", "dessert", "drink", "side"],
+      "default": "main"
+    },
+    "seatNumber": { "type": "integer" },
+    "notes": { "type": "text" },
+    "status": {
+      "type": "enumeration",
+      "enum": ["pending", "sent", "in_progress", "ready", "served", "voided"],
+      "default": "pending"
+    },
+    "sentToKitchenAt": { "type": "datetime" },
+    "servedAt": { "type": "datetime" },
+    "order": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::pos-order.pos-order",
+      "inversedBy": "orderItems"
+    },
+    "menuItem": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::menu-item.menu-item"
+    },
+    "variant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::menu-item-variant.menu-item-variant"
+    }
+  }
+}

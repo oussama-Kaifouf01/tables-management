@@ -1,62 +1,52 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { strapiGet, strapiPost, strapiPut, strapiDelete } from '@/lib/strapi'
+import { db } from '@/lib/db/database'
 import type { Area } from '@/lib/types/area'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
 
+function wrapList<T>(data: T[] | undefined) {
+  return {
+    data: data !== undefined ? { data, meta: { pagination: { total: data.length, page: 1, pageSize: data.length, pageCount: 1 } } } : undefined,
+    isLoading: data === undefined,
+  }
+}
+
 export function useAreas() {
-  const restaurantId = useAppStore((s) => s.restaurantId)
-  return useQuery({
-    queryKey: ['areas', restaurantId],
-    queryFn: () =>
-      strapiGet<Area[]>('/api/areas', {
-        filters: { restaurant: { documentId: { $eq: restaurantId } } },
-        populate: {
-          tables: {
-            filters: { deleted: { $eq: false } },
-            populate: '*',
-          },
-          tableCombinations: { populate: { tables: true } },
-        },
-        pagination: { pageSize: 50 },
-        sort: ['name:asc'],
-      }),
-    enabled: !!restaurantId,
-    staleTime: 5 * 60_000,
-  })
+  const data = useLiveQuery(() => db.areas.toArray().then((r) => r.sort((a, b) => a.name.localeCompare(b.name))))
+  return wrapList(data)
 }
 
 export function useCreateArea() {
-  const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: Partial<Area>) => {
+    mutationFn: async (data: Partial<Area>) => {
       const restaurantId = useAppStore.getState().restaurantId
-      return strapiPost<Area>('/api/areas', { data: { ...data, restaurant: restaurantId } })
+      const resp = await strapiPost<Area>('/api/areas', { data: { ...data, restaurant: restaurantId } })
+      const area = (resp as any).data ?? resp
+      if (area?.documentId) await db.areas.put(area)
+      return resp
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['areas'] })
-      toast.success('Area created')
-    },
+    onSuccess: () => toast.success('Area created'),
     onError: () => toast.error('Failed to create area'),
   })
 }
 
 export function useUpdateArea() {
-  const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ documentId, ...data }: { documentId: string } & Partial<Area>) =>
-      strapiPut<Area>(`/api/areas/${documentId}`, { data }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['areas'] })
-      toast.success('Area updated')
+    mutationFn: async ({ documentId, ...data }: { documentId: string } & Partial<Area>) => {
+      const resp = await strapiPut<Area>(`/api/areas/${documentId}`, { data })
+      const area = (resp as any).data ?? resp
+      if (area?.documentId) await db.areas.put(area)
+      return resp
     },
+    onSuccess: () => toast.success('Area updated'),
     onError: () => toast.error('Failed to update area'),
   })
 }
 
 export function useDeleteArea() {
-  const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, documentId }: { id: number; documentId: string }) => {
       const today = format(new Date(), 'yyyy-MM-dd')
@@ -71,13 +61,15 @@ export function useDeleteArea() {
       if (count > 0) {
         throw new Error(`This area has tables with ${count} upcoming booking(s) and cannot be deleted.`)
       }
-      return strapiDelete(`/api/areas/${documentId}`)
+      const result = await strapiDelete(`/api/areas/${documentId}`)
+      await db.areas.delete(documentId)
+      // Remove tables that belonged to this area
+      await db.floorTables.where('documentId').anyOf(
+        (await db.floorTables.toArray()).filter(t => t.area?.documentId === documentId).map(t => t.documentId)
+      ).delete()
+      return result
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['areas'] })
-      qc.invalidateQueries({ queryKey: ['tables'] })
-      toast.success('Area deleted')
-    },
+    onSuccess: () => toast.success('Area deleted'),
     onError: (err: Error) => toast.error(err.message || 'Failed to delete area'),
   })
 }

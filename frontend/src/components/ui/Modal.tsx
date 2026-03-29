@@ -18,7 +18,7 @@ const sizeClasses = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-lg',
-  xl: 'max-w-xl',
+  xl: 'w-[80vw] max-w-[80vw] max-h-[90vh] flex flex-col',
   full: 'max-w-[90vw] max-h-[90vh]',
 }
 
@@ -68,7 +68,7 @@ export function Modal({ open, onClose, title, children, className, size = 'md' }
                 </button>
               </div>
             )}
-            <div className="p-6">{children}</div>
+            <div className="p-6 flex-1 min-h-0 flex flex-col">{children}</div>
           </motion.div>
         </div>
       )}

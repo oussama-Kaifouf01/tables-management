@@ -5,7 +5,6 @@ import { motion } from 'framer-motion'
 import { format, addDays } from 'date-fns'
 import { SkeletonRow } from '@/components/ui/Skeleton'
 import { useBookings } from '@/lib/queries/useBookings'
-import { useDebounce } from '@/hooks/useDebounce'
 import type { Booking, GuestProfile } from '@/lib/types/booking'
 
 const today = new Date()
@@ -61,30 +60,45 @@ export function CustomerList({ onSelectGuest, selectedGuestKey }: CustomerListPr
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState(today)
   const [dateTo, setDateTo] = useState(addDays(today, 30))
-  const debouncedSearch = useDebounce(search)
-
   const { data: upcomingResp, isLoading: upcomingLoading } = useBookings({
     dateFrom: format(dateFrom, 'yyyy-MM-dd'),
     dateTo: format(dateTo, 'yyyy-MM-dd'),
-    search: debouncedSearch || undefined,
     pageSize: 200,
   })
 
   const { data: allResp, isLoading: allLoading } = useBookings({
-    search: debouncedSearch || undefined,
     pageSize: 500,
   })
 
   // Build the profile map from ALL bookings (used in both tabs for lookup)
   const profileMap = useMemo(() => buildProfiles(allResp?.data ?? []), [allResp])
 
-  // All Guests list: sorted alphabetically by name
-  const allGuests = useMemo(
-    () => Array.from(profileMap.values()).sort((a, b) => a.name.localeCompare(b.name)),
-    [profileMap],
-  )
+  // All Guests list: sorted alphabetically, filtered client-side (no debounce — all data is in memory)
+  const allGuests = useMemo(() => {
+    const profiles = Array.from(profileMap.values()).sort((a, b) => a.name.localeCompare(b.name))
+    if (!search) return profiles
+    const q = search.toLowerCase()
+    return profiles.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.email.toLowerCase().includes(q) ||
+        p.phone.includes(q),
+    )
+  }, [profileMap, search])
 
-  const upcomingBookings = upcomingResp?.data ?? []
+  // Upcoming bookings: also filtered client-side
+  const upcomingBookings = useMemo(() => {
+    const all = upcomingResp?.data ?? []
+    if (!search) return all
+    const q = search.toLowerCase()
+    return all.filter(
+      (b) =>
+        (b.guest?.name ?? '').toLowerCase().includes(q) ||
+        (b.guest?.email ?? '').toLowerCase().includes(q) ||
+        (b.guest?.phone ?? '').includes(q),
+    )
+  }, [upcomingResp, search])
+
   const isLoading = mode === 'upcoming' ? upcomingLoading : allLoading
 
   const handleUpcomingClick = (b: Booking) => {

@@ -1,58 +1,63 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { strapiGet, strapiPut, strapiPost, strapiDelete } from '@/lib/strapi'
+import { db } from '@/lib/db/database'
 import type { Table, TableCombination } from '@/lib/types/table'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
 
+function wrapList<T>(data: T[] | undefined) {
+  return {
+    data: data !== undefined ? { data, meta: { pagination: { total: data.length, page: 1, pageSize: data.length, pageCount: 1 } } } : undefined,
+    isLoading: data === undefined,
+  }
+}
+
 export function useTables() {
-  const restaurantId = useAppStore((s) => s.restaurantId)
-  return useQuery({
-    queryKey: ['tables', restaurantId],
-    queryFn: () =>
-      strapiGet<Table[]>('/api/tables', {
-        populate: { area: true, tableCombinations: { populate: { tables: true } } },
-        filters: {
-          deleted: { $eq: false },
-          area: { restaurant: { documentId: { $eq: restaurantId } } },
-        },
-        pagination: { pageSize: 200 },
-        sort: ['name:asc'],
-      }),
-    enabled: !!restaurantId,
-    staleTime: 5 * 60_000,
-  })
+  const data = useLiveQuery(() => db.floorTables.toArray().then((r) => r.sort((a, b) => a.name.localeCompare(b.name))))
+  return wrapList(data)
 }
 
 export function useUpdateTable() {
-  const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ documentId, ...data }: { documentId: string } & Partial<Table>) =>
-      strapiPut<Table>(`/api/tables/${documentId}`, { data }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tables'] })
-      qc.invalidateQueries({ queryKey: ['areas'] })
-      toast.success('Table updated')
+    mutationFn: async ({ documentId, ...data }: { documentId: string } & Partial<Table>) => {
+      const resp = await strapiPut<Table>(`/api/tables/${documentId}`, { data })
+      const table = (resp as any).data ?? resp
+      if (table?.documentId) await db.floorTables.put(table)
+      return resp
     },
+    onSuccess: () => toast.success('Table updated'),
     onError: () => toast.error('Failed to update table'),
   })
 }
 
 export function useCreateTable() {
-  const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: Partial<Table>) => strapiPost<Table>('/api/tables', { data }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tables'] })
-      qc.invalidateQueries({ queryKey: ['areas'] })
-      toast.success('Table created')
+    mutationFn: async (data: Partial<Table>) => {
+      const resp = await strapiPost<Table>('/api/tables', { data })
+      const table = (resp as any).data ?? resp
+      if (table?.documentId) {
+        await db.floorTables.put(table)
+        // Update parent area in Dexie so AreaLayer immediately renders the new table
+        // without waiting for the next full sync
+        const areaId = data.area as number | undefined
+        if (areaId != null) {
+          const areaList = await db.areas.toArray()
+          const area = areaList.find((a) => a.id === areaId)
+          if (area && !area.tables?.some((t) => t.id === table.id)) {
+            await db.areas.put({ ...area, tables: [...(area.tables ?? []), table] })
+          }
+        }
+      }
+      return resp
     },
+    onSuccess: () => toast.success('Table created'),
     onError: () => toast.error('Failed to create table'),
   })
 }
 
 export function useSoftDeleteTable() {
-  const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, documentId }: { id: number; documentId: string }) => {
       const today = format(new Date(), 'yyyy-MM-dd')
@@ -67,27 +72,33 @@ export function useSoftDeleteTable() {
       if (count > 0) {
         throw new Error(`This table has ${count} upcoming booking(s) and cannot be deleted.`)
       }
-      return strapiPut(`/api/tables/${documentId}`, { data: { deleted: true } })
+      const result = await strapiPut(`/api/tables/${documentId}`, { data: { deleted: true } })
+      await db.floorTables.delete(documentId)
+      return result
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tables'] })
-      qc.invalidateQueries({ queryKey: ['areas'] })
-      toast.success('Table deleted')
-    },
+    onSuccess: () => toast.success('Table deleted'),
     onError: (err: Error) => toast.error(err.message || 'Failed to delete table'),
   })
 }
 
 export function useBatchUpdateTablePositions() {
-  const qc = useQueryClient()
   return useMutation({
-    mutationFn: (updates: Array<{ documentId: string; metadata: { posX: number; posY: number; rotation: number } }>) =>
-      Promise.all(updates.map(({ documentId, metadata }) => strapiPut(`/api/tables/${documentId}`, { data: { metadata } }))),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tables'] })
-      toast.success('Layout saved')
+    mutationFn: async (updates: Array<{ documentId: string; metadata: { posX: number; posY: number; rotation: number } }>) => {
+      // Update Dexie immediately for instant UI feedback
+      await Promise.all(
+        updates.map(({ documentId, metadata }) =>
+          db.floorTables.update(documentId, { metadata: metadata as any }),
+        ),
+      )
+      // Persist to server
+      return Promise.all(
+        updates.map(({ documentId, metadata }) =>
+          strapiPut(`/api/tables/${documentId}`, { data: { metadata } }),
+        ),
+      )
     },
     onError: () => toast.error('Failed to save layout — your changes are still pending, click Save to retry'),
+    onSuccess: () => toast.success('Layout saved'),
   })
 }
 
@@ -113,8 +124,6 @@ export function useCreateTableCombination() {
       strapiPost<TableCombination>('/api/table-combinations', { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['tableCombinations'] })
-      qc.invalidateQueries({ queryKey: ['tables'] })
-      qc.invalidateQueries({ queryKey: ['areas'] })
       toast.success('Tables combined')
     },
     onError: () => toast.error('Failed to combine tables'),
@@ -128,8 +137,6 @@ export function useUpdateTableCombination() {
       strapiPut<TableCombination>(`/api/table-combinations/${documentId}`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['tableCombinations'] })
-      qc.invalidateQueries({ queryKey: ['tables'] })
-      qc.invalidateQueries({ queryKey: ['areas'] })
       toast.success('Combination updated')
     },
     onError: () => toast.error('Failed to update combination'),
@@ -142,8 +149,6 @@ export function useDeleteTableCombination() {
     mutationFn: (documentId: string) => strapiDelete(`/api/table-combinations/${documentId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['tableCombinations'] })
-      qc.invalidateQueries({ queryKey: ['tables'] })
-      qc.invalidateQueries({ queryKey: ['areas'] })
       toast.success('Combination removed')
     },
     onError: () => toast.error('Failed to remove combination'),

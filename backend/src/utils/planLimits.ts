@@ -34,7 +34,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     phoneNumberAllowed: true,
     whatsappAllowed: true,
     sheAnswersMonthlyCallCap: 500,
-    posEnabled: false,
+    posEnabled: true,
   },
   enterprise: {
     monthlyManualBookings: Infinity,

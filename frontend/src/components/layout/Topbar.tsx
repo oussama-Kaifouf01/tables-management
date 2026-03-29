@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { useNotificationStore } from '@/lib/store/useNotificationStore'
+import { OfflineIndicator } from '@/components/ui/OfflineIndicator'
+import { SyncProgressBar } from '@/components/ui/SyncProgressBar'
 import { format, isToday } from 'date-fns'
 
 export function Topbar() {
@@ -35,8 +37,12 @@ export function Topbar() {
   }
 
   return (
+    <>
+    <SyncProgressBar />
     <header className="sticky top-0 z-30 flex items-center justify-end h-16 px-6 bg-[var(--color-bg-base)]/80 backdrop-blur-md border-b border-[var(--color-border-subtle)]">
       <div className="flex items-center gap-2">
+
+        <OfflineIndicator />
 
         {/* Bell */}
         <div className="relative" ref={panelRef}>
@@ -104,7 +110,7 @@ export function Topbar() {
 
         <div className="flex items-center gap-2 pl-2 ml-2 border-l border-[var(--color-border-subtle)]">
           <div className="h-8 w-8 rounded-full bg-[var(--color-accent-amber-dim)] flex items-center justify-center text-xs font-semibold text-[var(--color-accent-amber)]">
-            {user?.username?.charAt(0).toUpperCase() ?? 'U'}
+            {(user?.fullName?.charAt(0) || user?.email?.charAt(0) || 'U').toUpperCase()}
           </div>
           <Button variant="ghost" size="icon-sm" onClick={logout}>
             <LogOut className="h-4 w-4" />
@@ -112,5 +118,6 @@ export function Topbar() {
         </div>
       </div>
     </header>
+    </>
   )
 }

@@ -1,0 +1,362 @@
+import { useEffect, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { Plus, Trash2 } from 'lucide-react'
+import { Modal } from '@/components/ui/Modal'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { Select } from '@/components/ui/Select'
+import {
+  useMenuCategories,
+  useCreateMenuItem,
+  useUpdateMenuItem,
+  useCreateMenuItemVariant,
+  useDeleteMenuItemVariant,
+  useCreateMenuModifier,
+  useDeleteMenuModifier,
+} from '@/lib/queries/usePOS'
+import type { MenuItem } from '@/lib/types/pos'
+
+const schema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  description: z.string().optional(),
+  categoryDocumentId: z.string().optional(),
+  basePrice: z.coerce.number().min(0, 'Price must be ≥ 0'),
+  taxClass: z.enum(['standard', 'reduced', 'zero']),
+  prepStation: z.enum(['kitchen', 'bar', 'grill', 'cold', 'none']),
+  isAvailable: z.boolean(),
+  stockTracking: z.boolean(),
+  stockCount: z.coerce.number().int().min(0).optional().nullable(),
+  imageUrl: z.string().optional(),
+  sortOrder: z.coerce.number().int().default(0),
+})
+
+type FormData = z.infer<typeof schema>
+
+interface Props {
+  open: boolean
+  onClose: () => void
+  item?: MenuItem | null
+}
+
+export function MenuItemFormModal({ open, onClose, item }: Props) {
+  const isEdit = !!item
+
+  const { data: catsResp } = useMenuCategories()
+  const categories = (catsResp as any)?.data ?? []
+
+  const createItem = useCreateMenuItem()
+  const updateItem = useUpdateMenuItem()
+  const createVariant = useCreateMenuItemVariant()
+  const deleteVariant = useDeleteMenuItemVariant()
+  const createModifier = useCreateMenuModifier()
+  const deleteModifier = useDeleteMenuModifier()
+
+  // New variant/modifier form state
+  const [newVariantName, setNewVariantName] = useState('')
+  const [newVariantDelta, setNewVariantDelta] = useState('')
+  const [newModifierName, setNewModifierName] = useState('')
+  const [newModifierDelta, setNewModifierDelta] = useState('')
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<FormData>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      name: '',
+      description: '',
+      categoryDocumentId: '',
+      basePrice: 0,
+      taxClass: 'standard',
+      prepStation: 'kitchen',
+      isAvailable: true,
+      stockTracking: false,
+      stockCount: null,
+      imageUrl: '',
+      sortOrder: 0,
+    },
+  })
+
+  const stockTracking = watch('stockTracking')
+
+  useEffect(() => {
+    if (open && item) {
+      reset({
+        name: item.name,
+        description: item.description ?? '',
+        categoryDocumentId: item.category?.documentId ?? '',
+        basePrice: item.basePrice,
+        taxClass: item.taxClass,
+        prepStation: item.prepStation,
+        isAvailable: item.isAvailable,
+        stockTracking: item.stockTracking,
+        stockCount: item.stockCount ?? null,
+        imageUrl: item.imageUrl ?? '',
+        sortOrder: item.sortOrder,
+      })
+    } else if (open && !item) {
+      reset({
+        name: '',
+        description: '',
+        categoryDocumentId: '',
+        basePrice: 0,
+        taxClass: 'standard',
+        prepStation: 'kitchen',
+        isAvailable: true,
+        stockTracking: false,
+        stockCount: null,
+        imageUrl: '',
+        sortOrder: 0,
+      })
+    }
+  }, [open, item, reset])
+
+  const onSubmit = async (data: FormData) => {
+    if (isEdit) {
+      await updateItem.mutateAsync({
+        documentId: item!.documentId,
+        name: data.name,
+        description: data.description,
+        basePrice: data.basePrice,
+        taxClass: data.taxClass,
+        prepStation: data.prepStation,
+        isAvailable: data.isAvailable,
+        stockTracking: data.stockTracking,
+        stockCount: data.stockTracking ? (data.stockCount ?? null) : null,
+        imageUrl: data.imageUrl || null,
+        sortOrder: data.sortOrder,
+        categoryDocumentId: data.categoryDocumentId || null,
+      })
+    } else {
+      await createItem.mutateAsync({
+        name: data.name,
+        description: data.description,
+        basePrice: data.basePrice,
+        taxClass: data.taxClass,
+        prepStation: data.prepStation,
+        isAvailable: data.isAvailable,
+        stockTracking: data.stockTracking,
+        stockCount: data.stockTracking ? (data.stockCount ?? null) : null,
+        imageUrl: data.imageUrl || null,
+        sortOrder: data.sortOrder,
+        categoryDocumentId: data.categoryDocumentId || undefined,
+      })
+    }
+    onClose()
+  }
+
+  const handleAddVariant = async () => {
+    if (!item || !newVariantName.trim()) return
+    const delta = parseFloat(newVariantDelta) || 0
+    await createVariant.mutateAsync({
+      menuItemDocumentId: item.documentId,
+      name: newVariantName.trim(),
+      priceDelta: delta,
+    })
+    setNewVariantName('')
+    setNewVariantDelta('')
+  }
+
+  const handleAddModifier = async () => {
+    if (!item || !newModifierName.trim()) return
+    const delta = parseFloat(newModifierDelta) || 0
+    await createModifier.mutateAsync({
+      menuItemDocumentId: item.documentId,
+      name: newModifierName.trim(),
+      priceDelta: delta,
+    })
+    setNewModifierName('')
+    setNewModifierDelta('')
+  }
+
+  const categoryOptions = [
+    { value: '', label: '— No category —' },
+    ...categories.map((c: any) => ({ value: c.documentId, label: c.name })),
+  ]
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={isEdit ? 'Edit Item' : 'Add Item'}
+      size="lg"
+      className="max-h-[90vh] overflow-y-auto"
+    >
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {/* Basic info */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="col-span-2">
+            <Input label="Name" {...register('name')} error={errors.name?.message} />
+          </div>
+          <div className="col-span-2">
+            <Input label="Description" {...register('description')} />
+          </div>
+          <Input
+            label="Base Price (€)"
+            type="number"
+            step="0.01"
+            min="0"
+            {...register('basePrice')}
+            error={errors.basePrice?.message}
+          />
+          <Select
+            label="Category"
+            options={categoryOptions}
+            {...register('categoryDocumentId')}
+          />
+          <Select
+            label="Tax Class"
+            options={[
+              { value: 'standard', label: 'Standard (20%)' },
+              { value: 'reduced', label: 'Reduced (10%)' },
+              { value: 'zero', label: 'Zero (0%)' },
+            ]}
+            {...register('taxClass')}
+          />
+          <Select
+            label="Prep Station"
+            options={[
+              { value: 'kitchen', label: 'Kitchen' },
+              { value: 'bar', label: 'Bar' },
+              { value: 'grill', label: 'Grill' },
+              { value: 'cold', label: 'Cold' },
+              { value: 'none', label: 'None' },
+            ]}
+            {...register('prepStation')}
+          />
+          <Input label="Sort Order" type="number" {...register('sortOrder')} />
+          <Input label="Image URL" {...register('imageUrl')} />
+        </div>
+
+        {/* Toggles */}
+        <div className="flex items-center gap-6">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" {...register('isAvailable')} className="rounded" />
+            <span className="text-sm text-[var(--color-text-secondary)]">Available</span>
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" {...register('stockTracking')} className="rounded" />
+            <span className="text-sm text-[var(--color-text-secondary)]">Track stock</span>
+          </label>
+          {stockTracking && (
+            <div className="w-28">
+              <Input
+                label="Stock"
+                type="number"
+                min="0"
+                {...register('stockCount')}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Variants section — only visible in edit mode */}
+        {isEdit && (
+          <div className="space-y-2 border-t border-[var(--color-border-subtle)] pt-4">
+            <p className="text-sm font-medium text-[var(--color-text-secondary)]">Variants</p>
+            {item!.variants.map((v) => (
+              <div key={v.documentId} className="flex items-center justify-between text-sm py-1">
+                <span className="text-[var(--color-text-primary)]">{v.name}</span>
+                <div className="flex items-center gap-3">
+                  <span className="text-[var(--color-text-muted)]">
+                    {v.priceDelta >= 0 ? '+' : ''}€{v.priceDelta.toFixed(2)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => deleteVariant.mutate({ documentId: v.documentId, menuItemDocumentId: item!.documentId })}
+                    className="text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <input
+                value={newVariantName}
+                onChange={(e) => setNewVariantName(e.target.value)}
+                placeholder="Variant name"
+                className="flex-1 h-8 px-2 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+              />
+              <input
+                value={newVariantDelta}
+                onChange={(e) => setNewVariantDelta(e.target.value)}
+                placeholder="±price"
+                type="number"
+                step="0.01"
+                className="w-24 h-8 px-2 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+              />
+              <button
+                type="button"
+                onClick={handleAddVariant}
+                disabled={!newVariantName.trim() || createVariant.isPending}
+                className="h-8 w-8 flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] disabled:opacity-40"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Modifiers section — only visible in edit mode */}
+        {isEdit && (
+          <div className="space-y-2 border-t border-[var(--color-border-subtle)] pt-4">
+            <p className="text-sm font-medium text-[var(--color-text-secondary)]">Modifiers</p>
+            {item!.modifiers.map((m) => (
+              <div key={m.documentId} className="flex items-center justify-between text-sm py-1">
+                <span className="text-[var(--color-text-primary)]">{m.name}</span>
+                <div className="flex items-center gap-3">
+                  <span className="text-[var(--color-text-muted)]">
+                    {m.priceDelta >= 0 ? '+' : ''}€{m.priceDelta.toFixed(2)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => deleteModifier.mutate({ documentId: m.documentId, menuItemDocumentId: item!.documentId })}
+                    className="text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              <input
+                value={newModifierName}
+                onChange={(e) => setNewModifierName(e.target.value)}
+                placeholder="Modifier name"
+                className="flex-1 h-8 px-2 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+              />
+              <input
+                value={newModifierDelta}
+                onChange={(e) => setNewModifierDelta(e.target.value)}
+                placeholder="±price"
+                type="number"
+                step="0.01"
+                className="w-24 h-8 px-2 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+              />
+              <button
+                type="button"
+                onClick={handleAddModifier}
+                disabled={!newModifierName.trim() || createModifier.isPending}
+                className="h-8 w-8 flex items-center justify-center rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] disabled:opacity-40"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Footer */}
+        <div className="flex justify-end gap-2 pt-2 border-t border-[var(--color-border-subtle)]">
+          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" loading={isSubmitting}>{isEdit ? 'Save' : 'Create'}</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

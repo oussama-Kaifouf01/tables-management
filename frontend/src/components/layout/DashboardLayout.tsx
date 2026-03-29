@@ -6,10 +6,18 @@ import { useAppStore } from '@/lib/store/useAppStore'
 import { useRestaurants } from '@/lib/queries/useRestaurants'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
+import { useSyncEngine } from '@/hooks/useSyncEngine'
+import { runInitialSync } from '@/lib/db/initialSync'
+import { useSyncProgressStore } from '@/lib/store/useSyncProgressStore'
+import { useNetworkStore } from '@/lib/store/useNetworkStore'
 
 export function DashboardLayout() {
   const { sidebarCollapsed, restaurantId, setRestaurantId } = useAppStore()
+  const isOnline = useNetworkStore((s) => s.isOnline)
+  const { start, setProgress, done } = useSyncProgressStore()
   useRealtimeSync()
+  useSyncEngine()
+
   const navigate = useNavigate()
   const { data: resp, isLoading } = useRestaurants()
 
@@ -22,6 +30,15 @@ export function DashboardLayout() {
       setRestaurantId(restaurants[0].id)
     }
   }, [resp, isLoading, restaurantId, setRestaurantId, navigate])
+
+  // Run initial sync whenever restaurantId becomes available and we're online
+  useEffect(() => {
+    if (!restaurantId || !isOnline) return
+    start()
+    runInitialSync(restaurantId, setProgress)
+      .catch(console.error)
+      .finally(done)
+  }, [restaurantId, isOnline]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLoading) {
     return (

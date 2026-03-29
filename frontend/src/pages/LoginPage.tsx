@@ -16,7 +16,6 @@ type LoginForm = {
 }
 
 type RegisterForm = {
-  username: string
   email: string
   password: string
   confirmPassword: string
@@ -35,7 +34,6 @@ export default function LoginPage() {
   })
 
   const registerSchema = z.object({
-    username: z.string().min(2, t('auth.usernameMin')),
     email: z.string().email(t('auth.invalidEmail')),
     password: z.string().min(6, t('auth.passwordMin')),
     confirmPassword: z.string(),
@@ -60,11 +58,8 @@ export default function LoginPage() {
 
   const onRegister = async (data: any) => {
     try {
-      await registerUser({
-        username: data.username,
-        email: data.email,
-        password: data.password,
-      })
+      const autoUsername = data.email.split('@')[0].replace(/[^a-zA-Z0-9]/g, '') + Date.now()
+      await registerUser({ username: autoUsername, email: data.email, password: data.password } as any)
     } catch {
       setShake(true)
       setTimeout(() => setShake(false), 500)
@@ -155,12 +150,6 @@ export default function LoginPage() {
             </form>
           ) : (
             <form onSubmit={registerForm.handleSubmit(onRegister)} className="space-y-4">
-              <Input
-                label={t('auth.username')}
-                placeholder="your-name"
-                error={registerForm.formState.errors.username?.message}
-                {...registerForm.register('username')}
-              />
               <Input
                 label={t('auth.email')}
                 type="email"

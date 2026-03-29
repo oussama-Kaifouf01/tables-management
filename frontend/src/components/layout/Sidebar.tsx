@@ -6,7 +6,6 @@ import {
   CalendarDays,
   Clock,
   Users,
-  FormInput,
   Settings,
   ChevronLeft,
   UtensilsCrossed,
@@ -28,7 +27,6 @@ export function Sidebar() {
     { to: '/bookings', icon: CalendarDays, label: t('nav.bookings') },
     { to: '/opening-hours', icon: Clock, label: t('nav.openingHours') },
     { to: '/customers', icon: Users, label: t('nav.customers') },
-    { to: '/custom-fields', icon: FormInput, label: t('nav.customFields') },
     { to: '/settings', icon: Settings, label: t('nav.settings') },
   ]
 

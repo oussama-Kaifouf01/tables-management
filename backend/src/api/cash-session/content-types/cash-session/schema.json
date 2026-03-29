@@ -1,0 +1,29 @@
+{
+  "kind": "collectionType",
+  "collectionName": "cash_sessions",
+  "info": {
+    "singularName": "cash-session",
+    "pluralName": "cash-sessions",
+    "displayName": "Cash Session",
+    "description": "Till open/close reconciliation record"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": { "type": "string", "unique": true, "required": true },
+    "terminalId": { "type": "string" },
+    "openingFloat": { "type": "decimal" },
+    "closingCash": { "type": "decimal" },
+    "expectedCash": { "type": "decimal" },
+    "variance": { "type": "decimal" },
+    "openedAt": { "type": "datetime" },
+    "closedAt": { "type": "datetime" },
+    "notes": { "type": "text" },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "cashSessions"
+    }
+  }
+}

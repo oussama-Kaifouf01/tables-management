@@ -185,12 +185,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setState((prev) => ({ ...prev, error: null }));
   }, []);
 
+  const updateUser = useCallback((patch: Partial<User>): void => {
+    setState((prev) => {
+      if (!prev.user) return prev
+      const updated = { ...prev.user, ...patch }
+      storage.setUser(updated)
+      return { ...prev, user: updated }
+    })
+  }, []);
+
   const value: AuthContextType = {
     ...state,
     login,
     logout,
     register,
     clearError,
+    updateUser,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

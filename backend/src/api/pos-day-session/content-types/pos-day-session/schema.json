@@ -1,0 +1,26 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pos_day_sessions",
+  "info": {
+    "singularName": "pos-day-session",
+    "pluralName": "pos-day-sessions",
+    "displayName": "POS Day Session",
+    "description": "Tracks whether a business day has been closed out"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "date": { "type": "string", "required": true },
+    "status": {
+      "type": "enumeration",
+      "enum": ["open", "closed"],
+      "default": "open"
+    },
+    "closedAt": { "type": "datetime" },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant"
+    }
+  }
+}

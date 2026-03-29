@@ -11,13 +11,14 @@ import BookingsPage from './pages/BookingsPage'
 import BookingDetailPage from './pages/BookingDetailPage'
 import OpeningHoursPage from './pages/OpeningHoursPage'
 import CustomersPage from './pages/CustomersPage'
-import CustomFieldsPage from './pages/CustomFieldsPage'
 import SettingsPage from './pages/SettingsPage'
 import SheAnswersPage from './pages/SheAnswersPage'
 import CustomerBookingPage from './pages/CustomerBookingPage'
 import POSPage from './pages/POSPage'
+import KitchenPage from './pages/KitchenPage'
 import PublicBookingPage from './pages/PublicBookingPage'
 import PlatformAdminPage from './pages/PlatformAdminPage'
+import { DebugPanel } from './components/DebugPanel'
 import i18next, { applyRTL } from './lib/i18n'
 import { useAppStore } from './lib/store/useAppStore'
 
@@ -54,19 +55,28 @@ function App() {
             <Route path="/bookings/:id" element={<BookingDetailPage />} />
             <Route path="/opening-hours" element={<OpeningHoursPage />} />
             <Route path="/customers" element={<CustomersPage />} />
-            <Route path="/custom-fields" element={<CustomFieldsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/she-answers" element={<SheAnswersPage />} />
             <Route path="/booking-page" element={<CustomerBookingPage />} />
             <Route path="/pos" element={<POSPage />} />
             <Route path="/platform" element={<PlatformAdminPage />} />
           </Route>
+          {/* Kitchen display — full screen, no sidebar */}
+          <Route
+            path="/kitchen"
+            element={
+              <ProtectedRoute>
+                <KitchenPage />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           {/* Public booking page — /:slug must come after all static routes so
               React Router's score-based matching always prefers specific paths */}
           <Route path="/:slug" element={<PublicBookingPage />} />
         </Routes>
       </BrowserRouter>
+      <DebugPanel />
     </AuthProvider>
   )
 }

@@ -18,6 +18,8 @@ interface FloorPlanCanvasProps {
   onDragEnd: (event: DragEndEvent) => void
   onAreaClick: (areaId: string) => void
   onBreakCombo?: (documentId: string) => void
+  posOrdersByTableDocumentId?: Map<string, 'none' | 'open' | 'in_progress' | 'paid'>
+  onPOSTableClick?: (tableDocumentId: string) => void
 }
 
 function getTableStateAtTime(
@@ -52,11 +54,14 @@ function getTableStateAtTime(
 
   const viewTime = new Date(`${timelineDate}T${timelineHour}:00`)
 
+  // Always build start from b.date + b.time (local, no tz offset).
+  // Falling back to b.dateTime (UTC ISO) would shift the time by the user's timezone.
   const isoStart = (b: Booking) =>
-    b.dateTime || (b.date && b.time ? `${b.date}T${b.time}:00` : null)
+    b.date && b.time ? `${b.date}T${b.time}:00` : b.dateTime ?? null
 
+  // Derive end from duration so it stays in local time to match the start.
   const getEnd = (b: Booking, start: Date) =>
-    b.endDateTime ? parseISO(b.endDateTime) : addMinutes(start, b.duration || 90)
+    addMinutes(start, b.duration || 90)
 
   for (const b of tableBookings) {
     const iso = isoStart(b)
@@ -183,7 +188,7 @@ function computeNearbyGroups(
   return result
 }
 
-export function FloorPlanCanvas({ areas, bookings, combinations, onDragEnd, onAreaClick, onBreakCombo }: FloorPlanCanvasProps) {
+export function FloorPlanCanvas({ areas, bookings, combinations, onDragEnd, onAreaClick, onBreakCombo, posOrdersByTableDocumentId, onPOSTableClick }: FloorPlanCanvasProps) {
   const { zoom, positions, timelineDate, timelineHour, mode } = useFloorPlanStore()
   const [dragState, setDragState] = useState<{ id: string; delta: { x: number; y: number } } | null>(null)
 
@@ -269,6 +274,8 @@ export function FloorPlanCanvas({ areas, bookings, combinations, onDragEnd, onAr
             onAreaClick={onAreaClick}
             combinations={combinations}
             onBreakCombo={onBreakCombo}
+            posOrdersByTableDocumentId={posOrdersByTableDocumentId}
+            onPOSTableClick={onPOSTableClick}
           />
         </div>
       </div>

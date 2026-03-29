@@ -5,13 +5,13 @@ import { ArrowLeft, Trash2, MessageSquare, Send } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { BookingStatusBadge } from '@/components/bookings/BookingStatusBadge'
 import { BookingForm } from '@/components/bookings/BookingForm'
-import { CustomFieldRenderer } from '@/components/bookings/CustomFieldRenderer'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { useBooking, useUpdateBookingStatus, useDeleteBooking, useUpdateBooking } from '@/lib/queries/useBookings'
+import { useBooking } from '@/lib/queries/useBookings'
+import { useBookingActions } from '@/lib/hooks/useBookingActions'
 import { useCreateComment } from '@/lib/queries/useComments'
 import { getStatusActions, STATUS_CONFIG } from '@/lib/utils/booking'
 import { formatDate, formatRelative } from '@/lib/utils/date'
@@ -22,14 +22,14 @@ export default function BookingDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { data: resp, isLoading } = useBooking(id!)
-  const updateStatus = useUpdateBookingStatus()
-  const updateBooking = useUpdateBooking()
-  const deleteBooking = useDeleteBooking()
+  const bookingActions = useBookingActions()
   const createComment = useCreateComment()
   const [showEdit, setShowEdit] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
   const [note, setNote] = useState('')
   const [commentText, setCommentText] = useState('')
+  const [savingNote, setSavingNote] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   const booking = resp?.data
 
@@ -56,7 +56,7 @@ export default function BookingDetailPage() {
         <div className="flex-1">
           <div className="flex items-center gap-3">
             <h1 className="font-display text-2xl font-bold text-[var(--color-text-primary)]">
-              {booking.guest.name}
+              {booking.guest?.name ?? 'Walk-in'}
             </h1>
             <BookingStatusBadge status={booking.status} />
           </div>
@@ -98,17 +98,6 @@ export default function BookingDetailPage() {
           </Card>
         </motion.div>
 
-        {/* Custom Fields */}
-        {booking.bookingCustomFields && booking.bookingCustomFields.length > 0 && (
-          <motion.div {...fadeInUp}>
-            <Card>
-              <CardContent className="pt-5">
-                <CustomFieldRenderer fields={booking.bookingCustomFields} />
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
-
         {/* Internal Note */}
         <motion.div {...fadeInUp}>
           <Card>
@@ -117,8 +106,8 @@ export default function BookingDetailPage() {
               <Button
                 size="sm"
                 variant="secondary"
-                loading={updateBooking.isPending}
-                onClick={() => updateBooking.mutate({ documentId: booking.documentId, note } as any)}
+                loading={savingNote}
+                onClick={() => { setSavingNote(true); bookingActions.update(booking.documentId, { note }).finally(() => setSavingNote(false)) }}
               >
                 Save
               </Button>
@@ -185,8 +174,7 @@ export default function BookingDetailPage() {
                 <Button
                   key={a.targetStatus}
                   variant={a.variant === 'primary' ? 'primary' : a.variant === 'danger' ? 'danger' : 'secondary'}
-                  onClick={() => updateStatus.mutate({ documentId: booking.documentId, status: a.targetStatus })}
-                  loading={updateStatus.isPending}
+                  onClick={() => bookingActions.updateStatus(booking.documentId, a.targetStatus)}
                 >
                   {a.label}
                 </Button>
@@ -210,15 +198,15 @@ export default function BookingDetailPage() {
 
       <Modal open={showDelete} onClose={() => setShowDelete(false)} title="Delete Booking?" size="sm">
         <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-          This action cannot be undone. The booking for {booking.guest.name} will be permanently removed.
+          This action cannot be undone. The booking for {booking.guest?.name ?? 'Walk-in'} will be permanently removed.
         </p>
         <div className="flex gap-2 justify-end">
           <Button variant="secondary" size="sm" onClick={() => setShowDelete(false)}>Cancel</Button>
           <Button
             variant="danger"
             size="sm"
-            loading={deleteBooking.isPending}
-            onClick={() => deleteBooking.mutate(booking.documentId, { onSuccess: () => navigate('/bookings') })}
+            loading={deleting}
+            onClick={() => { setDeleting(true); bookingActions.remove(booking.documentId).then(() => navigate('/bookings')).finally(() => setDeleting(false)) }}
           >
             Delete
           </Button>

@@ -592,6 +592,58 @@ export interface ApiBookingPageConfigBookingPageConfig
   };
 }
 
+export interface ApiBookingPreOrderItemBookingPreOrderItem
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'booking_pre_order_items';
+  info: {
+    description: 'A menu item pre-ordered by a guest when making a booking';
+    displayName: 'Booking Pre-Order Item';
+    pluralName: 'booking-pre-order-items';
+    singularName: 'booking-pre-order-item';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    booking: Schema.Attribute.Relation<'manyToOne', 'api::booking.booking'>;
+    course: Schema.Attribute.Enumeration<
+      ['starter', 'main', 'dessert', 'drink', 'side']
+    > &
+      Schema.Attribute.DefaultTo<'main'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking-pre-order-item.booking-pre-order-item'
+    > &
+      Schema.Attribute.Private;
+    menuItem: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::menu-item.menu-item'
+    >;
+    notes: Schema.Attribute.Text;
+    publishedAt: Schema.Attribute.DateTime;
+    quantity: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 1;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<1>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    variant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::menu-item-variant.menu-item-variant'
+    >;
+  };
+}
+
 export interface ApiBookingTableBookingTable
   extends Struct.CollectionTypeSchema {
   collectionName: 'booking_tables';
@@ -660,8 +712,7 @@ export interface ApiBookingBooking extends Struct.CollectionTypeSchema {
     dateTime: Schema.Attribute.DateTime;
     duration: Schema.Attribute.Integer;
     endDateTime: Schema.Attribute.DateTime;
-    guest: Schema.Attribute.Component<'booking.guest', false> &
-      Schema.Attribute.Required;
+    guest: Schema.Attribute.Component<'booking.guest', false>;
     guestFeedback: Schema.Attribute.Relation<
       'oneToOne',
       'api::guest-feedback.guest-feedback'
@@ -682,6 +733,10 @@ export interface ApiBookingBooking extends Struct.CollectionTypeSchema {
       'api::opening-hour.opening-hour'
     >;
     people: Schema.Attribute.Integer & Schema.Attribute.Required;
+    preOrderItems: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking-pre-order-item.booking-pre-order-item'
+    >;
     publishedAt: Schema.Attribute.DateTime;
     referrer: Schema.Attribute.String;
     restaurant: Schema.Attribute.Relation<
@@ -724,6 +779,49 @@ export interface ApiBookingBooking extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCashSessionCashSession extends Struct.CollectionTypeSchema {
+  collectionName: 'cash_sessions';
+  info: {
+    description: 'Till open/close reconciliation record';
+    displayName: 'Cash Session';
+    pluralName: 'cash-sessions';
+    singularName: 'cash-session';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    closedAt: Schema.Attribute.DateTime;
+    closingCash: Schema.Attribute.Decimal;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    expectedCash: Schema.Attribute.Decimal;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::cash-session.cash-session'
+    > &
+      Schema.Attribute.Private;
+    notes: Schema.Attribute.Text;
+    openedAt: Schema.Attribute.DateTime;
+    openingFloat: Schema.Attribute.Decimal;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    terminalId: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    variance: Schema.Attribute.Decimal;
   };
 }
 
@@ -987,6 +1085,187 @@ export interface ApiGuestFeedbackGuestFeedback
   };
 }
 
+export interface ApiMenuCategoryMenuCategory
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'menu_categories';
+  info: {
+    description: 'POS menu category grouping menu items';
+    displayName: 'Menu Category';
+    pluralName: 'menu-categories';
+    singularName: 'menu-category';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::menu-category.menu-category'
+    > &
+      Schema.Attribute.Private;
+    menuItems: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::menu-item.menu-item'
+    >;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    sortOrder: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiMenuItemVariantMenuItemVariant
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'menu_item_variants';
+  info: {
+    description: 'Size or style variant for a menu item with price delta';
+    displayName: 'Menu Item Variant';
+    pluralName: 'menu-item-variants';
+    singularName: 'menu-item-variant';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    isAvailable: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::menu-item-variant.menu-item-variant'
+    > &
+      Schema.Attribute.Private;
+    menuItem: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::menu-item.menu-item'
+    >;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    priceDelta: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiMenuItemMenuItem extends Struct.CollectionTypeSchema {
+  collectionName: 'menu_items';
+  info: {
+    description: 'Individual orderable item on the POS menu';
+    displayName: 'Menu Item';
+    pluralName: 'menu-items';
+    singularName: 'menu-item';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    basePrice: Schema.Attribute.Decimal & Schema.Attribute.Required;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    category: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::menu-category.menu-category'
+    >;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text;
+    imageUrl: Schema.Attribute.Text;
+    isAvailable: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::menu-item.menu-item'
+    > &
+      Schema.Attribute.Private;
+    modifiers: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::menu-modifier.menu-modifier'
+    >;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    prepStation: Schema.Attribute.Enumeration<
+      ['kitchen', 'bar', 'grill', 'cold', 'none']
+    > &
+      Schema.Attribute.DefaultTo<'none'>;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    sortOrder: Schema.Attribute.Integer & Schema.Attribute.DefaultTo<0>;
+    stockCount: Schema.Attribute.Integer;
+    stockTracking: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    taxClass: Schema.Attribute.Enumeration<['standard', 'reduced', 'zero']> &
+      Schema.Attribute.DefaultTo<'standard'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    variants: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::menu-item-variant.menu-item-variant'
+    >;
+  };
+}
+
+export interface ApiMenuModifierMenuModifier
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'menu_modifiers';
+  info: {
+    description: 'Add-on or substitution option with optional price delta';
+    displayName: 'Menu Modifier';
+    pluralName: 'menu-modifiers';
+    singularName: 'menu-modifier';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::menu-modifier.menu-modifier'
+    > &
+      Schema.Attribute.Private;
+    menuItem: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::menu-item.menu-item'
+    >;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    priceDelta: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiOpeningHourOpeningHour extends Struct.CollectionTypeSchema {
   collectionName: 'opening_hours';
   info: {
@@ -1051,6 +1330,239 @@ export interface ApiOpeningHourOpeningHour extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiPosAuditLogPosAuditLog extends Struct.CollectionTypeSchema {
+  collectionName: 'pos_audit_logs';
+  info: {
+    description: 'Immutable audit trail of POS financial actions';
+    displayName: 'POS Audit Log';
+    pluralName: 'pos-audit-logs';
+    singularName: 'pos-audit-log';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    action: Schema.Attribute.String & Schema.Attribute.Required;
+    afterState: Schema.Attribute.JSON;
+    beforeState: Schema.Attribute.JSON;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    entityId: Schema.Attribute.String;
+    entityType: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::pos-audit-log.pos-audit-log'
+    > &
+      Schema.Attribute.Private;
+    occurredAt: Schema.Attribute.DateTime;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    terminalId: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiPosDaySessionPosDaySession
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'pos_day_sessions';
+  info: {
+    description: 'Tracks whether a business day has been closed out';
+    displayName: 'POS Day Session';
+    pluralName: 'pos-day-sessions';
+    singularName: 'pos-day-session';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    closedAt: Schema.Attribute.DateTime;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    date: Schema.Attribute.String & Schema.Attribute.Required;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::pos-day-session.pos-day-session'
+    > &
+      Schema.Attribute.Private;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    status: Schema.Attribute.Enumeration<['open', 'closed']> &
+      Schema.Attribute.DefaultTo<'open'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiPosOrderItemPosOrderItem
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'pos_order_items';
+  info: {
+    description: 'Line item within a POS order';
+    displayName: 'POS Order Item';
+    pluralName: 'pos-order-items';
+    singularName: 'pos-order-item';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    course: Schema.Attribute.Enumeration<
+      ['starter', 'main', 'dessert', 'drink', 'side']
+    > &
+      Schema.Attribute.DefaultTo<'main'>;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::pos-order-item.pos-order-item'
+    > &
+      Schema.Attribute.Private;
+    menuItem: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::menu-item.menu-item'
+    >;
+    modifiers: Schema.Attribute.JSON;
+    notes: Schema.Attribute.Text;
+    order: Schema.Attribute.Relation<'manyToOne', 'api::pos-order.pos-order'>;
+    publishedAt: Schema.Attribute.DateTime;
+    quantity: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    seatNumber: Schema.Attribute.Integer;
+    sentToKitchenAt: Schema.Attribute.DateTime;
+    servedAt: Schema.Attribute.DateTime;
+    status: Schema.Attribute.Enumeration<
+      ['pending', 'sent', 'in_progress', 'ready', 'served', 'voided']
+    > &
+      Schema.Attribute.DefaultTo<'pending'>;
+    taxRate: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    unitPrice: Schema.Attribute.Decimal & Schema.Attribute.Required;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    variant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::menu-item-variant.menu-item-variant'
+    >;
+  };
+}
+
+export interface ApiPosOrderPosOrder extends Struct.CollectionTypeSchema {
+  collectionName: 'pos_orders';
+  info: {
+    description: 'A table-side order open during a dining session';
+    displayName: 'POS Order';
+    pluralName: 'pos-orders';
+    singularName: 'pos-order';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    booking: Schema.Attribute.Relation<'manyToOne', 'api::booking.booking'>;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    closedAt: Schema.Attribute.DateTime;
+    covers: Schema.Attribute.Integer;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::pos-order.pos-order'
+    > &
+      Schema.Attribute.Private;
+    notes: Schema.Attribute.Text;
+    openedAt: Schema.Attribute.DateTime;
+    orderItems: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::pos-order-item.pos-order-item'
+    >;
+    payments: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::pos-payment.pos-payment'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    status: Schema.Attribute.Enumeration<
+      ['open', 'sent', 'partially_paid', 'paid', 'voided', 'closed']
+    > &
+      Schema.Attribute.DefaultTo<'open'>;
+    table: Schema.Attribute.Relation<'manyToOne', 'api::table.table'>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiPosPaymentPosPayment extends Struct.CollectionTypeSchema {
+  collectionName: 'pos_payments';
+  info: {
+    description: 'Payment tender record against a POS order';
+    displayName: 'POS Payment';
+    pluralName: 'pos-payments';
+    singularName: 'pos-payment';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    amount: Schema.Attribute.Decimal & Schema.Attribute.Required;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    gatewayRef: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::pos-payment.pos-payment'
+    > &
+      Schema.Attribute.Private;
+    order: Schema.Attribute.Relation<'manyToOne', 'api::pos-order.pos-order'>;
+    processedAt: Schema.Attribute.DateTime;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    status: Schema.Attribute.Enumeration<
+      ['pending', 'completed', 'failed', 'refunded']
+    > &
+      Schema.Attribute.DefaultTo<'pending'>;
+    tenderType: Schema.Attribute.Enumeration<
+      ['cash', 'card', 'digital_wallet', 'loyalty_points', 'voucher']
+    > &
+      Schema.Attribute.Required;
+    tipAmount: Schema.Attribute.Decimal & Schema.Attribute.DefaultTo<0>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
   collectionName: 'restaurants';
   info: {
@@ -1074,6 +1586,10 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     bookosId: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.Unique;
+    cashSessions: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::cash-session.cash-session'
+    >;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1102,6 +1618,10 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
       'api::restaurant.restaurant'
     > &
       Schema.Attribute.Private;
+    menuCategories: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::menu-category.menu-category'
+    >;
     name: Schema.Attribute.String & Schema.Attribute.Required;
     notifyEmailOnBooking: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<true>;
@@ -1117,6 +1637,10 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     plan: Schema.Attribute.Enumeration<['free', 'pro', 'enterprise']> &
       Schema.Attribute.DefaultTo<'free'>;
     planActivatedAt: Schema.Attribute.DateTime;
+    posOrders: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::pos-order.pos-order'
+    >;
     publishedAt: Schema.Attribute.DateTime;
     sheAnswersMood: Schema.Attribute.String &
       Schema.Attribute.DefaultTo<'professional'>;
@@ -1676,7 +2200,6 @@ export interface PluginUsersPermissionsUser
   extends Struct.CollectionTypeSchema {
   collectionName: 'up_users';
   info: {
-    description: '';
     displayName: 'User';
     name: 'user';
     pluralName: 'users';
@@ -1684,7 +2207,6 @@ export interface PluginUsersPermissionsUser
   };
   options: {
     draftAndPublish: false;
-    timestamps: true;
   };
   attributes: {
     blocked: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
@@ -1698,6 +2220,7 @@ export interface PluginUsersPermissionsUser
       Schema.Attribute.SetMinMaxLength<{
         minLength: 6;
       }>;
+    fullName: Schema.Attribute.String;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -1743,15 +2266,26 @@ declare module '@strapi/strapi' {
       'api::area.area': ApiAreaArea;
       'api::booking-custom-field.booking-custom-field': ApiBookingCustomFieldBookingCustomField;
       'api::booking-page-config.booking-page-config': ApiBookingPageConfigBookingPageConfig;
+      'api::booking-pre-order-item.booking-pre-order-item': ApiBookingPreOrderItemBookingPreOrderItem;
       'api::booking-table.booking-table': ApiBookingTableBookingTable;
       'api::booking.booking': ApiBookingBooking;
+      'api::cash-session.cash-session': ApiCashSessionCashSession;
       'api::choice-option.choice-option': ApiChoiceOptionChoiceOption;
       'api::comment.comment': ApiCommentComment;
       'api::custom-field.custom-field': ApiCustomFieldCustomField;
       'api::customer.customer': ApiCustomerCustomer;
       'api::floor-plan-layout.floor-plan-layout': ApiFloorPlanLayoutFloorPlanLayout;
       'api::guest-feedback.guest-feedback': ApiGuestFeedbackGuestFeedback;
+      'api::menu-category.menu-category': ApiMenuCategoryMenuCategory;
+      'api::menu-item-variant.menu-item-variant': ApiMenuItemVariantMenuItemVariant;
+      'api::menu-item.menu-item': ApiMenuItemMenuItem;
+      'api::menu-modifier.menu-modifier': ApiMenuModifierMenuModifier;
       'api::opening-hour.opening-hour': ApiOpeningHourOpeningHour;
+      'api::pos-audit-log.pos-audit-log': ApiPosAuditLogPosAuditLog;
+      'api::pos-day-session.pos-day-session': ApiPosDaySessionPosDaySession;
+      'api::pos-order-item.pos-order-item': ApiPosOrderItemPosOrderItem;
+      'api::pos-order.pos-order': ApiPosOrderPosOrder;
+      'api::pos-payment.pos-payment': ApiPosPaymentPosPayment;
       'api::restaurant.restaurant': ApiRestaurantRestaurant;
       'api::table-combination.table-combination': ApiTableCombinationTableCombination;
       'api::table.table': ApiTableTable;

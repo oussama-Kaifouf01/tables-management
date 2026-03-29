@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { motion } from 'framer-motion'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, UtensilsCrossed } from 'lucide-react'
 import type { Booking } from '@/lib/types/booking'
 import { STATUS_CONFIG } from '@/lib/utils/booking'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card'
@@ -10,9 +10,10 @@ import { fadeInUp } from '@/lib/motion'
 interface TodayTimelineProps {
   bookings: Booking[]
   onBookingClick: (documentId: string) => void
+  onWalkIn?: () => void
 }
 
-export function TodayTimeline({ bookings, onBookingClick }: TodayTimelineProps) {
+export function TodayTimeline({ bookings, onBookingClick, onWalkIn }: TodayTimelineProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const scroll = (dir: number) => {
@@ -26,13 +27,21 @@ export function TodayTimeline({ bookings, onBookingClick }: TodayTimelineProps) 
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <CardTitle>Today&apos;s Timeline</CardTitle>
-          <div className="flex gap-1">
-            <Button variant="ghost" size="icon-sm" onClick={() => scroll(-1)}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon-sm" onClick={() => scroll(1)}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
+          <div className="flex items-center gap-2">
+            {onWalkIn && (
+              <Button variant="secondary" size="sm" onClick={onWalkIn}>
+                <UtensilsCrossed className="h-3.5 w-3.5" />
+                Walk-in
+              </Button>
+            )}
+            <div className="flex gap-1">
+              <Button variant="ghost" size="icon-sm" onClick={() => scroll(-1)}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="icon-sm" onClick={() => scroll(1)}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -52,12 +61,12 @@ export function TodayTimeline({ bookings, onBookingClick }: TodayTimelineProps) 
                           const cfg = STATUS_CONFIG[b.status]
                           return (
                             <button
-                              key={b.id}
+                              key={b.documentId}
                               onClick={() => onBookingClick(b.documentId)}
                               className={`h-8 px-2 rounded-[var(--radius-sm)] text-[10px] font-medium truncate max-w-[80px] ${cfg.color} ${cfg.textColor} hover:opacity-80 transition-opacity cursor-pointer`}
-                              title={`${b.guest.name} - ${b.people}p`}
+                              title={`${b.guest?.name ?? 'Walk-in'} - ${b.people}p`}
                             >
-                              {b.guest.name.split(' ')[0]}
+                              {b.guest?.name?.split(' ')[0] ?? 'Walk-in'}
                             </button>
                           )
                         })

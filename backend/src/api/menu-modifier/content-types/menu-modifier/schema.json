@@ -1,0 +1,23 @@
+{
+  "kind": "collectionType",
+  "collectionName": "menu_modifiers",
+  "info": {
+    "singularName": "menu-modifier",
+    "pluralName": "menu-modifiers",
+    "displayName": "Menu Modifier",
+    "description": "Add-on or substitution option with optional price delta"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": { "type": "string", "unique": true, "required": true },
+    "name": { "type": "string", "required": true },
+    "priceDelta": { "type": "decimal", "default": 0 },
+    "menuItem": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::menu-item.menu-item",
+      "inversedBy": "modifiers"
+    }
+  }
+}

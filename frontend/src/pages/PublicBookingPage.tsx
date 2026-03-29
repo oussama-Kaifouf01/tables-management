@@ -13,6 +13,9 @@ import {
   ChevronRight,
   Check,
   AlertCircle,
+  ShoppingCart,
+  Plus,
+  Minus,
 } from 'lucide-react'
 import { format, addDays } from 'date-fns'
 import { Button } from '@/components/ui/Button'
@@ -28,9 +31,9 @@ import { todayISO } from '@/lib/utils/date'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Step = 1 | 2 | 3 | 4
+type Step = 1 | 2 | 3 | 4 | 5
 
-const STEP_LABELS = ['Party size', 'Date', 'Time', 'Contact']
+const STEP_LABELS = ['Party size', 'Date', 'Time', 'Pre-order', 'Contact']
 
 // ─── Form schema (step 4) ──────────────────────────────────────────────────
 
@@ -102,7 +105,7 @@ function StepIndicator({ current }: { current: Step }) {
                 {label}
               </span>
             </div>
-            {n < 4 && (
+            {n < 5 && (
               <div
                 className={`h-px w-8 sm:w-12 mb-4 transition-colors ${
                   current > n ? 'bg-green-500' : 'bg-gray-200'
@@ -199,6 +202,11 @@ export default function PublicBookingPage() {
   const [tableDocumentIds, setTableDocumentIds] = useState('')
   const [seatCheckLoading, setSeatCheckLoading] = useState(false)
   const [seatCheckError, setSeatCheckError] = useState<string | null>(null)
+  const [preOrderItems, setPreOrderItems] = useState<{ menuItemDocumentId: string; quantity: number; name: string; price: number }[]>([])
+  const [menuItems, setMenuItems] = useState<any[]>([])
+  const [menuCategories, setMenuCategories] = useState<any[]>([])
+  const [menuCategoryId, setMenuCategoryId] = useState<string | null>(null)
+  const [menuLoading, setMenuLoading] = useState(false)
 
   // Data fetching
   const { data: restaurantResp, isLoading: loadingRestaurant } = usePublicRestaurant(slug)
@@ -243,25 +251,40 @@ export default function PublicBookingPage() {
     if (step === 1) return people >= 1
     if (step === 2) return !!date
     if (step === 3) return !!time
-    return false
+    return true // step 4 (pre-order) and step 5 are always continuable
   }
 
   const goNext = async () => {
     if (step === 3) {
-      // Fetch availability to get the right tableDocumentIds before asking for contact info
+      // Fetch availability + load menu for pre-order step
       setSeatCheckLoading(true)
       setSeatCheckError(null)
       try {
-        const res = await fetch(
-          `${STRAPI_URL}/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}&people=${people}&time=${encodeURIComponent(time)}`,
-        )
-        const json = await res.json()
-        const slot = json?.data?.requestedSlot
+        const [availRes, menuRes] = await Promise.all([
+          fetch(
+            `${STRAPI_URL}/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}&people=${people}&time=${encodeURIComponent(time)}`,
+          ),
+          fetch(
+            `${STRAPI_URL}/api/menu-items?filters[restaurant][slug][$eq]=${encodeURIComponent(slug)}&filters[isAvailable][$eq]=true&populate[category]=true&pagination[pageSize]=200&sort=sortOrder:asc,name:asc`,
+          ),
+        ])
+        const availJson = await availRes.json()
+        const slot = availJson?.data?.requestedSlot
         if (!slot) {
           setSeatCheckError('This time slot is no longer available. Please choose another time.')
           return
         }
         setTableDocumentIds(slot.tableDocumentIds ?? '')
+
+        if (menuRes.ok) {
+          const menuJson = await menuRes.json()
+          const items = menuJson?.data ?? []
+          setMenuItems(items)
+          const cats = Array.from(
+            new Map(items.filter((i: any) => i.category).map((i: any) => [i.category.documentId, i.category])).values()
+          )
+          setMenuCategories(cats as any[])
+        }
         setStep(4)
       } catch {
         setSeatCheckError('Failed to check availability. Please try again.')
@@ -270,11 +293,24 @@ export default function PublicBookingPage() {
       }
       return
     }
-    if (step < 4) setStep((s) => (s + 1) as Step)
+    if (step < 5) setStep((s) => (s + 1) as Step)
   }
 
   const goBack = () => {
     if (step > 1) setStep((s) => (s - 1) as Step)
+  }
+
+  const adjustPreOrderQty = (menuItemDocumentId: string, name: string, price: number, delta: number) => {
+    setPreOrderItems((prev) => {
+      const existing = prev.find((i) => i.menuItemDocumentId === menuItemDocumentId)
+      if (existing) {
+        const newQty = existing.quantity + delta
+        if (newQty <= 0) return prev.filter((i) => i.menuItemDocumentId !== menuItemDocumentId)
+        return prev.map((i) => i.menuItemDocumentId === menuItemDocumentId ? { ...i, quantity: newQty } : i)
+      }
+      if (delta > 0) return [...prev, { menuItemDocumentId, quantity: delta, name, price }]
+      return prev
+    })
   }
 
   const onSubmit = async (data: Step4Form) => {
@@ -297,6 +333,9 @@ export default function PublicBookingPage() {
         customAnswers,
         acceptedTerms: true,
         tableDocumentIds: tableDocumentIds || undefined,
+        preOrderItems: preOrderItems.length > 0
+          ? preOrderItems.map((i) => ({ menuItemDocumentId: i.menuItemDocumentId, quantity: i.quantity }))
+          : undefined,
       })
       setConfirmationId(result.data?.bookosId ?? result.data?.documentId ?? '')
       setConfirmed(true)
@@ -573,10 +612,151 @@ export default function PublicBookingPage() {
               </motion.div>
             )}
 
-            {/* STEP 4: Contact & agreement */}
+            {/* STEP 4: Pre-order (optional) */}
             {step === 4 && (
               <motion.div
                 key="step4"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <ShoppingCart className="h-5 w-5 text-gray-400" />
+                    <h2 className="text-lg font-semibold text-gray-900">Pre-order (optional)</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStep(5)}
+                    className="text-sm text-gray-400 hover:text-gray-600 underline underline-offset-2"
+                  >
+                    Skip
+                  </button>
+                </div>
+                <p className="text-sm text-gray-500 mb-5">
+                  Let the kitchen know what you'd like in advance. You can still order more when you arrive.
+                </p>
+
+                {/* Category pills */}
+                {menuCategories.length > 0 && (
+                  <div className="flex gap-2 overflow-x-auto pb-2 mb-4 scrollbar-hide">
+                    <button
+                      type="button"
+                      onClick={() => setMenuCategoryId(null)}
+                      className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                        menuCategoryId === null
+                          ? 'bg-gray-900 text-white border-gray-900'
+                          : 'border-gray-200 text-gray-600 hover:border-gray-400'
+                      }`}
+                    >
+                      All
+                    </button>
+                    {menuCategories.map((cat: any) => (
+                      <button
+                        key={cat.documentId}
+                        type="button"
+                        onClick={() => setMenuCategoryId(cat.documentId)}
+                        className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                          menuCategoryId === cat.documentId
+                            ? 'bg-gray-900 text-white border-gray-900'
+                            : 'border-gray-200 text-gray-600 hover:border-gray-400'
+                        }`}
+                      >
+                        {cat.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {/* Item grid */}
+                {menuLoading ? (
+                  <p className="text-sm text-gray-400 py-8 text-center">Loading menu…</p>
+                ) : menuItems.length === 0 ? (
+                  <p className="text-sm text-gray-400 py-8 text-center">No menu items available.</p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+                    {menuItems
+                      .filter((item: any) => !menuCategoryId || item.category?.documentId === menuCategoryId)
+                      .map((item: any) => {
+                        const inOrder = preOrderItems.find((i) => i.menuItemDocumentId === item.documentId)
+                        return (
+                          <div
+                            key={item.documentId}
+                            className={`rounded-xl border p-3 transition-colors ${
+                              inOrder ? 'border-gray-900 bg-gray-50' : 'border-gray-200'
+                            }`}
+                          >
+                            <p className="text-sm font-medium text-gray-900 leading-tight mb-0.5 line-clamp-2">
+                              {item.name}
+                            </p>
+                            <p className="text-xs text-gray-400 mb-3">€{Number(item.basePrice).toFixed(2)}</p>
+                            <div className="flex items-center gap-2">
+                              {inOrder ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => adjustPreOrderQty(item.documentId, item.name, item.basePrice, -1)}
+                                    className="h-7 w-7 rounded-full border border-gray-200 flex items-center justify-center hover:border-gray-400 transition-colors"
+                                  >
+                                    <Minus className="h-3 w-3 text-gray-600" />
+                                  </button>
+                                  <span className="text-sm font-bold text-gray-900 min-w-[1.25rem] text-center">
+                                    {inOrder.quantity}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => adjustPreOrderQty(item.documentId, item.name, item.basePrice, 1)}
+                                    className="h-7 w-7 rounded-full bg-gray-900 flex items-center justify-center"
+                                  >
+                                    <Plus className="h-3 w-3 text-white" />
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => adjustPreOrderQty(item.documentId, item.name, item.basePrice, 1)}
+                                  className="flex items-center gap-1 text-xs font-medium text-gray-600 border border-gray-200 rounded-full px-2.5 py-1 hover:border-gray-400 transition-colors"
+                                >
+                                  <Plus className="h-3 w-3" /> Add
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                  </div>
+                )}
+
+                {/* Selected summary */}
+                {preOrderItems.length > 0 && (
+                  <div className="bg-gray-50 rounded-xl p-3 mb-5 text-sm text-gray-600">
+                    {preOrderItems.map((i) => (
+                      <div key={i.menuItemDocumentId} className="flex justify-between">
+                        <span>{i.quantity}× {i.name}</span>
+                        <span className="text-gray-400">€{(i.price * i.quantity).toFixed(2)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex gap-3">
+                  <Button variant="ghost" className="flex-1" onClick={goBack}>
+                    <ChevronLeft className="h-4 w-4 mr-1" /> Back
+                  </Button>
+                  <Button className="flex-1" onClick={() => setStep(5)}>
+                    {preOrderItems.length > 0
+                      ? `Continue (${preOrderItems.reduce((s, i) => s + i.quantity, 0)} item${preOrderItems.reduce((s, i) => s + i.quantity, 0) !== 1 ? 's' : ''} added)`
+                      : 'Continue'} <ChevronRight className="h-4 w-4 ml-1" />
+                  </Button>
+                </div>
+              </motion.div>
+            )}
+
+            {/* STEP 5: Contact & agreement */}
+            {step === 5 && (
+              <motion.div
+                key="step5"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}

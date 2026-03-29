@@ -11,6 +11,9 @@ interface TableShapeRendererProps {
   combineGlow?: 'green' | 'red' | null
   isRejected?: boolean
   className?: string
+  posOrderStatus?: 'none' | 'open' | 'in_progress' | 'paid'
+  /** Suppress all text labels (used for tables rendered inside a combination overlay) */
+  hideLabel?: boolean
 }
 
 const stateStyles: Record<TableState, string> = {
@@ -50,6 +53,12 @@ function getShape(seatsMax: number, tableShape?: TableShape): { width: number; h
   return { width: 104, height: 104, borderRadius: 'var(--radius-lg)' }
 }
 
+const POS_STATUS_DOT: Record<string, string> = {
+  open: 'bg-green-400',
+  in_progress: 'bg-amber-400',
+  paid: 'bg-blue-400',
+}
+
 export function TableShapeRenderer({
   name,
   seatsMax,
@@ -60,13 +69,15 @@ export function TableShapeRenderer({
   combineGlow,
   isRejected,
   className,
+  posOrderStatus,
+  hideLabel,
 }: TableShapeRendererProps) {
   const dims = getShape(seatsMax, shape)
 
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center border-2 transition-colors duration-200 cursor-pointer select-none',
+        'relative flex flex-col items-center justify-center border-2 transition-colors duration-200 cursor-pointer select-none',
         stateStyles[state],
         // Selection ring
         !isRejected && isSelected && 'ring-2 ring-[var(--color-accent-amber)] ring-offset-2 ring-offset-[var(--color-bg-base)]',
@@ -88,12 +99,19 @@ export function TableShapeRenderer({
             : undefined,
       }}
     >
-      <span className="text-xs font-semibold text-[var(--color-text-primary)] leading-none">{name}</span>
-      <span className="text-[10px] text-[var(--color-text-muted)] mt-0.5">{seatsMax}p</span>
-      {guestName && state === 'occupied' && (
-        <span className="text-[9px] text-[var(--color-accent-amber)] truncate max-w-[80%] mt-0.5">
-          {guestName}
-        </span>
+      {posOrderStatus && posOrderStatus !== 'none' && POS_STATUS_DOT[posOrderStatus] && (
+        <span className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ${POS_STATUS_DOT[posOrderStatus]}`} />
+      )}
+      {!hideLabel && (
+        <>
+          <span className="text-xs font-semibold text-[var(--color-text-primary)] leading-none">{name}</span>
+          <span className="text-[10px] text-[var(--color-text-muted)] mt-0.5">{seatsMax}p</span>
+          {guestName && state === 'occupied' && (
+            <span className="text-[9px] text-[var(--color-accent-amber)] truncate max-w-[80%] mt-0.5">
+              {guestName}
+            </span>
+          )}
+        </>
       )}
     </div>
   )

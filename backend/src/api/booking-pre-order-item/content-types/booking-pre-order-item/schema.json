@@ -1,0 +1,42 @@
+{
+  "kind": "collectionType",
+  "collectionName": "booking_pre_order_items",
+  "info": {
+    "singularName": "booking-pre-order-item",
+    "pluralName": "booking-pre-order-items",
+    "displayName": "Booking Pre-Order Item",
+    "description": "A menu item pre-ordered by a guest when making a booking"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "quantity": {
+      "type": "integer",
+      "required": true,
+      "default": 1,
+      "min": 1
+    },
+    "course": {
+      "type": "enumeration",
+      "enum": ["starter", "main", "dessert", "drink", "side"],
+      "default": "main"
+    },
+    "notes": { "type": "text" },
+    "booking": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::booking.booking",
+      "inversedBy": "preOrderItems"
+    },
+    "menuItem": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::menu-item.menu-item"
+    },
+    "variant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::menu-item-variant.menu-item-variant"
+    }
+  }
+}

@@ -1,0 +1,598 @@
+import { useState, useMemo, useCallback, memo } from 'react'
+import { format } from 'date-fns'
+import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { Modal } from '@/components/ui/Modal'
+import { POSCheckoutModal } from './POSCheckoutModal'
+import {
+  usePOSOrders,
+  usePOSOrder,
+  useCreatePOSOrder,
+  useSendToKitchen,
+  useVoidOrder,
+  useRemoveOrderItem,
+  useAddOrderItem,
+  useUpdateOrderItemQty,
+  useMenuCategories,
+  useMenuItems,
+  TAX_CLASS_RATE,
+} from '@/lib/queries/usePOS'
+import type { MenuItem, POSOrder, POSOrderItem } from '@/lib/types/pos'
+import { toast } from 'sonner'
+
+const TODAY = format(new Date(), 'yyyy-MM-dd')
+
+// ── Colour palette for product tiles (one colour per category) ────────────────
+
+const TILE_COLORS = [
+  'bg-orange-500 active:bg-orange-400',
+  'bg-rose-500   active:bg-rose-400',
+  'bg-violet-600 active:bg-violet-500',
+  'bg-blue-600   active:bg-blue-500',
+  'bg-teal-600   active:bg-teal-500',
+  'bg-emerald-600 active:bg-emerald-500',
+  'bg-lime-600   active:bg-lime-500',
+  'bg-amber-500  active:bg-amber-400',
+  'bg-pink-600   active:bg-pink-500',
+  'bg-sky-600    active:bg-sky-500',
+  'bg-indigo-600 active:bg-indigo-500',
+  'bg-red-600    active:bg-red-500',
+]
+
+const STATUS_DOT: Record<string, string> = {
+  pending:     'bg-[var(--color-text-muted)]',
+  sent:        'bg-amber-400',
+  in_progress: 'bg-orange-400',
+  ready:       'bg-green-400',
+  served:      'bg-blue-400',
+  voided:      'bg-red-400',
+}
+
+const ORDER_STATUS_COLOR: Record<string, string> = {
+  open:           'bg-green-500/15 text-green-400',
+  sent:           'bg-amber-500/15 text-amber-400',
+  partially_paid: 'bg-amber-500/15 text-amber-400',
+  paid:           'bg-blue-500/15 text-blue-400',
+  voided:         'bg-zinc-500/15 text-[var(--color-text-muted)]',
+  closed:         'bg-zinc-500/15 text-[var(--color-text-muted)]',
+}
+
+function fmt(n: number) {
+  return n.toFixed(2)
+}
+
+// ── Sub-components ────────────────────────────────────────────────────────────
+
+const ProductTile = memo(function ProductTile({
+  item,
+  color,
+  onTileClick,
+}: {
+  item: MenuItem
+  color: string
+  onTileClick: (item: MenuItem) => void
+}) {
+  return (
+    <button
+      onClick={() => onTileClick(item)}
+      disabled={!item.isAvailable}
+      className={[
+        'relative flex flex-col justify-end p-3 rounded-[var(--radius-md)] text-white select-none',
+        'aspect-[4/3]',
+        item.isAvailable ? `${color} cursor-pointer active:scale-95` : 'bg-zinc-700 opacity-40 cursor-not-allowed',
+      ].join(' ')}
+    >
+      <span className="font-semibold text-sm leading-tight line-clamp-2 text-left">{item.name}</span>
+      <span className="text-white/75 text-xs mt-0.5 text-left">€{item.basePrice.toFixed(2)}</span>
+      {!item.isAvailable && (
+        <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-white/60">
+          Sold out
+        </span>
+      )}
+    </button>
+  )
+})
+
+const OrderRow = memo(function OrderRow({
+  item,
+  onRemove,
+}: {
+  item: POSOrderItem
+  onRemove: () => void
+}) {
+  return (
+    <div className="flex items-center gap-2 px-3 py-2 rounded-[var(--radius-sm)] hover:bg-[var(--color-bg-elevated)] group">
+      <div className={`h-2 w-2 rounded-full shrink-0 ${STATUS_DOT[item.status] ?? 'bg-gray-500'}`} />
+      <span className="flex-1 text-sm text-[var(--color-text-primary)] truncate min-w-0">
+        <span className="text-[var(--color-text-muted)] mr-1">{item.quantity}×</span>
+        {item.menuItem?.name}
+        {item.variant && (
+          <span className="text-[var(--color-text-muted)] ml-1 text-xs">({item.variant.name})</span>
+        )}
+        {item.notes && (
+          <span className="text-[var(--color-text-muted)] ml-1 text-xs italic">{item.notes}</span>
+        )}
+      </span>
+      <span className="text-sm font-medium text-[var(--color-text-primary)] shrink-0">
+        €{fmt(item.unitPrice * item.quantity)}
+      </span>
+      <button
+        onClick={onRemove}
+        className="opacity-0 group-hover:opacity-100 shrink-0 h-5 w-5 flex items-center justify-center rounded text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-all"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  )
+})
+
+/** Stable wrapper so each OrderRow gets a stable onRemove callback */
+const OrderItemsList = memo(function OrderItemsList({
+  items,
+  orderDocumentId,
+  onRemove,
+}: {
+  items: POSOrderItem[]
+  orderDocumentId: string
+  onRemove: (args: { documentId: string; orderDocumentId: string }) => void
+}) {
+  return (
+    <>
+      {items.map((item) => (
+        <OrderRowWrapper
+          key={item.documentId}
+          item={item}
+          orderDocumentId={orderDocumentId}
+          onRemove={onRemove}
+        />
+      ))}
+    </>
+  )
+})
+
+const OrderRowWrapper = memo(function OrderRowWrapper({
+  item,
+  orderDocumentId,
+  onRemove,
+}: {
+  item: POSOrderItem
+  orderDocumentId: string
+  onRemove: (args: { documentId: string; orderDocumentId: string }) => void
+}) {
+  const handleRemove = useCallback(
+    () => onRemove({ documentId: item.documentId, orderDocumentId }),
+    [item.documentId, orderDocumentId, onRemove],
+  )
+  return <OrderRow item={item} onRemove={handleRemove} />
+})
+
+// ── Main terminal ─────────────────────────────────────────────────────────────
+
+interface Props {
+  tableDocumentId: string
+  tableName: string
+  onBack: () => void
+}
+
+export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [covers, setCovers] = useState(2)
+  const [showCheckout, setShowCheckout] = useState(false)
+  const [variantModal, setVariantModal] = useState<MenuItem | null>(null)
+  const [pickedVariantId, setPickedVariantId] = useState<string>('')
+
+  // ── Data ──────────────────────────────────────────────────────────────────
+
+  const { data: ordersResp } = usePOSOrders(TODAY)
+  const allOrders: POSOrder[] = (ordersResp as any)?.data ?? []
+
+  const activeOrder = useMemo(() => {
+    const candidates = allOrders
+      .filter(
+        (o) =>
+          o.table?.documentId === tableDocumentId &&
+          o.status !== 'voided' &&
+          o.status !== 'paid' &&
+          o.status !== 'closed',
+      )
+      .sort((a, b) => (b.openedAt > a.openedAt ? 1 : -1))
+    return candidates[0] ?? null
+  }, [allOrders, tableDocumentId])
+
+  const { data: fullOrderResp } = usePOSOrder(activeOrder?.documentId ?? null)
+  const order: POSOrder | null = (fullOrderResp as any)?.data ?? null
+
+  const { data: catsResp } = useMenuCategories()
+  const categories: any[] = (catsResp as any)?.data ?? []
+
+  const { data: itemsResp, isLoading: itemsLoading } = useMenuItems(selectedCategoryId)
+  const allItems: MenuItem[] = (itemsResp as any)?.data ?? []
+
+  // ── Mutations ─────────────────────────────────────────────────────────────
+
+  const createOrder  = useCreatePOSOrder()
+  const addItem      = useAddOrderItem()
+  const updateQty    = useUpdateOrderItemQty()
+  const removeItem   = useRemoveOrderItem()
+  const sendKitchen  = useSendToKitchen()
+  const voidOrderMut = useVoidOrder()
+
+  // ── Derived ───────────────────────────────────────────────────────────────
+
+  const catColorMap = useMemo(() => {
+    const m = new Map<string, string>()
+    categories.forEach((c: any, i: number) => m.set(c.documentId, TILE_COLORS[i % TILE_COLORS.length]))
+    return m
+  }, [categories])
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return q ? allItems.filter((i) => i.name.toLowerCase().includes(q)) : allItems
+  }, [allItems, search])
+
+  const orderItems = order?.orderItems?.filter((i) => i.status !== 'voided') ?? []
+  const pendingCount = orderItems.filter((i) => i.status === 'pending').length
+  const grossTotal   = orderItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0)
+
+  // ── Handlers ──────────────────────────────────────────────────────────────
+
+  const doAddItem = useCallback(
+    async (item: MenuItem, variantId?: string) => {
+      let orderId = activeOrder?.documentId
+
+      if (!orderId) {
+        try {
+          const res = await createOrder.mutateAsync({ tableDocumentId, covers })
+          orderId = (res as any)?.data?.documentId
+          if (!orderId) { toast.error('Could not open order'); return }
+        } catch {
+          return
+        }
+      }
+
+      // If a matching line already exists (same item + variant, not sent/voided),
+      // increment its quantity instead of adding a duplicate row.
+      const existingLine = order?.orderItems?.find(
+        (oi) =>
+          oi.status !== 'voided' &&
+          oi.status !== 'sent' &&
+          oi.status !== 'in_progress' &&
+          oi.status !== 'ready' &&
+          oi.status !== 'served' &&
+          oi.menuItem?.documentId === item.documentId &&
+          (oi.variant?.documentId ?? undefined) === (variantId ?? undefined),
+      )
+
+      if (existingLine) {
+        updateQty.mutate({ documentId: existingLine.documentId, quantity: existingLine.quantity + 1 })
+        return
+      }
+
+      const variant    = variantId ? item.variants.find((v) => v.documentId === variantId) : null
+      const unitPrice  = item.basePrice + (variant?.priceDelta ?? 0)
+      const taxRate    = TAX_CLASS_RATE[item.taxClass] ?? 0
+
+      addItem.mutate({
+        orderDocumentId:    orderId,
+        menuItemDocumentId: item.documentId,
+        variantDocumentId:  variantId,
+        quantity:  1,
+        unitPrice,
+        taxRate,
+      })
+    },
+    [activeOrder, order, createOrder, addItem, updateQty, tableDocumentId, covers],
+  )
+
+  const handleTileClick = useCallback(
+    (item: MenuItem) => {
+      if (!item.isAvailable) return
+      if (item.variants.length > 0) {
+        setPickedVariantId(item.variants[0].documentId)
+        setVariantModal(item)
+        return
+      }
+      doAddItem(item)
+    },
+    [doAddItem],
+  )
+
+  const handleVariantConfirm = async () => {
+    if (!variantModal) return
+    try {
+      await doAddItem(variantModal, pickedVariantId || undefined)
+      setVariantModal(null)
+    } catch {
+      // keep modal open on failure
+    }
+  }
+
+  const handleVoid = () => {
+    if (!activeOrder) return
+    if (!confirm(`Void entire order for ${tableName}?`)) return
+    voidOrderMut.mutate(activeOrder.documentId, { onSuccess: onBack })
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  return (
+    <div className="flex flex-col h-full bg-[var(--color-bg-base)]">
+
+      {/* ── Top bar ──────────────────────────────────────────────────────── */}
+      <div className="shrink-0 flex items-center gap-3 px-4 h-13 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors pr-3 border-r border-[var(--color-border-subtle)]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Tables
+        </button>
+
+        <span className="font-semibold text-[var(--color-text-primary)]">{tableName}</span>
+
+        {activeOrder && (
+          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ORDER_STATUS_COLOR[activeOrder.status] ?? ''}`}>
+            {activeOrder.status.replace('_', ' ')}
+          </span>
+        )}
+
+        <div className="ml-auto flex items-center gap-3">
+          {/* Covers stepper — only when no order yet */}
+          {!activeOrder && (
+            <div className="flex items-center gap-1.5 text-sm">
+              <Users className="h-4 w-4 text-[var(--color-text-muted)]" />
+              <button
+                onClick={() => setCovers((c) => Math.max(1, c - 1))}
+                disabled={createOrder.isPending}
+                className="h-6 w-6 rounded bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-base font-bold leading-none disabled:opacity-40 disabled:pointer-events-none"
+              >
+                −
+              </button>
+              <span className="w-5 text-center font-medium text-[var(--color-text-primary)]">{covers}</span>
+              <button
+                onClick={() => setCovers((c) => c + 1)}
+                disabled={createOrder.isPending}
+                className="h-6 w-6 rounded bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-base font-bold leading-none disabled:opacity-40 disabled:pointer-events-none"
+              >
+                +
+              </button>
+              <span className="text-xs text-[var(--color-text-muted)] ml-1">covers</span>
+            </div>
+          )}
+
+          {activeOrder && !['paid', 'voided', 'closed'].includes(activeOrder.status) && (
+            <button
+              onClick={handleVoid}
+              className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-colors px-2 py-1 rounded"
+            >
+              Void order
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ── Body ─────────────────────────────────────────────────────────── */}
+      <div className="flex-1 flex min-h-0">
+
+        {/* ── Left: order panel ─────────────────────────────────────────── */}
+        <div className="w-[340px] xl:w-[380px] shrink-0 flex flex-col border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+
+          {/* Items list */}
+          <div className="flex-1 overflow-y-auto py-2">
+            {!activeOrder ? (
+              <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
+                <UtensilsCrossed className="h-10 w-10 text-[var(--color-text-muted)]" />
+                <p className="text-sm text-[var(--color-text-muted)]">
+                  Tap any product to open an order
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={createOrder.isPending}
+                  onClick={() => createOrder.mutate({ tableDocumentId, covers })}
+                >
+                  Open order ({covers} covers)
+                </Button>
+              </div>
+            ) : orderItems.length === 0 ? (
+              <div className="flex items-center justify-center h-full text-sm text-[var(--color-text-muted)]">
+                No items yet — tap a product
+              </div>
+            ) : (
+              <OrderItemsList
+                items={orderItems}
+                orderDocumentId={order!.documentId}
+                onRemove={removeItem.mutate}
+              />
+            )}
+          </div>
+
+          {/* Totals */}
+          {activeOrder && (
+            <div className="shrink-0 px-4 py-3 border-t border-[var(--color-border-subtle)]">
+              <div className="flex justify-between text-base font-bold text-[var(--color-text-primary)]">
+                <span>Total</span>
+                <span>€{fmt(grossTotal)}</span>
+              </div>
+              {orderItems.length > 0 && (
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                  {orderItems.reduce((s, i) => s + i.quantity, 0)} item{orderItems.reduce((s, i) => s + i.quantity, 0) !== 1 ? 's' : ''}
+                  {order?.covers ? ` · ${order.covers} covers` : ''}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Action buttons */}
+          {activeOrder && (
+            <div className="shrink-0 flex gap-2 p-3 border-t border-[var(--color-border-subtle)]">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={pendingCount === 0}
+                loading={sendKitchen.isPending}
+                onClick={() => sendKitchen.mutate(activeOrder.documentId)}
+                className="flex-none"
+              >
+                <Send className="h-4 w-4" />
+                Kitchen
+                {pendingCount > 0 && (
+                  <span className="ml-1 text-xs bg-[var(--color-accent-amber)]/20 text-[var(--color-accent-amber)] rounded-full px-1.5 py-0.5">
+                    {pendingCount}
+                  </span>
+                )}
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={orderItems.length === 0 || activeOrder.status === 'voided'}
+                onClick={() => setShowCheckout(true)}
+              >
+                <CreditCard className="h-4 w-4" />
+                Pay · €{fmt(grossTotal)}
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {/* ── Right: product catalogue ───────────────────────────────────── */}
+        <div className="flex-1 flex flex-col min-w-0">
+
+          {/* Category tabs + search */}
+          <div className="shrink-0 flex items-center gap-1 px-3 py-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] overflow-x-auto"
+            style={{ scrollbarWidth: 'none' }}
+          >
+            {/* "All" tab */}
+            <button
+              onClick={() => setSelectedCategoryId(null)}
+              className={[
+                'shrink-0 px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-medium transition-colors whitespace-nowrap',
+                selectedCategoryId === null
+                  ? 'bg-[var(--color-accent-amber)] text-black'
+                  : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]',
+              ].join(' ')}
+            >
+              All
+            </button>
+
+            {categories.map((cat: any, i: number) => (
+              <button
+                key={cat.documentId}
+                onClick={() => setSelectedCategoryId(cat.documentId)}
+                className={[
+                  'shrink-0 px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-medium transition-colors whitespace-nowrap',
+                  selectedCategoryId === cat.documentId
+                    ? 'bg-[var(--color-accent-amber)] text-black'
+                    : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]',
+                ].join(' ')}
+              >
+                {cat.name}
+              </button>
+            ))}
+
+            {/* Search pinned to right */}
+            <div className="ml-auto relative shrink-0">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--color-text-muted)] pointer-events-none" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search…"
+                className="h-8 pl-8 pr-3 w-36 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+              />
+            </div>
+          </div>
+
+          {/* Product grid */}
+          <div className="flex-1 overflow-y-auto p-3">
+            {itemsLoading ? (
+              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-2">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <Skeleton key={i} variant="rectangular" height={96} />
+                ))}
+              </div>
+            ) : filteredItems.length === 0 ? (
+              <div className="flex items-center justify-center h-full text-sm text-[var(--color-text-muted)]">
+                No items found
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-2">
+                {filteredItems.map((item) => {
+                  const color = item.category
+                    ? (catColorMap.get(item.category.documentId) ?? 'bg-zinc-600 active:bg-zinc-500')
+                    : 'bg-zinc-600 active:bg-zinc-500'
+                  return (
+                    <ProductTile
+                      key={item.documentId}
+                      item={item}
+                      color={color}
+                      onTileClick={handleTileClick}
+                    />
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Checkout modal ─────────────────────────────────────────────────── */}
+      {activeOrder && (
+        <POSCheckoutModal
+          open={showCheckout}
+          onClose={() => {
+            setShowCheckout(false)
+            // If order is now paid, go back to table grid
+            if (activeOrder.status === 'paid') onBack()
+          }}
+          orderDocumentId={activeOrder.documentId}
+        />
+      )}
+
+      {/* ── Variant picker ─────────────────────────────────────────────────── */}
+      <Modal
+        open={!!variantModal}
+        onClose={() => setVariantModal(null)}
+        title={variantModal?.name ?? ''}
+        size="sm"
+      >
+        {variantModal && (
+          <div className="space-y-3">
+            <div className="space-y-1">
+              {variantModal.variants.map((v) => (
+                <button
+                  key={v.documentId}
+                  onClick={() => setPickedVariantId(v.documentId)}
+                  className={[
+                    'w-full flex items-center justify-between px-3 py-2.5 rounded-[var(--radius-md)] border text-sm transition-colors',
+                    pickedVariantId === v.documentId
+                      ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)]/10 text-[var(--color-text-primary)]'
+                      : 'border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-strong)]',
+                  ].join(' ')}
+                >
+                  <span>{v.name}</span>
+                  <span className="font-medium">
+                    €{(variantModal.basePrice + v.priceDelta).toFixed(2)}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2 pt-1">
+              <Button variant="secondary" size="sm" onClick={() => setVariantModal(null)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                className="flex-1"
+                loading={addItem.isPending}
+                onClick={handleVariantConfirm}
+              >
+                Add to order
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  )
+}

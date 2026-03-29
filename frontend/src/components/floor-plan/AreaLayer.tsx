@@ -30,9 +30,11 @@ interface AreaContainerProps {
   onAreaClick: (areaId: string) => void
   combinations: TableCombination[]
   onBreakCombo?: (documentId: string) => void
+  posOrdersByTableDocumentId?: Map<string, 'none' | 'open' | 'in_progress' | 'paid'>
+  onPOSTableClick?: (tableDocumentId: string) => void
 }
 
-function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClick, combinations, onBreakCombo }: AreaContainerProps) {
+function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClick, combinations, onBreakCombo, posOrdersByTableDocumentId, onPOSTableClick }: AreaContainerProps) {
   const color = areaColors[colorIndex % areaColors.length]
   const { setAreaBounds, selectedAreaId, zoom, gridSize, mode } = useFloorPlanStore()
   const updateArea = useUpdateArea()
@@ -157,6 +159,8 @@ function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClic
               guestName={guestName}
               areaId={String(area.id)}
               combineInfo={combineInfo}
+              posOrderStatus={posOrdersByTableDocumentId?.get(table.documentId)}
+              onPOSTableClick={onPOSTableClick}
             />
           )
         })}
@@ -167,6 +171,8 @@ function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClic
             areaId={String(area.id)}
             tableStates={tableStates}
             onBreakCombo={onBreakCombo}
+            posOrdersByTableDocumentId={posOrdersByTableDocumentId}
+            onPOSTableClick={onPOSTableClick}
           />
         ))}
       </div>
@@ -209,9 +215,11 @@ interface AreaLayerProps {
   onAreaClick: (areaId: string) => void
   combinations: TableCombination[]
   onBreakCombo?: (documentId: string) => void
+  posOrdersByTableDocumentId?: Map<string, 'none' | 'open' | 'in_progress' | 'paid'>
+  onPOSTableClick?: (tableDocumentId: string) => void
 }
 
-export function AreaLayer({ areas, tableStates, nearbyGroups, onAreaClick, combinations, onBreakCombo }: AreaLayerProps) {
+export function AreaLayer({ areas, tableStates, nearbyGroups, onAreaClick, combinations, onBreakCombo, posOrdersByTableDocumentId, onPOSTableClick }: AreaLayerProps) {
   return (
     <div className="flex gap-6 p-6 min-w-max">
       {areas.map((area, i) => (
@@ -224,6 +232,8 @@ export function AreaLayer({ areas, tableStates, nearbyGroups, onAreaClick, combi
           onAreaClick={onAreaClick}
           combinations={combinations}
           onBreakCombo={onBreakCombo}
+          posOrdersByTableDocumentId={posOrdersByTableDocumentId}
+          onPOSTableClick={onPOSTableClick}
         />
       ))}
     </div>

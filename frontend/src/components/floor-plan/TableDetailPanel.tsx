@@ -210,9 +210,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                 </div>
               )}
 
-              <Button variant="primary" size="sm" onClick={onNewBooking} className="w-full">
-                New Booking
-              </Button>
+
             </div>
           </motion.div>
         )}

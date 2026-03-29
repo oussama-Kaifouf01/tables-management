@@ -1,0 +1,52 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pos_orders",
+  "info": {
+    "singularName": "pos-order",
+    "pluralName": "pos-orders",
+    "displayName": "POS Order",
+    "description": "A table-side order open during a dining session"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": { "type": "string", "unique": true, "required": true },
+    "status": {
+      "type": "enumeration",
+      "enum": ["open", "sent", "partially_paid", "paid", "voided", "closed"],
+      "default": "open"
+    },
+    "covers": { "type": "integer" },
+    "notes": { "type": "text" },
+    "openedAt": { "type": "datetime" },
+    "closedAt": { "type": "datetime" },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "posOrders"
+    },
+    "table": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::table.table"
+    },
+    "booking": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::booking.booking"
+    },
+    "orderItems": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::pos-order-item.pos-order-item",
+      "mappedBy": "order"
+    },
+    "payments": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::pos-payment.pos-payment",
+      "mappedBy": "order"
+    }
+  }
+}

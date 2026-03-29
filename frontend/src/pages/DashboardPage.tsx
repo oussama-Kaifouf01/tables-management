@@ -1,29 +1,48 @@
 import { useState } from 'react'
 import { format } from 'date-fns'
+import { UtensilsCrossed } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { getDateLocale } from '@/lib/utils/date'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { BookingTimeline } from '@/components/bookings/BookingTimeline'
 import { BookingDetailPanel } from '@/components/bookings/BookingDetailPanel'
 import { BookingForm } from '@/components/bookings/BookingForm'
+import { WalkInModal } from '@/components/bookings/WalkInModal'
 import { ArrivalsWidget } from '@/components/dashboard/ArrivalsWidget'
 import { RequestsWidget } from '@/components/dashboard/RequestsWidget'
+import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useTodayBookings, useBookings } from '@/lib/queries/useBookings'
 import { useAreas } from '@/lib/queries/useAreas'
 import { useOpeningHours } from '@/lib/queries/useOpeningHours'
 import { useDashboardTour } from '@/hooks/useDashboardTour'
 
+const EMPTY: never[] = []
+
 export default function DashboardPage() {
   const { t } = useTranslation()
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
   const [bookingFormOpen, setBookingFormOpen] = useState(false)
+  const [showWalkIn, setShowWalkIn] = useState(false)
+  const [walkInDefaultTableIds, setWalkInDefaultTableIds] = useState<string[]>([])
+  const [clearPreviewSignal, setClearPreviewSignal] = useState(0)
+  const bumpClearPreview = () => setClearPreviewSignal((s) => s + 1)
   const [newBookingDefaults, setNewBookingDefaults] = useState<{ date?: string; time?: string; duration?: number; tableIds?: string[] } | undefined>()
   const today = format(new Date(), 'yyyy-MM-dd')
 
   const handleCreateBooking = (tableDocumentId: string, time: string, duration: number) => {
-    setNewBookingDefaults({ date: today, time, duration, tableIds: [tableDocumentId] })
-    setBookingFormOpen(true)
+    const [h, m] = time.split(':').map(Number)
+    const slotMinutes = h * 60 + m
+    const now = new Date()
+    const nowMinutes = now.getHours() * 60 + now.getMinutes()
+    const isNearNow = Math.abs(slotMinutes - nowMinutes) <= 60
+    if (isNearNow) {
+      setWalkInDefaultTableIds([tableDocumentId])
+      setShowWalkIn(true)
+    } else {
+      setNewBookingDefaults({ date: today, time, duration, tableIds: [tableDocumentId] })
+      setBookingFormOpen(true)
+    }
   }
 
   const { data: bookingsResp, isLoading } = useTodayBookings()
@@ -31,10 +50,10 @@ export default function DashboardPage() {
   const { data: areasResp } = useAreas()
   const { data: ohResp } = useOpeningHours()
 
-  const bookings     = bookingsResp?.data ?? []
-  const requests     = requestsResp?.data ?? []
-  const areas        = areasResp?.data    ?? []
-  const openingHours = ohResp?.data       ?? []
+  const bookings     = bookingsResp?.data ?? EMPTY
+  const requests     = requestsResp?.data ?? EMPTY
+  const areas        = areasResp?.data    ?? EMPTY
+  const openingHours = ohResp?.data       ?? EMPTY
 
   // useDashboardTour(!isLoading)
 
@@ -53,9 +72,15 @@ export default function DashboardPage() {
               <p className="text-sm font-semibold text-[var(--color-text-primary)]">{t('dashboard.todaysTimeline')}</p>
               <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{format(new Date(), 'EEEE, MMMM d', { locale: getDateLocale() })}</p>
             </div>
-            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)]">
-              {t('dashboard.bookings', { count: bookings.length })}
-            </span>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setShowWalkIn(true)}>
+                <UtensilsCrossed className="h-3.5 w-3.5" />
+                Walk-in
+              </Button>
+              <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)]">
+                {t('dashboard.bookings', { count: bookings.length })}
+              </span>
+            </div>
           </div>
           <div className="p-4">
             {isLoading ? (
@@ -68,6 +93,7 @@ export default function DashboardPage() {
                 date={today}
                 onBookingClick={setSelectedDocumentId}
                 onCreateBooking={handleCreateBooking}
+                clearPreviewSignal={clearPreviewSignal}
               />
             )}
           </div>
@@ -87,8 +113,20 @@ export default function DashboardPage() {
 
       <BookingForm
         open={bookingFormOpen}
-        onClose={() => { setBookingFormOpen(false); setNewBookingDefaults(undefined) }}
+        onClose={() => { setBookingFormOpen(false); setNewBookingDefaults(undefined); bumpClearPreview() }}
+        onSwitchToWalkIn={() => {
+          setWalkInDefaultTableIds(newBookingDefaults?.tableIds ?? [])
+          setBookingFormOpen(false)
+          setNewBookingDefaults(undefined)
+          setShowWalkIn(true)
+        }}
         defaults={newBookingDefaults}
+      />
+
+      <WalkInModal
+        open={showWalkIn}
+        onClose={() => { setShowWalkIn(false); setWalkInDefaultTableIds([]); bumpClearPreview() }}
+        defaultTableIds={walkInDefaultTableIds}
       />
     </div>
   )

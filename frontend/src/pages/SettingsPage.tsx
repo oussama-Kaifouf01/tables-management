@@ -13,17 +13,19 @@ import { cn } from '@/lib/utils'
 import { useMyRestaurant, useUpdateRestaurant, useMyUsage, type Plan } from '@/lib/queries/useRestaurants'
 import { useApiKeys, useGenerateApiKey, useRevokeApiKey } from '@/lib/queries/useApiKeys'
 import { useAppStore } from '@/lib/store/useAppStore'
+import { useUIStore } from '@/lib/store/useUIStore'
 import i18next, { applyRTL } from '@/lib/i18n'
 import { useTranslation } from 'react-i18next'
-import { useForm } from 'react-hook-form'
+import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { CountrySelect, COUNTRIES } from '@/components/ui/CountrySelect'
 
 type SettingsTab = 'identity' | 'features' | 'api-keys' | 'notifications' | 'usage'
 
 export default function SettingsPage() {
   const { t } = useTranslation()
-  const [activeTab, setActiveTab] = useState<SettingsTab>('identity')
+  const { settingsTab: activeTab, setSettingsTab: setActiveTab } = useUIStore()
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: React.ElementType }> = [
     { id: 'identity', label: t('settings.tabs.identity'), icon: Building2 },
@@ -187,14 +189,22 @@ function IdentityTab() {
               <div className="space-y-3">
                 <Input label={t('settings.identity.addressLine1')} placeholder="Street address" {...form.register('address1')} />
                 <Input label={t('settings.identity.addressLine2')} placeholder="Suite, floor, etc." {...form.register('address2')} />
-                <div className="grid grid-cols-2 gap-3">
-                  <Input label={t('settings.identity.city')} placeholder="City" {...form.register('city')} />
-                  <Input label={t('settings.identity.postalCode')} placeholder="12345" {...form.register('postalCode')} />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <Input label={t('settings.identity.country')} placeholder="United States" {...form.register('country')} />
-                  <Input label={t('settings.identity.countryCode')} placeholder="US" {...form.register('countryCode')} />
-                </div>
+                <Input label={t('settings.identity.postalCode')} placeholder="12345" {...form.register('postalCode')} />
+                <Controller
+                  control={form.control}
+                  name="countryCode"
+                  render={({ field }) => (
+                    <CountrySelect
+                      label={t('settings.identity.country')}
+                      value={field.value ?? ''}
+                      onChange={(code) => {
+                        field.onChange(code)
+                        form.setValue('country', COUNTRIES.find((c) => c.code === code)?.name ?? '')
+                        form.setValue('countryCode', code)
+                      }}
+                    />
+                  )}
+                />
               </div>
             </div>
             <Button type="submit" loading={updateRestaurant.isPending}>{t('settings.identity.saveChanges')}</Button>

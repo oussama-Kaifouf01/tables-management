@@ -508,6 +508,24 @@ export default {
       }
     }
 
+    // ── Pre-order items ───────────────────────────────────────────────────────
+    // Accept optional array of pre-ordered menu items submitted with the booking.
+    // Shape: [{ menuItemDocumentId, variantDocumentId?, quantity?, course?, notes? }]
+    const preOrderItems = (body.preOrderItems as any[]) ?? [];
+    for (const item of preOrderItems) {
+      if (!item.menuItemDocumentId) continue;
+      await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').create({
+        data: {
+          booking: booking.documentId,
+          menuItem: item.menuItemDocumentId,
+          variant: item.variantDocumentId ?? null,
+          quantity: item.quantity ?? 1,
+          course: item.course ?? 'main',
+          notes: item.notes ?? '',
+        },
+      });
+    }
+
     ctx.status = 201;
     return {
       data: {
