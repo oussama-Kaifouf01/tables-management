@@ -963,4 +963,175 @@ export default {
 
     return ctx.send({ data: orders[0] ?? null });
   },
+
+  // ── Menu Photo Scan ──────────────────────────────────────────────────────
+
+  async scanMenu(ctx) {
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) return ctx.badRequest('OPENAI_API_KEY is not configured on the server.');
+
+    const { images } = ctx.request.body as { images?: string[] };
+    if (!Array.isArray(images) || images.length === 0) {
+      return ctx.badRequest('Provide at least one base64 image.');
+    }
+    if (images.length > 8) {
+      return ctx.badRequest('Maximum 8 images per scan.');
+    }
+
+    const SYSTEM_PROMPT = `You are a precise menu data extractor. Extract menu items from the restaurant menu image(s) provided.
+
+CRITICAL RULES:
+- Copy text EXACTLY as it appears on the menu. Never paraphrase, translate, or invent content.
+- If a description is not present on the menu, set description to null.
+- If a price is missing or you cannot read it confidently, set price to null.
+- If you cannot read an item name clearly, skip that item entirely.
+- Group items under their section/category headings exactly as shown.
+- If no category heading exists for an item, use "Menu" as the default category name.
+- Do not merge or split categories that appear separately on the menu.
+
+Return ONLY valid JSON in this exact format, nothing else:
+{
+  "categories": [
+    {
+      "name": "string",
+      "items": [
+        {
+          "name": "string",
+          "description": "string | null",
+          "price": "number | null"
+        }
+      ]
+    }
+  ]
+}`;
+
+    const imageContent = images.map((img) => ({
+      type: 'image_url',
+      image_url: { url: img, detail: 'high' },
+    }));
+
+    try {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o',
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user', content: imageContent },
+          ],
+          max_tokens: 4096,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        strapi.log.error('[MenuScan] OpenAI error:', err);
+        return ctx.internalServerError('AI scan failed. Check your OpenAI API key and quota.');
+      }
+
+      const json = await res.json() as any;
+      const content = json.choices?.[0]?.message?.content ?? '{}';
+      const parsed = JSON.parse(content);
+
+      return ctx.send({ data: parsed });
+    } catch (err) {
+      strapi.log.error('[MenuScan] Unexpected error:', err);
+      return ctx.internalServerError('AI scan failed.');
+    }
+  },
+
+  // ── Menu Bulk Import ──────────────────────────────────────────────────────
+
+  async bulkImportMenu(ctx) {
+    const strapiInstance = strapi as any;
+
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      filters: { user: { id: { $eq: ctx.state.user.id } } },
+      fields: ['documentId'],
+    });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const { categories } = ctx.request.body as {
+      categories: Array<{
+        name: string;
+        items: Array<{ name: string; description?: string | null; price?: number | null }>;
+      }>;
+    };
+
+    if (!Array.isArray(categories) || categories.length === 0) {
+      return ctx.badRequest('No categories provided.');
+    }
+
+    const bId = (prefix: string) =>
+      `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    let categoriesCreated = 0;
+    let itemsCreated = 0;
+
+    for (const cat of categories) {
+      if (!cat.name?.trim() || !Array.isArray(cat.items) || cat.items.length === 0) continue;
+
+      // Find existing category by name (case-insensitive) or create it
+      const existing = await strapiInstance.documents('api::menu-category.menu-category').findMany({
+        filters: {
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+          name: { $eqi: cat.name.trim() },
+        },
+        fields: ['documentId'],
+      });
+
+      let categoryDoc: any;
+      if (existing.length > 0) {
+        categoryDoc = existing[0];
+      } else {
+        categoryDoc = await strapiInstance.documents('api::menu-category.menu-category').create({
+          data: {
+            bookosId: bId('mcat'),
+            name: cat.name.trim(),
+            sortOrder: 0,
+            restaurant: restaurant.documentId,
+          },
+        });
+        categoriesCreated++;
+      }
+
+      for (const item of cat.items) {
+        if (!item.name?.trim()) continue;
+
+        const existingItem = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+          filters: {
+            restaurant: { documentId: { $eq: restaurant.documentId } },
+            category: { documentId: { $eq: categoryDoc.documentId } },
+            name: { $eqi: item.name.trim() },
+          },
+          fields: ['documentId'],
+        });
+        if (existingItem.length > 0) continue;
+
+        await strapiInstance.documents('api::menu-item.menu-item').create({
+          data: {
+            bookosId: bId('mitem'),
+            name: item.name.trim(),
+            description: item.description?.trim() || null,
+            basePrice: item.price ?? 0,
+            taxClass: 'standard',
+            prepStation: 'none',
+            isAvailable: true,
+            sortOrder: 0,
+            restaurant: restaurant.documentId,
+            category: categoryDoc.documentId,
+          },
+        });
+        itemsCreated++;
+      }
+    }
+
+    return ctx.send({ data: { categoriesCreated, itemsCreated } });
+  },
 };

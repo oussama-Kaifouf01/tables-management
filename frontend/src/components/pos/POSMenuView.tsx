@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Plus, Pencil, List } from 'lucide-react'
+import { Plus, Pencil, List, ScanLine } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { MenuPhotoImportModal } from './MenuPhotoImportModal'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
@@ -77,6 +78,7 @@ export function POSMenuView() {
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null)
   const [showItemModal, setShowItemModal] = useState(false)
+  const [showPhotoImport, setShowPhotoImport] = useState(false)
 
   const { data: catsResp, isLoading: catsLoading } = useMenuCategories()
   const categories = (catsResp as any)?.data ?? []
@@ -175,10 +177,16 @@ export function POSMenuView() {
               ? categories.find((c: any) => c.documentId === selectedCategoryId)?.name ?? 'Items'
               : 'All Items'}
           </h3>
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="h-4 w-4" />
-            Add Item
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setShowPhotoImport(true)}>
+              <ScanLine className="h-4 w-4 mr-1" />
+              Import from photos
+            </Button>
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Add Item
+            </Button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
@@ -277,6 +285,7 @@ export function POSMenuView() {
         onClose={() => { setShowItemModal(false); setEditingItem(null) }}
         item={editingItem}
       />
+      <MenuPhotoImportModal open={showPhotoImport} onClose={() => setShowPhotoImport(false)} />
     </div>
   )
 }

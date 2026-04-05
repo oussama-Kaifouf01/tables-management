@@ -16,6 +16,7 @@ import SheAnswersPage from './pages/SheAnswersPage'
 import CustomerBookingPage from './pages/CustomerBookingPage'
 import POSPage from './pages/POSPage'
 import KitchenPage from './pages/KitchenPage'
+import CollectionsPage from './pages/CollectionsPage'
 import PublicBookingPage from './pages/PublicBookingPage'
 import PlatformAdminPage from './pages/PlatformAdminPage'
 import { DebugPanel } from './components/DebugPanel'
@@ -59,6 +60,7 @@ function App() {
             <Route path="/she-answers" element={<SheAnswersPage />} />
             <Route path="/booking-page" element={<CustomerBookingPage />} />
             <Route path="/pos" element={<POSPage />} />
+            <Route path="/collections" element={<CollectionsPage />} />
             <Route path="/platform" element={<PlatformAdminPage />} />
           </Route>
           {/* Kitchen display — full screen, no sidebar */}

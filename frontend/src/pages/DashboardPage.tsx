@@ -46,7 +46,7 @@ export default function DashboardPage() {
   }
 
   const { data: bookingsResp, isLoading } = useTodayBookings()
-  const { data: requestsResp } = useBookings({ status: ['request'], pageSize: 100 })
+  const { data: requestsResp } = useBookings({ status: ['request'], excludeSource: 'collection', pageSize: 100 })
   const { data: areasResp } = useAreas()
   const { data: ohResp } = useOpeningHours()
 

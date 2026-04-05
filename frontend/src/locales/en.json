@@ -9,7 +9,8 @@
     "settings": "Settings",
     "sheAnswers": "SheAnswers",
     "bookingPage": "Booking Page",
-    "pos": "POS"
+    "pos": "POS",
+    "collections": "Collections"
   },
   "common": {
     "save": "Save",

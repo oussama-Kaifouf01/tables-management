@@ -27,6 +27,9 @@ function applyFilters(bookings: Booking[], filters: BookingFilters): Booking[] {
   if (filters.source)
     result = result.filter((b) => b.source === filters.source)
 
+  if (filters.excludeSource)
+    result = result.filter((b) => b.source !== filters.excludeSource)
+
   if (filters.search) {
     const q = filters.search.toLowerCase()
     result = result.filter(
@@ -62,6 +65,7 @@ export function useBookings(filters: BookingFilters) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     JSON.stringify(filters.status),
     filters.source,
+    filters.excludeSource,
     filters.search,
     filters.page,
     filters.pageSize,

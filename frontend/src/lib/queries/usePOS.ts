@@ -989,3 +989,64 @@ export function useEnsurePOSOrderForBooking() {
     },
   })
 }
+
+// ── Menu AI Import ────────────────────────────────────────────────────────────
+
+export interface ScannedItem {
+  name: string
+  description: string | null
+  price: number | null
+}
+
+export interface ScannedCategory {
+  name: string
+  items: ScannedItem[]
+}
+
+export function useScanMenuPhotos() {
+  const STRAPI_URL = import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
+  return useMutation({
+    mutationFn: async (images: string[]) => {
+      const res = await fetch(`${STRAPI_URL}/api/pos/menu/scan`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${(await import('@/utils/storage')).storage.getToken()}`,
+        },
+        body: JSON.stringify({ images }),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err?.error?.message ?? 'Scan failed')
+      }
+      const json = await res.json()
+      return json.data as { categories: ScannedCategory[] }
+    },
+  })
+}
+
+export function useBulkImportMenu() {
+  const qc = useQueryClient()
+  const STRAPI_URL = import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
+  return useMutation({
+    mutationFn: async (categories: ScannedCategory[]) => {
+      const res = await fetch(`${STRAPI_URL}/api/pos/menu/bulk-import`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${(await import('@/utils/storage')).storage.getToken()}`,
+        },
+        body: JSON.stringify({ categories }),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err?.error?.message ?? 'Import failed')
+      }
+      return res.json()
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['menu-categories'] })
+      qc.invalidateQueries({ queryKey: ['menu-items'] })
+    },
+  })
+}

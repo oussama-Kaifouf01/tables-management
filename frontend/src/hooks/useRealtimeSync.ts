@@ -3,6 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { getSocket } from '@/lib/socket'
 import { useNotificationStore } from '@/lib/store/useNotificationStore'
 import { playNotificationSound } from '@/lib/notificationSound'
+import { syncSingleBooking, syncBookingsForDate } from '@/lib/db/initialSync'
+import { useAppStore } from '@/lib/store/useAppStore'
 
 export function useRealtimeSync() {
   const qc = useQueryClient()
@@ -16,20 +18,34 @@ export function useRealtimeSync() {
       Notification.requestPermission()
     }
 
-    const onBookingsChanged = () => {
-      qc.invalidateQueries({ queryKey: ['bookings'] })
+    const onBookingsChanged = async (data?: { date?: string }) => {
+      // Write to Dexie so useLiveQuery sees the change immediately
+      const restaurantId = useAppStore.getState().restaurantId
+      if (restaurantId && data?.date) {
+        try {
+          await syncBookingsForDate(restaurantId, data.date)
+        } catch (err) {
+          console.error('[socket] Failed to sync bookings for date:', err)
+        }
+      }
       qc.invalidateQueries({ queryKey: ['floorPlanLayouts'] })
     }
 
-    const onBookingNew = (data: {
+    const onBookingNew = async (data: {
       guestName: string
       date: string
       time: string
       people: number
       documentId: string
     }) => {
-      // Refresh data
-      qc.invalidateQueries({ queryKey: ['bookings'] })
+      // Write the new booking into Dexie so useLiveQuery fires immediately
+      if (data.documentId) {
+        try {
+          await syncSingleBooking(data.documentId)
+        } catch (err) {
+          console.error('[socket] Failed to sync new booking:', err)
+        }
+      }
       qc.invalidateQueries({ queryKey: ['floorPlanLayouts'] })
 
       // Bell badge

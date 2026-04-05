@@ -28,6 +28,8 @@ export interface BookingPageConfig {
   termsAndConditions?: string
   showEmail: boolean
   requireEmail: boolean
+  allowPreOrder: boolean
+  allowCollectionOrders: boolean
   customQuestions?: CustomQuestion[]
   restaurant?: { documentId: string }
 }
@@ -54,10 +56,10 @@ export function useBookingPageConfig() {
 
 export function useUpsertBookingPageConfig() {
   const qc = useQueryClient()
-  const restaurantId = useAppStore.getState().restaurantId
 
   return useMutation({
     mutationFn: async (data: Partial<BookingPageConfig> & { coverImageId?: number | null }) => {
+      const restaurantId = useAppStore.getState().restaurantId
       // Check if config already exists
       const existing = await strapiGet<BookingPageConfig[]>('/api/booking-page-configs', {
         filters: { restaurant: { documentId: { $eq: restaurantId } } },
@@ -70,6 +72,8 @@ export function useUpsertBookingPageConfig() {
         termsAndConditions: data.termsAndConditions ?? '',
         showEmail: data.showEmail ?? true,
         requireEmail: data.requireEmail ?? false,
+        allowPreOrder: data.allowPreOrder ?? false,
+        allowCollectionOrders: data.allowCollectionOrders ?? false,
         customQuestions: data.customQuestions ?? [],
         restaurant: restaurantId,
       }
@@ -140,6 +144,7 @@ interface PublicBookingPayload {
   message?: string
   customAnswers?: Record<string, unknown>
   acceptedTerms: boolean
+  source?: string
   tableDocumentIds?: string
   preOrderItems?: { menuItemDocumentId: string; quantity: number; course?: string }[]
 }

@@ -29,7 +29,10 @@
       "Bash(sqlite3 /c/TablesManagement/backend/.tmp/data.db \"SELECT COUNT\\(*\\) FROM customers; SELECT * FROM customers LIMIT 5;\")",
       "Bash(sqlite3 /c/TablesManagement/backend/.tmp/data.db \"SELECT id, document_id, date, status FROM bookings LIMIT 3; SELECT * FROM components_booking_guests LIMIT 3;\")",
       "Bash(sqlite3 /c/TablesManagement/backend/.tmp/data.db \"SELECT COUNT\\(*\\) FROM bookings b JOIN bookings_restaurant_lnk l ON b.id=l.booking_id JOIN restaurants r ON l.restaurant_id=r.id WHERE r.document_id=''vwkatnzk1b6sztji18cjoqq5'';\")",
-      "Bash(grep -E '\"\"dexie\"\"' package.json)"
+      "Bash(grep -E '\"\"dexie\"\"' package.json)",
+      "Bash(sqlite3 \"c:/TablesManagement/backend/.tmp/data.db\" \"SELECT action FROM up_permissions WHERE action LIKE ''%upload%'' LIMIT 20;\")",
+      "Bash(sqlite3 \"c:/TablesManagement/backend/.tmp/data.db\" \"SELECT action, role_id FROM up_permissions LIMIT 5; SELECT name FROM sqlite_master WHERE type=''table'' AND name LIKE ''%permission%'';\")",
+      "Bash(sqlite3 \"c:/TablesManagement/backend/.tmp/data.db\" \"PRAGMA table_info\\(up_permissions\\); SELECT action FROM up_permissions WHERE action LIKE ''%upload%'';\")"
     ]
   }
 }

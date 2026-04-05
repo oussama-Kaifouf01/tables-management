@@ -350,6 +350,9 @@ export default {
     if (!internalSources.includes(source) && !restaurant.bookingPageConfig?.enabled) {
       return ctx.forbidden('Online booking is not enabled for this restaurant.');
     }
+    if (source === 'collection' && !restaurant.bookingPageConfig?.allowCollectionOrders) {
+      return ctx.forbidden('Collection orders are not enabled for this restaurant.');
+    }
 
     // Find opening hour for the given date + time (parse in UTC to avoid TZ issues)
     const [bYr, bMo, bDy] = (date as string).split('-').map(Number);
@@ -537,5 +540,31 @@ export default {
         status: booking.status,
       },
     };
+  },
+
+  async getPublicMenu(ctx: any) {
+    const strapiInstance = strapi as any;
+    const { slug } = ctx.query as { slug?: string };
+
+    if (!slug) return ctx.badRequest('Missing required query param: slug.');
+
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      filters: { slug: { $eq: slug } },
+      fields: ['documentId'],
+    });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const items = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        isAvailable: { $eq: true },
+      },
+      populate: { category: true },
+      pagination: { pageSize: 200 },
+      sort: ['sortOrder:asc', 'name:asc'],
+    });
+
+    ctx.body = { data: items };
   },
 };

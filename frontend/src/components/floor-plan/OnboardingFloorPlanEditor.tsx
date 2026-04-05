@@ -385,4 +385,14 @@ export function OnboardingFloorPlanEditor() {
             </Button>
             <Button
               onClick={handleAddTable}
-              loading={createTa
+              loading={createTable.isPending}
+              disabled={!newTableName.trim() || !addTableAreaId}
+            >
+              Add Table
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  )
+}

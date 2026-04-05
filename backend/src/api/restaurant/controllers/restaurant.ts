@@ -10,6 +10,16 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     const { data } = ctx.request.body as { data?: Record<string, unknown> };
     const sanitizedInput = await this.sanitizeInput(data ?? {}, ctx) as Record<string, unknown>;
 
+    // Enforce one restaurant per user
+    const existing = await (strapi as any).documents('api::restaurant.restaurant').findMany({
+      filters: { user: { id: { $eq: ctx.state.user.id } } },
+      fields: ['id'],
+      pagination: { pageSize: 1 },
+    });
+    if (existing.length > 0) {
+      return ctx.badRequest('You already have a restaurant. Only one restaurant per account is allowed.');
+    }
+
     // Inject the authenticated user server-side after sanitization
     const document = await (strapi as any).documents('api::restaurant.restaurant').create({
       ...sanitizedQuery,

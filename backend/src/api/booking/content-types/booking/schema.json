@@ -81,7 +81,8 @@
         "phone",
         "walkin",
         "website",
-        "she_answers"
+        "she_answers",
+        "collection"
       ]
     },
     "languageCode": {

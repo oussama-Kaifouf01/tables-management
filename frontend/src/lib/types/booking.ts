@@ -5,7 +5,7 @@ export type BookingStatus =
 
 export type BookingSource =
   | 'api' | 'email' | 'facebook' | 'google' | 'import'
-  | 'instagram' | 'message' | 'other' | 'phone' | 'walkin' | 'website' | 'she_answers'
+  | 'instagram' | 'message' | 'other' | 'phone' | 'walkin' | 'website' | 'she_answers' | 'collection'
 
 export interface Guest {
   name: string
@@ -111,6 +111,7 @@ export interface BookingFilters {
   dateTo?: string
   status?: BookingStatus[]
   source?: BookingSource
+  excludeSource?: BookingSource
   search?: string
   page?: number
   pageSize?: number

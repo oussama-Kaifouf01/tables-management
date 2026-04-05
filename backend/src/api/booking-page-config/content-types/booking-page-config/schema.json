@@ -40,6 +40,14 @@
     "customQuestions": {
       "type": "json"
     },
+    "allowPreOrder": {
+      "type": "boolean",
+      "default": false
+    },
+    "allowCollectionOrders": {
+      "type": "boolean",
+      "default": false
+    },
     "restaurant": {
       "type": "relation",
       "relation": "oneToOne",

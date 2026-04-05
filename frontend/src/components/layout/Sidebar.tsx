@@ -12,29 +12,42 @@ import {
   Phone,
   Globe,
   ShoppingCart,
+  Package,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/lib/store/useAppStore'
+import { useNavCounts } from '@/hooks/useNavCounts'
+
+function Badge({ count }: { count: number }) {
+  if (count <= 0) return null
+  return (
+    <span className="ml-auto flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-[var(--color-accent-amber)] px-1.5 text-[10px] font-bold text-white leading-none">
+      {count > 9 ? '9+' : count}
+    </span>
+  )
+}
 
 export function Sidebar() {
   const { t } = useTranslation()
   const { sidebarCollapsed, toggleSidebar, featureSheAnswers, featureCustomerPage, featurePOS } = useAppStore()
+  const counts = useNavCounts()
 
   const coreNavItems = [
-    { to: '/dashboard', icon: LayoutDashboard, label: t('nav.dashboard') },
-    { to: '/floor-plan', icon: Map, label: t('nav.floorPlan') },
-    { to: '/bookings', icon: CalendarDays, label: t('nav.bookings') },
-    { to: '/opening-hours', icon: Clock, label: t('nav.openingHours') },
-    { to: '/customers', icon: Users, label: t('nav.customers') },
-    { to: '/settings', icon: Settings, label: t('nav.settings') },
+    { to: '/dashboard', icon: LayoutDashboard, label: t('nav.dashboard'), count: 0 },
+    { to: '/floor-plan', icon: Map, label: t('nav.floorPlan'), count: 0 },
+    { to: '/bookings', icon: CalendarDays, label: t('nav.bookings'), count: counts.bookings },
+    { to: '/opening-hours', icon: Clock, label: t('nav.openingHours'), count: 0 },
+    { to: '/customers', icon: Users, label: t('nav.customers'), count: 0 },
+    { to: '/settings', icon: Settings, label: t('nav.settings'), count: 0 },
   ]
 
   const featureNavItems = [
-    featureSheAnswers && { to: '/she-answers', icon: Phone, label: t('nav.sheAnswers') },
-    featureCustomerPage && { to: '/booking-page', icon: Globe, label: t('nav.bookingPage') },
-    featurePOS && { to: '/pos', icon: ShoppingCart, label: t('nav.pos') },
-  ].filter(Boolean) as Array<{ to: string; icon: React.ElementType; label: string }>
+    featureSheAnswers && { to: '/she-answers', icon: Phone, label: t('nav.sheAnswers'), count: 0 },
+    featureCustomerPage && { to: '/booking-page', icon: Globe, label: t('nav.bookingPage'), count: 0 },
+    featurePOS && { to: '/pos', icon: ShoppingCart, label: t('nav.pos'), count: counts.pos },
+    featurePOS && { to: '/collections', icon: Package, label: t('nav.collections'), count: counts.collections },
+  ].filter(Boolean) as Array<{ to: string; icon: React.ElementType; label: string; count: number }>
 
   return (
     <motion.aside
@@ -58,28 +71,38 @@ export function Sidebar() {
       </div>
 
       <nav className="flex-1 py-4 space-y-1 px-2 overflow-y-auto">
-        {coreNavItems.map(({ to, icon: Icon, label }) => (
+        {coreNavItems.map(({ to, icon: Icon, label, count }) => (
           <NavLink
             key={to}
             to={to}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-all duration-200',
+                'relative flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-all duration-200',
                 isActive
                   ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]'
                   : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]',
               )
             }
           >
-            <Icon className="h-5 w-5 shrink-0" />
-            {!sidebarCollapsed && <span>{label}</span>}
+            {({ isActive }) => (
+              <>
+                <Icon className="h-5 w-5 shrink-0" />
+                {!sidebarCollapsed && <span className="flex-1">{label}</span>}
+                {!sidebarCollapsed && <Badge count={count} />}
+                {sidebarCollapsed && count > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[var(--color-accent-amber)] px-1 text-[9px] font-bold text-white leading-none">
+                    {count > 9 ? '9+' : count}
+                  </span>
+                )}
+              </>
+            )}
           </NavLink>
         ))}
 
         {featureNavItems.length > 0 && (
           <>
             <div className="mx-1 my-2 border-t border-[var(--color-border-subtle)]" />
-            {featureNavItems.map(({ to, icon: Icon, label }) => (
+            {featureNavItems.map(({ to, icon: Icon, label, count }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -92,8 +115,18 @@ export function Sidebar() {
                   )
                 }
               >
-                <Icon className="h-5 w-5 shrink-0" />
-                {!sidebarCollapsed && <span>{label}</span>}
+                {({ isActive }) => (
+                  <>
+                    <Icon className="h-5 w-5 shrink-0" />
+                    {!sidebarCollapsed && <span className="flex-1">{label}</span>}
+                    {!sidebarCollapsed && <Badge count={count} />}
+                    {sidebarCollapsed && count > 0 && (
+                      <span className="absolute left-7 top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-[var(--color-accent-amber)] px-1 text-[9px] font-bold text-white leading-none">
+                        {count > 9 ? '9+' : count}
+                      </span>
+                    )}
+                  </>
+                )}
               </NavLink>
             ))}
           </>

@@ -63,6 +63,8 @@ const SHE_ANSWERS_ACTIONS = [
 const API_KEY_ACTIONS = ['list', 'generate', 'revoke'];
 
 const POS_ACTIONS = [
+  'scanMenu',
+  'bulkImportMenu',
   'listOrders',
   'createOrder',
   'getOrder',
@@ -107,6 +109,8 @@ const PUBLIC_READ_TYPES = [
   'table',
   'custom-field',
   'booking-page-config',
+  'menu-item',
+  'menu-category',
 ];
 
 const mcpTransports = new Map<string, SSEServerTransport>();
@@ -266,7 +270,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v26' });
+  const marker = await pluginStore.get({ key: 'permissions_v29' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -400,7 +404,20 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v26', value: true });
+  // Grant upload plugin access to authenticated users
+  if (authenticatedRole) {
+    for (const action of ['upload', 'find', 'findOne', 'destroy']) {
+      const actionStr = `plugin::upload.content-api.${action}`;
+      const existing = await permissionQuery.findOne({
+        where: { action: actionStr, role: authenticatedRole.id },
+      });
+      if (!existing) {
+        await permissionQuery.create({ data: { action: actionStr, role: authenticatedRole.id } });
+      }
+    }
+  }
+
+  await pluginStore.set({ key: 'permissions_v29', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

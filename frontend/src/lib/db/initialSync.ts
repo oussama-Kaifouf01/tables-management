@@ -8,6 +8,49 @@ import type { Booking } from '@/lib/types/booking'
 import type { MenuCategory, MenuItem, BookingPreOrderItem, POSOrder } from '@/lib/types/pos'
 import { format, subDays, addDays } from 'date-fns'
 
+const BOOKING_POPULATE = {
+  guest: true,
+  bookingTables: { populate: { table: true, areaSnapshot: true } },
+  bookingCustomFields: { populate: { customField: true } },
+  openingHour: true,
+}
+
+/** Fetch a single booking + its pre-order items from the server and upsert into Dexie. */
+export async function syncSingleBooking(documentId: string): Promise<void> {
+  const resp = await strapiGet<Booking>(`/api/bookings/${documentId}`, {
+    populate: BOOKING_POPULATE,
+  })
+  const booking = (resp as any).data ?? resp
+  if (booking?.documentId) await db.bookings.put(booking)
+
+  // Also sync pre-order items for this booking so CollectionsPage shows correct data immediately
+  const poResp = await strapiGet<BookingPreOrderItem[]>('/api/booking-pre-order-items', {
+    filters: { booking: { documentId: { $eq: documentId } } },
+    populate: { menuItem: { populate: { category: true, variants: true } }, variant: true },
+    pagination: { pageSize: 200 },
+  })
+  const items = ((poResp as any).data ?? poResp) as any[]
+  if (items.length > 0) {
+    const withKey = items.map((i) => ({ ...i, bookingDocumentId: documentId }))
+    await db.preOrderItems.bulkPut(withKey)
+  }
+}
+
+/** Fetch all bookings for a specific date from the server and upsert into Dexie. */
+export async function syncBookingsForDate(restaurantId: string, date: string): Promise<void> {
+  const resp = await strapiGet<Booking[]>('/api/bookings', {
+    filters: {
+      restaurant: { documentId: { $eq: restaurantId } },
+      date: { $eq: date },
+    },
+    populate: BOOKING_POPULATE,
+    pagination: { pageSize: 200 },
+    sort: ['dateTime:asc'],
+  })
+  const serverBookings = (resp as any).data ?? resp
+  await db.bookings.bulkPut(serverBookings)
+}
+
 /**
  * Fetches all critical app data from the backend and writes it into Dexie.
  * Called on first login and on every reconnect.

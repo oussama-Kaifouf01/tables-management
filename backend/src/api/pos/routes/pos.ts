@@ -133,5 +133,18 @@ export default {
       handler: 'pos.dailySummaryReport',
       config: { policies: [] },
     },
+    // ── Menu AI Import ───────────────────────────────────────────────────────
+    {
+      method: 'POST',
+      path: '/pos/menu/scan',
+      handler: 'pos.scanMenu',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/menu/bulk-import',
+      handler: 'pos.bulkImportMenu',
+      config: { policies: [] },
+    },
   ],
 };

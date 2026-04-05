@@ -1085,7 +1085,7 @@ export default function FloorPlanPage() {
   // Booking dates for timeline navigation — sourced from upcoming 60-day window
   const bookingDates = useMemo(() => {
     const dates = new Set<string>()
-    ;(upcomingResp?.data ?? []).forEach((b) => dates.add(b.date))
+    ;(upcomingResp?.data ?? []).filter((b) => b.source !== 'collection').forEach((b) => dates.add(b.date))
     return Array.from(dates).sort()
   }, [upcomingResp])
 
@@ -1093,7 +1093,7 @@ export default function FloorPlanPage() {
   const bookingHours = useMemo(() => {
     const times = new Set<string>()
     bookings.forEach((b) => {
-      if (!b.time) return
+      if (!b.time || b.source === 'collection') return
       times.add(b.time)
     })
     return Array.from(times).sort()

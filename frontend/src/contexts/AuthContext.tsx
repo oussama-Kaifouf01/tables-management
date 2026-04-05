@@ -26,7 +26,7 @@ async function syncRestaurant(_userId: number): Promise<void> {
     const res = await strapiGet<Restaurant[]>('/api/restaurants/me');
     const list = res.data;
     if (Array.isArray(list) && list.length > 0) {
-      const restaurant = list[0];
+      const restaurant = list.find((r) => r.onboardingCompleted) ?? list[list.length - 1];
       store.setRestaurantId(restaurant.documentId);
       store.setOnboardingCompleted(restaurant.onboardingCompleted ?? false);
       store.setFeatures({

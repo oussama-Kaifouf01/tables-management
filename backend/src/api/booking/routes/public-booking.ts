@@ -18,5 +18,14 @@ export default {
         policies: [],
       },
     },
+    {
+      method: 'GET',
+      path: '/public/menu',
+      handler: 'public-booking.getPublicMenu',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
   ],
 };

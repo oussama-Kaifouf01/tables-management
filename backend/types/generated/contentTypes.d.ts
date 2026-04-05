@@ -565,6 +565,9 @@ export interface ApiBookingPageConfigBookingPageConfig
     draftAndPublish: false;
   };
   attributes: {
+    allowCollectionOrders: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    allowPreOrder: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     bookosId: Schema.Attribute.String & Schema.Attribute.Unique;
     coverImage: Schema.Attribute.Media<'images'>;
     createdAt: Schema.Attribute.DateTime;
@@ -761,6 +764,7 @@ export interface ApiBookingBooking extends Struct.CollectionTypeSchema {
         'walkin',
         'website',
         'she_answers',
+        'collection',
       ]
     >;
     status: Schema.Attribute.Enumeration<
