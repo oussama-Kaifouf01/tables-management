@@ -2,7 +2,7 @@ import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
 import { TableShapeRenderer } from './TableShapeRenderer'
 import { useFloorPlanStore } from '@/lib/store/useFloorPlanStore'
-import type { Table, TableState } from '@/lib/types/table'
+import type { Table, TableState, SeatLayout } from '@/lib/types/table'
 import type { NearbyInfo } from './FloorPlanCanvas'
 
 interface DraggableTableProps {
@@ -80,6 +80,7 @@ export function DraggableTable({ table, state, guestName, areaId, combineInfo, o
         combineGlow={combineInfo?.glow ?? null}
         isRejected={isRejected}
         posOrderStatus={posOrderStatus}
+        seatLayout={(table.metadata as any)?.seatLayout as SeatLayout | undefined}
         hideLabel={hideLabel}
       />
     </div>

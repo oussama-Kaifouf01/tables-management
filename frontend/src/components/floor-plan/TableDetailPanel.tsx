@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { useFloorPlanStore } from '@/lib/store/useFloorPlanStore'
 import { useUpdateTable, useSoftDeleteTable } from '@/lib/queries/useTables'
-import type { Table, TableCombination, TableShape } from '@/lib/types/table'
+import type { Table, TableCombination, TableShape, SeatLayout } from '@/lib/types/table'
 import type { Booking } from '@/lib/types/booking'
 import { getDurationProgress } from '@/lib/utils/date'
 import { STATUS_CONFIG } from '@/lib/utils/booking'
@@ -32,6 +32,9 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
   const [combinable, setCombinable] = useState(true)
   const [shape, setShape] = useState<TableShape>('square')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [seatLayout, setSeatLayout] = useState<SeatLayout>({ top: 0, bottom: 0, left: 0, right: 0 })
+
+  const hasExplicitLayout = shape !== 'circle'
 
   useEffect(() => {
     if (table) {
@@ -39,9 +42,34 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
       setSeatsMin(table.seatsMin)
       setSeatsMax(table.seatsMax)
       setCombinable(table.combinable !== false)
-      setShape(table.shape ?? 'square')
+      const s = table.shape ?? 'square'
+      setShape(s)
+      const stored = (table.metadata as any)?.seatLayout as SeatLayout | undefined
+      if (stored) {
+        setSeatLayout(stored)
+      } else {
+        // Derive a default layout from seatsMax
+        setSeatLayout(deriveDefaultLayout(s, table.seatsMax))
+      }
     }
   }, [table])
+
+  function deriveDefaultLayout(s: TableShape, total: number): SeatLayout {
+    if (s === 'circle') return { top: 0, bottom: 0, left: 0, right: 0 }
+    if (s === 'rectangle') {
+      const half = Math.floor(total / 2)
+      return { top: half, bottom: total - half, left: 0, right: 0 }
+    }
+    // square: split evenly top/bottom
+    const half = Math.floor(total / 2)
+    return { top: half, bottom: total - half, left: 0, right: 0 }
+  }
+
+  function updateSeatSide(side: keyof SeatLayout, val: number) {
+    const next = { ...seatLayout, [side]: Math.max(0, val) }
+    setSeatLayout(next)
+    setSeatsMax(next.top + next.bottom + next.left + next.right)
+  }
 
   const handleClose = () => {
     selectTable(null)
@@ -50,7 +78,11 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
 
   const handleSave = () => {
     if (!table) return
-    updateTable.mutate({ documentId: table.documentId, name, seatsMin, seatsMax, combinable, shape } as any)
+    const existingMeta = (table.metadata as any) ?? {}
+    const meta = hasExplicitLayout
+      ? { ...existingMeta, seatLayout }
+      : { ...existingMeta, seatLayout: undefined }
+    updateTable.mutate({ documentId: table.documentId, name, seatsMin, seatsMax, combinable, shape, metadata: meta } as any)
   }
 
   const handleDelete = () => {
@@ -98,12 +130,72 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                 <>
                   <Input label="Table Name" value={name} onChange={(e) => setName(e.target.value)} />
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <Input label="Min Seats" type="number" value={seatsMin} onChange={(e) => setSeatsMin(Number(e.target.value))} />
-                    <Input label="Max Seats" type="number" value={seatsMax} onChange={(e) => setSeatsMax(Number(e.target.value))} />
-                  </div>
+                  <ShapePicker value={shape} onChange={(s) => {
+                    setShape(s)
+                    const layout = deriveDefaultLayout(s, seatsMax)
+                    setSeatLayout(layout)
+                  }} />
 
-                  <ShapePicker value={shape} onChange={setShape} />
+                  {/* Seat layout — per-side for rect/square, total for circle */}
+                  <div>
+                    <p className="text-sm font-medium text-[var(--color-text-secondary)] mb-2">Seat layout</p>
+                    {hasExplicitLayout ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-16 text-xs text-[var(--color-text-muted)]">Top</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={seatLayout.top}
+                            onChange={(e) => updateSeatSide('top', Number(e.target.value))}
+                            className="flex-1 h-8 px-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="w-16 text-xs text-[var(--color-text-muted)]">Bottom</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={seatLayout.bottom}
+                            onChange={(e) => updateSeatSide('bottom', Number(e.target.value))}
+                            className="flex-1 h-8 px-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="w-16 text-xs text-[var(--color-text-muted)]">Left</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={seatLayout.left}
+                            onChange={(e) => updateSeatSide('left', Number(e.target.value))}
+                            className="flex-1 h-8 px-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="w-16 text-xs text-[var(--color-text-muted)]">Right</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={seatLayout.right}
+                            onChange={(e) => updateSeatSide('right', Number(e.target.value))}
+                            className="flex-1 h-8 px-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]"
+                          />
+                        </div>
+                        <p className="text-[10px] text-[var(--color-text-muted)]">Total: {seatLayout.top + seatLayout.bottom + seatLayout.left + seatLayout.right} seats</p>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <span className="w-16 text-xs text-[var(--color-text-muted)]">Total</span>
+                        <input
+                          type="number"
+                          min={1}
+                          value={seatsMax}
+                          onChange={(e) => setSeatsMax(Number(e.target.value))}
+                          className="flex-1 h-8 px-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]"
+                        />
+                      </div>
+                    )}
+                  </div>
 
                   <div className="flex items-center justify-between py-2">
                     <span className="text-sm text-[var(--color-text-secondary)]">Area</span>

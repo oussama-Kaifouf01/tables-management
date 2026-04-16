@@ -1,9 +1,17 @@
 import type { Area } from './area'
 
+export interface SeatLayout {
+  top: number
+  bottom: number
+  left: number
+  right: number
+}
+
 export interface TableMetadata {
   posX: number
   posY: number
   rotation: number
+  seatLayout?: SeatLayout
 }
 
 export type TableType = 'single' | 'combined'
