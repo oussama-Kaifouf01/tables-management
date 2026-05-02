@@ -5,6 +5,7 @@ import { strapiGet, strapiPost, strapiPut, strapiDelete, strapiPatch } from '@/l
 import { queueManager } from '@/lib/sync/QueueManager'
 import { syncService } from '@/lib/sync/SyncService'
 import { useNetworkStore } from '@/lib/store/useNetworkStore'
+import { STRAPI_BASE_URL } from '@/config/api'
 import type {
   MenuCategory,
   MenuItem,
@@ -19,6 +20,7 @@ import type {
 } from '@/lib/types/pos'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { db } from '@/lib/db/database'
+import { normalizeMenuItem } from '@/lib/utils/pos'
 import { toast } from 'sonner'
 
 // ── Tax class → rate helper ────────────────────────────────────────────────────
@@ -88,7 +90,7 @@ export function useMenuItems(categoryId?: string | null) {
   const all = useLiveQuery(() => db.menuItems.toArray(), [])
   const data = useMemo(() => {
     if (all === undefined) return undefined
-    let result = all
+    let result = all.map(normalizeMenuItem)
     if (categoryId) result = result.filter((i) => i.category?.documentId === categoryId)
     return result.slice().sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name))
   }, [all, categoryId])
@@ -110,7 +112,7 @@ export function useCreateMenuItem() {
       })
     },
     onSuccess: async (resp) => {
-      const item = (resp as any)?.data ?? resp
+      const item = normalizeMenuItem((resp as any)?.data ?? resp)
       if (item?.documentId) await db.menuItems.put(item)
       toast.success('Item created')
     },
@@ -128,7 +130,7 @@ export function useUpdateMenuItem() {
         },
       }),
     onSuccess: async (resp) => {
-      const item = (resp as any)?.data ?? resp
+      const item = normalizeMenuItem((resp as any)?.data ?? resp)
       if (item?.documentId) await db.menuItems.put(item)
       toast.success('Item updated')
     },
@@ -152,7 +154,7 @@ export function useSetItemAvailability() {
     mutationFn: ({ documentId, isAvailable }: { documentId: string; isAvailable: boolean }) =>
       strapiPatch<MenuItem>(`/api/pos/menu-items/${documentId}/availability`, { isAvailable }),
     onSuccess: async (resp) => {
-      const item = (resp as any)?.data ?? resp
+      const item = normalizeMenuItem((resp as any)?.data ?? resp)
       if (item?.documentId) await db.menuItems.put(item)
     },
     onError: () => toast.error('Failed to update availability'),
@@ -166,7 +168,7 @@ async function refreshMenuItemInDexie(menuItemDocumentId: string) {
     const resp = await strapiGet<MenuItem>(`/api/menu-items/${menuItemDocumentId}`, {
       populate: { category: true, variants: true, modifiers: true },
     })
-    const item = (resp as any)?.data ?? resp
+    const item = normalizeMenuItem((resp as any)?.data ?? resp)
     if (item?.documentId) await db.menuItems.put(item)
   } catch {
     // offline — Dexie will be updated on next sync
@@ -545,7 +547,8 @@ export function useAddOrderItem() {
       }
       if (!order) throw new Error('Order not found')
 
-      const menuItem = await db.menuItems.get(menuItemDocumentId)
+      const rawMenuItem = await db.menuItems.get(menuItemDocumentId)
+      const menuItem = rawMenuItem ? normalizeMenuItem(rawMenuItem) : undefined
       const variant = menuItem?.variants?.find((v) => v.documentId === variantDocumentId) ?? null
       const tempItemId = `temp-item-${Date.now()}`
       const tempItem: POSOrderItem = {
@@ -561,7 +564,12 @@ export function useAddOrderItem() {
         status: 'pending',
         sentToKitchenAt: null,
         servedAt: null,
-        menuItem: menuItem ?? ({ id: -1, documentId: menuItemDocumentId, name: '…', basePrice: rest.unitPrice, taxClass: 'standard', isAvailable: true, stockTracking: false, stockCount: null, prepStation: 'none', imageUrl: null, sortOrder: 0, category: null, variants: [], modifiers: [] } as MenuItem),
+        menuItem: menuItem ?? normalizeMenuItem({
+          id: -1,
+          documentId: menuItemDocumentId,
+          name: '…',
+          basePrice: rest.unitPrice,
+        }),
         variant,
       }
 
@@ -772,7 +780,8 @@ export function useAddPreOrderItem() {
       notes?: string
     }) => {
       // Look up full objects from Dexie so the temp record is displayable
-      const menuItem = await db.menuItems.get(data.menuItemDocumentId)
+      const rawMenuItem = await db.menuItems.get(data.menuItemDocumentId)
+      const menuItem = rawMenuItem ? normalizeMenuItem(rawMenuItem) : undefined
       const variant = menuItem?.variants?.find((v) => v.documentId === data.variantDocumentId) ?? null
       const tempId = `temp-poi-${Date.now()}`
 
@@ -782,7 +791,12 @@ export function useAddPreOrderItem() {
         quantity: data.quantity ?? 1,
         course: (data.course ?? 'main') as any,
         notes: data.notes ?? '',
-        menuItem: menuItem ?? ({ id: -1, documentId: data.menuItemDocumentId, name: '…', basePrice: 0, taxClass: 'standard', isAvailable: true, stockTracking: false, stockCount: null, prepStation: 'none', imageUrl: null, sortOrder: 0, category: null, variants: [], modifiers: [] } as any),
+        menuItem: menuItem ?? normalizeMenuItem({
+          id: -1,
+          documentId: data.menuItemDocumentId,
+          name: '…',
+          basePrice: 0,
+        }),
         variant,
         bookingDocumentId: data.bookingDocumentId,
       }
@@ -1004,10 +1018,9 @@ export interface ScannedCategory {
 }
 
 export function useScanMenuPhotos() {
-  const STRAPI_URL = import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
   return useMutation({
     mutationFn: async (images: string[]) => {
-      const res = await fetch(`${STRAPI_URL}/api/pos/menu/scan`, {
+      const res = await fetch(`${STRAPI_BASE_URL}/api/pos/menu/scan`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1027,10 +1040,9 @@ export function useScanMenuPhotos() {
 
 export function useBulkImportMenu() {
   const qc = useQueryClient()
-  const STRAPI_URL = import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
   return useMutation({
     mutationFn: async (categories: ScannedCategory[]) => {
-      const res = await fetch(`${STRAPI_URL}/api/pos/menu/bulk-import`, {
+      const res = await fetch(`${STRAPI_BASE_URL}/api/pos/menu/bulk-import`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

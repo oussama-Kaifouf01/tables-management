@@ -11,7 +11,11 @@ import { Select } from '@/components/ui/Select'
 import { TimePicker } from '@/components/ui/TimePicker'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { useCreateOpeningHour, useUpdateOpeningHour, useDeleteOpeningHour } from '@/lib/queries/useOpeningHours'
-import type { OpeningHour } from '@/lib/types/openingHour'
+import {
+  normalizeOpeningHourMode,
+  type OpeningHour,
+  type OpeningHourSchedule,
+} from '@/lib/types/openingHour'
 
 // HHMM integer (e.g. 900, 2200) ↔ "HH:MM" string
 function hhmmToTime(val: number): string {
@@ -35,7 +39,7 @@ const DAYS = [
 ]
 
 const schema = z.object({
-  mode: z.enum(['restaurant', 'takeaway']),
+  mode: z.enum(['booking', 'order', 'delivery', 'restaurant', 'takeaway']),
   day: z.coerce.number().min(1).max(7),
   openTime: z.string().regex(/^\d{2}:\d{2}$/),
   closeTime: z.string().regex(/^\d{2}:\d{2}$/),
@@ -53,9 +57,14 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>
 
-function getDefaults(hour?: OpeningHour | null, defaultDay?: number, defaultSpecial?: boolean): FormData {
+function getDefaults(
+  hour?: OpeningHour | null,
+  defaultDay?: number,
+  defaultSpecial?: boolean,
+  defaultMode?: OpeningHourSchedule,
+): FormData {
   return {
-    mode: hour?.mode ?? 'restaurant',
+    mode: hour ? normalizeOpeningHourMode(hour.mode) : (defaultMode ?? 'booking'),
     day: hour?.day ?? defaultDay ?? 1,
     openTime: hour ? hhmmToTime(hour.open) : '11:00',
     closeTime: hour ? hhmmToTime(hour.close) : '22:00',
@@ -78,9 +87,17 @@ interface OpeningHourFormProps {
   hour?: OpeningHour | null
   defaultDay?: number
   defaultSpecial?: boolean
+  defaultMode?: OpeningHourSchedule
 }
 
-export function OpeningHourForm({ open, onClose, hour, defaultDay, defaultSpecial }: OpeningHourFormProps) {
+export function OpeningHourForm({
+  open,
+  onClose,
+  hour,
+  defaultDay,
+  defaultSpecial,
+  defaultMode,
+}: OpeningHourFormProps) {
   const isEdit = !!hour
   const create = useCreateOpeningHour()
   const update = useUpdateOpeningHour()
@@ -88,13 +105,13 @@ export function OpeningHourForm({ open, onClose, hour, defaultDay, defaultSpecia
 
   const { register, handleSubmit, control, reset, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema) as any,
-    defaultValues: getDefaults(hour, defaultDay, defaultSpecial),
+    defaultValues: getDefaults(hour, defaultDay, defaultSpecial, defaultMode),
   })
 
   // Reset whenever the panel opens or the target hour changes
   useEffect(() => {
-    if (open) reset(getDefaults(hour, defaultDay, defaultSpecial))
-  }, [open, hour, defaultDay, defaultSpecial])
+    if (open) reset(getDefaults(hour, defaultDay, defaultSpecial, defaultMode))
+  }, [open, hour, defaultDay, defaultSpecial, defaultMode, reset])
 
   const seatingActive = useWatch({ control, name: 'seatingActive' })
   const isSpecial = useWatch({ control, name: 'special' })
@@ -188,10 +205,11 @@ export function OpeningHourForm({ open, onClose, hour, defaultDay, defaultSpecia
               )}
 
               <Select
-                label="Mode"
+                label="Schedule"
                 options={[
-                  { value: 'restaurant', label: 'Restaurant' },
-                  { value: 'takeaway', label: 'Takeaway' },
+                  { value: 'booking', label: 'Bookings' },
+                  { value: 'order', label: 'Orders' },
+                  { value: 'delivery', label: 'Delivery' },
                 ]}
                 {...register('mode')}
               />

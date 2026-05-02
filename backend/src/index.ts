@@ -16,6 +16,7 @@ const CONTENT_TYPES = [
   'custom-field',
   'choice-option',
   'booking',
+  'customer-order',
   'booking-table',
   'booking-custom-field',
   'comment',
@@ -34,6 +35,7 @@ const CONTENT_TYPES = [
   'cash-session',
   'pos-audit-log',
   'pos-day-session',
+  'device-push-token',
 ];
 
 const ACTIONS = ['find', 'findOne', 'create', 'update', 'delete'];
@@ -120,12 +122,97 @@ export default {
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await configurePermissions(strapi);
+    if (process.env.MIGRATE_BOOKING_ORDERS === 'true') {
+      await migrateLegacyBookingOrders(strapi);
+    }
     await seedDemoMenu(strapi);
     registerMcpMiddleware(strapi);
     attachElevenLabsWsProxy(strapi);
+    attachBookingsWs(strapi);
     attachSocketIO(strapi);
   },
 };
+
+async function migrateLegacyBookingOrders(strapi: Core.Strapi) {
+  const strapiInstance = strapi as any;
+  const legacyBookings = await strapiInstance.documents('api::booking.booking').findMany({
+    populate: { guest: true, restaurant: true, openingHour: true },
+    pagination: { pageSize: 5000 },
+  });
+
+  let migrated = 0;
+  for (const booking of (legacyBookings ?? []).filter((b: any) => b.source === 'collection' || b.metadata?.bookingKind === 'order')) {
+    const marker = `legacy-booking:${booking.documentId}`;
+    const existing = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+      filters: { internalId: { $eq: marker } },
+      fields: ['documentId'],
+      pagination: { pageSize: 1 },
+    });
+
+    const metadata = booking.metadata ?? {};
+    const customerOrder = existing?.[0] ?? await strapiInstance.documents('api::customer-order.customer-order').create({
+      data: {
+        bookosId: booking.bookosId?.startsWith('public-') ? `order-${booking.bookosId}` : booking.bookosId,
+        restaurant: booking.restaurant?.documentId,
+        openingHour: booking.openingHour?.documentId ?? null,
+        date: booking.date,
+        time: booking.time,
+        dateTime: booking.dateTime,
+        endDateTime: booking.endDateTime,
+        people: booking.people ?? 1,
+        duration: booking.duration ?? 30,
+        estimatedReadyMinutes: booking.estimatedReadyMinutes ?? null,
+        status: booking.status,
+        source: booking.source === 'collection' ? 'website' : booking.source,
+        fulfillmentMethod: metadata.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
+        asap: metadata.asap === true,
+        deliveryAddress: typeof metadata.deliveryAddress === 'string' ? metadata.deliveryAddress : null,
+        deliveryLocation: typeof metadata.deliveryLocation === 'string' ? metadata.deliveryLocation : null,
+        languageCode: booking.languageCode ?? null,
+        comment: booking.comment ?? '',
+        note: booking.note ?? '',
+        noteAuthor: booking.noteAuthor ?? null,
+        referrer: booking.referrer ?? null,
+        metadata: {
+          ...metadata,
+          legacyBookingDocumentId: booking.documentId,
+        },
+        sendNotification: booking.sendNotification ?? true,
+        seenByRestaurant: booking.seenByRestaurant ?? false,
+        internalId: marker,
+        activityAt: booking.activityAt ?? booking.updatedAt ?? new Date().toISOString(),
+        guest: booking.guest
+          ? {
+              name: booking.guest.name ?? '',
+              email: booking.guest.email ?? null,
+              phone: booking.guest.phone ?? '',
+              notificationSms: booking.guest.notificationSms ?? false,
+              notificationEmail: booking.guest.notificationEmail ?? false,
+            }
+          : null,
+      },
+    });
+
+    const items = await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').findMany({
+      filters: { booking: { documentId: { $eq: booking.documentId } } },
+      fields: ['documentId'],
+      pagination: { pageSize: 1000 },
+    });
+    for (const item of items ?? []) {
+      await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').update({
+        documentId: item.documentId,
+        data: { booking: null, customerOrder: customerOrder.documentId },
+      });
+    }
+
+    await strapiInstance.documents('api::booking.booking').delete({ documentId: booking.documentId });
+    migrated++;
+  }
+
+  if (migrated > 0) {
+    strapi.log.info(`[migration] migrated ${migrated} legacy booking order(s) to customer-orders`);
+  }
+}
 
 function attachSocketIO(strapi: Core.Strapi) {
   const httpServer = (strapi as any).server?.httpServer;
@@ -141,6 +228,84 @@ function attachSocketIO(strapi: Core.Strapi) {
   });
   (strapi as any).io = io;
   strapi.log.info('Socket.IO attached');
+}
+
+function attachBookingsWs(strapi: Core.Strapi) {
+  const httpServer = (strapi as any).server?.httpServer;
+  if (!httpServer) {
+    strapi.log.warn('Bookings WS: no httpServer found, skipping');
+    return;
+  }
+
+  const wss = new WebSocketServer({ noServer: true });
+  const clients = new Map<WsClient, { restaurantDocumentId: string }>();
+
+  (strapi as any).broadcastReceiverEvent = (
+    restaurantDocumentId: string,
+    payload: Record<string, unknown>,
+  ) => {
+    const message = JSON.stringify(payload);
+    for (const [client, meta] of clients.entries()) {
+      if (meta.restaurantDocumentId !== restaurantDocumentId) continue;
+      if (client.readyState !== WsClient.OPEN) continue;
+      client.send(message);
+    }
+  };
+
+  httpServer.on('upgrade', async (req: any, socket: any, head: any) => {
+    const url = new URL(req.url, 'http://localhost');
+    if (url.pathname !== '/api/bookings/ws') return;
+
+    const token = url.searchParams.get('token');
+    if (!token) {
+      socket.destroy();
+      return;
+    }
+
+    try {
+      const jwtService = (strapi as any).plugin('users-permissions').service('jwt');
+      const payload = await jwtService.verify(token);
+      const userId = payload.id;
+
+      const restaurants = await (strapi as any)
+        .documents('api::restaurant.restaurant')
+        .findMany({
+          filters: { user: { id: { $eq: userId } } },
+          fields: ['documentId'],
+          limit: 1,
+        });
+      const restaurant = restaurants?.[0];
+      if (!restaurant?.documentId) {
+        socket.destroy();
+        return;
+      }
+
+      wss.handleUpgrade(req, socket, head, (clientWs) => {
+        clients.set(clientWs, { restaurantDocumentId: restaurant.documentId });
+
+        clientWs.send(
+          JSON.stringify({
+            type: 'ready',
+            restaurantDocumentId: restaurant.documentId,
+          }),
+        );
+
+        clientWs.on('close', () => {
+          clients.delete(clientWs);
+        });
+
+        clientWs.on('error', () => {
+          clients.delete(clientWs);
+          clientWs.close();
+        });
+      });
+    } catch (err: any) {
+      strapi.log.error('Bookings WS auth error:', err?.message);
+      socket.destroy();
+    }
+  });
+
+  strapi.log.info('Bookings WebSocket attached at /api/bookings/ws');
 }
 
 function attachElevenLabsWsProxy(strapi: Core.Strapi) {
@@ -270,7 +435,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v29' });
+  const marker = await pluginStore.get({ key: 'permissions_v31' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -417,7 +582,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v29', value: true });
+  await pluginStore.set({ key: 'permissions_v31', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

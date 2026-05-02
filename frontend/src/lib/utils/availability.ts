@@ -1,5 +1,10 @@
 import { addMinutes, format } from 'date-fns'
-import type { OpeningHour, DurationByPeople } from '@/lib/types/openingHour'
+import {
+  openingHourMatchesSchedule,
+  type OpeningHour,
+  type DurationByPeople,
+  type OpeningHourSchedule,
+} from '@/lib/types/openingHour'
 
 /**
  * The onboarding wizard stores opening hours with:
@@ -16,10 +21,13 @@ export function jsDateDayToStored(jsDay: number): number {
 /**
  * Returns the set of stored day numbers (1–7) that have at least one opening hour.
  */
-export function getOpenStoredDays(openingHours: OpeningHour[]): Set<number> {
+export function getOpenStoredDays(
+  openingHours: OpeningHour[],
+  schedule?: OpeningHourSchedule,
+): Set<number> {
   const days = new Set<number>()
   for (const oh of openingHours) {
-    if (!oh.special) days.add(oh.day)
+    if (!oh.special && (!schedule || openingHourMatchesSchedule(oh, schedule))) days.add(oh.day)
   }
   return days
 }
@@ -27,9 +35,15 @@ export function getOpenStoredDays(openingHours: OpeningHour[]): Set<number> {
 /**
  * Returns true if the given Date is a day the restaurant is open.
  */
-export function isDateOpen(date: Date, openingHours: OpeningHour[]): boolean {
+export function isDateOpen(
+  date: Date,
+  openingHours: OpeningHour[],
+  schedule?: OpeningHourSchedule,
+): boolean {
   const storedDay = jsDateDayToStored(date.getDay())
-  return openingHours.some((oh) => !oh.special && oh.day === storedDay)
+  return openingHours.some(
+    (oh) => !oh.special && oh.day === storedDay && (!schedule || openingHourMatchesSchedule(oh, schedule)),
+  )
 }
 
 /**
@@ -38,10 +52,13 @@ export function isDateOpen(date: Date, openingHours: OpeningHour[]): boolean {
 export function getOpeningHoursForDate(
   openingHours: OpeningHour[],
   dateStr: string,
+  schedule?: OpeningHourSchedule,
 ): OpeningHour[] {
   const date = new Date(dateStr)
   const storedDay = jsDateDayToStored(date.getDay())
-  return openingHours.filter((oh) => !oh.special && oh.day === storedDay)
+  return openingHours.filter(
+    (oh) => !oh.special && oh.day === storedDay && (!schedule || openingHourMatchesSchedule(oh, schedule)),
+  )
 }
 
 /**
@@ -89,8 +106,12 @@ export function getSlotsFromOpeningHour(oh: OpeningHour): string[] {
  * Compute all time slots for a given date across all applicable opening hours.
  * Deduplicates and sorts slots.
  */
-export function getSlotsForDate(openingHours: OpeningHour[], dateStr: string): string[] {
-  const ohs = getOpeningHoursForDate(openingHours, dateStr)
+export function getSlotsForDate(
+  openingHours: OpeningHour[],
+  dateStr: string,
+  schedule?: OpeningHourSchedule,
+): string[] {
+  const ohs = getOpeningHoursForDate(openingHours, dateStr, schedule)
   const allSlots = new Set<string>()
   for (const oh of ohs) {
     for (const slot of getSlotsFromOpeningHour(oh)) {

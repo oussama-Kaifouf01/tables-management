@@ -4,8 +4,8 @@
   "info": {
     "singularName": "booking-pre-order-item",
     "pluralName": "booking-pre-order-items",
-    "displayName": "Booking Pre-Order Item",
-    "description": "A menu item pre-ordered by a guest when making a booking"
+    "displayName": "Pre-Order Item",
+    "description": "A menu item pre-ordered by a guest for a booking or customer order"
   },
   "options": { "draftAndPublish": false },
   "pluginOptions": {},
@@ -26,6 +26,12 @@
       "type": "relation",
       "relation": "manyToOne",
       "target": "api::booking.booking",
+      "inversedBy": "preOrderItems"
+    },
+    "customerOrder": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::customer-order.customer-order",
       "inversedBy": "preOrderItems"
     },
     "menuItem": {

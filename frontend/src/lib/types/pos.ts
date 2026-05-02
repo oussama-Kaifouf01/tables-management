@@ -132,6 +132,9 @@ export interface BookingPreOrderItem {
   variant: MenuItemVariant | null
   /** Local-only field used as Dexie index — populated from the booking relation */
   bookingDocumentId?: string
+  /** Local-only field used as Dexie index - populated from the customerOrder relation */
+  orderDocumentId?: string
+  customerOrder?: { documentId: string } | null
 }
 
 export interface ItemSalesRow {

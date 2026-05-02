@@ -5,6 +5,7 @@ import type { Table as RestaurantTable } from '@/lib/types/table'
 import type { OpeningHour } from '@/lib/types/openingHour'
 import type { CustomField } from '@/lib/types/customField'
 import type { MenuCategory, MenuItem, BookingPreOrderItem, POSOrder } from '@/lib/types/pos'
+import type { CustomerOrder } from '@/lib/types/customerOrder'
 
 // ---------------------------------------------------------------------------
 // QueuedOp — defined here to avoid circular imports with QueueManager
@@ -32,6 +33,7 @@ export interface QueuedOp {
 // ---------------------------------------------------------------------------
 export class AppDatabase extends Dexie {
   bookings!: Table<Booking, string>
+  customerOrders!: Table<CustomerOrder, string>
   areas!: Table<Area, string>
   floorTables!: Table<RestaurantTable, string>   // "tables" is reserved by Dexie
   openingHours!: Table<OpeningHour, string>
@@ -75,6 +77,11 @@ export class AppDatabase extends Dexie {
     this.version(5).stores({
       posOrders: 'documentId, openedAt, tableDocId',
     })
+
+    this.version(6).stores({
+      customerOrders: 'documentId, date, status',
+      preOrderItems: 'documentId, bookingDocumentId, orderDocumentId',
+    })
   }
 }
 
@@ -84,6 +91,7 @@ export const db = new AppDatabase()
 export async function clearDb(): Promise<void> {
   await Promise.all([
     db.bookings.clear(),
+    db.customerOrders.clear(),
     db.areas.clear(),
     db.floorTables.clear(),
     db.openingHours.clear(),

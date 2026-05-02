@@ -22,6 +22,7 @@ interface OpeningHourInput {
   open: number;
   close: number;
   special: boolean;
+  mode?: string;
   name?: string;
   maxGuests?: number;
   seatingInterval?: number;
@@ -85,7 +86,9 @@ export function generateKnowledgeBaseText(restaurant: RestaurantInput): string {
   lines.push('OPENING HOURS');
   lines.push('=============');
 
-  const regularOHs = (restaurant.openingHours || []).filter((oh) => !oh.special);
+  const regularOHs = (restaurant.openingHours || []).filter(
+    (oh) => !oh.special && (oh.mode === 'booking' || oh.mode === 'restaurant' || !oh.mode),
+  );
 
   if (regularOHs.length === 0) {
     lines.push('Opening hours not configured.');

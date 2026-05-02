@@ -40,6 +40,7 @@ import { getShape } from '@/components/floor-plan/TableShapeRenderer'
 import { ShapePicker } from '@/components/floor-plan/ShapePicker'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
+import { isOrderBooking } from '@/lib/utils/bookingSemantics'
 
 function findFreePosition(
   areaTables: Array<{ id: number; seatsMax: number; shape?: TableShape }>,
@@ -1085,7 +1086,7 @@ export default function FloorPlanPage() {
   // Booking dates for timeline navigation — sourced from upcoming 60-day window
   const bookingDates = useMemo(() => {
     const dates = new Set<string>()
-    ;(upcomingResp?.data ?? []).filter((b) => b.source !== 'collection').forEach((b) => dates.add(b.date))
+    ;(upcomingResp?.data ?? []).filter((b) => !isOrderBooking(b)).forEach((b) => dates.add(b.date))
     return Array.from(dates).sort()
   }, [upcomingResp])
 
@@ -1093,7 +1094,7 @@ export default function FloorPlanPage() {
   const bookingHours = useMemo(() => {
     const times = new Set<string>()
     bookings.forEach((b) => {
-      if (!b.time || b.source === 'collection') return
+      if (!b.time || isOrderBooking(b)) return
       times.add(b.time)
     })
     return Array.from(times).sort()

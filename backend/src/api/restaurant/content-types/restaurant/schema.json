@@ -31,6 +31,10 @@
     "phone": {
       "type": "string"
     },
+    "currency": {
+      "type": "string",
+      "default": "EUR"
+    },
     "languageCode": {
       "type": "string"
     },
@@ -75,6 +79,12 @@
       "target": "api::booking.booking",
       "mappedBy": "restaurant"
     },
+    "customerOrders": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::customer-order.customer-order",
+      "mappedBy": "restaurant"
+    },
     "guestFeedbacks": {
       "type": "relation",
       "relation": "oneToMany",
@@ -99,6 +109,10 @@
       "default": false
     },
     "featurePOS": {
+      "type": "boolean",
+      "default": false
+    },
+    "acceptAsapOrders": {
       "type": "boolean",
       "default": false
     },
@@ -147,6 +161,12 @@
     "sheAnswersTestCallsUsed": {
       "type": "integer",
       "default": 0
+    },
+    "ticketLogo": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
     },
     "menuCategories": {
       "type": "relation",

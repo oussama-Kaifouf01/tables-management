@@ -25,10 +25,7 @@ import {
   type AdminAgentKbDoc,
 } from '@/lib/queries/usePlatformAdmin'
 import { storage } from '@/utils/storage'
-
-const STRAPI_URL =
-  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/api\/?$/, '') ??
-  'http://localhost:1337'
+import { STRAPI_BASE_URL as STRAPI_URL } from '@/config/api'
 
 // ── Global Config Panel ────────────────────────────────────────
 

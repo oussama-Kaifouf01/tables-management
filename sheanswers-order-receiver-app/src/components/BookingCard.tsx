@@ -1,0 +1,509 @@
+import { memo } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { AlertTriangle, Bike, Clock3, PackageCheck, MapPin, Phone, Users } from 'lucide-react-native';
+import type { Booking } from '../types/booking';
+import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
+import { Badge } from './ui/Badge';
+import { Button, type ButtonVariant } from './ui/Button';
+import { getStatusVisuals, getSourceColor, getSourceLabel, isDeliveryOrder } from '../lib/format/booking';
+import { isOrderBooking } from '../lib/format/bookingSemantics';
+import { formatDate, formatRelative } from '../lib/format/date';
+
+interface CardAction {
+  label: string;
+  onPress: () => void;
+  loading?: boolean;
+  variant?: ButtonVariant;
+}
+
+interface Props {
+  booking: Booking;
+  onPress: () => void;
+  onDetailsPress?: () => void;
+  primaryAction?: CardAction;
+  secondaryAction?: CardAction;
+  onCallPress?: () => void;
+  noShowCount?: number;
+  onHistoryPress?: () => void;
+  hideStatusTags?: boolean;
+}
+
+function getPrimaryActionLabel(booking: Booking, action?: CardAction) {
+  if (!action) return null;
+
+  if (isOrderBooking(booking)) {
+    switch (action.label) {
+      case 'Accept':
+        return 'Accept order';
+      case 'Ready':
+        return 'Mark ready';
+      case 'Collected':
+        return 'Mark collected';
+      case 'Delivered':
+        return 'Mark delivered';
+      default:
+        return action.label;
+    }
+  }
+
+  switch (action.label) {
+    case 'Approve':
+      return 'Approve booking';
+    case 'Mark Arrived':
+      return 'Guest arrived';
+    case 'Mark Left':
+      return 'Close booking';
+    default:
+      return action.label;
+  }
+}
+
+function getUrgencyStyle(booking: Booking) {
+  if (isOrderBooking(booking)) {
+    if (booking.status === 'request') {
+        return {
+          rail: colors.accent.green,
+          chipBg: colors.accent.greenDim,
+          chipFg: colors.accent.green,
+          surface: 'rgba(122,158,126,0.12)',
+          label: 'New order',
+        };
+      }
+
+    if (booking.status === 'approved') {
+      return {
+        rail: colors.accent.amber,
+        chipBg: colors.accent.amberDim,
+        chipFg: colors.accent.amber,
+        surface: 'rgba(232,168,56,0.12)',
+        label: 'Preparing',
+      };
+    }
+
+    if (booking.status === 'arrived') {
+      return {
+        rail: colors.accent.blue,
+        chipBg: colors.accent.blueDim,
+        chipFg: colors.accent.blue,
+        surface: 'rgba(107,159,212,0.12)',
+        label: 'Ready',
+      };
+    }
+
+    if (booking.status === 'in_delivery') {
+      return {
+        rail: colors.accent.blue,
+        chipBg: colors.accent.blueDim,
+        chipFg: colors.accent.blue,
+        surface: 'rgba(107,159,212,0.12)',
+        label: 'In delivery',
+      };
+    }
+
+    if (booking.status === 'left') {
+      return {
+        rail: colors.accent.green,
+        chipBg: colors.accent.greenDim,
+        chipFg: colors.accent.green,
+        surface: 'rgba(122,158,126,0.12)',
+        label: isDeliveryOrder(booking) ? 'Delivered' : 'Collected',
+      };
+    }
+  }
+
+  if (booking.status === 'request' || booking.status === 'waitlist') {
+    return {
+      rail: colors.accent.amber,
+      chipBg: colors.accent.amberDim,
+      chipFg: colors.accent.amber,
+      surface: colors.bg.surface,
+      label: 'Needs action',
+    };
+  }
+
+  if (booking.status === 'arrived' || booking.status === 'seated') {
+    return {
+      rail: colors.accent.green,
+      chipBg: colors.accent.greenDim,
+      chipFg: colors.accent.green,
+      surface: colors.bg.surface,
+      label: 'In service',
+    };
+  }
+
+  if (booking.status === 'approved') {
+    return {
+      rail: colors.accent.blue,
+      chipBg: colors.accent.blueDim,
+      chipFg: colors.accent.blue,
+      surface: colors.bg.surface,
+      label: 'Scheduled',
+    };
+  }
+
+  return {
+    rail: colors.border.default,
+    chipBg: colors.bg.elevated,
+    chipFg: colors.text.secondary,
+    surface: colors.bg.surface,
+    label: 'Queue',
+  };
+}
+
+function BookingCardInner({
+  booking,
+  onPress,
+  onDetailsPress,
+  primaryAction,
+  secondaryAction,
+  onCallPress,
+  noShowCount = 0,
+  onHistoryPress,
+  hideStatusTags = false,
+}: Props) {
+  const status = getStatusVisuals(booking.status, booking.source, booking.metadata, booking.fulfillmentMethod);
+  const sourceColor = getSourceColor(booking.source);
+  const urgency = getUrgencyStyle(booking);
+  const isCollection = isOrderBooking(booking);
+  const isDelivery = isDeliveryOrder(booking);
+  const cardSurface = isCollection ? urgency.surface : colors.bg.surface;
+  const softenedChrome = hideStatusTags && isCollection;
+  const note = booking.comment ?? booking.note;
+  const itemCount = (booking.preOrderItems ?? []).reduce((sum, item) => sum + (item.quantity ?? 1), 0);
+  const tableNames = (booking.bookingTables ?? []).map((t) => t.name).join(', ');
+  const primaryActionLabel = getPrimaryActionLabel(booking, primaryAction);
+  const summaryLabel = isCollection
+    ? `${itemCount || 0} item${itemCount === 1 ? '' : 's'} to prepare`
+    : `${booking.people} guest${booking.people === 1 ? '' : 's'}${booking.duration > 0 ? ` for ${booking.duration} min` : ''}`;
+  const scheduleLabel = isCollection ? `${isDelivery ? 'Delivery' : 'Pickup'} ${booking.time}` : booking.time;
+  const detailsPress = onDetailsPress ?? onPress;
+
+  return (
+    <View
+      style={{
+        backgroundColor: cardSurface,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: softenedChrome ? 'rgba(255,255,255,0.03)' : colors.border.subtle,
+        marginBottom: spacing.md,
+        overflow: 'hidden',
+        shadowColor: '#0f172a',
+        shadowOpacity: softenedChrome ? 0.02 : 0.06,
+        shadowRadius: softenedChrome ? 8 : 16,
+        shadowOffset: { width: 0, height: softenedChrome ? 3 : 8 },
+        elevation: softenedChrome ? 0 : 2,
+      }}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 5,
+          backgroundColor: urgency.rail,
+        }}
+      />
+
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => ({
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.lg,
+          paddingBottom: spacing.md,
+          marginLeft: 5,
+          backgroundColor: pressed ? colors.bg.elevated : cardSurface,
+        })}
+      >
+        {!hideStatusTags ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: spacing.sm,
+            }}
+          >
+            <Badge label={urgency.label} bg={urgency.chipBg} fg={urgency.chipFg} />
+            <Text
+              style={{
+                color: colors.text.muted,
+                fontFamily: fonts.bodySemiBold,
+                fontSize: fontSize.sm,
+              }}
+            >
+              {formatRelative(booking.createdAt)}
+            </Text>
+          </View>
+        ) : (
+          <View style={{ alignItems: 'flex-end', marginBottom: spacing.sm }}>
+            <Text
+              style={{
+                color: colors.text.muted,
+                fontFamily: fonts.bodySemiBold,
+                fontSize: fontSize.sm,
+              }}
+            >
+              {formatRelative(booking.createdAt)}
+            </Text>
+          </View>
+        )}
+
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
+          <View
+            style={{
+              width: 52,
+              height: 52,
+              borderRadius: 18,
+              backgroundColor: colors.bg.elevated,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text
+              style={{
+                color: colors.text.primary,
+                fontFamily: fonts.bodyBold,
+                fontSize: fontSize.lg,
+              }}
+            >
+              {(booking.guest?.name ?? 'W').charAt(0).toUpperCase()}
+            </Text>
+          </View>
+
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: colors.text.primary,
+                  fontFamily: fonts.bodyBold,
+                  fontSize: fontSize.xl,
+                  flexShrink: 1,
+                }}
+              >
+                {booking.guest?.name ?? 'Walk-in'}
+              </Text>
+              {noShowCount > 0 ? <AlertTriangle color={colors.accent.red} size={16} /> : null}
+              {!hideStatusTags ? <Badge label={status.label} bg={status.bg} fg={status.fg} /> : null}
+              {!hideStatusTags ? <Badge label={getSourceLabel(booking.source)} bg={sourceColor.bg} fg={sourceColor.fg} /> : null}
+              {noShowCount > 0 ? (
+                <Badge
+                  label={`${noShowCount} no-show${noShowCount === 1 ? '' : 's'}`}
+                  bg={colors.accent.redDim}
+                  fg={colors.accent.red}
+                />
+              ) : null}
+            </View>
+
+            <Text
+              style={{
+                color: colors.text.primary,
+                fontFamily: fonts.bodyBold,
+                fontSize: fontSize.md,
+                marginBottom: spacing.sm,
+              }}
+            >
+              {summaryLabel}
+            </Text>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: isCollection ? 7 : 5,
+                  marginTop: isCollection ? 3 : 0,
+                }}
+              >
+                {isDelivery ? (
+                  <Bike color={colors.accent.blue} size={19} />
+                ) : isCollection ? (
+                  <PackageCheck color={colors.accent.amber} size={19} />
+                ) : (
+                  <Clock3 color={colors.text.muted} size={14} />
+                )}
+                <Text
+                  style={{
+                    color: isCollection ? colors.text.primary : colors.text.secondary,
+                    fontFamily: fonts.bodySemiBold,
+                    fontSize: isCollection ? fontSize.md : fontSize.sm,
+                  }}
+                >
+                  {scheduleLabel}
+                </Text>
+              </View>
+              {!isCollection ? (
+                <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.xs }}>
+                  {formatDate(booking.date)}
+                </Text>
+              ) : null}
+              {!isCollection && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Users color={colors.text.muted} size={14} />
+                  <Text style={{ color: colors.text.secondary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.sm }}>
+                    {booking.people}
+                  </Text>
+                </View>
+              )}
+              {!!tableNames && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <MapPin color={colors.text.muted} size={14} />
+                  <Text
+                    numberOfLines={1}
+                    style={{ color: colors.text.secondary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.sm, maxWidth: 180 }}
+                  >
+                    {tableNames}
+                  </Text>
+                </View>
+              )}
+            </View>
+
+            {isCollection && booking.guest?.phone ? (
+              <Text
+                style={{
+                  marginTop: spacing.sm,
+                  color: colors.text.primary,
+                  fontFamily: fonts.bodyBold,
+                  fontSize: fontSize.md,
+                }}
+              >
+                {booking.guest.phone}
+              </Text>
+            ) : null}
+
+            {note ? (
+              <View
+                style={{
+                  marginTop: spacing.sm,
+                  borderRadius: radius.md,
+                  backgroundColor: colors.bg.elevated,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: spacing.sm,
+                }}
+              >
+                <Text
+                  numberOfLines={2}
+                  style={{
+                    color: colors.text.secondary,
+                    fontFamily: fonts.bodyMedium,
+                    fontSize: fontSize.sm,
+                    lineHeight: 20,
+                  }}
+                >
+                  {note}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      </Pressable>
+
+      <View
+        style={{
+          paddingHorizontal: spacing.lg,
+          paddingBottom: spacing.lg,
+          paddingTop: 2,
+          marginLeft: 5,
+        }}
+      >
+        {primaryAction && primaryActionLabel ? (
+          <View
+            style={{
+              borderRadius: radius.lg,
+              backgroundColor: colors.bg.elevated,
+              padding: spacing.sm,
+              marginBottom: spacing.sm,
+            }}
+          >
+            <Text
+              style={{
+                color: colors.text.muted,
+                fontFamily: fonts.bodySemiBold,
+                fontSize: fontSize.xs,
+                textTransform: 'uppercase',
+                letterSpacing: 0.6,
+                marginBottom: spacing.sm,
+              }}
+            >
+              Next step
+            </Text>
+            <Button
+              size="lg"
+              variant={primaryAction.variant ?? 'primary'}
+              fullWidth
+              loading={primaryAction.loading}
+              onPress={primaryAction.onPress}
+            >
+              {primaryActionLabel}
+            </Button>
+          </View>
+        ) : null}
+
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {secondaryAction ? (
+            <View style={{ flex: 1 }}>
+              <Button
+                size="md"
+                variant={secondaryAction.variant ?? 'secondary'}
+                loading={secondaryAction.loading}
+                fullWidth
+                onPress={secondaryAction.onPress}
+              >
+                {secondaryAction.label}
+              </Button>
+            </View>
+          ) : null}
+
+          {onCallPress ? (
+            <Pressable
+              onPress={onCallPress}
+              style={({ pressed }) => ({
+                width: 44,
+                height: 44,
+                borderRadius: radius.lg,
+                backgroundColor: pressed ? colors.bg.overlay : colors.bg.elevated,
+                alignItems: 'center',
+                justifyContent: 'center',
+              })}
+            >
+              <Phone color={colors.text.primary} size={17} />
+            </Pressable>
+          ) : null}
+
+          {onHistoryPress ? (
+            <Button size="md" variant="ghost" onPress={onHistoryPress} style={{ borderRadius: radius.lg }}>
+              History
+            </Button>
+          ) : null}
+
+          <Button size="md" variant="ghost" onPress={detailsPress} style={{ borderRadius: radius.lg }}>
+            Details
+          </Button>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function sameAction(prev?: CardAction, next?: CardAction) {
+  return (
+    prev?.label === next?.label &&
+    prev?.loading === next?.loading &&
+    prev?.variant === next?.variant &&
+    (!!prev === !!next)
+  );
+}
+
+export const BookingCard = memo(BookingCardInner, (prev, next) => {
+  return (
+    prev.booking === next.booking &&
+    prev.noShowCount === next.noShowCount &&
+    prev.hideStatusTags === next.hideStatusTags &&
+    sameAction(prev.primaryAction, next.primaryAction) &&
+    sameAction(prev.secondaryAction, next.secondaryAction) &&
+    (!!prev.onCallPress === !!next.onCallPress) &&
+    (!!prev.onHistoryPress === !!next.onHistoryPress) &&
+    (!!prev.onDetailsPress === !!next.onDetailsPress)
+  );
+});

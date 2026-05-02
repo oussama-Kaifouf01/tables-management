@@ -75,6 +75,7 @@ function App() {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           {/* Public booking page — /:slug must come after all static routes so
               React Router's score-based matching always prefers specific paths */}
+          <Route path="/:slug/orders/:orderDocumentId" element={<PublicBookingPage />} />
           <Route path="/:slug" element={<PublicBookingPage />} />
         </Routes>
       </BrowserRouter>

@@ -1,0 +1,42 @@
+{
+  "kind": "collectionType",
+  "collectionName": "device_push_tokens",
+  "info": {
+    "singularName": "device-push-token",
+    "pluralName": "device-push-tokens",
+    "displayName": "Device Push Token",
+    "description": "Expo push token for the sheanswers-order-receiver mobile app"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "token": {
+      "type": "string",
+      "required": true,
+      "unique": true
+    },
+    "platform": {
+      "type": "enumeration",
+      "enum": ["ios", "android"],
+      "required": true
+    },
+    "deviceName": {
+      "type": "string"
+    },
+    "lastSeenAt": {
+      "type": "datetime"
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant"
+    },
+    "user": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    }
+  }
+}

@@ -1,0 +1,396 @@
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Minus, Plus, X } from 'lucide-react-native';
+import { Button } from './ui/Button';
+import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
+import { useAuthStore } from '../lib/store/authStore';
+import type { Booking } from '../types/booking';
+
+const MIN_MINUTES = 1;
+const MAX_MINUTES = 240;
+const DEFAULT_MINUTES = 20;
+
+interface Props {
+  visible: boolean;
+  booking: Booking | null;
+  loading?: boolean;
+  onAccept: (estimatedReadyMinutes: number) => void;
+  onDecline: () => void;
+  onClose: () => void;
+}
+
+function formatMoney(value: number, currency = 'EUR') {
+  const code = currency.trim().toUpperCase() || 'EUR';
+  return `${code} ${value.toFixed(2)}`;
+}
+
+export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecline, onClose }: Props) {
+  const [minutes, setMinutes] = useState(DEFAULT_MINUTES);
+  const currency = useAuthStore((s) => s.restaurantCurrency) ?? 'EUR';
+
+  useEffect(() => {
+    if (visible) {
+      setMinutes(booking?.estimatedReadyMinutes ?? DEFAULT_MINUTES);
+    }
+  }, [visible, booking?.documentId, booking?.estimatedReadyMinutes]);
+
+  if (!booking) return null;
+
+  const items = booking.preOrderItems ?? [];
+  const subtotal = items.reduce((acc, item) => {
+    const price = item.menuItem?.basePrice ?? 0;
+    return acc + price * (item.quantity ?? 1);
+  }, 0);
+
+  const decrement = () => setMinutes((current) => Math.max(MIN_MINUTES, current - 1));
+  const increment = () => setMinutes((current) => Math.min(MAX_MINUTES, current + 1));
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.55)',
+          justifyContent: 'flex-end',
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: colors.bg.surface,
+            borderTopLeftRadius: radius.xl,
+            borderTopRightRadius: radius.xl,
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.md,
+            paddingBottom: spacing.xl,
+            maxHeight: '92%',
+          }}
+        >
+          <View
+            style={{
+              alignSelf: 'center',
+              width: 42,
+              height: 4,
+              borderRadius: 99,
+              backgroundColor: colors.border.default,
+              marginBottom: spacing.md,
+            }}
+          />
+
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: spacing.md,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{
+                  color: colors.text.primary,
+                  fontFamily: fonts.bodyBold,
+                  fontSize: fontSize.xl,
+                }}
+              >
+                {booking.guest?.name ?? 'Walk-in'}
+              </Text>
+              <Text
+                style={{
+                  color: colors.text.secondary,
+                  fontFamily: fonts.body,
+                  fontSize: fontSize.sm,
+                  marginTop: 2,
+                }}
+              >
+                {booking.time} | {items.length} item{items.length === 1 ? '' : 's'}
+              </Text>
+            </View>
+            <Pressable onPress={onClose} hitSlop={10}>
+              <X color={colors.text.secondary} size={22} />
+            </Pressable>
+          </View>
+
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <Text
+              style={{
+                color: colors.text.muted,
+                fontFamily: fonts.bodySemiBold,
+                fontSize: fontSize.xs,
+                textTransform: 'uppercase',
+                letterSpacing: 0.6,
+                marginBottom: spacing.sm,
+              }}
+            >
+              Ready in
+            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                backgroundColor: colors.bg.elevated,
+                borderRadius: radius.lg,
+                paddingVertical: spacing.md,
+                paddingHorizontal: spacing.lg,
+                marginBottom: spacing.lg,
+              }}
+            >
+              <Pressable
+                onPress={decrement}
+                disabled={minutes <= MIN_MINUTES}
+                style={({ pressed }) => ({
+                  width: 56,
+                  height: 56,
+                  borderRadius: 999,
+                  backgroundColor:
+                    minutes <= MIN_MINUTES
+                      ? colors.bg.base
+                      : pressed
+                        ? colors.bg.overlay
+                        : colors.bg.surface,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: minutes <= MIN_MINUTES ? 0.4 : 1,
+                })}
+              >
+                <Minus color={colors.text.primary} size={24} />
+              </Pressable>
+
+              <View style={{ alignItems: 'center' }}>
+                <Text
+                  style={{
+                    color: colors.text.primary,
+                    fontFamily: fonts.bodyBold,
+                    fontSize: 48,
+                    lineHeight: 52,
+                  }}
+                >
+                  {minutes}
+                </Text>
+                <Text
+                  style={{
+                    color: colors.text.muted,
+                    fontFamily: fonts.bodySemiBold,
+                    fontSize: fontSize.sm,
+                    marginTop: 2,
+                  }}
+                >
+                  minutes
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={increment}
+                disabled={minutes >= MAX_MINUTES}
+                style={({ pressed }) => ({
+                  width: 56,
+                  height: 56,
+                  borderRadius: 999,
+                  backgroundColor:
+                    minutes >= MAX_MINUTES
+                      ? colors.bg.base
+                      : pressed
+                        ? colors.bg.overlay
+                        : colors.bg.surface,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: minutes >= MAX_MINUTES ? 0.4 : 1,
+                })}
+              >
+                <Plus color={colors.text.primary} size={24} />
+              </Pressable>
+            </View>
+
+            {items.length > 0 ? (
+              <>
+                <Text
+                  style={{
+                    color: colors.text.muted,
+                    fontFamily: fonts.bodySemiBold,
+                    fontSize: fontSize.xs,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.6,
+                    marginBottom: spacing.sm,
+                  }}
+                >
+                  Order
+                </Text>
+                <View
+                  style={{
+                    backgroundColor: colors.bg.elevated,
+                    borderRadius: radius.lg,
+                    paddingHorizontal: spacing.md,
+                    paddingVertical: spacing.sm,
+                    marginBottom: spacing.md,
+                  }}
+                >
+                  {items.map((item, index) => {
+                    const price = item.menuItem?.basePrice ?? 0;
+                    const lineTotal = price * (item.quantity ?? 1);
+
+                    return (
+                      <View
+                        key={item.documentId ?? index}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: spacing.md,
+                          paddingVertical: spacing.sm,
+                          borderTopWidth: index === 0 ? 0 : 1,
+                          borderTopColor: colors.border.subtle,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: colors.accent.amber,
+                            fontFamily: fonts.bodyBold,
+                            fontSize: 32,
+                            minWidth: 56,
+                          }}
+                        >
+                          {item.quantity}x
+                        </Text>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            style={{
+                              color: colors.text.primary,
+                              fontFamily: fonts.bodySemiBold,
+                              fontSize: fontSize.md,
+                            }}
+                          >
+                            {item.menuItem?.name ?? 'Unknown'}
+                          </Text>
+                          {price > 0 ? (
+                            <Text
+                              style={{
+                                color: colors.text.muted,
+                                fontFamily: fonts.body,
+                                fontSize: fontSize.sm,
+                                marginTop: 2,
+                              }}
+                            >
+                              {formatMoney(price, currency)} each
+                            </Text>
+                          ) : null}
+                          {item.notes ? (
+                            <Text
+                              style={{
+                                color: colors.text.secondary,
+                                fontFamily: fonts.body,
+                                fontSize: fontSize.sm,
+                                marginTop: 2,
+                                fontStyle: 'italic',
+                              }}
+                            >
+                              {item.notes}
+                            </Text>
+                          ) : null}
+                        </View>
+                        {price > 0 ? (
+                          <Text
+                            style={{
+                              color: colors.text.primary,
+                              fontFamily: fonts.bodyBold,
+                              fontSize: fontSize.md,
+                            }}
+                          >
+                            {formatMoney(lineTotal, currency)}
+                          </Text>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                  {subtotal > 0 ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        borderTopWidth: 1,
+                        borderTopColor: colors.border.default,
+                        paddingTop: spacing.sm,
+                        marginTop: spacing.xs,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: colors.text.secondary,
+                          fontFamily: fonts.bodySemiBold,
+                          fontSize: fontSize.sm,
+                        }}
+                      >
+                        Total
+                      </Text>
+                      <Text
+                        style={{
+                          color: colors.text.primary,
+                          fontFamily: fonts.bodyBold,
+                          fontSize: fontSize.lg,
+                        }}
+                      >
+                        {formatMoney(subtotal, currency)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </>
+            ) : null}
+
+            {booking.comment ? (
+              <View
+                style={{
+                  backgroundColor: colors.bg.elevated,
+                  borderRadius: radius.md,
+                  padding: spacing.sm,
+                  marginBottom: spacing.md,
+                }}
+              >
+                <Text
+                  style={{
+                    color: colors.text.muted,
+                    fontFamily: fonts.bodySemiBold,
+                    fontSize: fontSize.xs,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.6,
+                    marginBottom: 4,
+                  }}
+                >
+                  Customer note
+                </Text>
+                <Text
+                  style={{
+                    color: colors.text.primary,
+                    fontFamily: fonts.body,
+                    fontSize: fontSize.sm,
+                    lineHeight: 20,
+                  }}
+                >
+                  {booking.comment}
+                </Text>
+              </View>
+            ) : null}
+          </ScrollView>
+
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: spacing.sm,
+              marginTop: spacing.md,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Button size="lg" variant="danger" fullWidth onPress={onDecline} disabled={loading}>
+                Decline
+              </Button>
+            </View>
+            <View style={{ flex: 2 }}>
+              <Button size="lg" variant="success" fullWidth loading={loading} onPress={() => onAccept(minutes)}>
+                Accept ({minutes} min)
+              </Button>
+            </View>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}

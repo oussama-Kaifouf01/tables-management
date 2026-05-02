@@ -56,7 +56,7 @@ export function getMonthBoundaries(): { start: string; end: string } {
 }
 
 /**
- * Count this month's bookings for a restaurant split by channel.
+ * Count this month's customer requests for a restaurant split by channel.
  * - customerPage: source === 'website'
  * - manual: everything except 'website' and 'she_answers'
  * Canceled bookings are excluded.
@@ -76,12 +76,21 @@ export async function getMonthlyBookingCounts(
     fields: ['source'],
     pagination: { pageSize: 10000 },
   })
+  const customerOrders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+    filters: {
+      restaurant: { documentId: { $eq: restaurantDocumentId } },
+      createdAt: { $gte: start, $lte: end },
+      status: { $notIn: ['canceled'] },
+    },
+    fields: ['source'],
+    pagination: { pageSize: 10000 },
+  })
 
   let manual = 0
   let customerPage = 0
-  for (const b of bookings ?? []) {
-    if (b.source === 'website') customerPage++
-    else if (b.source !== 'she_answers') manual++
+  for (const request of [...(bookings ?? []), ...(customerOrders ?? [])]) {
+    if (request.source === 'website') customerPage++
+    else if (request.source !== 'she_answers') manual++
   }
   return { manual, customerPage }
 }

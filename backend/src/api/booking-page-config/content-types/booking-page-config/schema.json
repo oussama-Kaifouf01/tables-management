@@ -26,6 +26,12 @@
       "required": false,
       "allowedTypes": ["images"]
     },
+    "logo": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
     "termsAndConditions": {
       "type": "text"
     },
@@ -47,6 +53,16 @@
     "allowCollectionOrders": {
       "type": "boolean",
       "default": false
+    },
+    "allowScheduledCollectionOrders": {
+      "type": "boolean",
+      "default": true
+    },
+    "scheduledOrderLeadMinutes": {
+      "type": "integer",
+      "default": 30,
+      "min": 0,
+      "max": 180
     },
     "restaurant": {
       "type": "relation",

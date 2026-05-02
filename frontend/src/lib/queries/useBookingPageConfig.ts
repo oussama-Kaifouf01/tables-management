@@ -4,6 +4,7 @@ import { useAppStore } from '@/lib/store/useAppStore'
 import { toast } from 'sonner'
 import type { Restaurant } from '@/lib/queries/useRestaurants'
 import type { OpeningHour } from '@/lib/types/openingHour'
+import { STRAPI_BASE_URL } from '@/config/api'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,11 +26,18 @@ export interface BookingPageConfig {
     url: string
     formats?: Record<string, { url: string }>
   } | null
+  logo?: {
+    id: number
+    url: string
+    formats?: Record<string, { url: string }>
+  } | null
   termsAndConditions?: string
   showEmail: boolean
   requireEmail: boolean
   allowPreOrder: boolean
   allowCollectionOrders: boolean
+  allowScheduledCollectionOrders: boolean
+  scheduledOrderLeadMinutes: number
   customQuestions?: CustomQuestion[]
   restaurant?: { documentId: string }
 }
@@ -47,7 +55,7 @@ export function useBookingPageConfig() {
     queryFn: () =>
       strapiGet<BookingPageConfig[]>('/api/booking-page-configs', {
         filters: { restaurant: { documentId: { $eq: restaurantId } } },
-        populate: { coverImage: true, restaurant: true },
+        populate: { coverImage: true, logo: true, restaurant: true },
       }),
     enabled: !!restaurantId,
     staleTime: 5 * 60_000,
@@ -58,7 +66,9 @@ export function useUpsertBookingPageConfig() {
   const qc = useQueryClient()
 
   return useMutation({
-    mutationFn: async (data: Partial<BookingPageConfig> & { coverImageId?: number | null }) => {
+    mutationFn: async (
+      data: Partial<BookingPageConfig> & { coverImageId?: number | null; logoId?: number | null },
+    ) => {
       const restaurantId = useAppStore.getState().restaurantId
       // Check if config already exists
       const existing = await strapiGet<BookingPageConfig[]>('/api/booking-page-configs', {
@@ -74,12 +84,17 @@ export function useUpsertBookingPageConfig() {
         requireEmail: data.requireEmail ?? false,
         allowPreOrder: data.allowPreOrder ?? false,
         allowCollectionOrders: data.allowCollectionOrders ?? false,
+        allowScheduledCollectionOrders: data.allowScheduledCollectionOrders ?? true,
+        scheduledOrderLeadMinutes: data.scheduledOrderLeadMinutes ?? 30,
         customQuestions: data.customQuestions ?? [],
         restaurant: restaurantId,
       }
 
       if ('coverImageId' in data) {
         payload.coverImage = data.coverImageId ?? null
+      }
+      if ('logoId' in data) {
+        payload.logo = data.logoId ?? null
       }
 
       if (existingConfig) {
@@ -112,7 +127,10 @@ export function usePublicRestaurant(slug: string) {
     queryFn: () =>
       strapiGet<PublicRestaurant[]>('/api/restaurants', {
         filters: { slug: { $eq: slug } },
-        populate: { address: true, bookingPageConfig: { populate: { coverImage: true } } },
+        populate: {
+          address: true,
+          bookingPageConfig: { populate: { coverImage: true, logo: true } },
+        },
       }),
     enabled: !!slug,
     staleTime: 5 * 60_000,
@@ -140,11 +158,16 @@ interface PublicBookingPayload {
   date: string
   time: string
   people: number
+  asap?: boolean
+  bookingKind?: 'reservation' | 'order'
   guest: { name: string; phone: string; email?: string }
   message?: string
   customAnswers?: Record<string, unknown>
   acceptedTerms: boolean
   source?: string
+  fulfillmentMethod?: 'pickup' | 'delivery'
+  deliveryAddress?: string
+  deliveryLocation?: string
   tableDocumentIds?: string
   preOrderItems?: { menuItemDocumentId: string; quantity: number; course?: string }[]
 }
@@ -156,14 +179,13 @@ interface PublicBookingResult {
   time: string
   people: number
   status: string
+  statusUrl?: string | null
 }
 
 export function useCreatePublicBooking() {
   return useMutation({
     mutationFn: async (payload: PublicBookingPayload) => {
-      const STRAPI_URL =
-        import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
-      const res = await fetch(`${STRAPI_URL}/api/public/bookings`, {
+      const res = await fetch(`${STRAPI_BASE_URL}/api/public/bookings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -177,17 +199,15 @@ export function useCreatePublicBooking() {
   })
 }
 
-// ─── Cover image upload ───────────────────────────────────────────────────────
+// ─── Image upload ─────────────────────────────────────────────────────────────
 
-export async function uploadCoverImage(file: File): Promise<number> {
-  const STRAPI_URL =
-    import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
+export async function uploadImage(file: File): Promise<number> {
   const token = (await import('@/utils/storage')).storage.getToken()
 
   const form = new FormData()
   form.append('files', file)
 
-  const res = await fetch(`${STRAPI_URL}/api/upload`, {
+  const res = await fetch(`${STRAPI_BASE_URL}/api/upload`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
@@ -196,3 +216,5 @@ export async function uploadCoverImage(file: File): Promise<number> {
   const data = await res.json()
   return data[0]?.id as number
 }
+
+export const uploadCoverImage = uploadImage

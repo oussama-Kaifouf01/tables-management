@@ -1,11 +1,13 @@
 export type BookingStatus =
   | 'request' | 'approved' | 'arrived'
-  | 'seated' | 'left' | 'no_show'
+  | 'in_delivery' | 'seated' | 'left' | 'no_show'
   | 'canceled' | 'waitlist'
 
 export type BookingSource =
   | 'api' | 'email' | 'facebook' | 'google' | 'import'
   | 'instagram' | 'message' | 'other' | 'phone' | 'walkin' | 'website' | 'she_answers' | 'collection'
+// `collection` is legacy-only. New order records keep the real channel in `source`
+// (`website`, `phone`, `she_answers`, etc.) and use metadata to mark order semantics.
 
 export interface Guest {
   name: string
@@ -110,6 +112,7 @@ export interface BookingFilters {
   dateFrom?: string
   dateTo?: string
   status?: BookingStatus[]
+  bookingKind?: 'reservation' | 'order'
   source?: BookingSource
   excludeSource?: BookingSource
   search?: string

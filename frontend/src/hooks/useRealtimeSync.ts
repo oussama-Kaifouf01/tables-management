@@ -3,7 +3,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { getSocket } from '@/lib/socket'
 import { useNotificationStore } from '@/lib/store/useNotificationStore'
 import { playNotificationSound } from '@/lib/notificationSound'
-import { syncSingleBooking, syncBookingsForDate } from '@/lib/db/initialSync'
+import {
+  syncSingleBooking,
+  syncSingleCustomerOrder,
+  syncBookingsForDate,
+  syncCustomerOrdersForDate,
+} from '@/lib/db/initialSync'
 import { useAppStore } from '@/lib/store/useAppStore'
 
 export function useRealtimeSync() {
@@ -18,14 +23,18 @@ export function useRealtimeSync() {
       Notification.requestPermission()
     }
 
-    const onBookingsChanged = async (data?: { date?: string }) => {
+    const onBookingsChanged = async (data?: { date?: string; bookingKind?: 'reservation' | 'order' }) => {
       // Write to Dexie so useLiveQuery sees the change immediately
       const restaurantId = useAppStore.getState().restaurantId
       if (restaurantId && data?.date) {
         try {
-          await syncBookingsForDate(restaurantId, data.date)
+          if (data.bookingKind === 'order') {
+            await syncCustomerOrdersForDate(restaurantId, data.date)
+          } else {
+            await syncBookingsForDate(restaurantId, data.date)
+          }
         } catch (err) {
-          console.error('[socket] Failed to sync bookings for date:', err)
+          console.error('[socket] Failed to sync reservations/orders for date:', err)
         }
       }
       qc.invalidateQueries({ queryKey: ['floorPlanLayouts'] })
@@ -37,13 +46,18 @@ export function useRealtimeSync() {
       time: string
       people: number
       documentId: string
+      bookingKind?: 'reservation' | 'order'
     }) => {
       // Write the new booking into Dexie so useLiveQuery fires immediately
       if (data.documentId) {
         try {
-          await syncSingleBooking(data.documentId)
+          if (data.bookingKind === 'order') {
+            await syncSingleCustomerOrder(data.documentId)
+          } else {
+            await syncSingleBooking(data.documentId)
+          }
         } catch (err) {
-          console.error('[socket] Failed to sync new booking:', err)
+          console.error('[socket] Failed to sync new reservation/order:', err)
         }
       }
       qc.invalidateQueries({ queryKey: ['floorPlanLayouts'] })
@@ -66,12 +80,15 @@ export function useRealtimeSync() {
 
     socket.on('bookings:changed', onBookingsChanged)
     socket.on('booking:new', onBookingNew)
-    socket.io.on('reconnect', onBookingsChanged)
+    const onReconnect = () => {
+      void onBookingsChanged()
+    }
+    socket.io.on('reconnect', onReconnect)
 
     return () => {
       socket.off('bookings:changed', onBookingsChanged)
       socket.off('booking:new', onBookingNew)
-      socket.io.off('reconnect', onBookingsChanged)
+      socket.io.off('reconnect', onReconnect)
     }
   }, [qc, addNotification])
 }

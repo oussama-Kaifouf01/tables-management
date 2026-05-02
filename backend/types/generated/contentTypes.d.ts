@@ -568,6 +568,8 @@ export interface ApiBookingPageConfigBookingPageConfig
     allowCollectionOrders: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     allowPreOrder: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    allowScheduledCollectionOrders: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<true>;
     bookosId: Schema.Attribute.String & Schema.Attribute.Unique;
     coverImage: Schema.Attribute.Media<'images'>;
     createdAt: Schema.Attribute.DateTime;
@@ -581,12 +583,22 @@ export interface ApiBookingPageConfigBookingPageConfig
       'api::booking-page-config.booking-page-config'
     > &
       Schema.Attribute.Private;
+    logo: Schema.Attribute.Media<'images'>;
     publishedAt: Schema.Attribute.DateTime;
     requireEmail: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     restaurant: Schema.Attribute.Relation<
       'oneToOne',
       'api::restaurant.restaurant'
     >;
+    scheduledOrderLeadMinutes: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 180;
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<30>;
     showEmail: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
     termsAndConditions: Schema.Attribute.Text;
     updatedAt: Schema.Attribute.DateTime;
@@ -599,8 +611,8 @@ export interface ApiBookingPreOrderItemBookingPreOrderItem
   extends Struct.CollectionTypeSchema {
   collectionName: 'booking_pre_order_items';
   info: {
-    description: 'A menu item pre-ordered by a guest when making a booking';
-    displayName: 'Booking Pre-Order Item';
+    description: 'A menu item pre-ordered by a guest for a booking or customer order';
+    displayName: 'Pre-Order Item';
     pluralName: 'booking-pre-order-items';
     singularName: 'booking-pre-order-item';
   };
@@ -616,6 +628,10 @@ export interface ApiBookingPreOrderItemBookingPreOrderItem
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    customerOrder: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::customer-order.customer-order'
+    >;
     locale: Schema.Attribute.String & Schema.Attribute.Private;
     localizations: Schema.Attribute.Relation<
       'oneToMany',
@@ -715,6 +731,14 @@ export interface ApiBookingBooking extends Struct.CollectionTypeSchema {
     dateTime: Schema.Attribute.DateTime;
     duration: Schema.Attribute.Integer;
     endDateTime: Schema.Attribute.DateTime;
+    estimatedReadyMinutes: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 240;
+          min: 0;
+        },
+        number
+      >;
     guest: Schema.Attribute.Component<'booking.guest', false>;
     guestFeedback: Schema.Attribute.Relation<
       'oneToOne',
@@ -772,6 +796,7 @@ export interface ApiBookingBooking extends Struct.CollectionTypeSchema {
         'request',
         'approved',
         'arrived',
+        'in_delivery',
         'seated',
         'left',
         'no_show',
@@ -961,6 +986,114 @@ export interface ApiCustomFieldCustomField extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiCustomerOrderCustomerOrder
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'customer_orders';
+  info: {
+    description: 'Customer pickup or delivery order request';
+    displayName: 'Order';
+    pluralName: 'customer-orders';
+    singularName: 'customer-order';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    activityAt: Schema.Attribute.DateTime;
+    asap: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    bookosId: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    comment: Schema.Attribute.Text;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    date: Schema.Attribute.Date;
+    dateTime: Schema.Attribute.DateTime;
+    deliveryAddress: Schema.Attribute.Text;
+    deliveryLocation: Schema.Attribute.String;
+    duration: Schema.Attribute.Integer;
+    endDateTime: Schema.Attribute.DateTime;
+    estimatedReadyMinutes: Schema.Attribute.Integer &
+      Schema.Attribute.SetMinMax<
+        {
+          max: 240;
+          min: 0;
+        },
+        number
+      >;
+    fulfillmentMethod: Schema.Attribute.Enumeration<['pickup', 'delivery']> &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<'pickup'>;
+    guest: Schema.Attribute.Component<'booking.guest', false>;
+    internalId: Schema.Attribute.String;
+    languageCode: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::customer-order.customer-order'
+    > &
+      Schema.Attribute.Private;
+    metadata: Schema.Attribute.JSON;
+    note: Schema.Attribute.Text;
+    noteAuthor: Schema.Attribute.String;
+    openingHour: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::opening-hour.opening-hour'
+    >;
+    people: Schema.Attribute.Integer &
+      Schema.Attribute.Required &
+      Schema.Attribute.DefaultTo<1>;
+    preOrderItems: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::booking-pre-order-item.booking-pre-order-item'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    referrer: Schema.Attribute.String;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    seenByRestaurant: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    sendNotification: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<true>;
+    source: Schema.Attribute.Enumeration<
+      [
+        'api',
+        'email',
+        'facebook',
+        'google',
+        'import',
+        'instagram',
+        'message',
+        'other',
+        'phone',
+        'walkin',
+        'website',
+        'she_answers',
+        'collection',
+      ]
+    >;
+    status: Schema.Attribute.Enumeration<
+      [
+        'request',
+        'approved',
+        'arrived',
+        'in_delivery',
+        'left',
+        'no_show',
+        'canceled',
+      ]
+    > &
+      Schema.Attribute.DefaultTo<'request'>;
+    time: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiCustomerCustomer extends Struct.CollectionTypeSchema {
   collectionName: 'customers';
   info: {
@@ -999,6 +1132,50 @@ export interface ApiCustomerCustomer extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+  };
+}
+
+export interface ApiDevicePushTokenDevicePushToken
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'device_push_tokens';
+  info: {
+    description: 'Expo push token for the sheanswers-order-receiver mobile app';
+    displayName: 'Device Push Token';
+    pluralName: 'device-push-tokens';
+    singularName: 'device-push-token';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    deviceName: Schema.Attribute.String;
+    lastSeenAt: Schema.Attribute.DateTime;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::device-push-token.device-push-token'
+    > &
+      Schema.Attribute.Private;
+    platform: Schema.Attribute.Enumeration<['ios', 'android']> &
+      Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    restaurant: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::restaurant.restaurant'
+    >;
+    token: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<
+      'manyToOne',
+      'plugin::users-permissions.user'
+    >;
   };
 }
 
@@ -1293,6 +1470,10 @@ export interface ApiOpeningHourOpeningHour extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    customerOrders: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::customer-order.customer-order'
+    >;
     customFields: Schema.Attribute.Relation<
       'manyToMany',
       'api::custom-field.custom-field'
@@ -1310,7 +1491,9 @@ export interface ApiOpeningHourOpeningHour extends Struct.CollectionTypeSchema {
     maxBookingsInterval: Schema.Attribute.Integer;
     maxGuests: Schema.Attribute.Integer;
     maxGuestsInterval: Schema.Attribute.Integer;
-    mode: Schema.Attribute.Enumeration<['restaurant', 'takeaway']>;
+    mode: Schema.Attribute.Enumeration<
+      ['booking', 'order', 'delivery', 'restaurant', 'takeaway']
+    >;
     name: Schema.Attribute.String;
     note: Schema.Attribute.String;
     onlyCountOnlineBookings: Schema.Attribute.Boolean;
@@ -1579,6 +1762,8 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     draftAndPublish: false;
   };
   attributes: {
+    acceptAsapOrders: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     address: Schema.Attribute.Component<'shared.address', false>;
     apiKeys: Schema.Attribute.Relation<'oneToMany', 'api::api-key.api-key'>;
     areas: Schema.Attribute.Relation<'oneToMany', 'api::area.area'>;
@@ -1597,6 +1782,11 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    currency: Schema.Attribute.String & Schema.Attribute.DefaultTo<'EUR'>;
+    customerOrders: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::customer-order.customer-order'
+    >;
     customers: Schema.Attribute.Relation<'oneToMany', 'api::customer.customer'>;
     customFields: Schema.Attribute.Relation<
       'oneToMany',
@@ -1652,6 +1842,7 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     sheAnswersTestCallsUsed: Schema.Attribute.Integer &
       Schema.Attribute.DefaultTo<0>;
     slug: Schema.Attribute.UID<'name'>;
+    ticketLogo: Schema.Attribute.Media<'images'>;
     timezoneId: Schema.Attribute.String & Schema.Attribute.DefaultTo<'UTC'>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
@@ -2277,7 +2468,9 @@ declare module '@strapi/strapi' {
       'api::choice-option.choice-option': ApiChoiceOptionChoiceOption;
       'api::comment.comment': ApiCommentComment;
       'api::custom-field.custom-field': ApiCustomFieldCustomField;
+      'api::customer-order.customer-order': ApiCustomerOrderCustomerOrder;
       'api::customer.customer': ApiCustomerCustomer;
+      'api::device-push-token.device-push-token': ApiDevicePushTokenDevicePushToken;
       'api::floor-plan-layout.floor-plan-layout': ApiFloorPlanLayoutFloorPlanLayout;
       'api::guest-feedback.guest-feedback': ApiGuestFeedbackGuestFeedback;
       'api::menu-category.menu-category': ApiMenuCategoryMenuCategory;

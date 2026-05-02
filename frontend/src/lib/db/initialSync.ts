@@ -5,7 +5,9 @@ import type { Table } from '@/lib/types/table'
 import type { OpeningHour } from '@/lib/types/openingHour'
 import type { CustomField } from '@/lib/types/customField'
 import type { Booking } from '@/lib/types/booking'
+import type { CustomerOrder } from '@/lib/types/customerOrder'
 import type { MenuCategory, MenuItem, BookingPreOrderItem, POSOrder } from '@/lib/types/pos'
+import { normalizeMenuItems } from '@/lib/utils/pos'
 import { format, subDays, addDays } from 'date-fns'
 
 const BOOKING_POPULATE = {
@@ -36,6 +38,30 @@ export async function syncSingleBooking(documentId: string): Promise<void> {
   }
 }
 
+/** Fetch a single customer order + its pre-order items from the server and upsert into Dexie. */
+export async function syncSingleCustomerOrder(documentId: string): Promise<void> {
+  const resp = await strapiGet<CustomerOrder>(`/api/customer-orders/${documentId}`, {
+    populate: {
+      guest: true,
+      openingHour: true,
+      preOrderItems: { populate: { menuItem: { populate: { category: true, variants: true } }, variant: true } },
+    },
+  })
+  const order = (resp as any).data ?? resp
+  if (order?.documentId) await db.customerOrders.put(order)
+
+  const poResp = await strapiGet<BookingPreOrderItem[]>('/api/booking-pre-order-items', {
+    filters: { customerOrder: { documentId: { $eq: documentId } } },
+    populate: { menuItem: { populate: { category: true, variants: true } }, variant: true },
+    pagination: { pageSize: 200 },
+  })
+  const items = ((poResp as any).data ?? poResp) as any[]
+  if (items.length > 0) {
+    const withKey = items.map((i) => ({ ...i, orderDocumentId: documentId }))
+    await db.preOrderItems.bulkPut(withKey)
+  }
+}
+
 /** Fetch all bookings for a specific date from the server and upsert into Dexie. */
 export async function syncBookingsForDate(restaurantId: string, date: string): Promise<void> {
   const resp = await strapiGet<Booking[]>('/api/bookings', {
@@ -49,6 +75,25 @@ export async function syncBookingsForDate(restaurantId: string, date: string): P
   })
   const serverBookings = (resp as any).data ?? resp
   await db.bookings.bulkPut(serverBookings)
+}
+
+/** Fetch all customer orders for a specific date from the server and upsert into Dexie. */
+export async function syncCustomerOrdersForDate(restaurantId: string, date: string): Promise<void> {
+  const resp = await strapiGet<CustomerOrder[]>('/api/customer-orders', {
+    filters: {
+      restaurant: { documentId: { $eq: restaurantId } },
+      date: { $eq: date },
+    },
+    populate: {
+      guest: true,
+      openingHour: true,
+      preOrderItems: { populate: { menuItem: { populate: { category: true, variants: true } }, variant: true } },
+    },
+    pagination: { pageSize: 200 },
+    sort: ['dateTime:asc'],
+  })
+  const serverOrders = (resp as any).data ?? resp
+  await db.customerOrders.bulkPut(serverOrders)
 }
 
 /**
@@ -114,6 +159,7 @@ export async function runInitialSync(
     sort: ['sortOrder:asc', 'name:asc'],
     pagination: { pageSize: 200 },
   })
+  await db.menuCategories.clear()
   await db.menuCategories.bulkPut((catResp as any).data ?? catResp)
 
   // ── Step 6: Menu items ──────────────────────────────────────────────── 80→90%
@@ -124,7 +170,8 @@ export async function runInitialSync(
     sort: ['sortOrder:asc', 'name:asc'],
     pagination: { pageSize: 500 },
   })
-  await db.menuItems.bulkPut((itemsResp as any).data ?? itemsResp)
+  await db.menuItems.clear()
+  await db.menuItems.bulkPut(normalizeMenuItems((itemsResp as any).data ?? itemsResp))
   setProgress(90, 'Syncing bookings…')
 
   // ── Step 7: Bookings ±30/+60 days ──────────────────────────────────── 90→97%
@@ -149,6 +196,21 @@ export async function runInitialSync(
   const tempBookings = await db.bookings.filter((b) => (b.documentId ?? '').startsWith('temp-')).toArray()
   // bulkPut merges by primary key — server records overwrite existing, temps stay untouched
   await db.bookings.bulkPut([...serverBookings, ...tempBookings])
+  const customerOrdersResp = await strapiGet<CustomerOrder[]>('/api/customer-orders', {
+    filters: {
+      restaurant: { documentId: { $eq: restaurantId } },
+      date: { $gte: dateFrom, $lte: dateTo },
+    },
+    populate: {
+      guest: true,
+      openingHour: true,
+      preOrderItems: { populate: { menuItem: { populate: { category: true, variants: true } }, variant: true } },
+    },
+    pagination: { pageSize: 500 },
+    sort: ['dateTime:asc'],
+  })
+  const serverCustomerOrders = (customerOrdersResp as any).data ?? customerOrdersResp
+  await db.customerOrders.bulkPut(serverCustomerOrders)
   setProgress(97, 'Syncing pre-orders…')
 
   // ── Step 8: Pre-order items for the same booking window ────────────── 97→100%
@@ -162,10 +224,24 @@ export async function runInitialSync(
     populate: { booking: true, menuItem: { populate: { category: true, variants: true, modifiers: true } }, variant: true },
     pagination: { pageSize: 2000 },
   })
-  const preOrderItems = ((preOrderResp as any).data ?? preOrderResp) as any[]
+  const orderPreOrderResp = await strapiGet<BookingPreOrderItem[]>('/api/booking-pre-order-items', {
+    filters: {
+      customerOrder: {
+        restaurant: { documentId: { $eq: restaurantId } },
+        date: { $gte: dateFrom, $lte: dateTo },
+      },
+    },
+    populate: { customerOrder: true, menuItem: { populate: { category: true, variants: true, modifiers: true } }, variant: true },
+    pagination: { pageSize: 2000 },
+  })
+  const preOrderItems = [
+    ...(((preOrderResp as any).data ?? preOrderResp) as any[]),
+    ...(((orderPreOrderResp as any).data ?? orderPreOrderResp) as any[]),
+  ]
   const serverPreOrderItems = preOrderItems.map((item) => ({
     ...item,
     bookingDocumentId: item.booking?.documentId ?? '',
+    orderDocumentId: item.customerOrder?.documentId ?? '',
   }))
   // Delete only server-known records; temp records (created offline, not yet synced) are preserved
   const nonTempPreOrderKeys = await db.preOrderItems

@@ -12,17 +12,24 @@ export interface Restaurant {
   slug: string
   email?: string
   phone?: string
+  currency?: string
   languageCode?: string
   onboardingCompleted: boolean
   featureSheAnswers?: boolean
   featureCustomerPage?: boolean
   featurePOS?: boolean
+  acceptAsapOrders?: boolean
   elevenlabsAgentId?: string
   elevenlabsPhoneNumberId?: string
   sheAnswersPhoneNumber?: string
   elevenlabsKnowledgeBaseId?: string
   plan?: Plan
   sheAnswersTestCallsUsed?: number
+  ticketLogo?: {
+    id: number
+    url: string
+    formats?: Record<string, { url: string }>
+  } | null
   address?: {
     address1?: string
     address2?: string
@@ -66,7 +73,7 @@ export function useRestaurants() {
 export function useMyRestaurant() {
   return useQuery({
     queryKey: ['my-restaurant'],
-    queryFn: () => strapiGet<Restaurant[]>('/api/restaurants/me', { populate: { address: true } }),
+    queryFn: () => strapiGet<Restaurant[]>('/api/restaurants/me', { populate: { address: true, ticketLogo: true } }),
     staleTime: 10 * 60_000,
   })
 }

@@ -1,19 +1,31 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { format, isToday, isTomorrow, parseISO } from 'date-fns'
-import { Package, Clock, User, Phone, ChevronRight, ChevronLeft, Search, Check } from 'lucide-react'
+import { addDays, format, isToday, isTomorrow, parseISO } from 'date-fns'
+import { Package, Clock, Phone, ChevronRight, ChevronLeft, Search, Check } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { db } from '@/lib/db/database'
-import { useUpdateBookingStatus } from '@/lib/queries/useBookings'
-import type { Booking, BookingStatus } from '@/lib/types/booking'
+import { useUpdateCustomerOrderStatus } from '@/lib/queries/useCustomerOrders'
+import { useMyRestaurant } from '@/lib/queries/useRestaurants'
+import { useAppStore } from '@/lib/store/useAppStore'
+import { strapiGet } from '@/lib/strapi'
+import type { CustomerOrder, CustomerOrderStatus } from '@/lib/types/customerOrder'
 import type { BookingPreOrderItem } from '@/lib/types/pos'
 import { todayISO } from '@/lib/utils/date'
 
-// ─── Status config for collection orders ─────────────────────────────────────
+type CollectionStatus = CustomerOrderStatus
 
-type CollectionStatus = 'request' | 'approved' | 'arrived' | 'left' | 'canceled'
+function formatMoney(amount: number, currency: string) {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: currency.toUpperCase(),
+    }).format(amount)
+  } catch {
+    return `${currency.toUpperCase()} ${amount.toFixed(2)}`
+  }
+}
 
 const COLUMN_CONFIG: {
   status: CollectionStatus
@@ -21,8 +33,6 @@ const COLUMN_CONFIG: {
   color: string
   bg: string
   border: string
-  next?: CollectionStatus
-  nextLabel?: string
 }[] = [
   {
     status: 'request',
@@ -30,8 +40,6 @@ const COLUMN_CONFIG: {
     color: 'text-blue-600',
     bg: 'bg-blue-50',
     border: 'border-blue-200',
-    next: 'approved',
-    nextLabel: 'Accept',
   },
   {
     status: 'approved',
@@ -39,8 +47,6 @@ const COLUMN_CONFIG: {
     color: 'text-amber-600',
     bg: 'bg-amber-50',
     border: 'border-amber-200',
-    next: 'arrived',
-    nextLabel: 'Ready',
   },
   {
     status: 'arrived',
@@ -48,8 +54,13 @@ const COLUMN_CONFIG: {
     color: 'text-green-600',
     bg: 'bg-green-50',
     border: 'border-green-200',
-    next: 'left',
-    nextLabel: 'Collected',
+  },
+  {
+    status: 'in_delivery',
+    label: 'In delivery',
+    color: 'text-violet-600',
+    bg: 'bg-violet-50',
+    border: 'border-violet-200',
   },
   {
     status: 'left',
@@ -58,9 +69,49 @@ const COLUMN_CONFIG: {
     bg: 'bg-gray-50',
     border: 'border-gray-200',
   },
+  {
+    status: 'no_show',
+    label: 'No-show',
+    color: 'text-red-600',
+    bg: 'bg-red-50',
+    border: 'border-red-200',
+  },
+  {
+    status: 'canceled',
+    label: 'Canceled',
+    color: 'text-stone-500',
+    bg: 'bg-stone-50',
+    border: 'border-stone-200',
+  },
 ]
 
-// ─── Date label helper ────────────────────────────────────────────────────────
+function getCollectionActions(status: CollectionStatus) {
+  switch (status) {
+    case 'request':
+      return [
+        { label: 'Accept', targetStatus: 'approved' as CustomerOrderStatus, variant: 'primary' as const },
+        { label: 'Cancel', targetStatus: 'canceled' as CustomerOrderStatus, variant: 'ghost' as const },
+      ]
+    case 'approved':
+      return [
+        { label: 'Ready', targetStatus: 'arrived' as CustomerOrderStatus, variant: 'primary' as const },
+        { label: 'Cancel', targetStatus: 'canceled' as CustomerOrderStatus, variant: 'ghost' as const },
+      ]
+    case 'arrived':
+      return [
+        { label: 'Collected', targetStatus: 'left' as CustomerOrderStatus, variant: 'primary' as const },
+        { label: 'In delivery', targetStatus: 'in_delivery' as CustomerOrderStatus, variant: 'ghost' as const },
+        { label: 'No show', targetStatus: 'no_show' as CustomerOrderStatus, variant: 'ghost' as const },
+      ]
+    case 'in_delivery':
+      return [
+        { label: 'Delivered', targetStatus: 'left' as CustomerOrderStatus, variant: 'primary' as const },
+        { label: 'No show', targetStatus: 'no_show' as CustomerOrderStatus, variant: 'ghost' as const },
+      ]
+    default:
+      return []
+  }
+}
 
 function dateLabel(dateStr: string) {
   const d = parseISO(dateStr)
@@ -69,27 +120,23 @@ function dateLabel(dateStr: string) {
   return format(d, 'EEE d MMM')
 }
 
-// ─── Order card ───────────────────────────────────────────────────────────────
-
 function OrderCard({
-  booking,
+  order,
   items,
-  config,
-  onAdvance,
+  currency,
+  onUpdateStatus,
   advancing,
 }: {
-  booking: Booking
+  order: CustomerOrder
   items: BookingPreOrderItem[]
-  config: (typeof COLUMN_CONFIG)[number]
-  onAdvance: (documentId: string, status: BookingStatus) => void
+  currency: string
+  onUpdateStatus: (documentId: string, status: CustomerOrderStatus) => void
   advancing: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
-  const total = items.reduce(
-    (s, i) => s + (i.menuItem?.basePrice ?? 0) * i.quantity,
-    0,
-  )
+  const total = items.reduce((s, i) => s + (i.menuItem?.basePrice ?? 0) * i.quantity, 0)
   const itemCount = items.reduce((s, i) => s + i.quantity, 0)
+  const actions = getCollectionActions(order.status as CollectionStatus)
 
   return (
     <motion.div
@@ -98,46 +145,44 @@ function OrderCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ duration: 0.18 }}
-      className="bg-[var(--color-bg-surface)] rounded-[var(--radius-lg)] border border-[var(--color-border-default)] overflow-hidden shadow-sm"
+      className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-sm"
     >
-      {/* Header */}
       <div
-        className="flex items-start gap-3 p-4 cursor-pointer select-none"
+        className="flex cursor-pointer select-none items-start gap-3 p-4"
         onClick={() => setExpanded((v) => !v)}
       >
-        <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm text-[var(--color-text-primary)] truncate">
-            {booking.guest?.name ?? 'Guest'}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
+            {order.guest?.name ?? 'Guest'}
           </p>
-          <div className="flex items-center gap-2 mt-0.5 text-xs text-[var(--color-text-muted)]">
+          <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
             <Clock className="h-3 w-3 shrink-0" />
-            <span>{booking.time}</span>
-            <span>·</span>
-            <span>{dateLabel(booking.date)}</span>
+            <span>{order.time}</span>
+            <span>&middot;</span>
+            <span>{dateLabel(order.date)}</span>
           </div>
-          {booking.guest?.phone && (
-            <div className="flex items-center gap-1.5 mt-0.5 text-xs text-[var(--color-text-muted)]">
+          {order.guest?.phone && (
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
               <Phone className="h-3 w-3 shrink-0" />
-              <span>{booking.guest.phone}</span>
+              <span>{order.guest.phone}</span>
             </div>
           )}
         </div>
-        <div className="flex flex-col items-end gap-1 shrink-0">
+        <div className="flex shrink-0 flex-col items-end gap-1">
           <span className="text-xs font-semibold text-[var(--color-text-primary)]">
-            €{total.toFixed(2)}
+            {formatMoney(total, currency)}
           </span>
           <span className="text-xs text-[var(--color-text-muted)]">
             {itemCount} item{itemCount !== 1 ? 's' : ''}
           </span>
           {expanded ? (
-            <ChevronLeft className="h-3.5 w-3.5 text-[var(--color-text-muted)] rotate-90 mt-1" />
+            <ChevronLeft className="mt-1 h-3.5 w-3.5 rotate-90 text-[var(--color-text-muted)]" />
           ) : (
-            <ChevronRight className="h-3.5 w-3.5 text-[var(--color-text-muted)] -rotate-90 mt-1" />
+            <ChevronRight className="mt-1 h-3.5 w-3.5 -rotate-90 text-[var(--color-text-muted)]" />
           )}
         </div>
       </div>
 
-      {/* Items list */}
       <AnimatePresence>
         {expanded && (
           <motion.div
@@ -147,35 +192,32 @@ function OrderCard({
             transition={{ duration: 0.18 }}
             className="overflow-hidden"
           >
-            <div className="px-4 pb-3 space-y-1 border-t border-[var(--color-border-subtle)] pt-3">
+            <div className="space-y-1 border-t border-[var(--color-border-subtle)] px-4 pb-3 pt-3">
               {items.length === 0 ? (
                 <p className="text-xs text-[var(--color-text-muted)]">No items recorded.</p>
               ) : (
                 items.map((item) => (
-                  <div
-                    key={item.documentId}
-                    className="flex items-center justify-between text-sm"
-                  >
+                  <div key={item.documentId} className="flex items-center justify-between text-sm">
                     <span className="text-[var(--color-text-primary)]">
-                      <span className="font-medium text-[var(--color-text-muted)] mr-1.5">
-                        {item.quantity}×
+                      <span className="mr-1.5 font-medium text-[var(--color-text-muted)]">
+                        {item.quantity}x
                       </span>
-                      {item.menuItem?.name ?? '—'}
+                      {item.menuItem?.name ?? '-'}
                       {item.variant?.name ? (
-                        <span className="text-xs text-[var(--color-text-muted)] ml-1">
+                        <span className="ml-1 text-xs text-[var(--color-text-muted)]">
                           ({item.variant.name})
                         </span>
                       ) : null}
                     </span>
-                    <span className="text-[var(--color-text-muted)] text-xs">
-                      €{((item.menuItem?.basePrice ?? 0) * item.quantity).toFixed(2)}
+                    <span className="text-xs text-[var(--color-text-muted)]">
+                      {formatMoney((item.menuItem?.basePrice ?? 0) * item.quantity, currency)}
                     </span>
                   </div>
                 ))
               )}
-              {booking.comment && (
-                <p className="text-xs text-[var(--color-text-muted)] italic pt-1 border-t border-[var(--color-border-subtle)] mt-2">
-                  "{booking.comment}"
+              {order.comment && (
+                <p className="mt-2 border-t border-[var(--color-border-subtle)] pt-1 text-xs italic text-[var(--color-text-muted)]">
+                  "{order.comment}"
                 </p>
               )}
             </div>
@@ -183,69 +225,123 @@ function OrderCard({
         )}
       </AnimatePresence>
 
-      {/* Action footer */}
-      {config.next && (
+      {actions.length > 0 && (
         <div className="px-4 pb-4">
-          <Button
-            size="sm"
-            className="w-full"
-            loading={advancing}
-            onClick={() => onAdvance(booking.documentId, config.next as BookingStatus)}
-          >
-            <Check className="h-3.5 w-3.5 mr-1.5" />
-            {config.nextLabel}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {actions.map((action) => (
+              <Button
+                key={action.label}
+                size="sm"
+                variant={action.variant === 'primary' ? 'primary' : 'ghost'}
+                className="min-w-[8rem] flex-1"
+                loading={advancing}
+                onClick={() => onUpdateStatus(order.documentId, action.targetStatus)}
+              >
+                <Check className="mr-1.5 h-3.5 w-3.5" />
+                {action.label}
+              </Button>
+            ))}
+          </div>
         </div>
       )}
     </motion.div>
   )
 }
 
-// ─── Main page ────────────────────────────────────────────────────────────────
-
 export default function CollectionsPage() {
   const [search, setSearch] = useState('')
   const [advancingId, setAdvancingId] = useState<string | null>(null)
-  const updateStatus = useUpdateBookingStatus()
+  const updateStatus = useUpdateCustomerOrderStatus()
+  const { data: restaurantResp } = useMyRestaurant()
+  const restaurantId = useAppStore((s) => s.restaurantId)
 
-  // Load all collection bookings and pre-order items from Dexie
-  const allBookings = useLiveQuery(() => db.bookings.toArray(), [])
+  const restaurant = Array.isArray((restaurantResp as any)?.data) ? (restaurantResp as any).data[0] : null
+  const currency = restaurant?.currency ?? 'EUR'
+
+  const allOrders = useLiveQuery(() => db.customerOrders.toArray(), [])
   const allPreOrders = useLiveQuery(() => db.preOrderItems.toArray(), [])
 
-  const collectionBookings = useMemo(() => {
-    if (!allBookings) return []
-    return allBookings
-      .filter((b) => b.source === 'collection' && b.status !== 'no_show')
+  useEffect(() => {
+    if (!restaurantId) return
+
+    let cancelled = false
+    let intervalId: number | null = null
+
+    const syncOrders = async () => {
+      const dateFrom = todayISO()
+      const dateTo = format(addDays(new Date(), 60), 'yyyy-MM-dd')
+      const resp = await strapiGet<CustomerOrder[]>('/api/customer-orders', {
+        filters: {
+          restaurant: { documentId: { $eq: restaurantId } },
+          date: { $gte: dateFrom, $lte: dateTo },
+        },
+        populate: {
+          guest: true,
+          openingHour: true,
+          preOrderItems: { populate: { menuItem: { populate: { category: true, variants: true } }, variant: true } },
+        },
+        pagination: { pageSize: 500 },
+        sort: ['dateTime:asc'],
+      })
+      if (cancelled) return
+
+      const orders = ((resp as any).data ?? resp) as CustomerOrder[]
+      await db.customerOrders.bulkPut(orders)
+
+      const preOrderItems = orders.flatMap((order) =>
+        (order.preOrderItems ?? []).map((item) => ({
+          ...item,
+          orderDocumentId: order.documentId,
+        })),
+      )
+      if (preOrderItems.length > 0) {
+        await db.preOrderItems.bulkPut(preOrderItems as BookingPreOrderItem[])
+      }
+    }
+
+    void syncOrders()
+    intervalId = window.setInterval(() => {
+      void syncOrders()
+    }, 30_000)
+
+    return () => {
+      cancelled = true
+      if (intervalId != null) window.clearInterval(intervalId)
+    }
+  }, [restaurantId])
+
+  const collectionOrders = useMemo(() => {
+    if (!allOrders) return []
+    return allOrders
       .sort((a, b) => {
-        // Today first, then by date+time
         const aToday = a.date === todayISO() ? 0 : 1
         const bToday = b.date === todayISO() ? 0 : 1
         if (aToday !== bToday) return aToday - bToday
         return (a.date + a.time).localeCompare(b.date + b.time)
       })
-  }, [allBookings])
+  }, [allOrders])
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return collectionBookings
+    if (!search.trim()) return collectionOrders
     const q = search.toLowerCase()
-    return collectionBookings.filter(
+    return collectionOrders.filter(
       (b) =>
         b.guest?.name?.toLowerCase().includes(q) ||
         b.guest?.phone?.toLowerCase().includes(q),
     )
-  }, [collectionBookings, search])
+  }, [collectionOrders, search])
 
   const preOrdersByBooking = useMemo(() => {
     const map = new Map<string, BookingPreOrderItem[]>()
     for (const item of allPreOrders ?? []) {
-      const key = item.bookingDocumentId ?? ''
+      const key = item.orderDocumentId ?? ''
       if (!map.has(key)) map.set(key, [])
       map.get(key)!.push(item)
     }
     return map
   }, [allPreOrders])
 
-  const handleAdvance = async (documentId: string, status: BookingStatus) => {
+  const handleUpdateStatus = async (documentId: string, status: CustomerOrderStatus) => {
     setAdvancingId(documentId)
     try {
       await updateStatus.mutateAsync({ documentId, status })
@@ -254,87 +350,83 @@ export default function CollectionsPage() {
     }
   }
 
-  const isLoading = allBookings === undefined
+  const isLoading = allOrders === undefined
 
-  // Group by status column
   const byStatus = useMemo(() => {
-    const map = new Map<CollectionStatus, Booking[]>()
+    const map = new Map<CollectionStatus, CustomerOrder[]>()
     for (const col of COLUMN_CONFIG) map.set(col.status, [])
-    for (const b of filtered) {
-      const s = b.status as CollectionStatus
-      if (map.has(s)) map.get(s)!.push(b)
+    for (const order of filtered) {
+      const status = order.status as CollectionStatus
+      if (map.has(status)) map.get(status)!.push(order)
     }
     return map
   }, [filtered])
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex h-full flex-col">
       <PageHeader
         title="Collection Orders"
-        description="Orders placed for pickup — no table required"
+        description="Manage pickup and delivery handoffs from one queue."
       />
 
-      {/* Search */}
-      <div className="relative max-w-xs mb-6">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--color-text-muted)]" />
+      <div className="relative mb-6 max-w-xs">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
         <input
-          placeholder="Search by name or phone…"
+          placeholder="Search by name or phone..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full h-9 pl-9 pr-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-accent-amber)]/50"
+          className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] pl-9 pr-3 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-accent-amber)]/50 focus:outline-none"
         />
       </div>
 
       {isLoading ? (
-        <div className="flex items-center justify-center py-16 text-[var(--color-text-muted)] text-sm">
-          Loading…
+        <div className="flex items-center justify-center py-16 text-sm text-[var(--color-text-muted)]">
+          Loading...
         </div>
-      ) : collectionBookings.length === 0 ? (
+      ) : collectionOrders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-bg-elevated)] mb-4">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-bg-elevated)]">
             <Package className="h-7 w-7 text-[var(--color-text-muted)]" />
           </div>
-          <p className="font-semibold text-[var(--color-text-primary)] mb-1">No collection orders yet</p>
-          <p className="text-sm text-[var(--color-text-muted)] max-w-xs">
-            When customers place collection orders from your booking page, they'll appear here.
+          <p className="mb-1 font-semibold text-[var(--color-text-primary)]">No collection orders yet</p>
+          <p className="max-w-xs text-sm text-[var(--color-text-muted)]">
+            When customers place collection or delivery orders from your booking page, they will appear here.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 flex-1 items-start">
+        <div className="grid flex-1 grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-7">
           {COLUMN_CONFIG.map((col) => {
             const orders = byStatus.get(col.status) ?? []
             return (
               <div key={col.status} className="flex flex-col gap-3">
-                {/* Column header */}
                 <div className="flex items-center gap-2">
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${col.bg} ${col.color} border ${col.border}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${col.bg} ${col.color} ${col.border}`}
                   >
                     {col.label}
                   </span>
                   {orders.length > 0 && (
-                    <span className="text-xs text-[var(--color-text-muted)] font-medium">
+                    <span className="text-xs font-medium text-[var(--color-text-muted)]">
                       {orders.length}
                     </span>
                   )}
                 </div>
 
-                {/* Cards */}
-                <div className="space-y-3 min-h-[4rem]">
+                <div className="min-h-[4rem] space-y-3">
                   <AnimatePresence>
                     {orders.length === 0 ? (
-                      <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border-subtle)] h-16 flex items-center justify-center">
+                      <div className="flex h-16 items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border-subtle)]">
                         <span className="text-xs text-[var(--color-text-muted)]">Empty</span>
                       </div>
                     ) : (
-                      orders.map((booking) => (
+                      orders.map((order) => (
                         <OrderCard
-                          key={booking.documentId}
-                          booking={booking}
-                          items={preOrdersByBooking.get(booking.documentId) ?? []}
-                          config={col}
-                          onAdvance={handleAdvance}
-                          advancing={advancingId === booking.documentId}
+                          key={order.documentId}
+                          order={order}
+                          items={preOrdersByBooking.get(order.documentId) ?? order.preOrderItems ?? []}
+                          currency={currency}
+                          onUpdateStatus={handleUpdateStatus}
+                          advancing={advancingId === order.documentId}
                         />
                       ))
                     )}

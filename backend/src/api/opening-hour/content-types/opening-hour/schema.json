@@ -25,7 +25,7 @@
     },
     "mode": {
       "type": "enumeration",
-      "enum": ["restaurant", "takeaway"]
+      "enum": ["booking", "order", "delivery", "restaurant", "takeaway"]
     },
     "special": {
       "type": "boolean",
@@ -104,6 +104,12 @@
       "type": "relation",
       "relation": "oneToMany",
       "target": "api::booking.booking",
+      "mappedBy": "openingHour"
+    },
+    "customerOrders": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::customer-order.customer-order",
       "mappedBy": "openingHour"
     },
     "customFields": {

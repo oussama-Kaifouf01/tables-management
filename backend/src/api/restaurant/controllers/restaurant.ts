@@ -1,4 +1,7 @@
 import { factories } from '@strapi/strapi';
+import path from 'path';
+import fs from 'fs/promises';
+import sharp from 'sharp';
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
 
 export default factories.createCoreController('api::restaurant.restaurant', ({ strapi }) => ({
@@ -37,7 +40,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     // Return the restaurant owned by the authenticated user
     const entities = await (strapi as any).documents('api::restaurant.restaurant').findMany({
       filters: { user: { id: { $eq: ctx.state.user.id } } },
-      populate: { address: true },
+      populate: { address: true, bookingPageConfig: true, ticketLogo: true },
     });
 
     const sanitizedEntities = await this.sanitizeOutput(entities, ctx);
@@ -63,7 +66,15 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     for (const b of bookings) {
       await strapiInstance.documents('api::booking.booking').delete({ documentId: b.documentId });
     }
-    return ctx.send({ deleted: bookings.length });
+    const customerOrders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      fields: ['documentId'],
+      pagination: { pageSize: 1000 },
+    });
+    for (const order of customerOrders) {
+      await strapiInstance.documents('api::customer-order.customer-order').delete({ documentId: order.documentId });
+    }
+    return ctx.send({ deleted: bookings.length + customerOrders.length });
   },
 
   async debugClearCustomers(ctx) {
@@ -154,6 +165,47 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       await strapiInstance.documents('api::pos-order.pos-order').delete({ documentId: o.documentId });
     }
     return ctx.send({ deleted: orders.length });
+  },
+
+  async getTicketLogo(ctx) {
+    const { documentId } = ctx.params;
+    if (!documentId) return ctx.badRequest('documentId required');
+
+    const restaurant = await (strapi as any).documents('api::restaurant.restaurant').findOne({
+      documentId,
+      populate: { ticketLogo: true },
+    });
+    if (!restaurant?.ticketLogo) return ctx.notFound('No ticket logo');
+
+    const logo = restaurant.ticketLogo;
+    let buffer: Buffer | null = null;
+
+    try {
+      if (logo.url?.startsWith('http')) {
+        const res = await fetch(logo.url);
+        if (!res.ok) return ctx.internalServerError('Could not fetch logo');
+        buffer = Buffer.from(await res.arrayBuffer());
+      } else if (logo.url) {
+        const filePath = path.join((strapi as any).dirs.static.public, logo.url);
+        buffer = await fs.readFile(filePath);
+      }
+    } catch (err) {
+      strapi.log.warn(`getTicketLogo: failed to read source: ${err}`);
+      return ctx.internalServerError('Could not read logo file');
+    }
+    if (!buffer) return ctx.notFound('Logo file missing');
+
+    // Flatten transparency on white, resize for thermal printer (≤384px wide
+    // for 58mm), output as JPEG so the printer treats blank pixels as white.
+    const processed = await sharp(buffer)
+      .flatten({ background: { r: 255, g: 255, b: 255 } })
+      .resize({ width: 384, withoutEnlargement: true, fit: 'inside' })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+
+    ctx.set('Content-Type', 'image/jpeg');
+    ctx.set('Cache-Control', 'public, max-age=300');
+    ctx.body = processed;
   },
 
   async findMeUsage(ctx) {

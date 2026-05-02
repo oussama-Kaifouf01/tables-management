@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -18,7 +18,14 @@ import {
   Minus,
   Package,
   UtensilsCrossed,
+  Bike,
+  LocateFixed,
+  Loader2,
+  XCircle,
+  Timer,
+  Phone,
 } from 'lucide-react'
+import { getSocket } from '@/lib/socket'
 import { format, addDays } from 'date-fns'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -28,17 +35,89 @@ import {
   useCreatePublicBooking,
   type CustomQuestion,
 } from '@/lib/queries/useBookingPageConfig'
+import { openingHourMatchesSchedule, type OpeningHourSchedule } from '@/lib/types/openingHour'
 import { isDateOpen, getSlotsForDate } from '@/lib/utils/availability'
+import { STRAPI_BASE_URL as STRAPI_URL } from '@/config/api'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type Step = 1 | 2 | 3 | 4 | 5
 type CollectionStep = 1 | 2 | 3 | 4
 type Mode = 'reservation' | 'collection' | null
+type FulfillmentMethod = 'pickup' | 'delivery'
+type CollectionOrderStatus = 'request' | 'approved' | 'arrived' | 'in_delivery' | 'left' | 'canceled'
+
+type PublicOrderCartItem = {
+  menuItemDocumentId: string
+  quantity: number
+  name: string
+  price: number
+}
+
+type PersistedPublicOrder = {
+  documentId: string
+  bookosId: string
+  statusUrl?: string | null
+  date: string
+  time: string
+  fulfillmentMethod: FulfillmentMethod
+  asap: boolean
+  status: CollectionOrderStatus
+  estimatedReadyMinutes: number | null
+  estimatedReadyAt: string | null
+  total: number
+  itemCount: number
+  items: PublicOrderCartItem[]
+  createdAt: string
+}
 
 const ALL_STEP_LABELS = ['Party size', 'Date', 'Time', 'Pre-order', 'Contact']
 const NO_PREORDER_LABELS = ['Party size', 'Date', 'Time', 'Contact']
 const COLLECTION_STEP_LABELS = ['Date', 'Time', 'Menu', 'Contact']
+const ASAP_COLLECTION_STEP_LABELS = ['Menu', 'Contact']
+const PUBLIC_INPUT_CLASS =
+  'border-gray-200 bg-white text-gray-900 placeholder:text-gray-400 focus:border-gray-400 focus:ring-gray-900/10'
+
+function getPersistedOrderKey(slug: string) {
+  return `public-order-status:${slug}`
+}
+
+function readPersistedOrder(slug: string): PersistedPublicOrder | null {
+  if (!slug || typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(getPersistedOrderKey(slug))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<PersistedPublicOrder>
+    if (!parsed.documentId || !parsed.date || !parsed.time) return null
+    return parsed as PersistedPublicOrder
+  } catch {
+    return null
+  }
+}
+
+function writePersistedOrder(slug: string, order: PersistedPublicOrder | null) {
+  if (!slug || typeof window === 'undefined') return
+  try {
+    const key = getPersistedOrderKey(slug)
+    if (!order) window.localStorage.removeItem(key)
+    else window.localStorage.setItem(key, JSON.stringify(order))
+  } catch {
+    // Storage can be unavailable in private browsing; status tracking still works in memory.
+  }
+}
+
+function formatCountdown(ms: number) {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000))
+  const hours = Math.floor(totalSeconds / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  }
+
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
 
 // ─── Form schema ──────────────────────────────────────────────────────────────
 
@@ -57,8 +136,10 @@ function buildContactSchema(
         : z.string().email('Invalid email').optional().or(z.literal(''))
       : z.string().optional(),
     message: z.string().optional(),
+    deliveryAddress: z.string().optional(),
+    deliveryLocation: z.string().optional(),
     acceptedTerms: requireTerms
-      ? z.literal(true, { errorMap: () => ({ message: 'You must accept the terms & conditions' }) })
+      ? z.literal(true, { message: 'You must accept the terms & conditions' })
       : z.boolean().optional(),
   }
   const customShape: Record<string, z.ZodTypeAny> = {}
@@ -75,6 +156,8 @@ type ContactForm = {
   phone: string
   email?: string
   message?: string
+  deliveryAddress?: string
+  deliveryLocation?: string
   acceptedTerms: true
   [key: string]: unknown
 }
@@ -184,17 +267,127 @@ function SimpleDatePicker({ value, onChange, openDates }: DatePickerProps) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function PublicBookingPage() {
-  const { slug = '' } = useParams<{ slug: string }>()
+  const { slug = '', orderDocumentId } = useParams<{ slug: string; orderDocumentId?: string }>()
   const [step, setStep] = useState<Step>(1)
   const [confirmed, setConfirmed] = useState(false)
   const [confirmationId, setConfirmationId] = useState('')
+  const [bookingDocumentId, setBookingDocumentId] = useState<string | null>(null)
+  const [collectionOrderStatus, setCollectionOrderStatus] = useState<CollectionOrderStatus | null>(null)
+  const [estimatedReadyMinutes, setEstimatedReadyMinutes] = useState<number | null>(null)
+  const [estimatedReadyAt, setEstimatedReadyAt] = useState<string | null>(null)
+  const [countdownNow, setCountdownNow] = useState(() => Date.now())
+  const [mode, setMode] = useState<Mode>(null)
+  const [persistedOrder, setPersistedOrder] = useState<PersistedPublicOrder | null>(() =>
+    readPersistedOrder(slug),
+  )
+
+  // Track collection orders end-to-end while the customer keeps the page open.
+  useEffect(() => {
+    if (!bookingDocumentId || mode !== 'collection' || !confirmed) return
+    if (collectionOrderStatus === 'left' || collectionOrderStatus === 'canceled') return
+
+    const socket = getSocket()
+    let cancelled = false
+
+    const applyStatus = (
+      status: string | null | undefined,
+      eta: number | null | undefined,
+      etaAt: string | null | undefined,
+    ) => {
+      if (
+        status !== 'request' &&
+        status !== 'approved' &&
+        status !== 'arrived' &&
+        status !== 'in_delivery' &&
+        status !== 'left' &&
+        status !== 'canceled'
+      ) {
+        return
+      }
+
+      const nextStatus: CollectionOrderStatus = status
+      setCollectionOrderStatus(nextStatus)
+      if (nextStatus === 'approved') {
+        setEstimatedReadyMinutes(eta ?? null)
+        setEstimatedReadyAt(etaAt ?? null)
+      } else {
+        setEstimatedReadyMinutes(null)
+        setEstimatedReadyAt(null)
+      }
+      setPersistedOrder((current) => {
+        if (!current || current.documentId !== bookingDocumentId) return current
+        const next = {
+          ...current,
+          status: nextStatus,
+          estimatedReadyMinutes: nextStatus === 'approved' ? eta ?? null : null,
+          estimatedReadyAt: nextStatus === 'approved' ? etaAt ?? null : null,
+        }
+        writePersistedOrder(slug, next)
+        return next
+      })
+    }
+
+    const onApproved = (payload: { documentId: string; estimatedReadyMinutes: number | null }) => {
+      if (payload?.documentId !== bookingDocumentId) return
+      applyStatus('approved', payload.estimatedReadyMinutes, null)
+    }
+    const onDeclined = (payload: { documentId: string }) => {
+      if (payload?.documentId !== bookingDocumentId) return
+      applyStatus('canceled', null, null)
+    }
+
+    const checkStatus = async () => {
+      try {
+        const res = await fetch(`${STRAPI_URL}/api/public/orders/${bookingDocumentId}/status`)
+        if (!res.ok || cancelled) return
+        const body = await res.json().catch(() => null)
+        if (cancelled) return
+        applyStatus(
+          body?.data?.status,
+          body?.data?.estimatedReadyMinutes,
+          body?.data?.estimatedReadyAt,
+        )
+      } catch {
+        // Socket remains the primary path. Polling is just a fallback.
+      }
+    }
+
+    socket.on('booking:approved', onApproved)
+    socket.on('booking:declined', onDeclined)
+
+    void checkStatus()
+    const intervalId = window.setInterval(() => {
+      void checkStatus()
+    }, 3000)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(intervalId)
+      socket.off('booking:approved', onApproved)
+      socket.off('booking:declined', onDeclined)
+    }
+  }, [bookingDocumentId, collectionOrderStatus, confirmed, mode])
+
+  useEffect(() => {
+    if (mode !== 'collection' || !confirmed) return
+    if (collectionOrderStatus !== 'approved' || !estimatedReadyAt) return
+
+    setCountdownNow(Date.now())
+    const intervalId = window.setInterval(() => {
+      setCountdownNow(Date.now())
+    }, 1000)
+
+    return () => window.clearInterval(intervalId)
+  }, [collectionOrderStatus, confirmed, estimatedReadyAt, mode])
   const [termsExpanded, setTermsExpanded] = useState(false)
 
-  // Mode
-  const [mode, setMode] = useState<Mode>(null)
   const [collectionStep, setCollectionStep] = useState<CollectionStep>(1)
+  const [collectionFulfillment, setCollectionFulfillment] = useState<FulfillmentMethod>('pickup')
+  const [collectionAsap, setCollectionAsap] = useState(false)
   const [collectionMenuError, setCollectionMenuError] = useState<string | null>(null)
   const [menuLoading, setMenuLoading] = useState(false)
+  const [locationLoading, setLocationLoading] = useState(false)
+  const [locationError, setLocationError] = useState<string | null>(null)
 
   // Shared booking state
   const [people, setPeople] = useState(2)
@@ -220,6 +413,16 @@ export default function PublicBookingPage() {
     restaurant?.documentId ?? null,
   )
   const openingHours = (ohResp as any)?.data ?? []
+  const bookingOpeningHours = useMemo(
+    () => openingHours.filter((hour: any) => openingHourMatchesSchedule(hour, 'booking')),
+    [openingHours],
+  )
+  const collectionSchedule: OpeningHourSchedule =
+    collectionFulfillment === 'delivery' ? 'delivery' : 'order'
+  const collectionOpeningHours = useMemo(
+    () => openingHours.filter((hour: any) => openingHourMatchesSchedule(hour, collectionSchedule)),
+    [collectionSchedule, openingHours],
+  )
 
   const createBooking = useCreatePublicBooking()
 
@@ -229,6 +432,9 @@ export default function PublicBookingPage() {
   const hasTerms = !!(config?.termsAndConditions?.trim())
   const allowPreOrder = config?.allowPreOrder ?? false
   const allowCollectionOrders = config?.allowCollectionOrders ?? false
+  const allowScheduledCollectionOrders = config?.allowScheduledCollectionOrders ?? true
+  const acceptAsapOrders = restaurant?.acceptAsapOrders ?? false
+  const asapOnlyMode = !allowScheduledCollectionOrders
 
   // When collection orders are not enabled, skip mode selection and go straight to reservation
   const effectiveMode: Mode = !allowCollectionOrders && mode === null ? 'reservation' : mode
@@ -236,11 +442,16 @@ export default function PublicBookingPage() {
   const schema = buildContactSchema(showEmail, requireEmail, questions, hasTerms)
   const form = useForm<ContactForm>({
     resolver: zodResolver(schema) as any,
-    defaultValues: { name: '', phone: '', email: '', message: '', acceptedTerms: false as any },
+    defaultValues: {
+      name: '',
+      phone: '',
+      email: '',
+      message: '',
+      deliveryAddress: '',
+      deliveryLocation: '',
+      acceptedTerms: false as any,
+    },
   })
-
-  const STRAPI_URL =
-    import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
 
   const coverImageUrl = config?.coverImage
     ? config.coverImage.url.startsWith('http')
@@ -248,14 +459,205 @@ export default function PublicBookingPage() {
       : `${STRAPI_URL}${config.coverImage.url}`
     : null
 
-  const timeSlots = date ? getSlotsForDate(openingHours, date) : []
-  const isOpen = (d: Date) => isDateOpen(d, openingHours)
+  const logoUrl = config?.logo
+    ? config.logo.url.startsWith('http')
+      ? config.logo.url
+      : `${STRAPI_URL}${config.logo.url}`
+    : null
+
+  const reservationTimeSlots = date ? getSlotsForDate(bookingOpeningHours, date) : []
+  const collectionTimeSlots = date ? getSlotsForDate(collectionOpeningHours, date) : []
+  const reservationIsOpen = (d: Date) => isDateOpen(d, bookingOpeningHours)
+  const collectionIsOpen = (d: Date) => isDateOpen(d, collectionOpeningHours)
+  const currency = (restaurant?.currency?.trim() || 'EUR').toUpperCase()
+  const todayStr = format(new Date(), 'yyyy-MM-dd')
+  const collectionPreviewDate = date || todayStr
+  const orderOpenOnPreviewDate = getSlotsForDate(
+    openingHours.filter((hour: any) => openingHourMatchesSchedule(hour, 'order')),
+    collectionPreviewDate,
+  ).length > 0
+  const deliveryOpenOnPreviewDate = getSlotsForDate(
+    openingHours.filter((hour: any) => openingHourMatchesSchedule(hour, 'delivery')),
+    collectionPreviewDate,
+  ).length > 0
+
+  useEffect(() => {
+    if (mode !== 'collection') return
+
+    if (collectionFulfillment === 'delivery' && !deliveryOpenOnPreviewDate && orderOpenOnPreviewDate) {
+      switchCollectionFulfillment('pickup')
+      return
+    }
+
+    if (collectionFulfillment === 'pickup' && !orderOpenOnPreviewDate && deliveryOpenOnPreviewDate) {
+      switchCollectionFulfillment('delivery')
+    }
+  }, [
+    asapOnlyMode,
+    collectionFulfillment,
+    collectionPreviewDate,
+    deliveryOpenOnPreviewDate,
+    mode,
+    orderOpenOnPreviewDate,
+  ])
+
+  const formatMoney = (amount: number) => {
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency,
+      }).format(amount)
+    } catch {
+      return `${currency} ${amount.toFixed(2)}`
+    }
+  }
+
+  useEffect(() => {
+    setPersistedOrder(readPersistedOrder(slug))
+  }, [slug])
+
+  const restorePersistedOrder = (order: PersistedPublicOrder) => {
+    setMode('collection')
+    setConfirmed(true)
+    setConfirmationId(order.bookosId || order.documentId)
+    setBookingDocumentId(order.documentId)
+    setCollectionOrderStatus(order.status)
+    setEstimatedReadyMinutes(order.estimatedReadyMinutes)
+    setEstimatedReadyAt(order.estimatedReadyAt)
+    setCollectionFulfillment(order.fulfillmentMethod)
+    setCollectionAsap(order.asap)
+    setDate(order.date)
+    setTime(order.time)
+    setPreOrderItems(order.items)
+    setCountdownNow(Date.now())
+  }
+
+  const getShareableOrderUrl = (order: PersistedPublicOrder | null) => {
+    if (!order?.statusUrl || typeof window === 'undefined') return null
+    try {
+      return new URL(order.statusUrl, window.location.origin).toString()
+    } catch {
+      return order.statusUrl
+    }
+  }
+
+  useEffect(() => {
+    if (!orderDocumentId) return
+
+    let cancelled = false
+
+    const loadSharedOrder = async () => {
+      try {
+        const res = await fetch(`${STRAPI_URL}/api/public/orders/${orderDocumentId}/status`)
+        if (!res.ok) return
+        const body = await res.json().catch(() => null)
+        if (cancelled || !body?.data?.documentId) return
+
+        const status =
+          body.data.status === 'request' ||
+          body.data.status === 'approved' ||
+          body.data.status === 'arrived' ||
+          body.data.status === 'in_delivery' ||
+          body.data.status === 'left' ||
+          body.data.status === 'canceled'
+            ? body.data.status
+            : 'request'
+        const items: PublicOrderCartItem[] = Array.isArray(body.data.items)
+          ? body.data.items.map((item: any) => ({
+              menuItemDocumentId: item.menuItemDocumentId ?? item.documentId ?? '',
+              quantity: Number(item.quantity ?? 1),
+              name: item.name ?? 'Item',
+              price: Number(item.price ?? 0),
+            }))
+          : []
+        const restoredOrder: PersistedPublicOrder = {
+          documentId: body.data.documentId,
+          bookosId: body.data.bookosId ?? body.data.documentId,
+          statusUrl: body.data.statusUrl ?? `/${slug}/orders/${body.data.documentId}`,
+          date: body.data.date,
+          time: body.data.time,
+          fulfillmentMethod: body.data.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
+          asap: body.data.asap === true,
+          status,
+          estimatedReadyMinutes: body.data.estimatedReadyMinutes ?? null,
+          estimatedReadyAt: body.data.estimatedReadyAt ?? null,
+          total: Number(body.data.total ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
+          itemCount: Number(body.data.itemCount ?? items.reduce((sum, item) => sum + item.quantity, 0)),
+          items,
+          createdAt: new Date().toISOString(),
+        }
+
+        setPersistedOrder(restoredOrder)
+        writePersistedOrder(slug, restoredOrder)
+        restorePersistedOrder(restoredOrder)
+      } catch {
+        // The normal public booking flow remains available if the shared link is invalid.
+      }
+    }
+
+    void loadSharedOrder()
+
+    return () => {
+      cancelled = true
+    }
+  }, [orderDocumentId, slug])
+
+  const getAsapSelection = () => {
+    const now = new Date()
+    return {
+      date: format(now, 'yyyy-MM-dd'),
+      time: format(now, 'HH:mm'),
+    }
+  }
+
+  const applyAsapSelection = () => {
+    const asapSelection = getAsapSelection()
+    setCollectionAsap(true)
+    setDate(asapSelection.date)
+    setTime(asapSelection.time)
+  }
+
+  const switchCollectionFulfillment = (nextFulfillment: FulfillmentMethod) => {
+    if (collectionFulfillment === nextFulfillment) return
+
+    setCollectionFulfillment(nextFulfillment)
+    setLocationError(null)
+    form.clearErrors(['deliveryAddress', 'root'])
+
+    if (asapOnlyMode) {
+      applyAsapSelection()
+      if (collectionStep < 3) setCollectionStep(3)
+      return
+    }
+
+    setCollectionAsap(false)
+
+    if (!date) {
+      setTime('')
+      if (collectionStep > 1) setCollectionStep(1)
+      return
+    }
+
+    const nextSchedule: OpeningHourSchedule =
+      nextFulfillment === 'delivery' ? 'delivery' : 'order'
+    const nextSlots = getSlotsForDate(
+      openingHours.filter((hour: any) => openingHourMatchesSchedule(hour, nextSchedule)),
+      date,
+    )
+
+    if (!time || !nextSlots.includes(time)) {
+      setTime('')
+      if (collectionStep > 2) setCollectionStep(2)
+    }
+  }
 
   // ── Mode selection ─────────────────────────────────────────────────────────
 
-  const handleSelectMode = (selected: 'reservation' | 'collection') => {
+  const handleSelectMode = async (selected: 'reservation' | 'collection') => {
     setStep(1)
     setCollectionStep(1)
+    setCollectionFulfillment(orderOpenOnPreviewDate ? 'pickup' : deliveryOpenOnPreviewDate ? 'delivery' : 'pickup')
+    setCollectionAsap(false)
     setDate('')
     setTime('')
     setPreOrderItems([])
@@ -263,6 +665,23 @@ export default function PublicBookingPage() {
     setMenuCategories([])
     setSeatCheckError(null)
     setCollectionMenuError(null)
+    setLocationError(null)
+    form.setValue('deliveryAddress', '')
+    form.setValue('deliveryLocation', '')
+    form.clearErrors(['deliveryAddress', 'root'])
+
+    if (selected === 'collection' && asapOnlyMode) {
+      if (!acceptAsapOrders) {
+        setCollectionMenuError('ASAP ordering is unavailable right now.')
+        return
+      }
+      setMode(selected)
+      applyAsapSelection()
+      setCollectionStep(3)
+      await fetchMenu()
+      return
+    }
+
     setMode(selected)
   }
 
@@ -352,6 +771,15 @@ export default function PublicBookingPage() {
     }
   }
 
+  const openCollectionMenu = async (selectedDate: string, selectedTime: string, useAsap = false) => {
+    setDate(selectedDate)
+    setTime(selectedTime)
+    setCollectionAsap(useAsap)
+    setCollectionMenuError(null)
+    setCollectionStep(3)
+    await fetchMenu()
+  }
+
   const goNextCollection = async () => {
     if (collectionStep === 1) {
       if (!date) return
@@ -371,14 +799,42 @@ export default function PublicBookingPage() {
   }
 
   const goBackCollection = () => {
-    if (collectionStep === 1) {
+    if (collectionStep === 1 || (!allowScheduledCollectionOrders && collectionStep === 3)) {
       setMode(null)
       setDate('')
       setTime('')
+      setCollectionAsap(false)
       setPreOrderItems([])
+      setCollectionMenuError(null)
     } else {
       setCollectionStep((s) => (s - 1) as CollectionStep)
     }
+  }
+
+  const useCurrentLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError('Location is not supported on this device.')
+      return
+    }
+
+    setLocationLoading(true)
+    setLocationError(null)
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = position.coords.latitude.toFixed(6)
+        const lng = position.coords.longitude.toFixed(6)
+        const value = `https://www.google.com/maps?q=${lat},${lng}`
+        form.setValue('deliveryAddress', value, { shouldDirty: true })
+        form.clearErrors('deliveryAddress')
+        setLocationLoading(false)
+      },
+      () => {
+        setLocationError('We could not access your location. Please allow location access or enter it manually.')
+        setLocationLoading(false)
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    )
   }
 
   // ── Menu qty helpers ───────────────────────────────────────────────────────
@@ -404,11 +860,95 @@ export default function PublicBookingPage() {
     if (delta > 0) setCollectionMenuError(null)
   }
 
+  const FulfillmentSelector = () => (
+    <div className="mb-5 grid gap-3 sm:grid-cols-2">
+      <button
+        type="button"
+        onClick={() => {
+          if (!orderOpenOnPreviewDate) return
+          switchCollectionFulfillment('pickup')
+        }}
+        className={`rounded-2xl border px-4 py-3 text-left transition-colors ${
+          !orderOpenOnPreviewDate
+            ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+            :
+          collectionFulfillment === 'pickup'
+            ? 'border-gray-900 bg-gray-900 text-white'
+            : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'
+        }`}
+        disabled={!orderOpenOnPreviewDate}
+      >
+        <div className="flex items-center gap-2">
+          <Package className="h-4 w-4" />
+          <span className="text-sm font-semibold">Collection</span>
+        </div>
+        <p className={`mt-1 text-xs ${
+          !orderOpenOnPreviewDate
+            ? 'text-gray-400'
+            : collectionFulfillment === 'pickup'
+            ? 'text-gray-300'
+            : 'text-gray-500'
+        }`}>
+          {orderOpenOnPreviewDate
+            ? 'Order collection from the restaurant.'
+            : `Closed on ${collectionPreviewDate === todayStr ? 'today' : 'this date'}.`}
+        </p>
+      </button>
+      <button
+        type="button"
+        disabled={!deliveryOpenOnPreviewDate}
+        onClick={() => {
+          if (!deliveryOpenOnPreviewDate) return
+          switchCollectionFulfillment('delivery')
+        }}
+        className={`rounded-2xl border px-4 py-3 text-left transition-colors ${
+          !deliveryOpenOnPreviewDate
+            ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+            :
+          collectionFulfillment === 'delivery'
+            ? 'border-gray-900 bg-gray-900 text-white'
+            : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <Bike className="h-4 w-4" />
+          <span className="text-sm font-semibold">Delivery</span>
+        </div>
+        <p className={`mt-1 text-xs ${
+          !deliveryOpenOnPreviewDate
+            ? 'text-gray-400'
+            : collectionFulfillment === 'delivery'
+            ? 'text-gray-300'
+            : 'text-gray-500'
+        }`}>
+          {deliveryOpenOnPreviewDate
+            ? 'Delivery schedule and delivery address required.'
+            : `Closed on ${collectionPreviewDate === todayStr ? 'today' : 'this date'}.`}
+        </p>
+      </button>
+    </div>
+  )
+
   // ── Submit ─────────────────────────────────────────────────────────────────
 
   const onSubmit = async (data: ContactForm) => {
     const customAnswers: Record<string, unknown> = {}
     for (const q of questions) customAnswers[q.label] = data[`q_${q.id}`]
+
+    if (mode === 'collection' && (!date || !time)) {
+      form.setError('root', {
+        message: `Please choose a ${collectionFulfillment === 'delivery' ? 'delivery' : 'collection'} time before placing your order.`,
+      })
+      setCollectionStep(date ? 2 : 1)
+      return
+    }
+
+    if (mode === 'collection' && collectionFulfillment === 'delivery' && !data.deliveryAddress?.trim()) {
+      form.setError('deliveryAddress', {
+        message: 'Delivery address is required.',
+      })
+      return
+    }
 
     try {
       if (mode === 'collection') {
@@ -417,9 +957,16 @@ export default function PublicBookingPage() {
           date,
           time,
           people: 1,
-          source: 'collection',
+          asap: collectionAsap || undefined,
+          bookingKind: 'order',
+          source: 'website',
+          fulfillmentMethod: collectionFulfillment,
           guest: { name: data.name, phone: data.phone, email: data.email || undefined },
           message: data.message,
+          deliveryAddress:
+            collectionFulfillment === 'delivery' ? data.deliveryAddress?.trim() || undefined : undefined,
+          deliveryLocation:
+            collectionFulfillment === 'delivery' ? data.deliveryLocation?.trim() || undefined : undefined,
           customAnswers,
           acceptedTerms: true,
           preOrderItems: preOrderItems.map((i) => ({
@@ -428,6 +975,30 @@ export default function PublicBookingPage() {
           })),
         })
         setConfirmationId(result.data?.bookosId ?? result.data?.documentId ?? '')
+        setBookingDocumentId(result.data?.documentId ?? null)
+        setCollectionOrderStatus('request')
+        setEstimatedReadyMinutes(null)
+        setEstimatedReadyAt(null)
+        if (result.data?.documentId) {
+          const nextPersistedOrder: PersistedPublicOrder = {
+            documentId: result.data.documentId,
+            bookosId: result.data.bookosId ?? result.data.documentId,
+            statusUrl: result.data.statusUrl ?? `/${slug}/orders/${result.data.documentId}`,
+            date,
+            time,
+            fulfillmentMethod: collectionFulfillment,
+            asap: collectionAsap,
+            status: 'request',
+            estimatedReadyMinutes: null,
+            estimatedReadyAt: null,
+            total: preOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0),
+            itemCount: preOrderItems.reduce((sum, item) => sum + item.quantity, 0),
+            items: preOrderItems,
+            createdAt: new Date().toISOString(),
+          }
+          setPersistedOrder(nextPersistedOrder)
+          writePersistedOrder(slug, nextPersistedOrder)
+        }
         setConfirmed(true)
       } else {
         const result = await createBooking.mutateAsync({
@@ -435,6 +1006,8 @@ export default function PublicBookingPage() {
           date,
           time,
           people,
+          bookingKind: 'reservation',
+          source: 'website',
           guest: { name: data.name, phone: data.phone, email: data.email || undefined },
           message: data.message,
           customAnswers,
@@ -511,7 +1084,7 @@ export default function PublicBookingPage() {
                   <p className="text-sm font-medium text-gray-900 leading-tight mb-0.5 line-clamp-2">
                     {item.name}
                   </p>
-                  <p className="text-xs text-gray-400 mb-3">€{Number(item.basePrice).toFixed(2)}</p>
+                  <p className="text-xs text-gray-400 mb-3">{formatMoney(Number(item.basePrice))}</p>
                   <div className="flex items-center gap-2">
                     {inOrder ? (
                       <>
@@ -555,7 +1128,7 @@ export default function PublicBookingPage() {
               <span>
                 {i.quantity}× {i.name}
               </span>
-              <span className="text-gray-400">€{(i.price * i.quantity).toFixed(2)}</span>
+              <span className="text-gray-400">{formatMoney(i.price * i.quantity)}</span>
             </div>
           ))}
         </div>
@@ -569,10 +1142,12 @@ export default function PublicBookingPage() {
     summaryLine,
     submitLabel,
     onBack,
+    showDeliveryFields = false,
   }: {
     summaryLine: React.ReactNode
     submitLabel: string
     onBack: () => void
+    showDeliveryFields?: boolean
   }) => (
     <>
       {summaryLine}
@@ -581,6 +1156,7 @@ export default function PublicBookingPage() {
           label="Name *"
           placeholder="Your full name"
           error={form.formState.errors.name?.message}
+          className={PUBLIC_INPUT_CLASS}
           {...form.register('name')}
         />
         <Input
@@ -588,6 +1164,7 @@ export default function PublicBookingPage() {
           type="tel"
           placeholder="+1 234 567 890"
           error={form.formState.errors.phone?.message}
+          className={PUBLIC_INPUT_CLASS}
           {...form.register('phone')}
         />
         {showEmail && (
@@ -596,8 +1173,46 @@ export default function PublicBookingPage() {
             type="email"
             placeholder="your@email.com"
             error={(form.formState.errors as any).email?.message}
+            className={PUBLIC_INPUT_CLASS}
             {...form.register('email')}
           />
+        )}
+        {showDeliveryFields && collectionFulfillment === 'delivery' && (
+          <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4">
+            <Input
+              label="Delivery address *"
+              placeholder="Street, building, floor, apartment"
+              error={(form.formState.errors as any).deliveryAddress?.message}
+              className={PUBLIC_INPUT_CLASS}
+              {...form.register('deliveryAddress', {
+                onChange: () => {
+                  setLocationError(null)
+                  form.clearErrors('deliveryAddress')
+                },
+              })}
+            />
+            <div className="rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-700">
+              The delivery agent will call you once they arrive at your location.
+            </div>
+            <div className="space-y-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={useCurrentLocation}
+                loading={locationLoading}
+              >
+                <LocateFixed className="mr-1.5 h-4 w-4" />
+                Use my current GPS location
+              </Button>
+              {locationError ? (
+                <p className="text-xs text-red-600">{locationError}</p>
+              ) : (
+                <p className="text-xs text-gray-500">
+                  This writes your live map location into the delivery address.
+                </p>
+              )}
+            </div>
+          </div>
         )}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -618,6 +1233,7 @@ export default function PublicBookingPage() {
                 label={`${q.label}${q.required ? ' *' : ''}`}
                 placeholder="Your answer…"
                 error={(form.formState.errors as any)[`q_${q.id}`]?.message}
+                className={PUBLIC_INPUT_CLASS}
                 {...form.register(`q_${q.id}` as any)}
               />
             ) : (
@@ -751,54 +1367,374 @@ export default function PublicBookingPage() {
   const addressLine = [address?.address1, address?.city, address?.country]
     .filter(Boolean)
     .join(', ')
+  const orderSubtotal = preOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const countdownRemainingMs =
+    collectionOrderStatus === 'approved' && estimatedReadyAt
+      ? Math.max(0, new Date(estimatedReadyAt).getTime() - countdownNow)
+      : null
+  const countdownComplete = countdownRemainingMs != null && countdownRemainingMs <= 0
+  const postCountdownStatus =
+    countdownComplete && collectionFulfillment === 'delivery'
+      ? 'in_delivery'
+      : countdownComplete
+        ? 'arrived'
+        : null
+  const effectiveCollectionStatus =
+    collectionOrderStatus === 'approved' && postCountdownStatus ? postCountdownStatus : collectionOrderStatus
+  const stageIndex =
+    effectiveCollectionStatus === 'request'
+      ? 0
+      : effectiveCollectionStatus === 'approved'
+        ? 1
+        : effectiveCollectionStatus === 'arrived' || effectiveCollectionStatus === 'in_delivery'
+          ? 2
+          : effectiveCollectionStatus === 'left'
+            ? 3
+            : -1
 
   // ── Confirmation ────────────────────────────────────────────────────────────
 
   if (confirmed) {
     if (mode === 'collection') {
+      const isWaiting = effectiveCollectionStatus === 'request'
+      const isDeclined = effectiveCollectionStatus === 'canceled'
+      const restaurantPhone = restaurant.phone?.trim()
+      const stageLabels = [
+        'Request sent',
+        'Accepted',
+        collectionFulfillment === 'delivery' ? 'On the way' : 'Ready',
+        collectionFulfillment === 'delivery' ? 'Delivered' : 'Collected',
+      ]
+      let statusBadge = 'Pending approval'
+      let statusTitle = `Waiting for ${restaurant.name}'s approval...`
+      let statusDescription = 'Hang tight. The restaurant will confirm your order in a moment.'
+      let statusIcon = <Loader2 className="h-8 w-8 text-amber-600 animate-spin" />
+      let statusIconBg = 'bg-amber-100'
+
+      if (effectiveCollectionStatus === 'approved') {
+        statusBadge = 'Preparing'
+        statusTitle = 'Order accepted'
+        statusDescription =
+          collectionFulfillment === 'delivery'
+            ? 'Your order has been accepted and the kitchen is preparing it now.'
+            : 'Your order has been accepted and is being prepared now.'
+        statusIcon = <Timer className="h-8 w-8 text-amber-600" />
+      } else if (effectiveCollectionStatus === 'arrived') {
+        statusBadge = collectionFulfillment === 'delivery' ? 'Leaving now' : 'Ready for pickup'
+        statusTitle =
+          collectionFulfillment === 'delivery' ? 'Order dispatching' : 'Your order is ready'
+        statusDescription =
+          collectionFulfillment === 'delivery'
+            ? 'Your order has finished cooking and is leaving the restaurant now.'
+            : 'Your order is ready. Please come to collect it.'
+        statusIcon =
+          collectionFulfillment === 'delivery' ? (
+            <Bike className="h-8 w-8 text-blue-600" />
+          ) : (
+            <Package className="h-8 w-8 text-blue-600" />
+          )
+        statusIconBg = 'bg-blue-100'
+      } else if (effectiveCollectionStatus === 'in_delivery') {
+        statusBadge = 'On its way'
+        statusTitle = 'Order on the way'
+        statusDescription = 'Your order is on its way to your location.'
+        statusIcon = <Bike className="h-8 w-8 text-blue-600" />
+        statusIconBg = 'bg-blue-100'
+      } else if (effectiveCollectionStatus === 'left') {
+        statusBadge = 'Completed'
+        statusTitle = collectionFulfillment === 'delivery' ? 'Order delivered' : 'Order collected'
+        statusDescription =
+          collectionFulfillment === 'delivery'
+            ? 'Your order has been delivered. Enjoy your meal.'
+            : 'Your order has been collected. Enjoy your meal.'
+        statusIcon = <Check className="h-8 w-8 text-green-600" />
+        statusIconBg = 'bg-green-100'
+      } else if (effectiveCollectionStatus === 'canceled') {
+        statusBadge = 'Canceled'
+        statusTitle = 'Order canceled'
+        statusDescription = `This order has been canceled. Please contact ${restaurant.name} directly if you need more information or want to place a new order.`
+        statusIcon = <XCircle className="h-8 w-8 text-red-600" />
+        statusIconBg = 'bg-red-100'
+      }
+
       return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-          <div className="text-center max-w-md w-full bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 mx-auto mb-4">
-              <Check className="h-8 w-8 text-green-600" />
+          <div className="max-w-xl w-full bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
+            <div className={`flex h-16 w-16 items-center justify-center rounded-full mx-auto mb-4 ${statusIconBg}`}>
+              {statusIcon}
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Order received!</h1>
-            <p className="text-gray-600 mb-4">
-              Your collection order at <strong>{restaurant.name}</strong> has been placed. We'll have it ready for you.
-            </p>
-            <div className="bg-gray-50 rounded-xl p-4 text-sm text-gray-600 mb-6 space-y-1">
-              <div className="flex justify-between">
-                <span className="text-gray-500">Date</span>
-                <span className="font-medium">{format(new Date(date), 'EEEE, MMMM d, yyyy')}</span>
+            <div className="text-center">
+              <div className="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-gray-600">
+                {statusBadge}
               </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Collection time</span>
-                <span className="font-medium">{time}</span>
-              </div>
-              {preOrderItems.length > 0 && (
-                <div className="pt-2 border-t border-gray-200 mt-1 space-y-0.5">
-                  {preOrderItems.map((i) => (
-                    <div key={i.menuItemDocumentId} className="flex justify-between">
-                      <span>
-                        {i.quantity}× {i.name}
-                      </span>
-                      <span className="text-gray-400">€{(i.price * i.quantity).toFixed(2)}</span>
+              <h1 className="text-3xl font-bold text-gray-900 mt-4 mb-2">{statusTitle}</h1>
+              <p className="text-gray-600 text-base leading-7 max-w-lg mx-auto">{statusDescription}</p>
+            </div>
+
+            {!isDeclined && (
+              <>
+                <div className="grid grid-cols-4 gap-3 mt-8 mb-6">
+                  {stageLabels.map((label, index) => {
+                    const active = stageIndex >= index
+                    const current = stageIndex === index
+                    return (
+                      <div key={label} className="flex flex-col items-center gap-2 text-center">
+                        <div
+                          className={`flex h-10 w-10 items-center justify-center rounded-full border text-sm font-semibold ${
+                            active
+                              ? current
+                                ? 'border-gray-900 bg-gray-900 text-white'
+                                : 'border-green-200 bg-green-50 text-green-700'
+                              : 'border-gray-200 bg-white text-gray-400'
+                          }`}
+                        >
+                          {index + 1}
+                        </div>
+                        <span className={`text-xs font-medium ${active ? 'text-gray-800' : 'text-gray-400'}`}>
+                          {label}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                {countdownRemainingMs != null && countdownRemainingMs > 0 ? (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 mb-6">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">
+                          Live countdown
+                        </p>
+                        <p className="text-sm text-amber-800 mt-1">
+                          Estimated ready time: {estimatedReadyMinutes ?? 0} min
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-4xl font-bold tabular-nums text-amber-900">
+                          {formatCountdown(countdownRemainingMs)}
+                        </p>
+                        <p className="text-xs text-amber-700 mt-1">until next stage</p>
+                      </div>
                     </div>
-                  ))}
+                  </div>
+                ) : null}
+
+                <div className="bg-gray-50 rounded-2xl p-5 text-sm text-gray-600 mb-5 space-y-3">
+                  <div className="flex justify-between gap-4">
+                    <span className="text-gray-500">Date</span>
+                    <span className="font-medium text-gray-900">{format(new Date(date), 'EEEE, MMMM d, yyyy')}</span>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <span className="text-gray-500">{collectionFulfillment === 'delivery' ? 'Delivery time' : 'Collection time'}</span>
+                    <span className="font-medium text-gray-900">{collectionAsap ? `ASAP (${time})` : time}</span>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <span className="text-gray-500">Method</span>
+                    <span className="font-medium text-gray-900">{collectionFulfillment === 'delivery' ? 'Delivery' : 'Collection'}</span>
+                  </div>
+                  {confirmationId && (
+                    <div className="flex justify-between gap-4 border-t border-gray-200 pt-3">
+                      <span className="text-gray-500">Ref #</span>
+                      <span className="font-mono text-sm text-gray-700">
+                        {confirmationId.slice(-8).toUpperCase()}
+                      </span>
+                    </div>
+                  )}
                 </div>
-              )}
-              {confirmationId && (
-                <div className="flex justify-between pt-1 border-t border-gray-200 mt-1">
-                  <span className="text-gray-500">Ref #</span>
-                  <span className="font-mono text-xs text-gray-600">
-                    {confirmationId.slice(-8).toUpperCase()}
-                  </span>
-                </div>
-              )}
-            </div>
-            <p className="text-xs text-gray-400">
-              Please contact {restaurant.name} if you need to modify or cancel your order.
+
+                {preOrderItems.length > 0 && (
+                  <div className="rounded-2xl border border-gray-200 bg-white p-5 mb-5 text-left">
+                    <div className="flex items-end justify-between gap-4 pb-4 border-b border-gray-100">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
+                          Order summary
+                        </p>
+                        <p className="text-sm text-gray-500 mt-1">{preOrderItems.length} item line{preOrderItems.length === 1 ? '' : 's'}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs uppercase tracking-[0.18em] text-gray-500">Total</p>
+                        <p className="text-3xl font-bold text-gray-900">{formatMoney(orderSubtotal)}</p>
+                      </div>
+                    </div>
+
+                    <div className="divide-y divide-gray-100">
+                      {preOrderItems.map((item) => (
+                        <div key={item.menuItemDocumentId} className="grid grid-cols-[64px_1fr_auto] gap-4 py-4 items-center">
+                          <div className="rounded-2xl bg-gray-100 px-3 py-3 text-center">
+                            <span className="block text-2xl font-bold text-gray-900">{item.quantity}</span>
+                            <span className="block text-[11px] uppercase tracking-[0.18em] text-gray-500">qty</span>
+                          </div>
+                          <div>
+                            <p className="text-lg font-semibold text-gray-900">{item.name}</p>
+                            <p className="text-sm text-gray-500 mt-1">{formatMoney(item.price)} each</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-2xl font-semibold text-gray-900">
+                              {formatMoney(item.price * item.quantity)}
+                            </p>
+                            <p className="text-xs text-gray-500 mt-1">
+                              {item.quantity} x {formatMoney(item.price)}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-gray-200 pt-4 mt-1">
+                      <span className="text-sm font-semibold uppercase tracking-[0.18em] text-gray-500">Grand total</span>
+                      <span className="text-3xl font-bold text-gray-900">{formatMoney(orderSubtotal)}</span>
+                    </div>
+                  </div>
+                )}
+
+                {collectionFulfillment === 'delivery' && form.getValues('deliveryAddress') && (
+                  <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5 mb-5 text-left">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">Delivery address</p>
+                    <p className="mt-2 font-medium text-gray-800">{form.getValues('deliveryAddress')}</p>
+                  </div>
+                )}
+
+                {getShareableOrderUrl(persistedOrder) && (
+                  <div className="rounded-2xl border border-green-200 bg-green-50 p-5 mb-5 text-left">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-green-700">
+                      Status link
+                    </p>
+                    <p className="mt-2 text-sm text-green-800">
+                      Use this link to reopen the live order status from any device.
+                    </p>
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        readOnly
+                        value={getShareableOrderUrl(persistedOrder) ?? ''}
+                        className="min-w-0 flex-1 rounded-xl border border-green-200 bg-white px-3 py-2 text-sm text-gray-700"
+                      />
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          const url = getShareableOrderUrl(persistedOrder)
+                          if (url) void navigator.clipboard?.writeText(url)
+                        }}
+                      >
+                        Copy link
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            <p className="text-sm text-gray-500 leading-6 mb-6">
+              Please contact {restaurant.name}
+              {restaurantPhone ? (
+                <>
+                  {' '}at{' '}
+                  <a href={`tel:${restaurantPhone}`} className="font-semibold text-gray-800 hover:text-gray-950 underline underline-offset-2">
+                    {restaurantPhone}
+                  </a>
+                </>
+              ) : null}{' '}
+              if you need to modify or cancel your order.
             </p>
+            {false && (isWaiting ? (
+              <>
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 mx-auto mb-4">
+                  <Loader2 className="h-8 w-8 text-amber-600 animate-spin" />
+                </div>
+                <h1 className="text-2xl font-bold text-gray-900 mb-2">
+                  Waiting for {restaurant.name}'s approval…
+                </h1>
+                <p className="text-gray-600 mb-6">
+                  Hang tight — the restaurant will confirm your order in a moment.
+                </p>
+              </>
+            ) : isDeclined ? (
+              <>
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-red-100 mx-auto mb-4">
+                  <XCircle className="h-8 w-8 text-red-600" />
+                </div>
+                <h1 className="text-2xl font-bold text-gray-900 mb-2">Order declined</h1>
+                <p className="text-gray-600 mb-6">
+                  Sorry, <strong>{restaurant.name}</strong> can't take this order right now. Please
+                  contact them directly if you'd like to try again.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 mx-auto mb-4">
+                  <Check className="h-8 w-8 text-green-600" />
+                </div>
+                <h1 className="text-2xl font-bold text-gray-900 mb-2">Order accepted!</h1>
+                {(estimatedReadyMinutes ?? 0) > 0 ? (
+                  <div className="flex items-center justify-center gap-2 mb-3 text-amber-700 bg-amber-50 border border-amber-100 rounded-xl py-3 px-4">
+                    <Timer className="h-5 w-5" />
+                    <span className="font-semibold">
+                      Ready in ~{estimatedReadyMinutes ?? 0} min
+                    </span>
+                  </div>
+                ) : null}
+                <p className="text-gray-600 mb-4">
+                  {collectionFulfillment === 'delivery' ? (
+                    <>
+                      Your delivery order at <strong>{restaurant.name}</strong> has been accepted.
+                      The delivery agent will call you when they arrive.
+                    </>
+                  ) : (
+                    <>
+                      Your collection order at <strong>{restaurant.name}</strong> is being
+                      prepared. We'll have it ready for you.
+                    </>
+                  )}
+                </p>
+              </>
+            ))}
+            {false && (!isDeclined && (
+              <div className="bg-gray-50 rounded-xl p-4 text-sm text-gray-600 mb-6 space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Date</span>
+                  <span className="font-medium">{format(new Date(date), 'EEEE, MMMM d, yyyy')}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">{collectionFulfillment === 'delivery' ? 'Delivery time' : 'Collection time'}</span>
+                  <span className="font-medium">{collectionAsap ? `ASAP (${time})` : time}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500">Method</span>
+                  <span className="font-medium">{collectionFulfillment === 'delivery' ? 'Delivery' : 'Collection'}</span>
+                </div>
+                {preOrderItems.length > 0 && (
+                  <div className="pt-2 border-t border-gray-200 mt-1 space-y-0.5">
+                    {preOrderItems.map((i) => (
+                      <div key={i.menuItemDocumentId} className="flex justify-between">
+                        <span>
+                          {i.quantity}× {i.name}
+                        </span>
+                        <span className="text-gray-400">{formatMoney(i.price * i.quantity)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {collectionFulfillment === 'delivery' && form.getValues('deliveryAddress') && (
+                  <div className="pt-2 border-t border-gray-200 mt-1">
+                    <span className="text-gray-500">Delivery address</span>
+                    <p className="mt-1 font-medium text-gray-700">{form.getValues('deliveryAddress')}</p>
+                  </div>
+                )}
+                {confirmationId && (
+                  <div className="flex justify-between pt-1 border-t border-gray-200 mt-1">
+                    <span className="text-gray-500">Ref #</span>
+                    <span className="font-mono text-xs text-gray-600">
+                      {confirmationId.slice(-8).toUpperCase()}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ))}
+            {false && (!isWaiting && (
+              <p className="text-xs text-gray-400">
+                Please contact {restaurant.name} if you need to modify or cancel your order.
+              </p>
+            ))}
           </div>
         </div>
       )
@@ -851,15 +1787,49 @@ export default function PublicBookingPage() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-white">
+      {persistedOrder && !confirmed && (
+        <button
+          type="button"
+          onClick={() => restorePersistedOrder(persistedOrder)}
+          className="fixed bottom-5 right-5 z-40 flex max-w-[calc(100vw-2.5rem)] items-center gap-3 rounded-2xl border border-green-200 bg-white px-4 py-3 text-left shadow-2xl shadow-green-950/10 transition hover:-translate-y-0.5 hover:shadow-green-950/20"
+        >
+          <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-700">
+            <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-white" />
+            <ShoppingCart className="h-5 w-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-green-700">
+              Check order status
+            </span>
+            <span className="mt-0.5 block truncate text-sm font-semibold text-gray-900">
+              {format(new Date(`${persistedOrder.date}T12:00:00`), 'MMM d')} at {persistedOrder.time}
+            </span>
+            <span className="mt-0.5 block text-xs text-gray-500">
+              {persistedOrder.itemCount} item{persistedOrder.itemCount === 1 ? '' : 's'} - {formatMoney(persistedOrder.total)}
+            </span>
+          </span>
+        </button>
+      )}
 
       {/* Left — form */}
       <div className="flex-1 flex flex-col min-h-screen lg:min-h-0 px-4 py-8 sm:px-8 lg:px-12 xl:px-16 overflow-y-auto">
+
+        {/* Logo (centered on the left half) */}
+        {logoUrl && (
+          <div className="mb-6 flex justify-center">
+            <img
+              src={logoUrl}
+              alt={`${restaurant.name} logo`}
+              className="max-h-24 w-auto object-contain"
+            />
+          </div>
+        )}
 
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">
             {effectiveMode === 'collection'
-              ? `Order for collection at ${restaurant.name}`
+              ? `Order online from ${restaurant.name}`
               : `Book a table at ${restaurant.name}`}
           </h1>
           {addressLine && <p className="text-gray-500 mt-1 text-sm">{addressLine}</p>}
@@ -887,20 +1857,41 @@ export default function PublicBookingPage() {
             </button>
             <button
               type="button"
+              disabled={!allowScheduledCollectionOrders && !acceptAsapOrders}
               onClick={() => handleSelectMode('collection')}
-              className="flex items-center gap-4 p-5 rounded-2xl border-2 border-gray-200 hover:border-gray-900 hover:bg-gray-50 transition-all text-left group"
+              className={`flex items-center gap-4 p-5 rounded-2xl border-2 text-left group transition-all ${
+                !allowScheduledCollectionOrders && !acceptAsapOrders
+                  ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+                  : 'border-gray-200 hover:border-gray-900 hover:bg-gray-50'
+              }`}
             >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gray-100 group-hover:bg-gray-200 transition-colors">
-                <Package className="h-6 w-6 text-gray-500" />
+              <div
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                  !allowScheduledCollectionOrders && !acceptAsapOrders
+                    ? 'bg-gray-200'
+                    : 'bg-gray-100 group-hover:bg-gray-200'
+                }`}
+              >
+                <Package className={`h-6 w-6 ${!allowScheduledCollectionOrders && !acceptAsapOrders ? 'text-gray-400' : 'text-gray-500'}`} />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-gray-900">Order for collection</p>
+                <p className="font-semibold text-gray-900">Order for collection or delivery</p>
                 <p className="text-sm text-gray-500 mt-0.5">
-                  Browse our menu and pick up your order
+                  {allowScheduledCollectionOrders
+                    ? 'Browse our menu, choose collection or delivery, and pick a slot or order ASAP'
+                    : acceptAsapOrders
+                    ? 'Browse our menu and place an ASAP collection or delivery order'
+                    : 'ASAP ordering is temporarily unavailable'}
                 </p>
               </div>
               <ChevronRight className="h-5 w-5 text-gray-400 shrink-0" />
             </button>
+            {collectionMenuError && (
+              <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-100 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+                {collectionMenuError}
+              </div>
+            )}
           </div>
         )}
 
@@ -987,16 +1978,12 @@ export default function PublicBookingPage() {
                     </div>
                     {loadingOH ? (
                       <div className="text-sm text-gray-400 mb-6">Loading availability…</div>
-                    ) : openingHours.length === 0 ? (
-                      <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
-                        No opening hours configured. Please contact the restaurant directly.
-                      </div>
                     ) : (
                       <div className="mb-6">
                         <SimpleDatePicker
                           value={date}
                           onChange={(d) => { setDate(d); setTime('') }}
-                          openDates={isOpen}
+                          openDates={reservationIsOpen}
                         />
                         <p className="text-xs text-gray-400 mt-3 flex items-center gap-1.5">
                           <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500" />
@@ -1033,13 +2020,13 @@ export default function PublicBookingPage() {
                         {format(new Date(date), 'EEEE, MMMM d')}
                       </p>
                     )}
-                    {timeSlots.length === 0 ? (
+                    {reservationTimeSlots.length === 0 ? (
                       <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
                         No available time slots for this date. Please choose a different day.
                       </div>
                     ) : (
                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-6">
-                        {timeSlots.map((slot) => (
+                        {reservationTimeSlots.map((slot) => (
                           <button
                             key={slot}
                             type="button"
@@ -1142,7 +2129,7 @@ export default function PublicBookingPage() {
                           <span className="text-gray-300">·</span>
                           <span>{format(new Date(date), 'MMM d')}</span>
                           <span className="text-gray-300">·</span>
-                          <span>{time}</span>
+                          <span>{collectionAsap ? `ASAP (${time})` : time}</span>
                         </div>
                       }
                       submitLabel="Request booking"
@@ -1159,13 +2146,18 @@ export default function PublicBookingPage() {
         {/* ── Collection flow ─────────────────────────────────────────────── */}
         {effectiveMode === 'collection' && (
           <>
-            <StepIndicator labels={COLLECTION_STEP_LABELS} visualStep={collectionStep} />
+            <StepIndicator
+              labels={allowScheduledCollectionOrders ? COLLECTION_STEP_LABELS : ASAP_COLLECTION_STEP_LABELS}
+              visualStep={allowScheduledCollectionOrders ? collectionStep : Math.max(collectionStep - 2, 1)}
+            />
+
+            <FulfillmentSelector />
 
             <div className="flex-1">
               <AnimatePresence mode="wait">
 
                 {/* C-STEP 1: Date */}
-                {collectionStep === 1 && (
+                {allowScheduledCollectionOrders && collectionStep === 1 && (
                   <motion.div
                     key="c1"
                     initial={{ opacity: 0, y: 10 }}
@@ -1179,39 +2171,50 @@ export default function PublicBookingPage() {
                     </div>
                     {loadingOH ? (
                       <div className="text-sm text-gray-400 mb-6">Loading availability…</div>
-                    ) : openingHours.length === 0 ? (
+                    ) : collectionOpeningHours.length === 0 ? (
                       <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
-                        No opening hours configured. Please contact the restaurant directly.
+                        No {collectionFulfillment === 'delivery' ? 'delivery' : 'order'} hours configured. Please contact the restaurant directly.
                       </div>
                     ) : (
                       <div className="mb-6">
                         {/* ASAP shortcut */}
-                        {isOpen(new Date()) && (() => {
-                          const todayStr = format(new Date(), 'yyyy-MM-dd')
-                          const nowMins = new Date().getHours() * 60 + new Date().getMinutes()
-                          const nearestSlot = getSlotsForDate(openingHours, todayStr).find((s) => {
-                            const [h, m] = s.split(':').map(Number)
-                            return h * 60 + m >= nowMins
-                          }) ?? null
-                          const isAsapSelected = date === todayStr && !!time && time === nearestSlot
+                        {(() => {
+                          const asapSelection = getAsapSelection()
+                          const nearestSlot = asapSelection.time
+                          const asapSubtitle = acceptAsapOrders
+                            ? `Order immediately${nearestSlot ? ` · ${nearestSlot}` : ''}`
+                            : 'ASAP ordering is unavailable right now'
+                          const isAsapSelected =
+                            collectionAsap &&
+                            date === asapSelection.date &&
+                            time === asapSelection.time
                           return (
                             <button
                               type="button"
+                              disabled={!acceptAsapOrders}
                               onClick={() => {
-                                setDate(todayStr)
-                                if (nearestSlot) setTime(nearestSlot)
+                                if (!acceptAsapOrders) return
+                                void openCollectionMenu(asapSelection.date, asapSelection.time, true)
                               }}
                               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 mb-4 transition-colors text-left ${
-                                isAsapSelected
+                                !acceptAsapOrders
+                                  ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+                                  : isAsapSelected
                                   ? 'border-gray-900 bg-gray-900 text-white'
                                   : 'border-gray-200 hover:border-gray-400 text-gray-700'
                               }`}
                             >
                               <span className="text-lg">⚡</span>
                               <div>
-                                <p className="font-semibold text-sm">ASAP — Today</p>
-                                <p className={`text-xs mt-0.5 ${isAsapSelected ? 'text-gray-300' : 'text-gray-400'}`}>
-                                  {nearestSlot ? `Next available: ${nearestSlot}` : format(new Date(), 'EEEE, MMMM d')}
+                                <p className="font-semibold text-sm">ASAP</p>
+                                <p className={`text-xs mt-0.5 ${
+                                  !acceptAsapOrders
+                                    ? 'text-gray-400'
+                                    : isAsapSelected
+                                    ? 'text-gray-300'
+                                    : 'text-gray-400'
+                                }`}>
+                                  {asapSubtitle}
                                 </p>
                               </div>
                             </button>
@@ -1220,8 +2223,8 @@ export default function PublicBookingPage() {
                         <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-3">Or choose a date</p>
                         <SimpleDatePicker
                           value={date}
-                          onChange={(d) => { setDate(d); setTime('') }}
-                          openDates={isOpen}
+                          onChange={(d) => { setDate(d); setTime(''); setCollectionAsap(false) }}
+                          openDates={collectionIsOpen}
                         />
                         <p className="text-xs text-gray-400 mt-3 flex items-center gap-1.5">
                           <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500" />
@@ -1241,7 +2244,7 @@ export default function PublicBookingPage() {
                 )}
 
                 {/* C-STEP 2: Time */}
-                {collectionStep === 2 && (
+                {allowScheduledCollectionOrders && collectionStep === 2 && (
                   <motion.div
                     key="c2"
                     initial={{ opacity: 0, y: 10 }}
@@ -1252,7 +2255,7 @@ export default function PublicBookingPage() {
                     <div className="flex items-center gap-2 mb-2">
                       <Clock className="h-5 w-5 text-gray-400" />
                       <h2 className="text-lg font-semibold text-gray-900">
-                        Choose a collection time
+                        Choose a {collectionFulfillment === 'delivery' ? 'delivery' : 'collection'} time
                       </h2>
                     </div>
                     {date && (
@@ -1260,17 +2263,17 @@ export default function PublicBookingPage() {
                         {format(new Date(date), 'EEEE, MMMM d')}
                       </p>
                     )}
-                    {timeSlots.length === 0 ? (
+                    {collectionTimeSlots.length === 0 ? (
                       <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
                         No available time slots for this date. Please choose a different day.
                       </div>
                     ) : (
                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-6">
-                        {timeSlots.map((slot) => (
+                        {collectionTimeSlots.map((slot) => (
                           <button
                             key={slot}
                             type="button"
-                            onClick={() => setTime(slot)}
+                            onClick={() => { setTime(slot); setCollectionAsap(false) }}
                             className={`px-3 py-2.5 rounded-xl text-sm font-medium border transition-colors ${
                               time === slot
                                 ? 'bg-gray-900 text-white border-gray-900'
@@ -1312,7 +2315,7 @@ export default function PublicBookingPage() {
                       <h2 className="text-lg font-semibold text-gray-900">Your order</h2>
                     </div>
                     <p className="text-sm text-gray-500 mb-5">
-                      Select at least one item for your collection order.
+                      Select at least one item for your order.
                     </p>
                     <MenuGrid />
                     {collectionMenuError && (
@@ -1356,16 +2359,25 @@ export default function PublicBookingPage() {
                       summaryLine={
                         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600 bg-gray-50 rounded-xl px-4 py-3 mb-6">
                           <span className="flex items-center gap-1.5">
-                            <Package className="h-3.5 w-3.5 text-gray-400" /> Collection
+                            {collectionFulfillment === 'delivery' ? (
+                              <>
+                                <Bike className="h-3.5 w-3.5 text-gray-400" /> Delivery
+                              </>
+                            ) : (
+                              <>
+                                <Package className="h-3.5 w-3.5 text-gray-400" /> Collection
+                              </>
+                            )}
                           </span>
                           <span className="text-gray-300">·</span>
                           <span>{format(new Date(date), 'MMM d')}</span>
                           <span className="text-gray-300">·</span>
-                          <span>{time}</span>
+                          <span>{collectionAsap ? `ASAP (${time})` : time}</span>
                         </div>
                       }
                       submitLabel="Place order"
                       onBack={goBackCollection}
+                      showDeliveryFields
                     />
                   </motion.div>
                 )}

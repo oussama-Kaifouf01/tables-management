@@ -1,0 +1,38 @@
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+export type PollInterval = 15 | 30 | 60;
+export type ThemeMode = 'dark' | 'light';
+
+interface SettingsState {
+  autoPrintBookings: boolean;
+  autoPrintOrders: boolean;
+  soundOn: boolean;
+  vibrateOn: boolean;
+  pollIntervalSec: PollInterval;
+  themeMode: ThemeMode;
+  lastSeenAt: string | null; // ISO timestamp of the latest createdAt we've already alerted on
+  collectionOrderAlertPhaseById: Record<string, 'future' | 'now'>;
+  set: <K extends keyof SettingsState>(key: K, value: SettingsState[K]) => void;
+}
+
+export const useSettingsStore = create<SettingsState>()(
+  persist(
+    (set) => ({
+      autoPrintBookings: true,
+      autoPrintOrders: true,
+      soundOn: true,
+      vibrateOn: true,
+      pollIntervalSec: 30,
+      themeMode: 'dark',
+      lastSeenAt: null,
+      collectionOrderAlertPhaseById: {},
+      set: (key, value) => set({ [key]: value } as Partial<SettingsState>),
+    }),
+    {
+      name: 'sor-settings',
+      storage: createJSONStorage(() => AsyncStorage),
+    },
+  ),
+);

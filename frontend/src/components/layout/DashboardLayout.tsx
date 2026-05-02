@@ -27,7 +27,7 @@ export function DashboardLayout() {
     if (!restaurants || restaurants.length === 0) {
       navigate('/onboarding', { replace: true })
     } else if (!restaurantId) {
-      setRestaurantId(restaurants[0].id)
+      setRestaurantId(restaurants[0].documentId)
     }
   }, [resp, isLoading, restaurantId, setRestaurantId, navigate])
 

@@ -178,7 +178,7 @@ export function BookingForm({ open, onClose, booking, defaults, onSwitchToWalkIn
   const deleteBookingTable = useDeleteBookingTable()
   const { data: areasResp } = useAreas()
   const areas = areasResp?.data ?? []
-  const { data: ohResp } = useOpeningHours()
+  const { data: ohResp } = useOpeningHours('booking')
   const openingHours = ohResp?.data ?? []
 
   const [selectedTableIds, setSelectedTableIds] = useState<Set<string>>(

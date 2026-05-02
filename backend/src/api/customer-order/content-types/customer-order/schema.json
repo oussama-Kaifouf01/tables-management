@@ -1,0 +1,149 @@
+{
+  "kind": "collectionType",
+  "collectionName": "customer_orders",
+  "info": {
+    "singularName": "customer-order",
+    "pluralName": "customer-orders",
+    "displayName": "Order",
+    "description": "Customer pickup or delivery order request"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "customerOrders"
+    },
+    "openingHour": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::opening-hour.opening-hour",
+      "inversedBy": "customerOrders"
+    },
+    "guest": {
+      "type": "component",
+      "repeatable": false,
+      "component": "booking.guest",
+      "required": false
+    },
+    "date": {
+      "type": "date"
+    },
+    "time": {
+      "type": "string"
+    },
+    "dateTime": {
+      "type": "datetime"
+    },
+    "endDateTime": {
+      "type": "datetime"
+    },
+    "people": {
+      "type": "integer",
+      "default": 1,
+      "required": true
+    },
+    "duration": {
+      "type": "integer"
+    },
+    "estimatedReadyMinutes": {
+      "type": "integer",
+      "min": 0,
+      "max": 240
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "request",
+        "approved",
+        "arrived",
+        "in_delivery",
+        "left",
+        "no_show",
+        "canceled"
+      ],
+      "default": "request"
+    },
+    "source": {
+      "type": "enumeration",
+      "enum": [
+        "api",
+        "email",
+        "facebook",
+        "google",
+        "import",
+        "instagram",
+        "message",
+        "other",
+        "phone",
+        "walkin",
+        "website",
+        "she_answers",
+        "collection"
+      ]
+    },
+    "fulfillmentMethod": {
+      "type": "enumeration",
+      "enum": ["pickup", "delivery"],
+      "default": "pickup",
+      "required": true
+    },
+    "asap": {
+      "type": "boolean",
+      "default": false
+    },
+    "deliveryAddress": {
+      "type": "text"
+    },
+    "deliveryLocation": {
+      "type": "string"
+    },
+    "languageCode": {
+      "type": "string"
+    },
+    "comment": {
+      "type": "text"
+    },
+    "note": {
+      "type": "text"
+    },
+    "noteAuthor": {
+      "type": "string"
+    },
+    "referrer": {
+      "type": "string"
+    },
+    "metadata": {
+      "type": "json"
+    },
+    "sendNotification": {
+      "type": "boolean",
+      "default": true
+    },
+    "seenByRestaurant": {
+      "type": "boolean",
+      "default": false
+    },
+    "internalId": {
+      "type": "string"
+    },
+    "activityAt": {
+      "type": "datetime"
+    },
+    "preOrderItems": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::booking-pre-order-item.booking-pre-order-item",
+      "mappedBy": "customerOrder"
+    }
+  }
+}

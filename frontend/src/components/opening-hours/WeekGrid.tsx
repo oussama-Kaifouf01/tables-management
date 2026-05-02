@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 import { Plus, CalendarDays } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { useTranslation } from 'react-i18next'
-import type { OpeningHour } from '@/lib/types/openingHour'
+import { normalizeOpeningHourMode, type OpeningHour } from '@/lib/types/openingHour'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { fadeInUp } from '@/lib/motion'
@@ -21,13 +21,17 @@ function formatHHMM(val: number): string {
 }
 
 function HourCard({ h, onClick }: { h: OpeningHour; onClick: () => void }) {
+  const schedule = normalizeOpeningHourMode(h.mode)
+  const badgeVariant =
+    schedule === 'booking' ? 'amber' : schedule === 'order' ? 'blue' : 'green'
+
   return (
     <button
       onClick={onClick}
       className="w-full p-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] hover:bg-[var(--color-bg-overlay)] transition-colors text-left cursor-pointer"
     >
       <div className="flex items-center gap-1.5 mb-1">
-        <Badge variant={h.mode === 'restaurant' ? 'amber' : 'blue'}>{h.mode}</Badge>
+        <Badge variant={badgeVariant}>{schedule}</Badge>
       </div>
       <p className="text-xs text-[var(--color-text-primary)] font-medium">
         {formatHHMM(h.open)} — {formatHHMM(h.close)}

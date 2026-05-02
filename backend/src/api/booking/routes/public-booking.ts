@@ -11,6 +11,24 @@ export default {
     },
     {
       method: 'GET',
+      path: '/public/bookings/:documentId/status',
+      handler: 'public-booking.getPublicStatus',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
+      method: 'GET',
+      path: '/public/orders/:documentId/status',
+      handler: 'public-booking.getPublicStatus',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
+      method: 'GET',
       path: '/public/availability',
       handler: 'public-booking.checkAvailability',
       config: {

@@ -24,10 +24,11 @@ import { useMyRestaurant, useUpdateRestaurant } from '@/lib/queries/useRestauran
 import {
   useBookingPageConfig,
   useUpsertBookingPageConfig,
-  uploadCoverImage,
+  uploadImage,
   type CustomQuestion,
 } from '@/lib/queries/useBookingPageConfig'
 import { useAppStore } from '@/lib/store/useAppStore'
+import { STRAPI_BASE_URL } from '@/config/api'
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
@@ -139,11 +140,16 @@ export default function CustomerBookingPage() {
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null)
   const [coverImagePreview, setCoverImagePreview] = useState<string | null>(null)
   const [existingCoverImageId, setExistingCoverImageId] = useState<number | null>(null)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [logoPreview, setLogoPreview] = useState<string | null>(null)
+  const [existingLogoId, setExistingLogoId] = useState<number | null>(null)
   const [terms, setTerms] = useState('')
   const [showEmail, setShowEmail] = useState(true)
   const [requireEmail, setRequireEmail] = useState(false)
   const [allowPreOrder, setAllowPreOrder] = useState(false)
   const [allowCollectionOrders, setAllowCollectionOrders] = useState(false)
+  const [allowScheduledCollectionOrders, setAllowScheduledCollectionOrders] = useState(true)
+  const [scheduledOrderLeadMinutes, setScheduledOrderLeadMinutes] = useState('30')
   const [questions, setQuestions] = useState<CustomQuestion[]>([])
   const [newQLabel, setNewQLabel] = useState('')
   const [newQType, setNewQType] = useState<'text' | 'select'>('text')
@@ -152,6 +158,7 @@ export default function CustomerBookingPage() {
   const [expandedQ, setExpandedQ] = useState<string | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const logoInputRef = useRef<HTMLInputElement>(null)
   const initialLoadApplied = useRef(false)
 
   // Pre-fill form from saved config (once)
@@ -164,13 +171,18 @@ export default function CustomerBookingPage() {
     setRequireEmail(existingConfig.requireEmail ?? false)
     setAllowPreOrder(existingConfig.allowPreOrder ?? false)
     setAllowCollectionOrders(existingConfig.allowCollectionOrders ?? false)
+    setAllowScheduledCollectionOrders(existingConfig.allowScheduledCollectionOrders ?? true)
+    setScheduledOrderLeadMinutes(String(existingConfig.scheduledOrderLeadMinutes ?? 30))
     setQuestions(existingConfig.customQuestions ?? [])
     if (existingConfig.coverImage?.id) {
       setExistingCoverImageId(existingConfig.coverImage.id)
       const url: string = existingConfig.coverImage.url
-      const STRAPI =
-        import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
-      setCoverImagePreview(url.startsWith('http') ? url : `${STRAPI}${url}`)
+      setCoverImagePreview(url.startsWith('http') ? url : `${STRAPI_BASE_URL}${url}`)
+    }
+    if (existingConfig.logo?.id) {
+      setExistingLogoId(existingConfig.logo.id)
+      const url: string = existingConfig.logo.url
+      setLogoPreview(url.startsWith('http') ? url : `${STRAPI_BASE_URL}${url}`)
     }
   }, [existingConfig])
 
@@ -183,6 +195,21 @@ export default function CustomerBookingPage() {
     setCoverImageFile(file)
     const reader = new FileReader()
     reader.onload = (ev) => setCoverImagePreview(ev.target?.result as string)
+    reader.readAsDataURL(file)
+  }
+
+  // ── Logo (PNG only) ───────────────────────────────────────────────────────
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (file.type !== 'image/png') {
+      toast.error('Logo must be a PNG file')
+      e.target.value = ''
+      return
+    }
+    setLogoFile(file)
+    const reader = new FileReader()
+    reader.onload = (ev) => setLogoPreview(ev.target?.result as string)
     reader.readAsDataURL(file)
   }
 
@@ -211,20 +238,33 @@ export default function CustomerBookingPage() {
     try {
       let coverImageId: number | null | undefined = undefined
       if (coverImageFile) {
-        coverImageId = await uploadCoverImage(coverImageFile)
+        coverImageId = await uploadImage(coverImageFile)
         setCoverImageFile(null) // clear so re-save doesn't re-upload
       } else if (existingCoverImageId) {
         coverImageId = existingCoverImageId
       }
 
+      let logoId: number | null | undefined = undefined
+      if (logoFile) {
+        logoId = await uploadImage(logoFile)
+        setLogoFile(null)
+      } else if (existingLogoId) {
+        logoId = existingLogoId
+      } else {
+        logoId = null
+      }
+
       await upsertConfig.mutateAsync({
         enabled,
         coverImageId,
+        logoId,
         termsAndConditions: terms,
         showEmail,
         requireEmail,
         allowPreOrder: hasPOS ? allowPreOrder : false,
         allowCollectionOrders: hasPOS ? allowCollectionOrders : false,
+        allowScheduledCollectionOrders: hasPOS ? allowScheduledCollectionOrders : true,
+        scheduledOrderLeadMinutes: hasPOS ? Math.min(180, Math.max(0, Number.parseInt(scheduledOrderLeadMinutes || '30', 10) || 30)) : 30,
         customQuestions: questions,
       })
 
@@ -290,6 +330,55 @@ export default function CustomerBookingPage() {
             </div>
             <Toggle checked={enabled} onChange={() => setEnabled((v) => !v)} />
           </div>
+        </SectionCard>
+
+        {/* ── Logo ── */}
+        <SectionCard
+          icon={<ImageIcon className="h-5 w-5 text-pink-400" />}
+          iconClass="bg-pink-500/10"
+          title="Logo"
+          description="Shown centered on the left side of your booking page. PNG only."
+        >
+          <input
+            ref={logoInputRef}
+            type="file"
+            accept="image/png"
+            className="hidden"
+            onChange={handleLogoChange}
+          />
+          {logoPreview ? (
+            <div className="relative rounded-[var(--radius-lg)] overflow-hidden border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)]">
+              <div className="flex items-center justify-center h-40">
+                <img src={logoPreview} alt="Logo" className="max-h-full max-w-[60%] object-contain" />
+              </div>
+              <div className="absolute bottom-3 right-3 flex gap-2">
+                <Button variant="secondary" size="sm" onClick={() => logoInputRef.current?.click()}>
+                  <Upload className="h-3.5 w-3.5 mr-1" /> Change
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setLogoPreview(null)
+                    setLogoFile(null)
+                    setExistingLogoId(null)
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => logoInputRef.current?.click()}
+              className="w-full flex flex-col items-center justify-center gap-2 h-40 rounded-[var(--radius-lg)] border-2 border-dashed border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:border-[var(--color-accent-amber)]/50 hover:text-[var(--color-text-secondary)] transition-colors cursor-pointer"
+            >
+              <Upload className="h-5 w-5" />
+              <span className="text-sm">Click to upload logo</span>
+              <span className="text-xs">PNG only — transparent background recommended</span>
+            </button>
+          )}
         </SectionCard>
 
         {/* ── Cover Image ── */}
@@ -395,6 +484,59 @@ export default function CustomerBookingPage() {
                 onChange={() => setAllowCollectionOrders((v) => !v)}
                 disabled={!hasPOS}
               />
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-[var(--color-border-subtle)]">
+              <div className="flex items-center gap-3">
+                <div>
+                  <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                    Allow scheduled ordering
+                  </p>
+                  <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                    {hasPOS
+                      ? 'Let guests choose a future collection date and time instead of ordering ASAP only'
+                      : 'Requires POS feature — contact us to upgrade'}
+                  </p>
+                </div>
+                {!hasPOS && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)]">
+                    <Lock className="h-3 w-3" /> POS
+                  </span>
+                )}
+              </div>
+              <Toggle
+                checked={hasPOS && allowCollectionOrders ? allowScheduledCollectionOrders : false}
+                onChange={() => setAllowScheduledCollectionOrders((v) => !v)}
+                disabled={!hasPOS || !allowCollectionOrders}
+              />
+            </div>
+
+            <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                    Move scheduled orders to Now
+                  </p>
+                  <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                    Ring the device and move accepted scheduled orders into the live Now queue before pickup time
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={180}
+                    step={1}
+                    value={scheduledOrderLeadMinutes}
+                    onChange={(e) => setScheduledOrderLeadMinutes(e.target.value)}
+                    disabled={!hasPOS || !allowCollectionOrders || !allowScheduledCollectionOrders}
+                    className="h-9 w-20 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-base)] px-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  />
+                  <span className="text-xs font-medium text-[var(--color-text-secondary)]">
+                    min
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </SectionCard>

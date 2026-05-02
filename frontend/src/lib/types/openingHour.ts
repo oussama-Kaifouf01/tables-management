@@ -1,4 +1,5 @@
-export type OpeningHourMode = 'restaurant' | 'takeaway'
+export type OpeningHourMode = 'booking' | 'order' | 'delivery' | 'restaurant' | 'takeaway'
+export type OpeningHourSchedule = 'booking' | 'order' | 'delivery'
 
 export interface DurationByPeople {
   people: number
@@ -42,4 +43,17 @@ export interface OpeningHour {
   areas?: Array<{ id: number; name: string }>
   createdAt: string
   updatedAt: string
+}
+
+export function normalizeOpeningHourMode(mode: OpeningHourMode): OpeningHourSchedule {
+  if (mode === 'restaurant') return 'booking'
+  if (mode === 'takeaway') return 'order'
+  return mode
+}
+
+export function openingHourMatchesSchedule(
+  hour: Pick<OpeningHour, 'mode'>,
+  schedule: OpeningHourSchedule,
+): boolean {
+  return normalizeOpeningHourMode(hour.mode) === schedule
 }

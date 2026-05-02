@@ -1,5 +1,93 @@
 import { rebuildDayLayouts } from '../../../../utils/rebuildDayLayouts'
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../../utils/planLimits'
+import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
+import {
+  getBookingKind,
+  getFulfillmentMethod,
+  getOriginChannel,
+  isOrderBooking,
+} from '../../../../utils/bookingSemantics'
+
+const expoPush = new Expo()
+const ORDERS_NOTIFICATION_CHANNEL_ID = 'orders-alert-v2'
+const ORDER_ALERT_SOUND = 'order_alert.mp3'
+
+async function dispatchPushForNewBooking(bookingDocumentId: string) {
+  try {
+    const booking: any = await (strapi as any)
+      .documents('api::booking.booking')
+      .findOne({
+        documentId: bookingDocumentId,
+        populate: {
+          restaurant: { fields: ['documentId', 'name'] },
+          guest: true,
+          preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
+        },
+      })
+
+    if (!booking?.restaurant?.documentId) return
+
+    const tokens: any[] = await (strapi as any)
+      .documents('api::device-push-token.device-push-token')
+      .findMany({
+        filters: { restaurant: { documentId: { $eq: booking.restaurant.documentId } } },
+        fields: ['token'],
+      })
+
+    if (tokens.length === 0) return
+
+    const guestName = booking.guest?.name ?? 'Guest'
+    const isCollection = isOrderBooking(booking)
+    const itemCount = (booking.preOrderItems ?? []).reduce(
+      (sum: number, it: any) => sum + (it.quantity ?? 1),
+      0,
+    )
+
+    const title = isCollection
+      ? `New collection order — ${guestName}${itemCount > 0 ? ` (${itemCount} items)` : ''}`
+      : `New booking — ${guestName}, ${booking.people} ppl @ ${booking.time ?? ''}`.trim()
+
+    const originChannel = getOriginChannel(booking)
+    const sourceLabel =
+      originChannel === 'she_answers'
+        ? 'via SheAnswers'
+        : originChannel === 'website'
+          ? 'via Booking page'
+          : originChannel ?? ''
+
+    const body = [booking.comment, sourceLabel].filter(Boolean).join(' · ')
+
+    const messages: ExpoPushMessage[] = tokens
+      .filter((t) => t.token && Expo.isExpoPushToken(t.token))
+      .map((t) => ({
+        to: t.token,
+        sound: ORDER_ALERT_SOUND,
+        title,
+        body,
+        data: {
+          bookingDocumentId: booking.documentId,
+          source: booking.source,
+          isCollection,
+        },
+        priority: 'high',
+        ttl: 0,
+        channelId: ORDERS_NOTIFICATION_CHANNEL_ID,
+      }))
+
+    if (messages.length === 0) return
+
+    const chunks = expoPush.chunkPushNotifications(messages)
+    for (const chunk of chunks) {
+      try {
+        await expoPush.sendPushNotificationsAsync(chunk)
+      } catch (err: any) {
+        strapi.log.error(`[push] Expo send failed: ${err?.message ?? err}`)
+      }
+    }
+  } catch (err: any) {
+    strapi.log.error(`[push] dispatch error: ${err?.message ?? err}`)
+  }
+}
 
 // ── POS order automation ───────────────────────────────────────────────────────
 
@@ -117,12 +205,43 @@ function computeDateTimes(data: any) {
   data.endDateTime = new Date(dateTime.getTime() + (duration ?? 90) * 60_000).toISOString()
 }
 
+function getPreviousStatusMetadata(existing: any, nextStatus: string | undefined) {
+  const currentMetadata = (existing?.metadata ?? {}) as Record<string, unknown>
+  const previousStatus = existing?.status as string | undefined
+  const terminalStatuses = ['canceled', 'no_show']
+
+  if (!nextStatus || !previousStatus) return currentMetadata
+
+  if (terminalStatuses.includes(nextStatus) && !terminalStatuses.includes(previousStatus)) {
+    return {
+      ...currentMetadata,
+      previousStatusBeforeTerminal: previousStatus,
+    }
+  }
+
+  if (!terminalStatuses.includes(nextStatus) && terminalStatuses.includes(previousStatus)) {
+    const { previousStatusBeforeTerminal, ...rest } = currentMetadata
+    return rest
+  }
+
+  return currentMetadata
+}
+
 async function resolveOpeningHour(data: any) {
   // Only resolve if openingHour not already supplied
   if (data.openingHour || data.openingHour === null) return
 
   const { date, time } = data
   if (!date || !time) return
+
+  const bookingKind = getBookingKind(data)
+  const fulfillmentMethod = getFulfillmentMethod(data)
+  const expectedMode =
+    bookingKind === 'order'
+      ? fulfillmentMethod === 'delivery'
+        ? 'delivery'
+        : 'order'
+      : 'booking'
 
   // day: 1=Mon … 6=Sat, 7=Sun (our convention)
   const jsDay = new Date(`${date}T12:00:00Z`).getUTCDay()
@@ -145,6 +264,7 @@ async function resolveOpeningHour(data: any) {
   // Use db.query to get the integer id needed for the FK relation
   const [oh] = await strapi.db.query('api::opening-hour.opening-hour').findMany({
     where: {
+      mode: { $in: expectedMode === 'booking' ? ['booking', 'restaurant'] : expectedMode === 'order' ? ['order', 'takeaway'] : ['delivery'] },
       day,
       open: { $lte: timeNum },
       close: { $gte: timeNum },
@@ -172,6 +292,82 @@ function emitBookingNew(result: any) {
     time: result.time,
     people: result.people,
     documentId: result.documentId,
+  })
+}
+
+async function emitOrderApproved(result: any) {
+  const io = (strapi as any).io
+  if (!io || !result?.documentId) return
+  const booking = await getBookingNotificationSnapshot(result.documentId)
+  if (!booking) return
+  io.emit('booking:approved', {
+    documentId: booking.documentId,
+    estimatedReadyMinutes: booking.estimatedReadyMinutes ?? null,
+    restaurantName: booking.restaurant?.name ?? null,
+  })
+}
+
+async function emitOrderDeclined(result: any) {
+  const io = (strapi as any).io
+  if (!io || !result?.documentId) return
+  const booking = await getBookingNotificationSnapshot(result.documentId)
+  if (!booking) return
+  io.emit('booking:declined', { documentId: booking.documentId })
+}
+
+async function getBookingNotificationSnapshot(documentId: string) {
+  try {
+    return await (strapi as any).documents('api::booking.booking').findOne({
+      documentId,
+      fields: ['documentId', 'status', 'source', 'estimatedReadyMinutes', 'metadata'],
+      populate: {
+        restaurant: { fields: ['name'] },
+      },
+    })
+  } catch {
+    return null
+  }
+}
+
+async function getRestaurantDocumentIdForBooking(result: any) {
+  const restaurantRef = result?.restaurant
+
+  if (typeof restaurantRef === 'string') return restaurantRef
+  if (restaurantRef?.documentId) return restaurantRef.documentId
+
+  if (!result?.documentId) return null
+
+  const booking = await (strapi as any).documents('api::booking.booking').findOne({
+    documentId: result.documentId,
+    populate: {
+      restaurant: {
+        fields: ['documentId'],
+      },
+    },
+  })
+
+  return booking?.restaurant?.documentId ?? null
+}
+
+async function broadcastReceiverEvent(result: any, type: 'booking:new' | 'bookings:changed') {
+  const broadcast = (strapi as any).broadcastReceiverEvent as
+    | ((restaurantDocumentId: string, payload: Record<string, unknown>) => void)
+    | undefined
+
+  if (!broadcast || !result?.documentId) return
+
+  const restaurantDocumentId = await getRestaurantDocumentIdForBooking(result)
+  if (!restaurantDocumentId) return
+
+  broadcast(restaurantDocumentId, {
+    type,
+    bookingDocumentId: result.documentId,
+    restaurantDocumentId,
+    date: result.date,
+    time: result.time,
+    source: result.source,
+    bookingKind: getBookingKind(result),
+    fulfillmentMethod: getFulfillmentMethod(result),
   })
 }
 
@@ -226,12 +422,14 @@ export default {
 
   async beforeUpdate(event: any) {
     const { data } = event.params
+    const existing = await strapi.documents('api::booking.booking').findOne({
+      documentId: event.params.where.documentId,
+      fields: ['status', 'date', 'time', 'duration', 'metadata'],
+    })
+
     // Re-compute if date or time is being updated
     if (data.date || data.time || data.duration) {
       // Need full current record to fill in any missing fields
-      const existing = await strapi.documents('api::booking.booking').findOne({
-        documentId: event.params.where.documentId,
-      })
       if (existing) {
         data.date = data.date ?? existing.date
         data.time = data.time ?? existing.time
@@ -243,18 +441,21 @@ export default {
 
     // Capture previous status so afterUpdate can detect transitions
     if (data.status) {
-      const cur = await strapi.documents('api::booking.booking').findOne({
-        documentId: event.params.where.documentId,
-        fields: ['status'],
-      })
-      event.state.previousStatus = cur?.status
+      event.state.previousStatus = existing?.status
+      data.metadata = getPreviousStatusMetadata(existing, data.status)
     }
   },
 
   async afterCreate(event: any) {
     emitBookingsChanged(event.result)
     emitBookingNew(event.result)
+    await broadcastReceiverEvent(event.result, 'booking:new')
     await triggerRebuild(event.result)
+
+    // Notify mobile receiver devices via Expo Push
+    if (event.result?.documentId) {
+      await dispatchPushForNewBooking(event.result.documentId)
+    }
 
     // Auto-create POS order for walk-in bookings created directly with arrived/seated status
     const status = event.result?.status
@@ -266,6 +467,7 @@ export default {
   async afterUpdate(event: any) {
     await triggerRebuild(event.result)
     emitBookingsChanged(event.result)
+    await broadcastReceiverEvent(event.result, 'bookings:changed')
 
     // POS order automation on status transitions
     const newStatus = event.result?.status
@@ -278,11 +480,23 @@ export default {
       } else if (VOID.includes(newStatus)) {
         await voidBookingPOSOrders(event.result.documentId)
       }
+
+      // Customer-page notifications for collection orders
+      const bookingSnapshot = await getBookingNotificationSnapshot(event.result.documentId)
+      const isCollection = isOrderBooking(bookingSnapshot)
+      if (isCollection) {
+        if (prevStatus === 'request' && newStatus === 'approved') {
+          await emitOrderApproved(bookingSnapshot)
+        } else if (newStatus === 'canceled') {
+          await emitOrderDeclined(bookingSnapshot)
+        }
+      }
     }
   },
 
   async afterDelete(event: any) {
     await triggerRebuild(event.result)
     emitBookingsChanged(event.result)
+    await broadcastReceiverEvent(event.result, 'bookings:changed')
   },
 }

@@ -231,7 +231,7 @@ export default function OnboardingPage() {
             const s = schedule[d.label]
             return createOpeningHour.mutateAsync({
               bookosId: `oh-${Date.now()}-${i}`,
-              mode: 'restaurant' as any,
+              mode: 'booking' as any,
               day: d.value,
               name: d.label,
               open: timeToHHMM(s.openTime),

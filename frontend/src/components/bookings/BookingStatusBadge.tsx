@@ -10,6 +10,7 @@ const variantMap: Record<string, 'amber' | 'green' | 'red' | 'blue' | 'violet' |
   request: 'amber',
   approved: 'green',
   arrived: 'blue',
+  in_delivery: 'violet',
   seated: 'violet',
   left: 'default',
   no_show: 'red',

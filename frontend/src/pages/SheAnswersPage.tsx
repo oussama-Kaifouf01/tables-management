@@ -33,6 +33,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
+import { STRAPI_BASE_URL as STRAPI_URL } from '@/config/api'
 import { useOpeningHours } from '@/lib/queries/useOpeningHours'
 import { useBookings } from '@/lib/queries/useBookings'
 import { storage } from '@/utils/storage'
@@ -65,10 +66,6 @@ function formatTimestamp(unixSecs: number): string {
 }
 
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
-const STRAPI_URL =
-  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/api\/?$/, '') ??
-  'http://localhost:1337'
 
 // ── Voice options ──────────────────────────────────────────────
 
@@ -213,7 +210,7 @@ function ActivationWizard({
   const [previewPlaying, setPreviewPlaying] = useState<string | null>(null)
 
   const { data: restaurantRes } = useMyRestaurant()
-  const { data: ohRes } = useOpeningHours()
+  const { data: ohRes } = useOpeningHours('booking')
   const { data: availableNumberData, isLoading: isLoadingNumber } = useSheAnswersAvailableNumber(step >= 3)
 
   const restaurant = Array.isArray((restaurantRes as any)?.data)

@@ -1,7 +1,8 @@
 import qs from 'qs'
 import { storage } from '@/utils/storage'
+import { STRAPI_BASE_URL } from '@/config/api'
 
-const STRAPI_URL = import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ?? 'http://localhost:1337'
+const STRAPI_URL = STRAPI_BASE_URL
 
 export class StrapiError extends Error {
   status: number

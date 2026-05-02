@@ -1,11 +1,11 @@
 import { io, Socket } from 'socket.io-client'
+import { STRAPI_BASE_URL } from '@/config/api'
 
 let socket: Socket | null = null
 
 export function getSocket(): Socket {
   if (!socket) {
-    const base = (import.meta.env.VITE_API_URL as string)?.replace(/\/api$/, '') || 'http://localhost:1337'
-    socket = io(base, { autoConnect: true })
+    socket = io(STRAPI_BASE_URL, { autoConnect: true })
   }
   return socket
 }

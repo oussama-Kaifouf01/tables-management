@@ -12,6 +12,12 @@ export default {
       handler: 'restaurant.findMeUsage',
       config: { policies: [] },
     },
+    {
+      method: 'GET',
+      path: '/restaurants/:documentId/ticket-logo',
+      handler: 'restaurant.getTicketLogo',
+      config: { auth: false, policies: [] },
+    },
     // ── Debug (accessible via ?debug=on, auth-scoped to own restaurant) ──────
     {
       method: 'POST',

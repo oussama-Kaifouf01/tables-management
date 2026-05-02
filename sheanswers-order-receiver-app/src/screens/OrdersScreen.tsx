@@ -1,0 +1,726 @@
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, SectionList, Text, View } from 'react-native';
+import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { ChevronDown, ChevronRight, ShoppingBag, Store } from 'lucide-react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { Screen } from '../components/ui/Screen';
+import { BookingCard } from '../components/BookingCard';
+import { OrderApprovalModal } from '../components/OrderApprovalModal';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Switch } from '../components/ui/Switch';
+import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
+import { useOrders, useUpdateStatus } from '../lib/hooks/useBookings';
+import { useCustomerProfiles } from '../lib/hooks/useCustomers';
+import { useMyRestaurant, useUpdateRestaurant as useUpdateRestaurantSettings } from '../lib/hooks/useRestaurant';
+import { useNewItemAlert } from '../lib/hooks/useNewItemAlert';
+import { useRealtimeStore } from '../lib/realtime/store';
+import { getProfileNoShowCount, guestKey } from '../lib/customers';
+import { isDeliveryOrder } from '../lib/format/booking';
+import { isOrderBooking } from '../lib/format/bookingSemantics';
+import {
+  getScheduledOrderLeadMinutes,
+  isFutureScheduledOrder,
+  isNowOrder,
+} from '../lib/orders/queue';
+import type { Booking, BookingStatus } from '../types/booking';
+import type { NavigationProp } from '@react-navigation/native';
+import type { RootStackParamList } from '../navigation/types';
+
+interface Props {
+  navigation: NavigationProp<RootStackParamList>;
+}
+
+type OrdersTab = 'now' | 'scheduled';
+
+interface GroupConfig {
+  key: string;
+  title: string;
+  status: BookingStatus;
+  bg: string;
+  fg: string;
+}
+
+interface GroupSection extends GroupConfig {
+  data: Booking[];
+  totalCount: number;
+}
+
+const GROUPS: GroupConfig[] = [
+  { key: 'request', title: 'New Orders', status: 'request', bg: colors.accent.greenDim, fg: colors.accent.green },
+  { key: 'approved', title: 'En preparation', status: 'approved', bg: colors.accent.amberDim, fg: colors.accent.amber },
+  { key: 'arrived', title: 'Ready', status: 'arrived', bg: colors.accent.blueDim, fg: colors.accent.blue },
+  { key: 'in_delivery', title: 'In Delivery', status: 'in_delivery', bg: colors.accent.blueDim, fg: colors.accent.blue },
+  { key: 'left', title: 'Collected', status: 'left', bg: colors.accent.greenDim, fg: colors.accent.green },
+];
+
+function actionVariant(status: BookingStatus) {
+  if (status === 'canceled') {
+    return 'danger' as const;
+  }
+
+  switch (status) {
+    case 'approved':
+      return 'primary' as const;
+    case 'arrived':
+      return 'success' as const;
+    case 'in_delivery':
+      return 'info' as const;
+    case 'left':
+      return 'success' as const;
+    default:
+      return 'secondary' as const;
+  }
+}
+
+function getCardActions(order: Booking, scheduledOnly: boolean) {
+  if (scheduledOnly) {
+    if (order.status === 'approved') {
+      return [{ label: 'Decline', targetStatus: 'canceled' as const }];
+    }
+
+    return [];
+  }
+
+  switch (order.status) {
+    case 'approved':
+      return [
+        isDeliveryOrder(order)
+          ? { label: 'In Delivery', targetStatus: 'in_delivery' as const }
+          : { label: 'Ready', targetStatus: 'arrived' as const },
+      ];
+    case 'arrived':
+      return isDeliveryOrder(order)
+        ? [{ label: 'In Delivery', targetStatus: 'in_delivery' as const }]
+        : [{ label: 'Collected', targetStatus: 'left' as const }];
+    case 'in_delivery':
+      return [{ label: 'Delivered', targetStatus: 'left' as const }];
+    default:
+      return [];
+  }
+}
+
+function buildNowSections(
+  orders: Booking[],
+  collapsed: Record<string, boolean>,
+  leadMinutes: number,
+): GroupSection[] {
+  const now = new Date();
+  const visibleOrders = orders.filter((order) => isNowOrder(order, now, leadMinutes));
+
+  return GROUPS.map((group) => {
+    const sectionOrders = visibleOrders.filter((order) => order.status === group.status);
+    const isCollapsed = collapsed[`now:${group.key}`] ?? false;
+
+    return {
+      ...group,
+      totalCount: sectionOrders.length,
+      data: isCollapsed ? [] : sectionOrders,
+    };
+  });
+}
+
+function buildScheduledSections(
+  orders: Booking[],
+  collapsed: Record<string, boolean>,
+  leadMinutes: number,
+): GroupSection[] {
+  const now = new Date();
+  const scheduledOrders = orders
+    .filter((order) => isFutureScheduledOrder(order, now, leadMinutes))
+    .sort((left, right) => `${left.date}T${left.time}`.localeCompare(`${right.date}T${right.time}`));
+
+  // Scheduled is only for future pending orders; accepted orders move into Now.
+  const scheduledGroups = GROUPS.filter((g) => g.status === 'request');
+
+  return scheduledGroups.map((group) => {
+    const sectionOrders = scheduledOrders.filter((order) => order.status === group.status);
+    const isCollapsed = collapsed[`scheduled:${group.key}`] ?? false;
+
+    return {
+      ...group,
+      totalCount: sectionOrders.length,
+      data: isCollapsed ? [] : sectionOrders,
+    };
+  });
+}
+
+export function OrdersScreen({ navigation }: Props) {
+  const isFocused = useIsFocused();
+  const { data, isLoading, isRefetching, refetch } = useOrders(isFocused);
+  const { data: customerData } = useCustomerProfiles();
+  const { data: restaurant } = useMyRestaurant();
+  const updateStatus = useUpdateStatus();
+  const updateRestaurant = useUpdateRestaurantSettings();
+  const socketConnected = useRealtimeStore((s) => s.socketConnected);
+  const scheduledOrderLeadMinutes = getScheduledOrderLeadMinutes(
+    restaurant?.bookingPageConfig?.scheduledOrderLeadMinutes,
+  );
+  useNewItemAlert(data, { isCollection: true, scheduledLeadMinutes: scheduledOrderLeadMinutes });
+  const bottomContentInset = useBottomTabBarHeight() + spacing.xl;
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<OrdersTab>('now');
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [storeSheetOpen, setStoreSheetOpen] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<Booking | null>(null);
+
+  const orders = data ?? [];
+  const nowOrders = useMemo(() => {
+    const now = new Date();
+    return orders.filter((order) => isNowOrder(order, now, scheduledOrderLeadMinutes));
+  }, [orders, scheduledOrderLeadMinutes]);
+  const scheduledOrders = useMemo(() => {
+    const now = new Date();
+    return orders.filter((order) => isFutureScheduledOrder(order, now, scheduledOrderLeadMinutes));
+  }, [orders, scheduledOrderLeadMinutes]);
+  const nowSections = useMemo(
+    () => buildNowSections(orders, collapsedSections, scheduledOrderLeadMinutes),
+    [collapsedSections, orders, scheduledOrderLeadMinutes],
+  );
+  const scheduledSections = useMemo(
+    () => buildScheduledSections(orders, collapsedSections, scheduledOrderLeadMinutes),
+    [collapsedSections, orders, scheduledOrderLeadMinutes],
+  );
+  const sections = activeTab === 'scheduled' ? scheduledSections : nowSections;
+  const nowCount = nowOrders.filter((order) => order.status !== 'canceled' && order.status !== 'no_show').length;
+  const scheduledCount = scheduledOrders.length;
+  const acceptAsapOrders = restaurant?.acceptAsapOrders ?? false;
+  const modalLoading = selectedOrder ? pendingAction?.startsWith(`${selectedOrder.documentId}:`) ?? false : false;
+
+  function openOrder(order: Booking) {
+    if (isOrderBooking(order) && order.status === 'request') {
+      setSelectedOrder(order);
+      return;
+    }
+
+    navigation.navigate('BookingDetail', { documentId: order.documentId });
+  }
+
+  function closeApprovalModal() {
+    if (modalLoading) return;
+    setSelectedOrder(null);
+  }
+
+  function handleApproveOrder(order: Booking, estimatedReadyMinutes: number, skipOrderPrint: boolean) {
+    const actionKey = `${order.documentId}:approved`;
+    setPendingAction(actionKey);
+    updateStatus.mutate(
+      {
+        documentId: order.documentId,
+        status: 'approved',
+        booking: order,
+        estimatedReadyMinutes,
+        skipOrderPrint,
+      },
+      {
+        onSuccess: () => {
+          const nextOrder: Booking = {
+            ...order,
+            status: 'approved',
+            estimatedReadyMinutes,
+          };
+
+          const willBeScheduled = isFutureScheduledOrder(
+            nextOrder,
+            new Date(),
+            scheduledOrderLeadMinutes,
+          );
+          setActiveTab(willBeScheduled ? 'scheduled' : 'now');
+
+          setSelectedOrder(null);
+        },
+        onSettled: () => setPendingAction(null),
+      },
+    );
+  }
+
+  function handleDeclineOrder(order: Booking) {
+    const actionKey = `${order.documentId}:canceled`;
+    setPendingAction(actionKey);
+    updateStatus.mutate(
+      {
+        documentId: order.documentId,
+        status: 'canceled',
+        booking: order,
+      },
+      {
+        onSuccess: () => setSelectedOrder(null),
+        onSettled: () => setPendingAction(null),
+      },
+    );
+  }
+
+  function toggleSection(sectionKey: string) {
+    const key = `${activeTab}:${sectionKey}`;
+    setCollapsedSections((current) => ({
+      ...current,
+      [key]: !current[key],
+    }));
+  }
+
+  function toggleAcceptAsapOrders(value: boolean) {
+    if (!restaurant?.documentId || updateRestaurant.isPending) return;
+
+    updateRestaurant.mutate({
+      documentId: restaurant.documentId,
+      acceptAsapOrders: value,
+    });
+  }
+
+  if (isLoading && !data) {
+    return (
+      <Screen edges={['top']}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={colors.accent.amber} />
+        </View>
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen edges={['top']}>
+      <SectionList<Booking, GroupSection>
+        sections={sections}
+        keyExtractor={(order) => order.documentId}
+        renderItem={({ item }) => {
+          const scheduledOnly = activeTab === 'scheduled';
+          const actions = getCardActions(item, scheduledOnly);
+          const primaryAction = actions[0];
+          const secondaryAction = actions[1];
+          const noShowCount = getProfileNoShowCount(customerData?.profileMap.get(guestKey(item)), item.documentId);
+
+          return (
+            <BookingCard
+              booking={item}
+              hideStatusTags
+              onPress={() => openOrder(item)}
+              onDetailsPress={
+                item.status === 'request'
+                  ? undefined
+                  : () => navigation.navigate('BookingDetail', { documentId: item.documentId })
+              }
+              noShowCount={noShowCount}
+              onHistoryPress={
+                noShowCount > 0
+                  ? () => navigation.navigate('Tabs', { screen: 'Customers', params: { guestKey: guestKey(item) } })
+                  : undefined
+              }
+              onCallPress={
+                item.guest?.phone
+                  ? () => Linking.openURL(`tel:${item.guest?.phone}`)
+                  : undefined
+              }
+              primaryAction={
+                item.status !== 'request' && primaryAction
+                  ? {
+                      label: primaryAction.label,
+                      variant: actionVariant(primaryAction.targetStatus),
+                      loading: pendingAction === `${item.documentId}:${primaryAction.targetStatus}`,
+                      onPress: () => {
+                        setPendingAction(`${item.documentId}:${primaryAction.targetStatus}`);
+                        updateStatus.mutate(
+                          {
+                            documentId: item.documentId,
+                            status: primaryAction.targetStatus,
+                            booking: item,
+                          },
+                          { onSettled: () => setPendingAction(null) },
+                        );
+                      },
+                    }
+                  : undefined
+              }
+              secondaryAction={
+                item.status !== 'request' && secondaryAction
+                  ? {
+                      label: secondaryAction.label,
+                      variant: actionVariant(secondaryAction.targetStatus),
+                      loading: pendingAction === `${item.documentId}:${secondaryAction.targetStatus}`,
+                      onPress: () => {
+                        setPendingAction(`${item.documentId}:${secondaryAction.targetStatus}`);
+                        updateStatus.mutate(
+                          { documentId: item.documentId, status: secondaryAction.targetStatus, booking: item },
+                          { onSettled: () => setPendingAction(null) },
+                        );
+                      },
+                    }
+                  : undefined
+              }
+            />
+          );
+        }}
+        renderSectionFooter={({ section }) => {
+          const isCollapsed = collapsedSections[`${activeTab}:${section.key}`] ?? false;
+          if (isCollapsed || section.totalCount > 0) return null;
+
+          return (
+            <View
+              style={{
+                paddingVertical: spacing.md,
+                paddingHorizontal: spacing.md,
+                marginBottom: spacing.xs,
+                borderRadius: radius.lg,
+                borderWidth: 1,
+                borderStyle: 'dashed',
+                borderColor: colors.border.subtle,
+                backgroundColor: colors.bg.surface,
+                alignItems: 'center',
+              }}
+            >
+              <Text
+                style={{
+                  color: colors.text.muted,
+                  fontFamily: fonts.body,
+                  fontSize: fontSize.sm,
+                }}
+              >
+                No orders in {section.title.toLowerCase()}
+              </Text>
+            </View>
+          );
+        }}
+        renderSectionHeader={({ section }) => {
+          const isCollapsed = collapsedSections[`${activeTab}:${section.key}`] ?? false;
+
+          return (
+            <Pressable
+              onPress={() => toggleSection(section.key)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginTop: spacing.md,
+                marginBottom: spacing.sm,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
+                borderRadius: radius.lg,
+                backgroundColor: section.bg,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {isCollapsed ? <ChevronRight color={section.fg} size={18} /> : <ChevronDown color={section.fg} size={18} />}
+                <Text
+                  style={{
+                    color: section.fg,
+                    fontFamily: fonts.bodyBold,
+                    fontSize: fontSize.md,
+                  }}
+                >
+                  {section.title}
+                </Text>
+              </View>
+              <Text
+                style={{
+                  color: section.fg,
+                  fontFamily: fonts.bodyBold,
+                  fontSize: fontSize.sm,
+                }}
+              >
+                {section.totalCount}
+              </Text>
+            </Pressable>
+          );
+        }}
+        contentContainerStyle={{
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.md,
+          paddingBottom: bottomContentInset,
+          flexGrow: 1,
+        }}
+        ListHeaderComponent={
+          <View style={{ marginBottom: spacing.sm }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: spacing.sm,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                <Text
+                  style={{
+                    color: colors.text.primary,
+                    fontFamily: fonts.bodyBold,
+                    fontSize: fontSize.xl,
+                  }}
+                >
+                  Orders
+                </Text>
+                <View
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 99,
+                    backgroundColor: socketConnected ? colors.accent.green : colors.text.muted,
+                  }}
+                />
+                <Text
+                  style={{
+                    color: colors.text.muted,
+                    fontFamily: fonts.body,
+                    fontSize: fontSize.xs,
+                  }}
+                >
+                  {socketConnected ? 'live' : 'polling'}
+                </Text>
+              </View>
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <Pressable
+                  onPress={() => setStoreSheetOpen(true)}
+                  style={{
+                    width: 42,
+                    height: 42,
+                    borderRadius: radius.lg,
+                    backgroundColor: colors.bg.surface,
+                    borderWidth: 1,
+                    borderColor: colors.border.subtle,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Store color={colors.text.secondary} size={18} />
+                  <View
+                    style={{
+                      position: 'absolute',
+                      right: 9,
+                      top: 9,
+                      width: 9,
+                      height: 9,
+                      borderRadius: 99,
+                      backgroundColor: acceptAsapOrders ? colors.accent.green : colors.text.muted,
+                    }}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: spacing.sm,
+                marginBottom: spacing.sm,
+              }}
+            >
+              {(['now', 'scheduled'] as const).map((tab) => {
+                const active = tab === activeTab;
+                const count = tab === 'now' ? nowCount : scheduledCount;
+                return (
+                  <Pressable
+                    key={tab}
+                    onPress={() => setActiveTab(tab)}
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      paddingVertical: 12,
+                      borderRadius: radius.lg,
+                      backgroundColor: active ? colors.text.primary : colors.bg.surface,
+                      borderWidth: 1,
+                      borderColor: active ? colors.text.primary : colors.border.subtle,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: active ? colors.bg.surface : colors.text.secondary,
+                        fontFamily: fonts.bodyBold,
+                        fontSize: fontSize.sm,
+                        textTransform: 'capitalize',
+                      }}
+                    >
+                      {tab}
+                    </Text>
+                    <View
+                      style={{
+                        minWidth: 20,
+                        height: 20,
+                        borderRadius: 10,
+                        paddingHorizontal: 6,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: active ? 'rgba(255,255,255,0.18)' : colors.bg.elevated,
+                        marginLeft: 8,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: active ? colors.bg.surface : colors.text.secondary,
+                          fontFamily: fonts.bodyBold,
+                          fontSize: fontSize.xs,
+                        }}
+                      >
+                        {count}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        }
+        ListEmptyComponent={
+          <View style={{ flex: 1, justifyContent: 'center', paddingBottom: spacing['2xl'] }}>
+            <EmptyState
+              icon={<ShoppingBag color={colors.text.muted} size={36} />}
+              title={activeTab === 'scheduled' ? 'No scheduled orders' : 'No current orders'}
+              description={
+                activeTab === 'scheduled'
+                  ? 'Future scheduled orders stay here until they reach the live prep window.'
+                  : 'ASAP orders and due scheduled orders will appear here.'
+              }
+            />
+          </View>
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={refetch}
+            tintColor={colors.accent.amber}
+          />
+        }
+        stickySectionHeadersEnabled={false}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        updateCellsBatchingPeriod={80}
+        removeClippedSubviews
+        scrollIndicatorInsets={{ bottom: bottomContentInset }}
+      />
+
+      <OrderApprovalModal
+        visible={!!selectedOrder}
+        booking={selectedOrder}
+        loading={modalLoading}
+        onClose={closeApprovalModal}
+        onAccept={(estimatedReadyMinutes) => {
+          if (!selectedOrder) return;
+          handleApproveOrder(
+            selectedOrder,
+            estimatedReadyMinutes,
+            activeTab === 'scheduled' &&
+              isFutureScheduledOrder(selectedOrder, new Date(), scheduledOrderLeadMinutes),
+          );
+        }}
+        onDecline={() => {
+          if (!selectedOrder) return;
+          handleDeclineOrder(selectedOrder);
+        }}
+      />
+
+      <Modal
+        transparent
+        animationType="slide"
+        visible={storeSheetOpen}
+        onRequestClose={() => setStoreSheetOpen(false)}
+      >
+        <Pressable
+          onPress={() => setStoreSheetOpen(false)}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.28)',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <Pressable
+            onPress={() => {}}
+            style={{
+              backgroundColor: colors.bg.surface,
+              borderTopLeftRadius: radius.xl,
+              borderTopRightRadius: radius.xl,
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.lg,
+              paddingBottom: spacing.xl,
+              borderTopWidth: 1,
+              borderColor: colors.border.subtle,
+            }}
+          >
+            <View
+              style={{
+                alignSelf: 'center',
+                width: 42,
+                height: 4,
+                borderRadius: 99,
+                backgroundColor: colors.border.default,
+                marginBottom: spacing.lg,
+              }}
+            />
+
+            <Text
+              style={{
+                color: colors.text.primary,
+                fontFamily: fonts.bodyBold,
+                fontSize: fontSize.lg,
+                marginBottom: spacing.xs,
+              }}
+            >
+              Store
+            </Text>
+            <Text
+              style={{
+                color: colors.text.secondary,
+                fontFamily: fonts.body,
+                fontSize: fontSize.base,
+                marginBottom: spacing.xs,
+              }}
+            >
+              Right now you are {acceptAsapOrders ? 'accepting' : 'not accepting'} ASAP orders.
+            </Text>
+            <Text
+              style={{
+                color: colors.text.muted,
+                fontFamily: fonts.body,
+                fontSize: fontSize.sm,
+                marginBottom: spacing.lg,
+              }}
+            >
+              Scheduled orders move into Now {scheduledOrderLeadMinutes} min before pickup.
+            </Text>
+
+            <View
+              style={{
+                borderRadius: radius.lg,
+                backgroundColor: colors.bg.elevated,
+                borderWidth: 1,
+                borderColor: colors.border.subtle,
+                padding: spacing.md,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: spacing.md,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    color: colors.text.primary,
+                    fontFamily: fonts.bodyBold,
+                    fontSize: fontSize.md,
+                    marginBottom: 2,
+                  }}
+                >
+                  Accept ASAP orders
+                </Text>
+                <Text
+                  style={{
+                    color: colors.text.secondary,
+                    fontFamily: fonts.body,
+                    fontSize: fontSize.sm,
+                  }}
+                >
+                  When enabled, customers can choose ASAP even outside opening hours.
+                </Text>
+              </View>
+
+              <Switch
+                value={acceptAsapOrders}
+                disabled={updateRestaurant.isPending || !restaurant?.documentId}
+                onChange={toggleAcceptAsapOrders}
+              />
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </Screen>
+  );
+}

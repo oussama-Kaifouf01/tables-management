@@ -5,7 +5,7 @@ export function useNavCounts() {
   const bookingRequestCount = useLiveQuery(
     () =>
       db.bookings
-        .filter((b) => b.status === 'request' && b.source !== 'collection')
+        .filter((b) => b.status === 'request')
         .count(),
     [],
     0,
@@ -13,8 +13,8 @@ export function useNavCounts() {
 
   const collectionRequestCount = useLiveQuery(
     () =>
-      db.bookings
-        .filter((b) => b.source === 'collection' && b.status === 'request')
+      db.customerOrders
+        .filter((o) => o.status === 'request')
         .count(),
     [],
     0,

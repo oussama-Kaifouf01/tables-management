@@ -1,4 +1,4 @@
-import { API_CONFIG } from '../config/api.config';
+import { API_CONFIG } from '../config/api';
 import { storage } from '../utils/storage';
 
 interface RequestOptions extends RequestInit {

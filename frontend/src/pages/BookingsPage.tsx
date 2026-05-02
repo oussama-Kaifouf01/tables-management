@@ -88,7 +88,7 @@ export default function BookingsPage() {
     status: statusFilter.length ? statusFilter : undefined,
   })
   const { data: areasResp } = useAreas()
-  const { data: ohResp } = useOpeningHours()
+  const { data: ohResp } = useOpeningHours('booking')
 
   const bookings     = bookingsResp?.data ?? EMPTY
   const areas        = areasResp?.data   ?? EMPTY

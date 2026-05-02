@@ -1,0 +1,71 @@
+import type {
+  MenuItem,
+  MenuItemVariant,
+  MenuModifier,
+  PrepStation,
+  TaxClass,
+} from '@/lib/types/pos'
+
+const PREP_STATIONS: PrepStation[] = ['kitchen', 'bar', 'grill', 'cold', 'none']
+const TAX_CLASSES: TaxClass[] = ['standard', 'reduced', 'zero']
+
+function isPrepStation(value: unknown): value is PrepStation {
+  return typeof value === 'string' && PREP_STATIONS.includes(value as PrepStation)
+}
+
+function isTaxClass(value: unknown): value is TaxClass {
+  return typeof value === 'string' && TAX_CLASSES.includes(value as TaxClass)
+}
+
+function asArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? value : []
+}
+
+export function normalizeMenuItemVariant(value: unknown): MenuItemVariant {
+  const variant = (value ?? {}) as Partial<MenuItemVariant>
+  return {
+    id: variant.id ?? 0,
+    documentId: variant.documentId ?? '',
+    bookosId: variant.bookosId ?? '',
+    name: variant.name ?? '',
+    priceDelta: Number(variant.priceDelta ?? 0),
+    isAvailable: variant.isAvailable ?? true,
+  }
+}
+
+export function normalizeMenuModifier(value: unknown): MenuModifier {
+  const modifier = (value ?? {}) as Partial<MenuModifier>
+  return {
+    id: modifier.id ?? 0,
+    documentId: modifier.documentId ?? '',
+    bookosId: modifier.bookosId ?? '',
+    name: modifier.name ?? '',
+    priceDelta: Number(modifier.priceDelta ?? 0),
+  }
+}
+
+export function normalizeMenuItem(value: unknown): MenuItem {
+  const item = (value ?? {}) as Partial<MenuItem>
+  return {
+    id: item.id ?? 0,
+    documentId: item.documentId ?? '',
+    bookosId: item.bookosId ?? '',
+    name: item.name ?? '',
+    description: item.description ?? '',
+    basePrice: Number(item.basePrice ?? 0),
+    taxClass: isTaxClass(item.taxClass) ? item.taxClass : 'standard',
+    isAvailable: item.isAvailable ?? true,
+    stockTracking: item.stockTracking ?? false,
+    stockCount: item.stockCount ?? null,
+    prepStation: isPrepStation(item.prepStation) ? item.prepStation : 'none',
+    imageUrl: item.imageUrl ?? null,
+    sortOrder: Number(item.sortOrder ?? 0),
+    category: item.category ?? null,
+    variants: asArray<MenuItemVariant>(item.variants).map(normalizeMenuItemVariant),
+    modifiers: asArray<MenuModifier>(item.modifiers).map(normalizeMenuModifier),
+  }
+}
+
+export function normalizeMenuItems(values: unknown): MenuItem[] {
+  return asArray<MenuItem>(values).map(normalizeMenuItem)
+}

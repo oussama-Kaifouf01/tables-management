@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap } from 'lucide-react'
+import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -20,6 +20,8 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { CountrySelect, COUNTRIES } from '@/components/ui/CountrySelect'
+import { uploadImage } from '@/lib/queries/useBookingPageConfig'
+import { STRAPI_BASE_URL } from '@/config/api'
 
 type SettingsTab = 'identity' | 'features' | 'api-keys' | 'notifications' | 'usage'
 
@@ -74,6 +76,7 @@ const identitySchema = z.object({
   name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email').optional().or(z.literal('')),
   phone: z.string().optional(),
+  currency: z.string().trim().min(1, 'Currency is required').max(8, 'Use a short currency code'),
   languageCode: z.string().optional(),
   address1: z.string().optional(),
   address2: z.string().optional(),
@@ -103,7 +106,7 @@ function IdentityTab() {
   const form = useForm<IdentityForm>({
     resolver: zodResolver(identitySchema) as any,
     defaultValues: {
-      name: '', email: '', phone: '', languageCode: '',
+      name: '', email: '', phone: '', currency: 'EUR', languageCode: '',
       address1: '', address2: '', city: '', postalCode: '', country: '', countryCode: '',
     },
   })
@@ -114,6 +117,7 @@ function IdentityTab() {
         name: restaurant.name ?? '',
         email: restaurant.email ?? '',
         phone: restaurant.phone ?? '',
+        currency: restaurant.currency ?? 'EUR',
         languageCode: restaurant.languageCode ?? '',
         address1: restaurant.address?.address1 ?? '',
         address2: restaurant.address?.address2 ?? '',
@@ -132,6 +136,7 @@ function IdentityTab() {
       name: data.name,
       email: data.email || undefined,
       phone: data.phone || undefined,
+      currency: data.currency.trim().toUpperCase(),
       languageCode: data.languageCode || undefined,
       address: {
         address1: data.address1 || undefined,
@@ -163,7 +168,7 @@ function IdentityTab() {
   }
 
   return (
-    <motion.div {...fadeInUp}>
+    <motion.div {...fadeInUp} className="space-y-4">
       <Card>
         <CardHeader><CardTitle>{t('settings.identity.title')}</CardTitle></CardHeader>
         <CardContent>
@@ -173,6 +178,12 @@ function IdentityTab() {
               <Input label={t('settings.identity.email')} type="email" placeholder="contact@restaurant.com" {...form.register('email')} />
               <Input label={t('settings.identity.phone')} placeholder="+1 234 567 890" {...form.register('phone')} />
             </div>
+            <Input
+              label="Currency"
+              placeholder="MAD"
+              error={form.formState.errors.currency?.message}
+              {...form.register('currency')}
+            />
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-[var(--color-text-secondary)]">{t('settings.identity.language')}</label>
               <select
@@ -211,7 +222,138 @@ function IdentityTab() {
           </form>
         </CardContent>
       </Card>
+
+      <TicketLogoCard restaurant={restaurant} />
     </motion.div>
+  )
+}
+
+// ─── Ticket Logo (printed on receipts) ────────────────────────────────────────
+
+function TicketLogoCard({ restaurant }: { restaurant: any }) {
+  const updateRestaurant = useUpdateRestaurant()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [file, setFile] = useState<File | null>(null)
+  const [preview, setPreview] = useState<string | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const initialised = useRef(false)
+
+  useEffect(() => {
+    if (!restaurant || initialised.current) return
+    initialised.current = true
+    if (restaurant.ticketLogo?.url) {
+      const url: string = restaurant.ticketLogo.url
+      setPreview(url.startsWith('http') ? url : `${STRAPI_BASE_URL}${url}`)
+    }
+  }, [restaurant?.documentId])
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    if (f.type !== 'image/png') {
+      toast.error('Ticket logo must be a PNG file')
+      e.target.value = ''
+      return
+    }
+    setFile(f)
+    const reader = new FileReader()
+    reader.onload = (ev) => setPreview(ev.target?.result as string)
+    reader.readAsDataURL(f)
+  }
+
+  const save = async () => {
+    if (!restaurant) return
+    try {
+      setUploading(true)
+      const id = file ? await uploadImage(file) : restaurant.ticketLogo?.id ?? null
+      await new Promise<void>((resolve, reject) =>
+        updateRestaurant.mutate(
+          { documentId: restaurant.documentId, ticketLogo: id } as any,
+          { onSuccess: () => resolve(), onError: () => reject() },
+        ),
+      )
+      setFile(null)
+      toast.success('Ticket logo saved')
+    } catch {
+      toast.error('Failed to save ticket logo')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const remove = async () => {
+    if (!restaurant) return
+    try {
+      setUploading(true)
+      await new Promise<void>((resolve, reject) =>
+        updateRestaurant.mutate(
+          { documentId: restaurant.documentId, ticketLogo: null } as any,
+          { onSuccess: () => resolve(), onError: () => reject() },
+        ),
+      )
+      setFile(null)
+      setPreview(null)
+      toast.success('Ticket logo removed')
+    } catch {
+      toast.error('Failed to remove ticket logo')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const dirty = file !== null
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Receipt className="h-4 w-4 text-[var(--color-accent-amber)]" />
+          Ticket logo
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-xs text-[var(--color-text-muted)] mb-3">
+          Printed at the top of receipts. PNG only — transparent or white background, ideally
+          ≤512px wide and high contrast (thermal printers print monochrome).
+        </p>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/png"
+          className="hidden"
+          onChange={handleChange}
+        />
+        {preview ? (
+          <div className="rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-white p-4 flex items-center justify-center">
+            <img src={preview} alt="Ticket logo" className="max-h-32 w-auto object-contain" />
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="w-full flex flex-col items-center justify-center gap-2 h-32 rounded-[var(--radius-lg)] border-2 border-dashed border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:border-[var(--color-accent-amber)]/50 transition-colors cursor-pointer"
+          >
+            <Upload className="h-5 w-5" />
+            <span className="text-sm">Click to upload PNG</span>
+          </button>
+        )}
+        <div className="flex justify-end gap-2 mt-3">
+          {preview && (
+            <Button variant="secondary" size="sm" onClick={() => inputRef.current?.click()}>
+              <Upload className="h-3.5 w-3.5 mr-1" /> Change
+            </Button>
+          )}
+          {(preview || restaurant?.ticketLogo) && (
+            <Button variant="secondary" size="sm" onClick={remove} disabled={uploading}>
+              <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
+            </Button>
+          )}
+          <Button size="sm" onClick={save} loading={uploading} disabled={!dirty}>
+            Save logo
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 

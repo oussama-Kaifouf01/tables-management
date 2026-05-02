@@ -7,6 +7,7 @@ import { useAppStore } from '@/lib/store/useAppStore'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
 import { useMemo } from 'react'
+import { isOrderBooking } from '@/lib/utils/bookingSemantics'
 
 // ── Read hooks — served from Dexie (useLiveQuery) ───────────────────────────
 
@@ -23,6 +24,9 @@ function applyFilters(bookings: Booking[], filters: BookingFilters): Booking[] {
 
   if (filters.status?.length)
     result = result.filter((b) => filters.status!.includes(b.status))
+
+  if (filters.bookingKind)
+    result = result.filter((b) => (filters.bookingKind === 'order' ? isOrderBooking(b) : !isOrderBooking(b)))
 
   if (filters.source)
     result = result.filter((b) => b.source === filters.source)
@@ -64,6 +68,7 @@ export function useBookings(filters: BookingFilters) {
     filters.dateTo,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     JSON.stringify(filters.status),
+    filters.bookingKind,
     filters.source,
     filters.excludeSource,
     filters.search,
@@ -190,7 +195,7 @@ export function useOccupiedTableIds(
   excludeBookingDocId?: string,
 ) {
   const bookingsOnDate = useLiveQuery(
-    () => date ? db.bookings.where('date').equals(date).toArray() : Promise.resolve([]),
+    () => date ? db.bookings.where('date').equals(date).toArray() : Promise.resolve([] as Booking[]),
     [date],
   )
 
