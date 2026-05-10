@@ -367,5 +367,220 @@
     "notifyBySms": "Notify by SMS",
     "notifyByEmail": "Notify by Email",
     "nameRequired": "Guest name is required"
+  },
+  "publicBooking": {
+    "language": "Language",
+    "errors": {
+      "nameRequired": "Name is required",
+      "phoneRequired": "Phone is required",
+      "emailInvalid": "Invalid email",
+      "emailRequired": "Email is required",
+      "termsRequired": "You must accept the terms & conditions",
+      "fieldRequired": "\"{{label}}\" is required",
+      "slotUnavailable": "This time slot is no longer available. Please choose another time.",
+      "availabilityFailed": "Failed to check availability. Please try again.",
+      "selectAtLeastOneItem": "Please select at least one item to continue.",
+      "asapUnavailable": "ASAP ordering is unavailable right now.",
+      "chooseTimeBeforeOrder": "Please choose a {{kind}} time before placing your order.",
+      "deliveryAddressRequired": "Delivery address is required.",
+      "submitFailed": "Failed to submit. Please try again.",
+      "locationUnsupported": "Location is not supported on this device.",
+      "locationDenied": "We could not access your location. Please allow location access or enter it manually."
+    },
+    "stepLabels": {
+      "partySize": "Party size",
+      "date": "Date",
+      "time": "Time",
+      "preorder": "Pre-order",
+      "contact": "Contact",
+      "menu": "Menu"
+    },
+    "datePicker": {
+      "days": {
+        "sun": "Sun",
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat"
+      }
+    },
+    "loading": "Loading…",
+    "loadingAvailability": "Loading availability…",
+    "loadingMenu": "Loading menu…",
+    "noMenuItems": "No menu items available.",
+    "available": "Available days",
+    "notFound": {
+      "title": "Restaurant not found",
+      "description": "The booking page you're looking for doesn't exist or is no longer available."
+    },
+    "unavailable": {
+      "title": "Booking unavailable",
+      "description": "Online reservations are not currently available at <strong>{{name}}</strong>. Please contact the restaurant directly."
+    },
+    "header": {
+      "reservationTitle": "Book a table at {{name}}",
+      "collectionTitle": "Order online from {{name}}"
+    },
+    "modeSelection": {
+      "prompt": "What would you like to do?",
+      "reservationTitle": "Reserve a table",
+      "reservationDescriptionWithPreorder": "Book a table for dining in, with optional pre-order",
+      "reservationDescription": "Book a table for dining in",
+      "collectionTitle": "Order for collection or delivery",
+      "collectionDescriptionScheduled": "Browse our menu, choose collection or delivery, and pick a slot or order ASAP",
+      "collectionDescriptionAsap": "Browse our menu and place an ASAP collection or delivery order",
+      "collectionDescriptionUnavailable": "ASAP ordering is temporarily unavailable"
+    },
+    "fulfillment": {
+      "collection": "Collection",
+      "delivery": "Delivery",
+      "collectionDescription": "Order collection from the restaurant.",
+      "deliveryDescription": "Delivery schedule and delivery address required.",
+      "closedToday": "Closed on today.",
+      "closedThisDate": "Closed on this date."
+    },
+    "reservation": {
+      "partySizeTitle": "How many people?",
+      "person": "person",
+      "people": "people",
+      "largeParties": "For parties larger than 20, please contact us directly.",
+      "chooseDate": "Choose a date",
+      "chooseTime": "Choose a time",
+      "noTimeSlots": "No available time slots for this date. Please choose a different day.",
+      "preOrderTitle": "Pre-order (optional)",
+      "preOrderDescription": "Let the kitchen know what you'd like in advance. You can still order more when you arrive.",
+      "skip": "Skip",
+      "yourDetails": "Your details",
+      "submit": "Request booking"
+    },
+    "collection": {
+      "chooseDate": "Choose a date",
+      "chooseDeliveryTime": "Choose a delivery time",
+      "chooseCollectionTime": "Choose a collection time",
+      "asap": "ASAP",
+      "asapSubtitleAvailable": "Order immediately",
+      "asapSubtitleAvailableWithSlot": "Order immediately · {{slot}}",
+      "asapSubtitleUnavailable": "ASAP ordering is unavailable right now",
+      "orChooseDate": "Or choose a date",
+      "noDeliveryHours": "No delivery hours configured. Please contact the restaurant directly.",
+      "noOrderHours": "No order hours configured. Please contact the restaurant directly.",
+      "noTimeSlots": "No available time slots for this date. Please choose a different day.",
+      "yourOrderTitle": "Your order",
+      "yourOrderDescription": "Select at least one item for your order.",
+      "yourDetails": "Your details",
+      "submit": "Place order"
+    },
+    "menu": {
+      "all": "All",
+      "add": "Add"
+    },
+    "buttons": {
+      "back": "Back",
+      "continue": "Continue",
+      "continueWithItems_one": "Continue ({{count}} item)",
+      "continueWithItems_other": "Continue ({{count}} items)",
+      "continueWithItemsAdded_one": "Continue ({{count}} item added)",
+      "continueWithItemsAdded_other": "Continue ({{count}} items added)"
+    },
+    "form": {
+      "nameLabel": "Name *",
+      "namePlaceholder": "Your full name",
+      "phoneLabel": "Phone *",
+      "phonePlaceholder": "+1 234 567 890",
+      "emailLabel": "Email",
+      "emailLabelRequired": "Email *",
+      "emailPlaceholder": "your@email.com",
+      "deliveryAddressLabel": "Delivery address *",
+      "deliveryAddressPlaceholder": "Street, building, floor, apartment",
+      "deliveryAgentNote": "The delivery agent will call you once they arrive at your location.",
+      "useGps": "Use my current GPS location",
+      "gpsHint": "This writes your live map location into the delivery address.",
+      "messageLabel": "Message (optional)",
+      "messagePlaceholder": "Any special requests or notes…",
+      "selectOption": "Select an option…",
+      "termsAccept": "I have read and accept the",
+      "termsLink": "terms & conditions",
+      "yourAnswer": "Your answer…"
+    },
+    "summary": {
+      "asapWithTime": "ASAP ({{time}})"
+    },
+    "reservationConfirmation": {
+      "title": "You're all set!",
+      "description": "Your booking request at <strong>{{name}}</strong> has been received. We'll confirm your reservation shortly.",
+      "date": "Date",
+      "time": "Time",
+      "partySize": "Party size",
+      "ref": "Ref #",
+      "contactNote": "Please contact {{name}} if you need to modify or cancel your booking."
+    },
+    "collectionConfirmation": {
+      "stages": {
+        "requestSent": "Request sent",
+        "accepted": "Accepted",
+        "onTheWay": "On the way",
+        "ready": "Ready",
+        "delivered": "Delivered",
+        "collected": "Collected"
+      },
+      "badges": {
+        "pending": "Pending approval",
+        "preparing": "Preparing",
+        "leavingNow": "Leaving now",
+        "readyForPickup": "Ready for pickup",
+        "onItsWay": "On its way",
+        "completed": "Completed",
+        "canceled": "Canceled"
+      },
+      "titles": {
+        "waiting": "Waiting for {{name}}'s approval...",
+        "accepted": "Order accepted",
+        "dispatching": "Order dispatching",
+        "ready": "Your order is ready",
+        "onTheWay": "Order on the way",
+        "delivered": "Order delivered",
+        "collected": "Order collected",
+        "canceled": "Order canceled"
+      },
+      "descriptions": {
+        "waiting": "Hang tight. The restaurant will confirm your order in a moment.",
+        "acceptedDelivery": "Your order has been accepted and the kitchen is preparing it now.",
+        "acceptedPickup": "Your order has been accepted and is being prepared now.",
+        "dispatching": "Your order has finished cooking and is leaving the restaurant now.",
+        "ready": "Your order is ready. Please come to collect it.",
+        "onTheWay": "Your order is on its way to your location.",
+        "delivered": "Your order has been delivered. Enjoy your meal.",
+        "collected": "Your order has been collected. Enjoy your meal.",
+        "canceled": "This order has been canceled. Please contact {{name}} directly if you need more information or want to place a new order."
+      },
+      "liveCountdown": "Live countdown",
+      "estimatedReady": "Estimated ready time: {{minutes}} min",
+      "untilNextStage": "until next stage",
+      "date": "Date",
+      "deliveryTime": "Delivery time",
+      "collectionTime": "Collection time",
+      "method": "Method",
+      "ref": "Ref #",
+      "orderSummary": "Order summary",
+      "itemLines_one": "{{count}} item line",
+      "itemLines_other": "{{count}} item lines",
+      "total": "Total",
+      "grandTotal": "Grand total",
+      "qty": "qty",
+      "each": "each",
+      "deliveryAddress": "Delivery address",
+      "statusLink": "Status link",
+      "statusLinkDescription": "Use this link to reopen the live order status from any device.",
+      "copyLink": "Copy link",
+      "contactNoteWithPhone": "Please contact {{name}} at <a>{{phone}}</a> if you need to modify or cancel your order.",
+      "contactNote": "Please contact {{name}} if you need to modify or cancel your order."
+    },
+    "persistedOrderBanner": {
+      "checkStatus": "Check order status",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items"
+    }
   }
 }

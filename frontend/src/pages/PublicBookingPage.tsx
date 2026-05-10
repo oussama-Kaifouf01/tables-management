@@ -4,6 +4,8 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useTranslation } from 'react-i18next'
+import i18next, { applyRTL } from '@/lib/i18n'
 import {
   Users,
   Calendar,
@@ -24,6 +26,7 @@ import {
   XCircle,
   Timer,
   Phone,
+  X,
 } from 'lucide-react'
 import { getSocket } from '@/lib/socket'
 import { format, addDays } from 'date-fns'
@@ -71,10 +74,14 @@ type PersistedPublicOrder = {
   createdAt: string
 }
 
-const ALL_STEP_LABELS = ['Party size', 'Date', 'Time', 'Pre-order', 'Contact']
-const NO_PREORDER_LABELS = ['Party size', 'Date', 'Time', 'Contact']
-const COLLECTION_STEP_LABELS = ['Date', 'Time', 'Menu', 'Contact']
-const ASAP_COLLECTION_STEP_LABELS = ['Menu', 'Contact']
+const PUBLIC_LANGUAGES = [
+  { code: 'en', label: 'English' },
+  { code: 'fr', label: 'Français' },
+  { code: 'es', label: 'Español' },
+  { code: 'it', label: 'Italiano' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'ar', label: 'العربية' },
+] as const
 const PUBLIC_INPUT_CLASS =
   'border-gray-200 bg-white text-gray-900 placeholder:text-gray-400 focus:border-gray-400 focus:ring-gray-900/10'
 
@@ -126,26 +133,27 @@ function buildContactSchema(
   requireEmail: boolean,
   questions: CustomQuestion[],
   requireTerms: boolean,
+  t: (key: string, options?: Record<string, unknown>) => string,
 ) {
   const base = {
-    name: z.string().min(1, 'Name is required'),
-    phone: z.string().min(1, 'Phone is required'),
+    name: z.string().min(1, t('publicBooking.errors.nameRequired')),
+    phone: z.string().min(1, t('publicBooking.errors.phoneRequired')),
     email: showEmail
       ? requireEmail
-        ? z.string().email('Invalid email').min(1, 'Email is required')
-        : z.string().email('Invalid email').optional().or(z.literal(''))
+        ? z.string().email(t('publicBooking.errors.emailInvalid')).min(1, t('publicBooking.errors.emailRequired'))
+        : z.string().email(t('publicBooking.errors.emailInvalid')).optional().or(z.literal(''))
       : z.string().optional(),
     message: z.string().optional(),
     deliveryAddress: z.string().optional(),
     deliveryLocation: z.string().optional(),
     acceptedTerms: requireTerms
-      ? z.literal(true, { message: 'You must accept the terms & conditions' })
+      ? z.literal(true, { message: t('publicBooking.errors.termsRequired') })
       : z.boolean().optional(),
   }
   const customShape: Record<string, z.ZodTypeAny> = {}
   for (const q of questions) {
     customShape[`q_${q.id}`] = q.required
-      ? z.string().min(1, `"${q.label}" is required`)
+      ? z.string().min(1, t('publicBooking.errors.fieldRequired', { label: q.label }))
       : z.string().optional()
   }
   return z.object({ ...base, ...customShape })
@@ -216,12 +224,21 @@ interface DatePickerProps {
 }
 
 function SimpleDatePicker({ value, onChange, openDates }: DatePickerProps) {
+  const { t } = useTranslation()
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const days: Date[] = Array.from({ length: 42 }, (_, i) => addDays(today, i))
   const weeks: Date[][] = []
   for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7))
-  const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  const DAY_LABELS = [
+    t('publicBooking.datePicker.days.sun'),
+    t('publicBooking.datePicker.days.mon'),
+    t('publicBooking.datePicker.days.tue'),
+    t('publicBooking.datePicker.days.wed'),
+    t('publicBooking.datePicker.days.thu'),
+    t('publicBooking.datePicker.days.fri'),
+    t('publicBooking.datePicker.days.sat'),
+  ]
 
   return (
     <div className="w-full">
@@ -267,7 +284,31 @@ function SimpleDatePicker({ value, onChange, openDates }: DatePickerProps) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function PublicBookingPage() {
+  const { t, i18n } = useTranslation()
   const { slug = '', orderDocumentId } = useParams<{ slug: string; orderDocumentId?: string }>()
+  const ALL_STEP_LABELS = [
+    t('publicBooking.stepLabels.partySize'),
+    t('publicBooking.stepLabels.date'),
+    t('publicBooking.stepLabels.time'),
+    t('publicBooking.stepLabels.preorder'),
+    t('publicBooking.stepLabels.contact'),
+  ]
+  const NO_PREORDER_LABELS = [
+    t('publicBooking.stepLabels.partySize'),
+    t('publicBooking.stepLabels.date'),
+    t('publicBooking.stepLabels.time'),
+    t('publicBooking.stepLabels.contact'),
+  ]
+  const COLLECTION_STEP_LABELS = [
+    t('publicBooking.stepLabels.date'),
+    t('publicBooking.stepLabels.time'),
+    t('publicBooking.stepLabels.menu'),
+    t('publicBooking.stepLabels.contact'),
+  ]
+  const ASAP_COLLECTION_STEP_LABELS = [
+    t('publicBooking.stepLabels.menu'),
+    t('publicBooking.stepLabels.contact'),
+  ]
   const [step, setStep] = useState<Step>(1)
   const [confirmed, setConfirmed] = useState(false)
   const [confirmationId, setConfirmationId] = useState('')
@@ -439,7 +480,7 @@ export default function PublicBookingPage() {
   // When collection orders are not enabled, skip mode selection and go straight to reservation
   const effectiveMode: Mode = !allowCollectionOrders && mode === null ? 'reservation' : mode
 
-  const schema = buildContactSchema(showEmail, requireEmail, questions, hasTerms)
+  const schema = buildContactSchema(showEmail, requireEmail, questions, hasTerms, t)
   const form = useForm<ContactForm>({
     resolver: zodResolver(schema) as any,
     defaultValues: {
@@ -515,6 +556,17 @@ export default function PublicBookingPage() {
   useEffect(() => {
     setPersistedOrder(readPersistedOrder(slug))
   }, [slug])
+
+  // Default language to restaurant's preferred languageCode (only on initial load).
+  useEffect(() => {
+    const restaurantLang = restaurant?.languageCode
+    if (!restaurantLang) return
+    if (!PUBLIC_LANGUAGES.some((l) => l.code === restaurantLang)) return
+    if (i18n.language?.startsWith(restaurantLang)) return
+    void i18n.changeLanguage(restaurantLang)
+    applyRTL(restaurantLang)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurant?.documentId])
 
   const restorePersistedOrder = (order: PersistedPublicOrder) => {
     setMode('collection')
@@ -672,7 +724,7 @@ export default function PublicBookingPage() {
 
     if (selected === 'collection' && asapOnlyMode) {
       if (!acceptAsapOrders) {
-        setCollectionMenuError('ASAP ordering is unavailable right now.')
+        setCollectionMenuError(t('publicBooking.errors.asapUnavailable'))
         return
       }
       setMode(selected)
@@ -706,7 +758,7 @@ export default function PublicBookingPage() {
         const availJson = await availRes.json()
         const slot = availJson?.data?.requestedSlot
         if (!slot) {
-          setSeatCheckError('This time slot is no longer available. Please choose another time.')
+          setSeatCheckError(t('publicBooking.errors.slotUnavailable'))
           return
         }
         setTableDocumentIds(slot.tableDocumentIds ?? '')
@@ -727,7 +779,7 @@ export default function PublicBookingPage() {
           setStep(5)
         }
       } catch {
-        setSeatCheckError('Failed to check availability. Please try again.')
+        setSeatCheckError(t('publicBooking.errors.availabilityFailed'))
       } finally {
         setSeatCheckLoading(false)
       }
@@ -790,7 +842,7 @@ export default function PublicBookingPage() {
       setCollectionStep(3)
     } else if (collectionStep === 3) {
       if (preOrderItems.length === 0) {
-        setCollectionMenuError('Please select at least one item to continue.')
+        setCollectionMenuError(t('publicBooking.errors.selectAtLeastOneItem'))
         return
       }
       setCollectionMenuError(null)
@@ -813,7 +865,7 @@ export default function PublicBookingPage() {
 
   const useCurrentLocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setLocationError('Location is not supported on this device.')
+      setLocationError(t('publicBooking.errors.locationUnsupported'))
       return
     }
 
@@ -830,7 +882,7 @@ export default function PublicBookingPage() {
         setLocationLoading(false)
       },
       () => {
-        setLocationError('We could not access your location. Please allow location access or enter it manually.')
+        setLocationError(t('publicBooking.errors.locationDenied'))
         setLocationLoading(false)
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
@@ -880,7 +932,7 @@ export default function PublicBookingPage() {
       >
         <div className="flex items-center gap-2">
           <Package className="h-4 w-4" />
-          <span className="text-sm font-semibold">Collection</span>
+          <span className="text-sm font-semibold">{t('publicBooking.fulfillment.collection')}</span>
         </div>
         <p className={`mt-1 text-xs ${
           !orderOpenOnPreviewDate
@@ -890,8 +942,10 @@ export default function PublicBookingPage() {
             : 'text-gray-500'
         }`}>
           {orderOpenOnPreviewDate
-            ? 'Order collection from the restaurant.'
-            : `Closed on ${collectionPreviewDate === todayStr ? 'today' : 'this date'}.`}
+            ? t('publicBooking.fulfillment.collectionDescription')
+            : collectionPreviewDate === todayStr
+              ? t('publicBooking.fulfillment.closedToday')
+              : t('publicBooking.fulfillment.closedThisDate')}
         </p>
       </button>
       <button
@@ -912,7 +966,7 @@ export default function PublicBookingPage() {
       >
         <div className="flex items-center gap-2">
           <Bike className="h-4 w-4" />
-          <span className="text-sm font-semibold">Delivery</span>
+          <span className="text-sm font-semibold">{t('publicBooking.fulfillment.delivery')}</span>
         </div>
         <p className={`mt-1 text-xs ${
           !deliveryOpenOnPreviewDate
@@ -922,8 +976,10 @@ export default function PublicBookingPage() {
             : 'text-gray-500'
         }`}>
           {deliveryOpenOnPreviewDate
-            ? 'Delivery schedule and delivery address required.'
-            : `Closed on ${collectionPreviewDate === todayStr ? 'today' : 'this date'}.`}
+            ? t('publicBooking.fulfillment.deliveryDescription')
+            : collectionPreviewDate === todayStr
+              ? t('publicBooking.fulfillment.closedToday')
+              : t('publicBooking.fulfillment.closedThisDate')}
         </p>
       </button>
     </div>
@@ -937,7 +993,11 @@ export default function PublicBookingPage() {
 
     if (mode === 'collection' && (!date || !time)) {
       form.setError('root', {
-        message: `Please choose a ${collectionFulfillment === 'delivery' ? 'delivery' : 'collection'} time before placing your order.`,
+        message: t('publicBooking.errors.chooseTimeBeforeOrder', {
+          kind: collectionFulfillment === 'delivery'
+            ? t('publicBooking.fulfillment.delivery').toLowerCase()
+            : t('publicBooking.fulfillment.collection').toLowerCase(),
+        }),
       })
       setCollectionStep(date ? 2 : 1)
       return
@@ -945,7 +1005,7 @@ export default function PublicBookingPage() {
 
     if (mode === 'collection' && collectionFulfillment === 'delivery' && !data.deliveryAddress?.trim()) {
       form.setError('deliveryAddress', {
-        message: 'Delivery address is required.',
+        message: t('publicBooking.errors.deliveryAddressRequired'),
       })
       return
     }
@@ -1026,7 +1086,7 @@ export default function PublicBookingPage() {
       }
     } catch (err) {
       form.setError('root', {
-        message: err instanceof Error ? err.message : 'Failed to submit. Please try again.',
+        message: err instanceof Error ? err.message : t('publicBooking.errors.submitFailed'),
       })
     }
   }
@@ -1046,7 +1106,7 @@ export default function PublicBookingPage() {
                 : 'border-gray-200 text-gray-600 hover:border-gray-400'
             }`}
           >
-            All
+            {t('publicBooking.menu.all')}
           </button>
           {menuCategories.map((cat: any) => (
             <button
@@ -1065,9 +1125,9 @@ export default function PublicBookingPage() {
         </div>
       )}
       {menuLoading ? (
-        <p className="text-sm text-gray-400 py-8 text-center">Loading menu…</p>
+        <p className="text-sm text-gray-400 py-8 text-center">{t('publicBooking.loadingMenu')}</p>
       ) : menuItems.length === 0 ? (
-        <p className="text-sm text-gray-400 py-8 text-center">No menu items available.</p>
+        <p className="text-sm text-gray-400 py-8 text-center">{t('publicBooking.noMenuItems')}</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
           {menuItems
@@ -1112,7 +1172,7 @@ export default function PublicBookingPage() {
                         onClick={() => adjustQty(item.documentId, item.name, item.basePrice, 1)}
                         className="flex items-center gap-1 text-xs font-medium text-gray-600 border border-gray-200 rounded-full px-2.5 py-1 hover:border-gray-400 transition-colors"
                       >
-                        <Plus className="h-3 w-3" /> Add
+                        <Plus className="h-3 w-3" /> {t('publicBooking.menu.add')}
                       </button>
                     )}
                   </div>
@@ -1153,25 +1213,25 @@ export default function PublicBookingPage() {
       {summaryLine}
       <form onSubmit={form.handleSubmit(onSubmit as any)} className="space-y-4">
         <Input
-          label="Name *"
-          placeholder="Your full name"
+          label={t('publicBooking.form.nameLabel')}
+          placeholder={t('publicBooking.form.namePlaceholder')}
           error={form.formState.errors.name?.message}
           className={PUBLIC_INPUT_CLASS}
           {...form.register('name')}
         />
         <Input
-          label="Phone *"
+          label={t('publicBooking.form.phoneLabel')}
           type="tel"
-          placeholder="+1 234 567 890"
+          placeholder={t('publicBooking.form.phonePlaceholder')}
           error={form.formState.errors.phone?.message}
           className={PUBLIC_INPUT_CLASS}
           {...form.register('phone')}
         />
         {showEmail && (
           <Input
-            label={`Email${requireEmail ? ' *' : ''}`}
+            label={requireEmail ? t('publicBooking.form.emailLabelRequired') : t('publicBooking.form.emailLabel')}
             type="email"
-            placeholder="your@email.com"
+            placeholder={t('publicBooking.form.emailPlaceholder')}
             error={(form.formState.errors as any).email?.message}
             className={PUBLIC_INPUT_CLASS}
             {...form.register('email')}
@@ -1180,8 +1240,8 @@ export default function PublicBookingPage() {
         {showDeliveryFields && collectionFulfillment === 'delivery' && (
           <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4">
             <Input
-              label="Delivery address *"
-              placeholder="Street, building, floor, apartment"
+              label={t('publicBooking.form.deliveryAddressLabel')}
+              placeholder={t('publicBooking.form.deliveryAddressPlaceholder')}
               error={(form.formState.errors as any).deliveryAddress?.message}
               className={PUBLIC_INPUT_CLASS}
               {...form.register('deliveryAddress', {
@@ -1192,7 +1252,7 @@ export default function PublicBookingPage() {
               })}
             />
             <div className="rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-700">
-              The delivery agent will call you once they arrive at your location.
+              {t('publicBooking.form.deliveryAgentNote')}
             </div>
             <div className="space-y-2">
               <Button
@@ -1202,13 +1262,13 @@ export default function PublicBookingPage() {
                 loading={locationLoading}
               >
                 <LocateFixed className="mr-1.5 h-4 w-4" />
-                Use my current GPS location
+                {t('publicBooking.form.useGps')}
               </Button>
               {locationError ? (
                 <p className="text-xs text-red-600">{locationError}</p>
               ) : (
                 <p className="text-xs text-gray-500">
-                  This writes your live map location into the delivery address.
+                  {t('publicBooking.form.gpsHint')}
                 </p>
               )}
             </div>
@@ -1216,11 +1276,11 @@ export default function PublicBookingPage() {
         )}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
-            Message (optional)
+            {t('publicBooking.form.messageLabel')}
           </label>
           <textarea
             rows={3}
-            placeholder="Any special requests or notes…"
+            placeholder={t('publicBooking.form.messagePlaceholder')}
             className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10 focus:border-gray-400 resize-none"
             {...form.register('message')}
           />
@@ -1231,7 +1291,7 @@ export default function PublicBookingPage() {
             {q.type === 'text' ? (
               <Input
                 label={`${q.label}${q.required ? ' *' : ''}`}
-                placeholder="Your answer…"
+                placeholder={t('publicBooking.form.yourAnswer')}
                 error={(form.formState.errors as any)[`q_${q.id}`]?.message}
                 className={PUBLIC_INPUT_CLASS}
                 {...form.register(`q_${q.id}` as any)}
@@ -1246,7 +1306,7 @@ export default function PublicBookingPage() {
                   className="w-full h-10 px-3 text-sm rounded-xl border border-gray-200 text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-gray-900/10 focus:border-gray-400"
                   {...form.register(`q_${q.id}` as any)}
                 >
-                  <option value="">Select an option…</option>
+                  <option value="">{t('publicBooking.form.selectOption')}</option>
                   {(q.options ?? []).map((opt) => (
                     <option key={opt} value={opt}>
                       {opt}
@@ -1272,13 +1332,13 @@ export default function PublicBookingPage() {
                 {...form.register('acceptedTerms')}
               />
               <span className="text-sm text-gray-700">
-                I have read and accept the{' '}
+                {t('publicBooking.form.termsAccept')}{' '}
                 <button
                   type="button"
                   onClick={() => setTermsExpanded((v) => !v)}
                   className="underline text-gray-900 hover:text-gray-600"
                 >
-                  terms &amp; conditions
+                  {t('publicBooking.form.termsLink')}
                 </button>
               </span>
             </label>
@@ -1304,7 +1364,7 @@ export default function PublicBookingPage() {
 
         <div className="flex gap-3 pt-2">
           <Button type="button" variant="ghost" className="flex-1" onClick={onBack}>
-            <ChevronLeft className="h-4 w-4 mr-1" /> Back
+            <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
           </Button>
           <Button type="submit" className="flex-1" loading={createBooking.isPending}>
             {submitLabel} <Check className="h-4 w-4 ml-1" />
@@ -1339,9 +1399,9 @@ export default function PublicBookingPage() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center max-w-sm px-4">
           <AlertCircle className="h-10 w-10 text-gray-400 mx-auto mb-3" />
-          <h1 className="text-lg font-semibold text-gray-900 mb-1">Restaurant not found</h1>
+          <h1 className="text-lg font-semibold text-gray-900 mb-1">{t('publicBooking.notFound.title')}</h1>
           <p className="text-sm text-gray-500">
-            The booking page you're looking for doesn't exist or is no longer available.
+            {t('publicBooking.notFound.description')}
           </p>
         </div>
       </div>
@@ -1353,11 +1413,13 @@ export default function PublicBookingPage() {
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center max-w-sm px-4">
           <AlertCircle className="h-10 w-10 text-gray-400 mx-auto mb-3" />
-          <h1 className="text-lg font-semibold text-gray-900 mb-1">Booking unavailable</h1>
-          <p className="text-sm text-gray-500">
-            Online reservations are not currently available at <strong>{restaurant.name}</strong>.
-            Please contact the restaurant directly.
-          </p>
+          <h1 className="text-lg font-semibold text-gray-900 mb-1">{t('publicBooking.unavailable.title')}</h1>
+          <p
+            className="text-sm text-gray-500"
+            dangerouslySetInnerHTML={{
+              __html: t('publicBooking.unavailable.description', { name: restaurant.name }),
+            }}
+          />
         </div>
       </div>
     )
@@ -1400,33 +1462,42 @@ export default function PublicBookingPage() {
       const isDeclined = effectiveCollectionStatus === 'canceled'
       const restaurantPhone = restaurant.phone?.trim()
       const stageLabels = [
-        'Request sent',
-        'Accepted',
-        collectionFulfillment === 'delivery' ? 'On the way' : 'Ready',
-        collectionFulfillment === 'delivery' ? 'Delivered' : 'Collected',
+        t('publicBooking.collectionConfirmation.stages.requestSent'),
+        t('publicBooking.collectionConfirmation.stages.accepted'),
+        collectionFulfillment === 'delivery'
+          ? t('publicBooking.collectionConfirmation.stages.onTheWay')
+          : t('publicBooking.collectionConfirmation.stages.ready'),
+        collectionFulfillment === 'delivery'
+          ? t('publicBooking.collectionConfirmation.stages.delivered')
+          : t('publicBooking.collectionConfirmation.stages.collected'),
       ]
-      let statusBadge = 'Pending approval'
-      let statusTitle = `Waiting for ${restaurant.name}'s approval...`
-      let statusDescription = 'Hang tight. The restaurant will confirm your order in a moment.'
+      let statusBadge = t('publicBooking.collectionConfirmation.badges.pending')
+      let statusTitle = t('publicBooking.collectionConfirmation.titles.waiting', { name: restaurant.name })
+      let statusDescription = t('publicBooking.collectionConfirmation.descriptions.waiting')
       let statusIcon = <Loader2 className="h-8 w-8 text-amber-600 animate-spin" />
       let statusIconBg = 'bg-amber-100'
 
       if (effectiveCollectionStatus === 'approved') {
-        statusBadge = 'Preparing'
-        statusTitle = 'Order accepted'
+        statusBadge = t('publicBooking.collectionConfirmation.badges.preparing')
+        statusTitle = t('publicBooking.collectionConfirmation.titles.accepted')
         statusDescription =
           collectionFulfillment === 'delivery'
-            ? 'Your order has been accepted and the kitchen is preparing it now.'
-            : 'Your order has been accepted and is being prepared now.'
+            ? t('publicBooking.collectionConfirmation.descriptions.acceptedDelivery')
+            : t('publicBooking.collectionConfirmation.descriptions.acceptedPickup')
         statusIcon = <Timer className="h-8 w-8 text-amber-600" />
       } else if (effectiveCollectionStatus === 'arrived') {
-        statusBadge = collectionFulfillment === 'delivery' ? 'Leaving now' : 'Ready for pickup'
+        statusBadge =
+          collectionFulfillment === 'delivery'
+            ? t('publicBooking.collectionConfirmation.badges.leavingNow')
+            : t('publicBooking.collectionConfirmation.badges.readyForPickup')
         statusTitle =
-          collectionFulfillment === 'delivery' ? 'Order dispatching' : 'Your order is ready'
+          collectionFulfillment === 'delivery'
+            ? t('publicBooking.collectionConfirmation.titles.dispatching')
+            : t('publicBooking.collectionConfirmation.titles.ready')
         statusDescription =
           collectionFulfillment === 'delivery'
-            ? 'Your order has finished cooking and is leaving the restaurant now.'
-            : 'Your order is ready. Please come to collect it.'
+            ? t('publicBooking.collectionConfirmation.descriptions.dispatching')
+            : t('publicBooking.collectionConfirmation.descriptions.ready')
         statusIcon =
           collectionFulfillment === 'delivery' ? (
             <Bike className="h-8 w-8 text-blue-600" />
@@ -1435,24 +1506,27 @@ export default function PublicBookingPage() {
           )
         statusIconBg = 'bg-blue-100'
       } else if (effectiveCollectionStatus === 'in_delivery') {
-        statusBadge = 'On its way'
-        statusTitle = 'Order on the way'
-        statusDescription = 'Your order is on its way to your location.'
+        statusBadge = t('publicBooking.collectionConfirmation.badges.onItsWay')
+        statusTitle = t('publicBooking.collectionConfirmation.titles.onTheWay')
+        statusDescription = t('publicBooking.collectionConfirmation.descriptions.onTheWay')
         statusIcon = <Bike className="h-8 w-8 text-blue-600" />
         statusIconBg = 'bg-blue-100'
       } else if (effectiveCollectionStatus === 'left') {
-        statusBadge = 'Completed'
-        statusTitle = collectionFulfillment === 'delivery' ? 'Order delivered' : 'Order collected'
+        statusBadge = t('publicBooking.collectionConfirmation.badges.completed')
+        statusTitle =
+          collectionFulfillment === 'delivery'
+            ? t('publicBooking.collectionConfirmation.titles.delivered')
+            : t('publicBooking.collectionConfirmation.titles.collected')
         statusDescription =
           collectionFulfillment === 'delivery'
-            ? 'Your order has been delivered. Enjoy your meal.'
-            : 'Your order has been collected. Enjoy your meal.'
+            ? t('publicBooking.collectionConfirmation.descriptions.delivered')
+            : t('publicBooking.collectionConfirmation.descriptions.collected')
         statusIcon = <Check className="h-8 w-8 text-green-600" />
         statusIconBg = 'bg-green-100'
       } else if (effectiveCollectionStatus === 'canceled') {
-        statusBadge = 'Canceled'
-        statusTitle = 'Order canceled'
-        statusDescription = `This order has been canceled. Please contact ${restaurant.name} directly if you need more information or want to place a new order.`
+        statusBadge = t('publicBooking.collectionConfirmation.badges.canceled')
+        statusTitle = t('publicBooking.collectionConfirmation.titles.canceled')
+        statusDescription = t('publicBooking.collectionConfirmation.descriptions.canceled', { name: restaurant.name })
         statusIcon = <XCircle className="h-8 w-8 text-red-600" />
         statusIconBg = 'bg-red-100'
       }
@@ -1503,17 +1577,17 @@ export default function PublicBookingPage() {
                     <div className="flex items-center justify-between gap-4">
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700">
-                          Live countdown
+                          {t('publicBooking.collectionConfirmation.liveCountdown')}
                         </p>
                         <p className="text-sm text-amber-800 mt-1">
-                          Estimated ready time: {estimatedReadyMinutes ?? 0} min
+                          {t('publicBooking.collectionConfirmation.estimatedReady', { minutes: estimatedReadyMinutes ?? 0 })}
                         </p>
                       </div>
                       <div className="text-right">
                         <p className="text-4xl font-bold tabular-nums text-amber-900">
                           {formatCountdown(countdownRemainingMs)}
                         </p>
-                        <p className="text-xs text-amber-700 mt-1">until next stage</p>
+                        <p className="text-xs text-amber-700 mt-1">{t('publicBooking.collectionConfirmation.untilNextStage')}</p>
                       </div>
                     </div>
                   </div>
@@ -1521,20 +1595,30 @@ export default function PublicBookingPage() {
 
                 <div className="bg-gray-50 rounded-2xl p-5 text-sm text-gray-600 mb-5 space-y-3">
                   <div className="flex justify-between gap-4">
-                    <span className="text-gray-500">Date</span>
+                    <span className="text-gray-500">{t('publicBooking.collectionConfirmation.date')}</span>
                     <span className="font-medium text-gray-900">{format(new Date(date), 'EEEE, MMMM d, yyyy')}</span>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-gray-500">{collectionFulfillment === 'delivery' ? 'Delivery time' : 'Collection time'}</span>
-                    <span className="font-medium text-gray-900">{collectionAsap ? `ASAP (${time})` : time}</span>
+                    <span className="text-gray-500">
+                      {collectionFulfillment === 'delivery'
+                        ? t('publicBooking.collectionConfirmation.deliveryTime')
+                        : t('publicBooking.collectionConfirmation.collectionTime')}
+                    </span>
+                    <span className="font-medium text-gray-900">
+                      {collectionAsap ? t('publicBooking.summary.asapWithTime', { time }) : time}
+                    </span>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-gray-500">Method</span>
-                    <span className="font-medium text-gray-900">{collectionFulfillment === 'delivery' ? 'Delivery' : 'Collection'}</span>
+                    <span className="text-gray-500">{t('publicBooking.collectionConfirmation.method')}</span>
+                    <span className="font-medium text-gray-900">
+                      {collectionFulfillment === 'delivery'
+                        ? t('publicBooking.fulfillment.delivery')
+                        : t('publicBooking.fulfillment.collection')}
+                    </span>
                   </div>
                   {confirmationId && (
                     <div className="flex justify-between gap-4 border-t border-gray-200 pt-3">
-                      <span className="text-gray-500">Ref #</span>
+                      <span className="text-gray-500">{t('publicBooking.collectionConfirmation.ref')}</span>
                       <span className="font-mono text-sm text-gray-700">
                         {confirmationId.slice(-8).toUpperCase()}
                       </span>
@@ -1547,12 +1631,14 @@ export default function PublicBookingPage() {
                     <div className="flex items-end justify-between gap-4 pb-4 border-b border-gray-100">
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
-                          Order summary
+                          {t('publicBooking.collectionConfirmation.orderSummary')}
                         </p>
-                        <p className="text-sm text-gray-500 mt-1">{preOrderItems.length} item line{preOrderItems.length === 1 ? '' : 's'}</p>
+                        <p className="text-sm text-gray-500 mt-1">
+                          {t('publicBooking.collectionConfirmation.itemLines', { count: preOrderItems.length })}
+                        </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs uppercase tracking-[0.18em] text-gray-500">Total</p>
+                        <p className="text-xs uppercase tracking-[0.18em] text-gray-500">{t('publicBooking.collectionConfirmation.total')}</p>
                         <p className="text-3xl font-bold text-gray-900">{formatMoney(orderSubtotal)}</p>
                       </div>
                     </div>
@@ -1562,11 +1648,11 @@ export default function PublicBookingPage() {
                         <div key={item.menuItemDocumentId} className="grid grid-cols-[64px_1fr_auto] gap-4 py-4 items-center">
                           <div className="rounded-2xl bg-gray-100 px-3 py-3 text-center">
                             <span className="block text-2xl font-bold text-gray-900">{item.quantity}</span>
-                            <span className="block text-[11px] uppercase tracking-[0.18em] text-gray-500">qty</span>
+                            <span className="block text-[11px] uppercase tracking-[0.18em] text-gray-500">{t('publicBooking.collectionConfirmation.qty')}</span>
                           </div>
                           <div>
                             <p className="text-lg font-semibold text-gray-900">{item.name}</p>
-                            <p className="text-sm text-gray-500 mt-1">{formatMoney(item.price)} each</p>
+                            <p className="text-sm text-gray-500 mt-1">{formatMoney(item.price)} {t('publicBooking.collectionConfirmation.each')}</p>
                           </div>
                           <div className="text-right">
                             <p className="text-2xl font-semibold text-gray-900">
@@ -1581,7 +1667,7 @@ export default function PublicBookingPage() {
                     </div>
 
                     <div className="flex items-center justify-between border-t border-gray-200 pt-4 mt-1">
-                      <span className="text-sm font-semibold uppercase tracking-[0.18em] text-gray-500">Grand total</span>
+                      <span className="text-sm font-semibold uppercase tracking-[0.18em] text-gray-500">{t('publicBooking.collectionConfirmation.grandTotal')}</span>
                       <span className="text-3xl font-bold text-gray-900">{formatMoney(orderSubtotal)}</span>
                     </div>
                   </div>
@@ -1589,7 +1675,7 @@ export default function PublicBookingPage() {
 
                 {collectionFulfillment === 'delivery' && form.getValues('deliveryAddress') && (
                   <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5 mb-5 text-left">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">Delivery address</p>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('publicBooking.collectionConfirmation.deliveryAddress')}</p>
                     <p className="mt-2 font-medium text-gray-800">{form.getValues('deliveryAddress')}</p>
                   </div>
                 )}
@@ -1597,10 +1683,10 @@ export default function PublicBookingPage() {
                 {getShareableOrderUrl(persistedOrder) && (
                   <div className="rounded-2xl border border-green-200 bg-green-50 p-5 mb-5 text-left">
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-green-700">
-                      Status link
+                      {t('publicBooking.collectionConfirmation.statusLink')}
                     </p>
                     <p className="mt-2 text-sm text-green-800">
-                      Use this link to reopen the live order status from any device.
+                      {t('publicBooking.collectionConfirmation.statusLinkDescription')}
                     </p>
                     <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                       <input
@@ -1616,7 +1702,7 @@ export default function PublicBookingPage() {
                           if (url) void navigator.clipboard?.writeText(url)
                         }}
                       >
-                        Copy link
+                        {t('publicBooking.collectionConfirmation.copyLink')}
                       </Button>
                     </div>
                   </div>
@@ -1625,16 +1711,21 @@ export default function PublicBookingPage() {
             )}
 
             <p className="text-sm text-gray-500 leading-6 mb-6">
-              Please contact {restaurant.name}
               {restaurantPhone ? (
-                <>
-                  {' '}at{' '}
-                  <a href={`tel:${restaurantPhone}`} className="font-semibold text-gray-800 hover:text-gray-950 underline underline-offset-2">
-                    {restaurantPhone}
-                  </a>
-                </>
-              ) : null}{' '}
-              if you need to modify or cancel your order.
+                (() => {
+                  const html = t('publicBooking.collectionConfirmation.contactNoteWithPhone', {
+                    name: restaurant.name,
+                    phone: restaurantPhone,
+                    interpolation: { escapeValue: false },
+                  }).replace(
+                    '<a>',
+                    `<a href="tel:${restaurantPhone}" class="font-semibold text-gray-800 hover:text-gray-950 underline underline-offset-2">`,
+                  )
+                  return <span dangerouslySetInnerHTML={{ __html: html }} />
+                })()
+              ) : (
+                t('publicBooking.collectionConfirmation.contactNote', { name: restaurant.name })
+              )}
             </p>
             {false && (isWaiting ? (
               <>
@@ -1746,29 +1837,31 @@ export default function PublicBookingPage() {
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 mx-auto mb-4">
             <Check className="h-8 w-8 text-green-600" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">You're all set!</h1>
-          <p className="text-gray-600 mb-4">
-            Your booking request at <strong>{restaurant.name}</strong> has been received. We'll
-            confirm your reservation shortly.
-          </p>
+          <h1 className="text-2xl font-bold text-gray-900 mb-2">{t('publicBooking.reservationConfirmation.title')}</h1>
+          <p
+            className="text-gray-600 mb-4"
+            dangerouslySetInnerHTML={{
+              __html: t('publicBooking.reservationConfirmation.description', { name: restaurant.name }),
+            }}
+          />
           <div className="bg-gray-50 rounded-xl p-4 text-sm text-gray-600 mb-6 space-y-1">
             <div className="flex justify-between">
-              <span className="text-gray-500">Date</span>
+              <span className="text-gray-500">{t('publicBooking.reservationConfirmation.date')}</span>
               <span className="font-medium">{format(new Date(date), 'EEEE, MMMM d, yyyy')}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Time</span>
+              <span className="text-gray-500">{t('publicBooking.reservationConfirmation.time')}</span>
               <span className="font-medium">{time}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Party size</span>
+              <span className="text-gray-500">{t('publicBooking.reservationConfirmation.partySize')}</span>
               <span className="font-medium">
-                {people} {people === 1 ? 'person' : 'people'}
+                {people} {people === 1 ? t('publicBooking.reservation.person') : t('publicBooking.reservation.people')}
               </span>
             </div>
             {confirmationId && (
               <div className="flex justify-between pt-1 border-t border-gray-200 mt-2">
-                <span className="text-gray-500">Ref #</span>
+                <span className="text-gray-500">{t('publicBooking.reservationConfirmation.ref')}</span>
                 <span className="font-mono text-xs text-gray-600">
                   {confirmationId.slice(-8).toUpperCase()}
                 </span>
@@ -1776,7 +1869,7 @@ export default function PublicBookingPage() {
             )}
           </div>
           <p className="text-xs text-gray-400">
-            Please contact {restaurant.name} if you need to modify or cancel your booking.
+            {t('publicBooking.reservationConfirmation.contactNote', { name: restaurant.name })}
           </p>
         </div>
       </div>
@@ -1788,28 +1881,59 @@ export default function PublicBookingPage() {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-white">
       {persistedOrder && !confirmed && (
-        <button
-          type="button"
-          onClick={() => restorePersistedOrder(persistedOrder)}
-          className="fixed bottom-5 right-5 z-40 flex max-w-[calc(100vw-2.5rem)] items-center gap-3 rounded-2xl border border-green-200 bg-white px-4 py-3 text-left shadow-2xl shadow-green-950/10 transition hover:-translate-y-0.5 hover:shadow-green-950/20"
-        >
-          <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-700">
-            <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-white" />
-            <ShoppingCart className="h-5 w-5" />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-green-700">
-              Check order status
+        <div className="fixed bottom-5 right-5 z-40 flex max-w-[calc(100vw-2.5rem)] items-stretch rounded-2xl border border-green-200 bg-white text-left shadow-2xl shadow-green-950/10 transition hover:-translate-y-0.5 hover:shadow-green-950/20">
+          <button
+            type="button"
+            onClick={() => restorePersistedOrder(persistedOrder)}
+            className="flex items-center gap-3 px-4 py-3"
+          >
+            <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-700">
+              <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-green-500 ring-2 ring-white" />
+              <ShoppingCart className="h-5 w-5" />
             </span>
-            <span className="mt-0.5 block truncate text-sm font-semibold text-gray-900">
-              {format(new Date(`${persistedOrder.date}T12:00:00`), 'MMM d')} at {persistedOrder.time}
+            <span className="min-w-0">
+              <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-green-700">
+                {t('publicBooking.persistedOrderBanner.checkStatus')}
+              </span>
+              <span className="mt-0.5 block truncate text-sm font-semibold text-gray-900">
+                {format(new Date(`${persistedOrder.date}T12:00:00`), 'MMM d')} at {persistedOrder.time}
+              </span>
+              <span className="mt-0.5 block text-xs text-gray-500">
+                {t('publicBooking.persistedOrderBanner.items', { count: persistedOrder.itemCount })} - {formatMoney(persistedOrder.total)}
+              </span>
             </span>
-            <span className="mt-0.5 block text-xs text-gray-500">
-              {persistedOrder.itemCount} item{persistedOrder.itemCount === 1 ? '' : 's'} - {formatMoney(persistedOrder.total)}
-            </span>
-          </span>
-        </button>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              writePersistedOrder(slug, null)
+              setPersistedOrder(null)
+            }}
+            aria-label={t('publicBooking.buttons.back')}
+            className="flex shrink-0 items-start justify-center px-2 pt-2 text-gray-400 hover:text-gray-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       )}
+
+      {/* Language dropdown — bottom-left of page */}
+      <div className="fixed bottom-5 left-5 z-40">
+        <select
+          value={PUBLIC_LANGUAGES.find((l) => i18n.language?.startsWith(l.code))?.code ?? 'en'}
+          onChange={(e) => {
+            void i18next.changeLanguage(e.target.value)
+            applyRTL(e.target.value)
+          }}
+          className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 shadow-sm hover:border-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
+        >
+          {PUBLIC_LANGUAGES.map((lng) => (
+            <option key={lng.code} value={lng.code}>
+              {lng.label}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {/* Left — form */}
       <div className="flex-1 flex flex-col min-h-screen lg:min-h-0 px-4 py-8 sm:px-8 lg:px-12 xl:px-16 overflow-y-auto">
@@ -1829,8 +1953,8 @@ export default function PublicBookingPage() {
         <div className="mb-8">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">
             {effectiveMode === 'collection'
-              ? `Order online from ${restaurant.name}`
-              : `Book a table at ${restaurant.name}`}
+              ? t('publicBooking.header.collectionTitle', { name: restaurant.name })
+              : t('publicBooking.header.reservationTitle', { name: restaurant.name })}
           </h1>
           {addressLine && <p className="text-gray-500 mt-1 text-sm">{addressLine}</p>}
         </div>
@@ -1838,7 +1962,7 @@ export default function PublicBookingPage() {
         {/* ── Mode selection ──────────────────────────────────────────────── */}
         {effectiveMode === null && (
           <div className="flex-1 flex flex-col gap-3 max-w-lg">
-            <p className="text-sm text-gray-500 mb-1">What would you like to do?</p>
+            <p className="text-sm text-gray-500 mb-1">{t('publicBooking.modeSelection.prompt')}</p>
             <button
               type="button"
               onClick={() => handleSelectMode('reservation')}
@@ -1848,9 +1972,11 @@ export default function PublicBookingPage() {
                 <UtensilsCrossed className="h-6 w-6 text-gray-500" />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-gray-900">Reserve a table</p>
+                <p className="font-semibold text-gray-900">{t('publicBooking.modeSelection.reservationTitle')}</p>
                 <p className="text-sm text-gray-500 mt-0.5">
-                  Book a table for dining in{allowPreOrder ? ', with optional pre-order' : ''}
+                  {allowPreOrder
+                    ? t('publicBooking.modeSelection.reservationDescriptionWithPreorder')
+                    : t('publicBooking.modeSelection.reservationDescription')}
                 </p>
               </div>
               <ChevronRight className="h-5 w-5 text-gray-400 shrink-0" />
@@ -1875,13 +2001,13 @@ export default function PublicBookingPage() {
                 <Package className={`h-6 w-6 ${!allowScheduledCollectionOrders && !acceptAsapOrders ? 'text-gray-400' : 'text-gray-500'}`} />
               </div>
               <div className="flex-1">
-                <p className="font-semibold text-gray-900">Order for collection or delivery</p>
+                <p className="font-semibold text-gray-900">{t('publicBooking.modeSelection.collectionTitle')}</p>
                 <p className="text-sm text-gray-500 mt-0.5">
                   {allowScheduledCollectionOrders
-                    ? 'Browse our menu, choose collection or delivery, and pick a slot or order ASAP'
+                    ? t('publicBooking.modeSelection.collectionDescriptionScheduled')
                     : acceptAsapOrders
-                    ? 'Browse our menu and place an ASAP collection or delivery order'
-                    : 'ASAP ordering is temporarily unavailable'}
+                    ? t('publicBooking.modeSelection.collectionDescriptionAsap')
+                    : t('publicBooking.modeSelection.collectionDescriptionUnavailable')}
                 </p>
               </div>
               <ChevronRight className="h-5 w-5 text-gray-400 shrink-0" />
@@ -1917,7 +2043,7 @@ export default function PublicBookingPage() {
                   >
                     <div className="flex items-center gap-2 mb-6">
                       <Users className="h-5 w-5 text-gray-400" />
-                      <h2 className="text-lg font-semibold text-gray-900">How many people?</h2>
+                      <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.reservation.partySizeTitle')}</h2>
                     </div>
                     <div className="flex items-center gap-4 mb-8">
                       <button
@@ -1940,24 +2066,24 @@ export default function PublicBookingPage() {
                         +
                       </button>
                       <span className="text-gray-500 text-sm">
-                        {people === 1 ? 'person' : 'people'}
+                        {people === 1 ? t('publicBooking.reservation.person') : t('publicBooking.reservation.people')}
                       </span>
                     </div>
                     <p className="text-xs text-gray-400 mb-8">
-                      For parties larger than 20, please contact us directly.
+                      {t('publicBooking.reservation.largeParties')}
                     </p>
                     {allowCollectionOrders ? (
                       <div className="flex gap-3">
                         <Button variant="ghost" className="flex-1" onClick={goBack}>
-                          <ChevronLeft className="h-4 w-4 mr-1" /> Back
+                          <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                         </Button>
                         <Button className="flex-1" size="lg" onClick={goNext}>
-                          Continue <ChevronRight className="h-4 w-4 ml-1" />
+                          {t('publicBooking.buttons.continue')} <ChevronRight className="h-4 w-4 ml-1" />
                         </Button>
                       </div>
                     ) : (
                       <Button className="w-full" size="lg" onClick={goNext}>
-                        Continue <ChevronRight className="h-4 w-4 ml-1" />
+                        {t('publicBooking.buttons.continue')} <ChevronRight className="h-4 w-4 ml-1" />
                       </Button>
                     )}
                   </motion.div>
@@ -1974,10 +2100,10 @@ export default function PublicBookingPage() {
                   >
                     <div className="flex items-center gap-2 mb-6">
                       <Calendar className="h-5 w-5 text-gray-400" />
-                      <h2 className="text-lg font-semibold text-gray-900">Choose a date</h2>
+                      <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.reservation.chooseDate')}</h2>
                     </div>
                     {loadingOH ? (
-                      <div className="text-sm text-gray-400 mb-6">Loading availability…</div>
+                      <div className="text-sm text-gray-400 mb-6">{t('publicBooking.loadingAvailability')}</div>
                     ) : (
                       <div className="mb-6">
                         <SimpleDatePicker
@@ -1987,16 +2113,16 @@ export default function PublicBookingPage() {
                         />
                         <p className="text-xs text-gray-400 mt-3 flex items-center gap-1.5">
                           <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500" />
-                          Available days
+                          {t('publicBooking.available')}
                         </p>
                       </div>
                     )}
                     <div className="flex gap-3">
                       <Button variant="ghost" className="flex-1" onClick={goBack}>
-                        <ChevronLeft className="h-4 w-4 mr-1" /> Back
+                        <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
                       <Button className="flex-1" onClick={goNext} disabled={!date}>
-                        Continue <ChevronRight className="h-4 w-4 ml-1" />
+                        {t('publicBooking.buttons.continue')} <ChevronRight className="h-4 w-4 ml-1" />
                       </Button>
                     </div>
                   </motion.div>
@@ -2013,7 +2139,7 @@ export default function PublicBookingPage() {
                   >
                     <div className="flex items-center gap-2 mb-2">
                       <Clock className="h-5 w-5 text-gray-400" />
-                      <h2 className="text-lg font-semibold text-gray-900">Choose a time</h2>
+                      <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.reservation.chooseTime')}</h2>
                     </div>
                     {date && (
                       <p className="text-sm text-gray-500 mb-6">
@@ -2022,7 +2148,7 @@ export default function PublicBookingPage() {
                     )}
                     {reservationTimeSlots.length === 0 ? (
                       <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
-                        No available time slots for this date. Please choose a different day.
+                        {t('publicBooking.reservation.noTimeSlots')}
                       </div>
                     ) : (
                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-6">
@@ -2050,7 +2176,7 @@ export default function PublicBookingPage() {
                     )}
                     <div className="flex gap-3">
                       <Button variant="ghost" className="flex-1" onClick={goBack}>
-                        <ChevronLeft className="h-4 w-4 mr-1" /> Back
+                        <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
                       <Button
                         className="flex-1"
@@ -2058,7 +2184,7 @@ export default function PublicBookingPage() {
                         disabled={!time || seatCheckLoading}
                         loading={seatCheckLoading}
                       >
-                        Continue <ChevronRight className="h-4 w-4 ml-1" />
+                        {t('publicBooking.buttons.continue')} <ChevronRight className="h-4 w-4 ml-1" />
                       </Button>
                     </div>
                   </motion.div>
@@ -2077,7 +2203,7 @@ export default function PublicBookingPage() {
                       <div className="flex items-center gap-2">
                         <ShoppingCart className="h-5 w-5 text-gray-400" />
                         <h2 className="text-lg font-semibold text-gray-900">
-                          Pre-order (optional)
+                          {t('publicBooking.reservation.preOrderTitle')}
                         </h2>
                       </div>
                       <button
@@ -2085,22 +2211,21 @@ export default function PublicBookingPage() {
                         onClick={() => setStep(5)}
                         className="text-sm text-gray-400 hover:text-gray-600 underline underline-offset-2"
                       >
-                        Skip
+                        {t('publicBooking.reservation.skip')}
                       </button>
                     </div>
                     <p className="text-sm text-gray-500 mb-5">
-                      Let the kitchen know what you'd like in advance. You can still order more
-                      when you arrive.
+                      {t('publicBooking.reservation.preOrderDescription')}
                     </p>
                     <MenuGrid />
                     <div className="flex gap-3">
                       <Button variant="ghost" className="flex-1" onClick={goBack}>
-                        <ChevronLeft className="h-4 w-4 mr-1" /> Back
+                        <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
                       <Button className="flex-1" onClick={() => setStep(5)}>
                         {preOrderItems.length > 0
-                          ? `Continue (${preOrderItems.reduce((s, i) => s + i.quantity, 0)} item${preOrderItems.reduce((s, i) => s + i.quantity, 0) !== 1 ? 's' : ''} added)`
-                          : 'Continue'}{' '}
+                          ? t('publicBooking.buttons.continueWithItemsAdded', { count: preOrderItems.reduce((s, i) => s + i.quantity, 0) })
+                          : t('publicBooking.buttons.continue')}{' '}
                         <ChevronRight className="h-4 w-4 ml-1" />
                       </Button>
                     </div>
@@ -2118,21 +2243,21 @@ export default function PublicBookingPage() {
                   >
                     <div className="flex items-center gap-2 mb-6">
                       <User className="h-5 w-5 text-gray-400" />
-                      <h2 className="text-lg font-semibold text-gray-900">Your details</h2>
+                      <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.reservation.yourDetails')}</h2>
                     </div>
                     <ContactForm
                       summaryLine={
                         <div className="flex gap-4 text-sm text-gray-600 bg-gray-50 rounded-xl px-4 py-3 mb-6">
                           <span>
-                            {people} {people === 1 ? 'person' : 'people'}
+                            {people} {people === 1 ? t('publicBooking.reservation.person') : t('publicBooking.reservation.people')}
                           </span>
                           <span className="text-gray-300">·</span>
                           <span>{format(new Date(date), 'MMM d')}</span>
                           <span className="text-gray-300">·</span>
-                          <span>{collectionAsap ? `ASAP (${time})` : time}</span>
+                          <span>{collectionAsap ? t('publicBooking.summary.asapWithTime', { time }) : time}</span>
                         </div>
                       }
-                      submitLabel="Request booking"
+                      submitLabel={t('publicBooking.reservation.submit')}
                       onBack={goBack}
                     />
                   </motion.div>
@@ -2167,13 +2292,15 @@ export default function PublicBookingPage() {
                   >
                     <div className="flex items-center gap-2 mb-6">
                       <Calendar className="h-5 w-5 text-gray-400" />
-                      <h2 className="text-lg font-semibold text-gray-900">Choose a date</h2>
+                      <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.collection.chooseDate')}</h2>
                     </div>
                     {loadingOH ? (
-                      <div className="text-sm text-gray-400 mb-6">Loading availability…</div>
+                      <div className="text-sm text-gray-400 mb-6">{t('publicBooking.loadingAvailability')}</div>
                     ) : collectionOpeningHours.length === 0 ? (
                       <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
-                        No {collectionFulfillment === 'delivery' ? 'delivery' : 'order'} hours configured. Please contact the restaurant directly.
+                        {collectionFulfillment === 'delivery'
+                          ? t('publicBooking.collection.noDeliveryHours')
+                          : t('publicBooking.collection.noOrderHours')}
                       </div>
                     ) : (
                       <div className="mb-6">
@@ -2182,8 +2309,10 @@ export default function PublicBookingPage() {
                           const asapSelection = getAsapSelection()
                           const nearestSlot = asapSelection.time
                           const asapSubtitle = acceptAsapOrders
-                            ? `Order immediately${nearestSlot ? ` · ${nearestSlot}` : ''}`
-                            : 'ASAP ordering is unavailable right now'
+                            ? nearestSlot
+                              ? t('publicBooking.collection.asapSubtitleAvailableWithSlot', { slot: nearestSlot })
+                              : t('publicBooking.collection.asapSubtitleAvailable')
+                            : t('publicBooking.collection.asapSubtitleUnavailable')
                           const isAsapSelected =
                             collectionAsap &&
                             date === asapSelection.date &&
@@ -2206,7 +2335,7 @@ export default function PublicBookingPage() {
                             >
                               <span className="text-lg">⚡</span>
                               <div>
-                                <p className="font-semibold text-sm">ASAP</p>
+                                <p className="font-semibold text-sm">{t('publicBooking.collection.asap')}</p>
                                 <p className={`text-xs mt-0.5 ${
                                   !acceptAsapOrders
                                     ? 'text-gray-400'
@@ -2220,7 +2349,7 @@ export default function PublicBookingPage() {
                             </button>
                           )
                         })()}
-                        <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-3">Or choose a date</p>
+                        <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-3">{t('publicBooking.collection.orChooseDate')}</p>
                         <SimpleDatePicker
                           value={date}
                           onChange={(d) => { setDate(d); setTime(''); setCollectionAsap(false) }}
@@ -2228,16 +2357,16 @@ export default function PublicBookingPage() {
                         />
                         <p className="text-xs text-gray-400 mt-3 flex items-center gap-1.5">
                           <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500" />
-                          Available days
+                          {t('publicBooking.available')}
                         </p>
                       </div>
                     )}
                     <div className="flex gap-3">
                       <Button variant="ghost" className="flex-1" onClick={goBackCollection}>
-                        <ChevronLeft className="h-4 w-4 mr-1" /> Back
+                        <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
                       <Button className="flex-1" onClick={goNextCollection} disabled={!date}>
-                        Continue <ChevronRight className="h-4 w-4 ml-1" />
+                        {t('publicBooking.buttons.continue')} <ChevronRight className="h-4 w-4 ml-1" />
                       </Button>
                     </div>
                   </motion.div>
@@ -2255,7 +2384,9 @@ export default function PublicBookingPage() {
                     <div className="flex items-center gap-2 mb-2">
                       <Clock className="h-5 w-5 text-gray-400" />
                       <h2 className="text-lg font-semibold text-gray-900">
-                        Choose a {collectionFulfillment === 'delivery' ? 'delivery' : 'collection'} time
+                        {collectionFulfillment === 'delivery'
+                          ? t('publicBooking.collection.chooseDeliveryTime')
+                          : t('publicBooking.collection.chooseCollectionTime')}
                       </h2>
                     </div>
                     {date && (
@@ -2265,7 +2396,7 @@ export default function PublicBookingPage() {
                     )}
                     {collectionTimeSlots.length === 0 ? (
                       <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
-                        No available time slots for this date. Please choose a different day.
+                        {t('publicBooking.collection.noTimeSlots')}
                       </div>
                     ) : (
                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-6">
@@ -2287,7 +2418,7 @@ export default function PublicBookingPage() {
                     )}
                     <div className="flex gap-3">
                       <Button variant="ghost" className="flex-1" onClick={goBackCollection}>
-                        <ChevronLeft className="h-4 w-4 mr-1" /> Back
+                        <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
                       <Button
                         className="flex-1"
@@ -2295,7 +2426,7 @@ export default function PublicBookingPage() {
                         disabled={!time || menuLoading}
                         loading={menuLoading}
                       >
-                        Continue <ChevronRight className="h-4 w-4 ml-1" />
+                        {t('publicBooking.buttons.continue')} <ChevronRight className="h-4 w-4 ml-1" />
                       </Button>
                     </div>
                   </motion.div>
@@ -2312,10 +2443,10 @@ export default function PublicBookingPage() {
                   >
                     <div className="flex items-center gap-2 mb-2">
                       <ShoppingCart className="h-5 w-5 text-gray-400" />
-                      <h2 className="text-lg font-semibold text-gray-900">Your order</h2>
+                      <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.collection.yourOrderTitle')}</h2>
                     </div>
                     <p className="text-sm text-gray-500 mb-5">
-                      Select at least one item for your order.
+                      {t('publicBooking.collection.yourOrderDescription')}
                     </p>
                     <MenuGrid />
                     {collectionMenuError && (
@@ -2326,7 +2457,7 @@ export default function PublicBookingPage() {
                     )}
                     <div className="flex gap-3">
                       <Button variant="ghost" className="flex-1" onClick={goBackCollection}>
-                        <ChevronLeft className="h-4 w-4 mr-1" /> Back
+                        <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
                       <Button
                         className="flex-1"
@@ -2334,8 +2465,8 @@ export default function PublicBookingPage() {
                         disabled={menuLoading}
                       >
                         {preOrderItems.length > 0
-                          ? `Continue (${preOrderItems.reduce((s, i) => s + i.quantity, 0)} item${preOrderItems.reduce((s, i) => s + i.quantity, 0) !== 1 ? 's' : ''})`
-                          : 'Continue'}{' '}
+                          ? t('publicBooking.buttons.continueWithItems', { count: preOrderItems.reduce((s, i) => s + i.quantity, 0) })
+                          : t('publicBooking.buttons.continue')}{' '}
                         <ChevronRight className="h-4 w-4 ml-1" />
                       </Button>
                     </div>
@@ -2353,7 +2484,7 @@ export default function PublicBookingPage() {
                   >
                     <div className="flex items-center gap-2 mb-6">
                       <User className="h-5 w-5 text-gray-400" />
-                      <h2 className="text-lg font-semibold text-gray-900">Your details</h2>
+                      <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.collection.yourDetails')}</h2>
                     </div>
                     <ContactForm
                       summaryLine={
@@ -2361,21 +2492,21 @@ export default function PublicBookingPage() {
                           <span className="flex items-center gap-1.5">
                             {collectionFulfillment === 'delivery' ? (
                               <>
-                                <Bike className="h-3.5 w-3.5 text-gray-400" /> Delivery
+                                <Bike className="h-3.5 w-3.5 text-gray-400" /> {t('publicBooking.fulfillment.delivery')}
                               </>
                             ) : (
                               <>
-                                <Package className="h-3.5 w-3.5 text-gray-400" /> Collection
+                                <Package className="h-3.5 w-3.5 text-gray-400" /> {t('publicBooking.fulfillment.collection')}
                               </>
                             )}
                           </span>
                           <span className="text-gray-300">·</span>
                           <span>{format(new Date(date), 'MMM d')}</span>
                           <span className="text-gray-300">·</span>
-                          <span>{collectionAsap ? `ASAP (${time})` : time}</span>
+                          <span>{collectionAsap ? t('publicBooking.summary.asapWithTime', { time }) : time}</span>
                         </div>
                       }
-                      submitLabel="Place order"
+                      submitLabel={t('publicBooking.collection.submit')}
                       onBack={goBackCollection}
                       showDeliveryFields
                     />

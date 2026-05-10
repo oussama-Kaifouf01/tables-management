@@ -107,7 +107,11 @@
       "Read(//c/c/TablesManagement/sheanswers-order-receiver-app/**)",
       "Bash(./gradlew.bat clean *)",
       "Bash(./gradlew.bat assembleDebug)",
-      "Bash(npx patch-package *)"
+      "Bash(npx patch-package *)",
+      "Bash(node -e 'try { JSON.parse\\(require\\('\\\\''fs'\\\\''\\).readFileSync\\('\\\\''c:/TablesManagement/frontend/src/locales/__TRACKED_VAR__'\\\\'','\\\\''utf8'\\\\''\\)\\); console.log\\('\\\\''__TRACKED_VAR__ OK'\\\\''\\); } catch\\(e\\) { console.log\\('\\\\''__TRACKED_VAR__ FAIL:'\\\\'', e.message\\); }')",
+      "Bash(npx tsc *)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(node -e 'try { JSON.parse\\(require\\('\\\\''fs'\\\\''\\).readFileSync\\('\\\\''c:/TablesManagement/sheanswers-order-receiver-app/src/lib/i18n/locales/__TRACKED_VAR__'\\\\'','\\\\''utf8'\\\\''\\)\\); console.log\\('\\\\''__TRACKED_VAR__ OK'\\\\''\\); } catch\\(e\\) { console.log\\('\\\\''__TRACKED_VAR__ FAIL:'\\\\'', e.message\\); }')"
     ]
   }
 }

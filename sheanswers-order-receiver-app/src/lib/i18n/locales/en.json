@@ -419,5 +419,25 @@
       "label": "Printer status update",
       "detail": "Printer state {{code}}"
     }
+  },
+  "receipt": {
+    "section": {
+      "booking": "BOOKING",
+      "pickup": "PICKUP",
+      "delivery": "DELIVERY"
+    },
+    "field": {
+      "when": "When",
+      "guests": "Guests",
+      "stay": "Stay",
+      "tables": "Tables",
+      "name": "Name",
+      "phone": "Phone"
+    },
+    "scanForNavigation": "Scan for navigation:",
+    "note": "Note",
+    "total": "TOTAL",
+    "walkIn": "Walk-in",
+    "minutes": "min"
   }
 }

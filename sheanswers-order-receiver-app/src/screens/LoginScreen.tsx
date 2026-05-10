@@ -11,12 +11,15 @@ import { Button } from '../components/ui/Button';
 import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
 import { useLogin } from '../lib/hooks/useAuth';
 import { getApiUrl } from '../lib/api/client';
+import { changeLanguage, SUPPORTED_LANGUAGES } from '../lib/i18n';
+import { useSettingsStore } from '../lib/store/settingsStore';
 
 type FormValues = { identifier: string; password: string };
 
 export function LoginScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { login, isLoading, error } = useLogin();
+  const setSetting = useSettingsStore((s) => s.set);
   const [showPassword, setShowPassword] = useState(false);
   const schema = useMemo(
     () => z.object({
@@ -186,6 +189,41 @@ export function LoginScreen() {
               <Button onPress={handleSubmit(onSubmit)} loading={isLoading} size="lg" fullWidth>
                 {t('login.submit')}
               </Button>
+
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.sm }}>
+                {SUPPORTED_LANGUAGES.map((lng) => {
+                  const active = i18n.language === lng;
+                  return (
+                    <Pressable
+                      key={lng}
+                      onPress={() => {
+                        setSetting('language', lng);
+                        void changeLanguage(lng);
+                      }}
+                      style={{
+                        flexGrow: 1,
+                        flexBasis: '22%',
+                        paddingVertical: 8,
+                        borderRadius: radius.md,
+                        backgroundColor: active ? colors.accent.amberDim : colors.bg.elevated,
+                        borderWidth: 1,
+                        borderColor: active ? colors.accent.amber : colors.border.default,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: active ? colors.accent.amber : colors.text.secondary,
+                          fontFamily: fonts.bodySemiBold,
+                          fontSize: fontSize.xs,
+                        }}
+                      >
+                        {t(`settings.language.${lng}`)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
               <View
                 style={{

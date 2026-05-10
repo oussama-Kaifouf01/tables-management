@@ -366,5 +366,220 @@
     "notifyBySms": "Per SMS benachrichtigen",
     "notifyByEmail": "Per E-Mail benachrichtigen",
     "nameRequired": "Name des Gastes ist erforderlich"
+  },
+  "publicBooking": {
+    "language": "Sprache",
+    "errors": {
+      "nameRequired": "Name ist erforderlich",
+      "phoneRequired": "Telefon ist erforderlich",
+      "emailInvalid": "Ungültige E-Mail",
+      "emailRequired": "E-Mail ist erforderlich",
+      "termsRequired": "Sie müssen die AGB akzeptieren",
+      "fieldRequired": "„{{label}}\" ist erforderlich",
+      "slotUnavailable": "Dieser Zeitraum ist nicht mehr verfügbar. Bitte wählen Sie eine andere Uhrzeit.",
+      "availabilityFailed": "Verfügbarkeit konnte nicht geprüft werden. Bitte erneut versuchen.",
+      "selectAtLeastOneItem": "Bitte wählen Sie mindestens einen Artikel aus.",
+      "asapUnavailable": "Sofortbestellungen sind derzeit nicht verfügbar.",
+      "chooseTimeBeforeOrder": "Bitte wählen Sie eine {{kind}}-Zeit, bevor Sie bestellen.",
+      "deliveryAddressRequired": "Lieferadresse ist erforderlich.",
+      "submitFailed": "Senden fehlgeschlagen. Bitte erneut versuchen.",
+      "locationUnsupported": "Standort wird auf diesem Gerät nicht unterstützt.",
+      "locationDenied": "Wir konnten nicht auf Ihren Standort zugreifen. Bitte erlauben Sie den Standortzugriff oder geben Sie ihn manuell ein."
+    },
+    "stepLabels": {
+      "partySize": "Personen",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "preorder": "Vorbestellung",
+      "contact": "Kontakt",
+      "menu": "Menü"
+    },
+    "datePicker": {
+      "days": {
+        "sun": "So",
+        "mon": "Mo",
+        "tue": "Di",
+        "wed": "Mi",
+        "thu": "Do",
+        "fri": "Fr",
+        "sat": "Sa"
+      }
+    },
+    "loading": "Wird geladen…",
+    "loadingAvailability": "Verfügbarkeit wird geladen…",
+    "loadingMenu": "Menü wird geladen…",
+    "noMenuItems": "Keine Menüpunkte verfügbar.",
+    "available": "Verfügbare Tage",
+    "notFound": {
+      "title": "Restaurant nicht gefunden",
+      "description": "Die gesuchte Buchungsseite existiert nicht oder ist nicht mehr verfügbar."
+    },
+    "unavailable": {
+      "title": "Buchung nicht verfügbar",
+      "description": "Online-Reservierungen sind bei <strong>{{name}}</strong> derzeit nicht verfügbar. Bitte kontaktieren Sie das Restaurant direkt."
+    },
+    "header": {
+      "reservationTitle": "Tisch bei {{name}} reservieren",
+      "collectionTitle": "Online bestellen bei {{name}}"
+    },
+    "modeSelection": {
+      "prompt": "Was möchten Sie tun?",
+      "reservationTitle": "Tisch reservieren",
+      "reservationDescriptionWithPreorder": "Tisch zum Speisen reservieren, mit optionaler Vorbestellung",
+      "reservationDescription": "Tisch zum Speisen reservieren",
+      "collectionTitle": "Zur Abholung oder Lieferung bestellen",
+      "collectionDescriptionScheduled": "Stöbern Sie im Menü, wählen Sie Abholung oder Lieferung und buchen Sie einen Slot oder bestellen Sie sofort",
+      "collectionDescriptionAsap": "Stöbern Sie im Menü und geben Sie eine Sofortbestellung zur Abholung oder Lieferung auf",
+      "collectionDescriptionUnavailable": "Sofortbestellungen sind vorübergehend nicht verfügbar"
+    },
+    "fulfillment": {
+      "collection": "Abholung",
+      "delivery": "Lieferung",
+      "collectionDescription": "Bestellung im Restaurant abholen.",
+      "deliveryDescription": "Lieferzeit und -adresse erforderlich.",
+      "closedToday": "Heute geschlossen.",
+      "closedThisDate": "An diesem Datum geschlossen."
+    },
+    "reservation": {
+      "partySizeTitle": "Wie viele Personen?",
+      "person": "Person",
+      "people": "Personen",
+      "largeParties": "Für Gruppen über 20 Personen kontaktieren Sie uns bitte direkt.",
+      "chooseDate": "Datum wählen",
+      "chooseTime": "Uhrzeit wählen",
+      "noTimeSlots": "Keine Zeitfenster für dieses Datum verfügbar. Bitte wählen Sie einen anderen Tag.",
+      "preOrderTitle": "Vorbestellung (optional)",
+      "preOrderDescription": "Teilen Sie der Küche im Voraus mit, was Sie möchten. Sie können bei Ihrer Ankunft weitere Artikel bestellen.",
+      "skip": "Überspringen",
+      "yourDetails": "Ihre Daten",
+      "submit": "Reservierung anfragen"
+    },
+    "collection": {
+      "chooseDate": "Datum wählen",
+      "chooseDeliveryTime": "Lieferzeit wählen",
+      "chooseCollectionTime": "Abholzeit wählen",
+      "asap": "SOFORT",
+      "asapSubtitleAvailable": "Sofort bestellen",
+      "asapSubtitleAvailableWithSlot": "Sofort bestellen · {{slot}}",
+      "asapSubtitleUnavailable": "Sofortbestellung derzeit nicht verfügbar",
+      "orChooseDate": "Oder Datum wählen",
+      "noDeliveryHours": "Keine Lieferzeiten konfiguriert. Bitte kontaktieren Sie das Restaurant direkt.",
+      "noOrderHours": "Keine Bestellzeiten konfiguriert. Bitte kontaktieren Sie das Restaurant direkt.",
+      "noTimeSlots": "Keine Zeitfenster für dieses Datum verfügbar. Bitte wählen Sie einen anderen Tag.",
+      "yourOrderTitle": "Ihre Bestellung",
+      "yourOrderDescription": "Wählen Sie mindestens einen Artikel für Ihre Bestellung.",
+      "yourDetails": "Ihre Daten",
+      "submit": "Bestellung aufgeben"
+    },
+    "menu": {
+      "all": "Alle",
+      "add": "Hinzufügen"
+    },
+    "buttons": {
+      "back": "Zurück",
+      "continue": "Weiter",
+      "continueWithItems_one": "Weiter ({{count}} Artikel)",
+      "continueWithItems_other": "Weiter ({{count}} Artikel)",
+      "continueWithItemsAdded_one": "Weiter ({{count}} Artikel hinzugefügt)",
+      "continueWithItemsAdded_other": "Weiter ({{count}} Artikel hinzugefügt)"
+    },
+    "form": {
+      "nameLabel": "Name *",
+      "namePlaceholder": "Ihr vollständiger Name",
+      "phoneLabel": "Telefon *",
+      "phonePlaceholder": "+49 30 12345678",
+      "emailLabel": "E-Mail",
+      "emailLabelRequired": "E-Mail *",
+      "emailPlaceholder": "ihre@email.com",
+      "deliveryAddressLabel": "Lieferadresse *",
+      "deliveryAddressPlaceholder": "Straße, Gebäude, Etage, Wohnung",
+      "deliveryAgentNote": "Der Lieferbote ruft Sie an, sobald er an Ihrem Standort ankommt.",
+      "useGps": "Meinen aktuellen GPS-Standort verwenden",
+      "gpsHint": "Damit wird Ihr Live-Standort in die Lieferadresse eingetragen.",
+      "messageLabel": "Nachricht (optional)",
+      "messagePlaceholder": "Sonderwünsche oder Notizen…",
+      "selectOption": "Option auswählen…",
+      "termsAccept": "Ich habe die AGB gelesen und akzeptiere die",
+      "termsLink": "Allgemeinen Geschäftsbedingungen",
+      "yourAnswer": "Ihre Antwort…"
+    },
+    "summary": {
+      "asapWithTime": "SOFORT ({{time}})"
+    },
+    "reservationConfirmation": {
+      "title": "Alles bereit!",
+      "description": "Wir haben Ihre Reservierungsanfrage bei <strong>{{name}}</strong> erhalten. Wir bestätigen Ihren Tisch in Kürze.",
+      "date": "Datum",
+      "time": "Uhrzeit",
+      "partySize": "Personen",
+      "ref": "Ref. Nr.",
+      "contactNote": "Bitte kontaktieren Sie {{name}}, wenn Sie Ihre Reservierung ändern oder stornieren müssen."
+    },
+    "collectionConfirmation": {
+      "stages": {
+        "requestSent": "Anfrage gesendet",
+        "accepted": "Akzeptiert",
+        "onTheWay": "Unterwegs",
+        "ready": "Bereit",
+        "delivered": "Geliefert",
+        "collected": "Abgeholt"
+      },
+      "badges": {
+        "pending": "Warten auf Genehmigung",
+        "preparing": "In Zubereitung",
+        "leavingNow": "Verlässt jetzt",
+        "readyForPickup": "Bereit zur Abholung",
+        "onItsWay": "Unterwegs",
+        "completed": "Abgeschlossen",
+        "canceled": "Storniert"
+      },
+      "titles": {
+        "waiting": "Warten auf Genehmigung von {{name}}...",
+        "accepted": "Bestellung akzeptiert",
+        "dispatching": "Bestellung wird versendet",
+        "ready": "Ihre Bestellung ist bereit",
+        "onTheWay": "Bestellung unterwegs",
+        "delivered": "Bestellung geliefert",
+        "collected": "Bestellung abgeholt",
+        "canceled": "Bestellung storniert"
+      },
+      "descriptions": {
+        "waiting": "Bitte warten Sie. Das Restaurant wird Ihre Bestellung gleich bestätigen.",
+        "acceptedDelivery": "Ihre Bestellung wurde akzeptiert und die Küche bereitet sie jetzt zu.",
+        "acceptedPickup": "Ihre Bestellung wurde akzeptiert und wird zubereitet.",
+        "dispatching": "Ihre Bestellung ist fertig und verlässt jetzt das Restaurant.",
+        "ready": "Ihre Bestellung ist bereit. Bitte kommen Sie zur Abholung.",
+        "onTheWay": "Ihre Bestellung ist auf dem Weg zu Ihrem Standort.",
+        "delivered": "Ihre Bestellung wurde geliefert. Guten Appetit!",
+        "collected": "Ihre Bestellung wurde abgeholt. Guten Appetit!",
+        "canceled": "Diese Bestellung wurde storniert. Bitte kontaktieren Sie {{name}} direkt für weitere Informationen oder eine neue Bestellung."
+      },
+      "liveCountdown": "Live-Countdown",
+      "estimatedReady": "Voraussichtlich bereit in: {{minutes}} Min.",
+      "untilNextStage": "bis zur nächsten Phase",
+      "date": "Datum",
+      "deliveryTime": "Lieferzeit",
+      "collectionTime": "Abholzeit",
+      "method": "Methode",
+      "ref": "Ref. Nr.",
+      "orderSummary": "Bestellübersicht",
+      "itemLines_one": "{{count}} Artikelposition",
+      "itemLines_other": "{{count}} Artikelpositionen",
+      "total": "Gesamt",
+      "grandTotal": "Gesamtsumme",
+      "qty": "Menge",
+      "each": "pro Stück",
+      "deliveryAddress": "Lieferadresse",
+      "statusLink": "Status-Link",
+      "statusLinkDescription": "Verwenden Sie diesen Link, um den Live-Bestellstatus von einem beliebigen Gerät erneut zu öffnen.",
+      "copyLink": "Link kopieren",
+      "contactNoteWithPhone": "Bitte kontaktieren Sie {{name}} unter <a>{{phone}}</a>, wenn Sie Ihre Bestellung ändern oder stornieren müssen.",
+      "contactNote": "Bitte kontaktieren Sie {{name}}, wenn Sie Ihre Bestellung ändern oder stornieren müssen."
+    },
+    "persistedOrderBanner": {
+      "checkStatus": "Bestellstatus prüfen",
+      "items_one": "{{count}} Artikel",
+      "items_other": "{{count}} Artikel"
+    }
   }
 }

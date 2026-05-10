@@ -366,5 +366,220 @@
     "notifyBySms": "Notifier par SMS",
     "notifyByEmail": "Notifier par e-mail",
     "nameRequired": "Le nom du convive est obligatoire"
+  },
+  "publicBooking": {
+    "language": "Langue",
+    "errors": {
+      "nameRequired": "Le nom est obligatoire",
+      "phoneRequired": "Le téléphone est obligatoire",
+      "emailInvalid": "E-mail invalide",
+      "emailRequired": "L'e-mail est obligatoire",
+      "termsRequired": "Vous devez accepter les conditions générales",
+      "fieldRequired": "« {{label}} » est obligatoire",
+      "slotUnavailable": "Ce créneau n'est plus disponible. Veuillez choisir un autre horaire.",
+      "availabilityFailed": "Impossible de vérifier la disponibilité. Veuillez réessayer.",
+      "selectAtLeastOneItem": "Veuillez sélectionner au moins un article pour continuer.",
+      "asapUnavailable": "Les commandes immédiates sont indisponibles pour le moment.",
+      "chooseTimeBeforeOrder": "Veuillez choisir une heure de {{kind}} avant de passer votre commande.",
+      "deliveryAddressRequired": "L'adresse de livraison est obligatoire.",
+      "submitFailed": "Échec de l'envoi. Veuillez réessayer.",
+      "locationUnsupported": "La localisation n'est pas prise en charge sur cet appareil.",
+      "locationDenied": "Nous n'avons pas pu accéder à votre position. Veuillez autoriser la localisation ou la saisir manuellement."
+    },
+    "stepLabels": {
+      "partySize": "Convives",
+      "date": "Date",
+      "time": "Heure",
+      "preorder": "Pré-commande",
+      "contact": "Contact",
+      "menu": "Menu"
+    },
+    "datePicker": {
+      "days": {
+        "sun": "Dim",
+        "mon": "Lun",
+        "tue": "Mar",
+        "wed": "Mer",
+        "thu": "Jeu",
+        "fri": "Ven",
+        "sat": "Sam"
+      }
+    },
+    "loading": "Chargement…",
+    "loadingAvailability": "Chargement de la disponibilité…",
+    "loadingMenu": "Chargement du menu…",
+    "noMenuItems": "Aucun article disponible.",
+    "available": "Jours disponibles",
+    "notFound": {
+      "title": "Restaurant introuvable",
+      "description": "La page de réservation que vous cherchez n'existe pas ou n'est plus disponible."
+    },
+    "unavailable": {
+      "title": "Réservation indisponible",
+      "description": "Les réservations en ligne ne sont pas disponibles chez <strong>{{name}}</strong> pour le moment. Veuillez contacter le restaurant directement."
+    },
+    "header": {
+      "reservationTitle": "Réservez une table chez {{name}}",
+      "collectionTitle": "Commandez en ligne chez {{name}}"
+    },
+    "modeSelection": {
+      "prompt": "Que souhaitez-vous faire ?",
+      "reservationTitle": "Réserver une table",
+      "reservationDescriptionWithPreorder": "Réservez une table sur place, avec pré-commande optionnelle",
+      "reservationDescription": "Réservez une table sur place",
+      "collectionTitle": "Commander à emporter ou en livraison",
+      "collectionDescriptionScheduled": "Parcourez le menu, choisissez emporter ou livraison, et réservez un créneau ou commandez immédiatement",
+      "collectionDescriptionAsap": "Parcourez le menu et passez une commande immédiate à emporter ou en livraison",
+      "collectionDescriptionUnavailable": "Les commandes immédiates sont temporairement indisponibles"
+    },
+    "fulfillment": {
+      "collection": "À emporter",
+      "delivery": "Livraison",
+      "collectionDescription": "Récupérez votre commande au restaurant.",
+      "deliveryDescription": "Horaire et adresse de livraison requis.",
+      "closedToday": "Fermé aujourd'hui.",
+      "closedThisDate": "Fermé à cette date."
+    },
+    "reservation": {
+      "partySizeTitle": "Combien de personnes ?",
+      "person": "personne",
+      "people": "personnes",
+      "largeParties": "Pour les groupes de plus de 20 personnes, veuillez nous contacter directement.",
+      "chooseDate": "Choisir une date",
+      "chooseTime": "Choisir une heure",
+      "noTimeSlots": "Aucun créneau disponible pour cette date. Veuillez choisir un autre jour.",
+      "preOrderTitle": "Pré-commande (optionnelle)",
+      "preOrderDescription": "Indiquez à la cuisine ce que vous souhaitez à l'avance. Vous pourrez toujours commander davantage à votre arrivée.",
+      "skip": "Passer",
+      "yourDetails": "Vos coordonnées",
+      "submit": "Demander la réservation"
+    },
+    "collection": {
+      "chooseDate": "Choisir une date",
+      "chooseDeliveryTime": "Choisir une heure de livraison",
+      "chooseCollectionTime": "Choisir une heure de retrait",
+      "asap": "IMMÉDIAT",
+      "asapSubtitleAvailable": "Commander immédiatement",
+      "asapSubtitleAvailableWithSlot": "Commander immédiatement · {{slot}}",
+      "asapSubtitleUnavailable": "Commande immédiate indisponible pour le moment",
+      "orChooseDate": "Ou choisissez une date",
+      "noDeliveryHours": "Aucun horaire de livraison configuré. Veuillez contacter le restaurant directement.",
+      "noOrderHours": "Aucun horaire de commande configuré. Veuillez contacter le restaurant directement.",
+      "noTimeSlots": "Aucun créneau disponible pour cette date. Veuillez choisir un autre jour.",
+      "yourOrderTitle": "Votre commande",
+      "yourOrderDescription": "Sélectionnez au moins un article pour votre commande.",
+      "yourDetails": "Vos coordonnées",
+      "submit": "Passer la commande"
+    },
+    "menu": {
+      "all": "Tout",
+      "add": "Ajouter"
+    },
+    "buttons": {
+      "back": "Retour",
+      "continue": "Continuer",
+      "continueWithItems_one": "Continuer ({{count}} article)",
+      "continueWithItems_other": "Continuer ({{count}} articles)",
+      "continueWithItemsAdded_one": "Continuer ({{count}} article ajouté)",
+      "continueWithItemsAdded_other": "Continuer ({{count}} articles ajoutés)"
+    },
+    "form": {
+      "nameLabel": "Nom *",
+      "namePlaceholder": "Votre nom complet",
+      "phoneLabel": "Téléphone *",
+      "phonePlaceholder": "+33 1 23 45 67 89",
+      "emailLabel": "E-mail",
+      "emailLabelRequired": "E-mail *",
+      "emailPlaceholder": "votre@email.com",
+      "deliveryAddressLabel": "Adresse de livraison *",
+      "deliveryAddressPlaceholder": "Rue, bâtiment, étage, appartement",
+      "deliveryAgentNote": "Le livreur vous appellera à son arrivée.",
+      "useGps": "Utiliser ma position GPS actuelle",
+      "gpsHint": "Cela inscrira votre position en direct dans l'adresse de livraison.",
+      "messageLabel": "Message (optionnel)",
+      "messagePlaceholder": "Demandes spéciales ou notes…",
+      "selectOption": "Sélectionner une option…",
+      "termsAccept": "J'ai lu et j'accepte les",
+      "termsLink": "conditions générales",
+      "yourAnswer": "Votre réponse…"
+    },
+    "summary": {
+      "asapWithTime": "IMMÉDIAT ({{time}})"
+    },
+    "reservationConfirmation": {
+      "title": "C'est confirmé !",
+      "description": "Votre demande de réservation chez <strong>{{name}}</strong> a été reçue. Nous vous confirmerons votre table sous peu.",
+      "date": "Date",
+      "time": "Heure",
+      "partySize": "Convives",
+      "ref": "Réf. n°",
+      "contactNote": "Veuillez contacter {{name}} si vous devez modifier ou annuler votre réservation."
+    },
+    "collectionConfirmation": {
+      "stages": {
+        "requestSent": "Demande envoyée",
+        "accepted": "Acceptée",
+        "onTheWay": "En route",
+        "ready": "Prête",
+        "delivered": "Livrée",
+        "collected": "Récupérée"
+      },
+      "badges": {
+        "pending": "En attente d'approbation",
+        "preparing": "En préparation",
+        "leavingNow": "Départ imminent",
+        "readyForPickup": "Prête à récupérer",
+        "onItsWay": "En chemin",
+        "completed": "Terminée",
+        "canceled": "Annulée"
+      },
+      "titles": {
+        "waiting": "En attente de l'approbation de {{name}}...",
+        "accepted": "Commande acceptée",
+        "dispatching": "Commande en départ",
+        "ready": "Votre commande est prête",
+        "onTheWay": "Commande en chemin",
+        "delivered": "Commande livrée",
+        "collected": "Commande récupérée",
+        "canceled": "Commande annulée"
+      },
+      "descriptions": {
+        "waiting": "Patientez. Le restaurant confirmera votre commande dans un instant.",
+        "acceptedDelivery": "Votre commande a été acceptée et la cuisine la prépare maintenant.",
+        "acceptedPickup": "Votre commande a été acceptée et est en cours de préparation.",
+        "dispatching": "Votre commande est prête et quitte le restaurant maintenant.",
+        "ready": "Votre commande est prête. Veuillez venir la récupérer.",
+        "onTheWay": "Votre commande est en chemin vers votre adresse.",
+        "delivered": "Votre commande a été livrée. Bon appétit !",
+        "collected": "Votre commande a été récupérée. Bon appétit !",
+        "canceled": "Cette commande a été annulée. Veuillez contacter {{name}} directement pour plus d'informations ou pour passer une nouvelle commande."
+      },
+      "liveCountdown": "Compte à rebours en direct",
+      "estimatedReady": "Prête dans environ : {{minutes}} min",
+      "untilNextStage": "avant la prochaine étape",
+      "date": "Date",
+      "deliveryTime": "Heure de livraison",
+      "collectionTime": "Heure de retrait",
+      "method": "Méthode",
+      "ref": "Réf. n°",
+      "orderSummary": "Récapitulatif de la commande",
+      "itemLines_one": "{{count}} ligne d'article",
+      "itemLines_other": "{{count}} lignes d'articles",
+      "total": "Total",
+      "grandTotal": "Total général",
+      "qty": "qté",
+      "each": "chacun",
+      "deliveryAddress": "Adresse de livraison",
+      "statusLink": "Lien de statut",
+      "statusLinkDescription": "Utilisez ce lien pour rouvrir le statut de la commande en direct depuis n'importe quel appareil.",
+      "copyLink": "Copier le lien",
+      "contactNoteWithPhone": "Veuillez contacter {{name}} au <a>{{phone}}</a> si vous devez modifier ou annuler votre commande.",
+      "contactNote": "Veuillez contacter {{name}} si vous devez modifier ou annuler votre commande."
+    },
+    "persistedOrderBanner": {
+      "checkStatus": "Voir le statut",
+      "items_one": "{{count}} article",
+      "items_other": "{{count}} articles"
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, SectionList, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, ShoppingBag, Store } from 'lucide-react-native';
@@ -167,6 +168,7 @@ export function OrdersScreen({ navigation }: Props) {
   );
   useNewItemAlert(data, { isCollection: true, scheduledLeadMinutes: scheduledOrderLeadMinutes });
   const bottomContentInset = useBottomTabBarHeight() + spacing.xl;
+  const insets = useSafeAreaInsets();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<OrdersTab>('now');
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
@@ -639,7 +641,7 @@ export function OrdersScreen({ navigation }: Props) {
               borderTopRightRadius: radius.xl,
               paddingHorizontal: spacing.lg,
               paddingTop: spacing.lg,
-              paddingBottom: spacing.xl,
+              paddingBottom: spacing.xl + insets.bottom,
               borderTopWidth: 1,
               borderColor: colors.border.subtle,
             }}

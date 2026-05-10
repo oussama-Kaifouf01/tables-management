@@ -419,5 +419,25 @@
       "label": "Actualización de estado",
       "detail": "Estado impresora {{code}}"
     }
+  },
+  "receipt": {
+    "section": {
+      "booking": "RESERVA",
+      "pickup": "RECOGIDA",
+      "delivery": "ENTREGA"
+    },
+    "field": {
+      "when": "Cuándo",
+      "guests": "Comensales",
+      "stay": "Duración",
+      "tables": "Mesas",
+      "name": "Nombre",
+      "phone": "Tel"
+    },
+    "scanForNavigation": "Escanee para navegar:",
+    "note": "Nota",
+    "total": "TOTAL",
+    "walkIn": "Sin reserva",
+    "minutes": "min"
   }
 }

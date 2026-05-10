@@ -366,5 +366,220 @@
     "notifyBySms": "إشعار برسالة نصية",
     "notifyByEmail": "إشعار بالبريد الإلكتروني",
     "nameRequired": "اسم الضيف مطلوب"
+  },
+  "publicBooking": {
+    "language": "اللغة",
+    "errors": {
+      "nameRequired": "الاسم مطلوب",
+      "phoneRequired": "رقم الهاتف مطلوب",
+      "emailInvalid": "بريد إلكتروني غير صالح",
+      "emailRequired": "البريد الإلكتروني مطلوب",
+      "termsRequired": "يجب الموافقة على الشروط والأحكام",
+      "fieldRequired": "«{{label}}» مطلوب",
+      "slotUnavailable": "هذا الموعد لم يعد متاحاً. يرجى اختيار موعد آخر.",
+      "availabilityFailed": "تعذر التحقق من التوفر. يرجى المحاولة مرة أخرى.",
+      "selectAtLeastOneItem": "يرجى اختيار صنف واحد على الأقل للمتابعة.",
+      "asapUnavailable": "الطلب الفوري غير متاح حالياً.",
+      "chooseTimeBeforeOrder": "يرجى اختيار وقت {{kind}} قبل تقديم طلبك.",
+      "deliveryAddressRequired": "عنوان التوصيل مطلوب.",
+      "submitFailed": "فشل الإرسال. يرجى المحاولة مرة أخرى.",
+      "locationUnsupported": "الموقع غير مدعوم على هذا الجهاز.",
+      "locationDenied": "تعذر الوصول إلى موقعك. يرجى السماح بالوصول إلى الموقع أو إدخاله يدوياً."
+    },
+    "stepLabels": {
+      "partySize": "عدد الأشخاص",
+      "date": "التاريخ",
+      "time": "الوقت",
+      "preorder": "طلب مسبق",
+      "contact": "التواصل",
+      "menu": "القائمة"
+    },
+    "datePicker": {
+      "days": {
+        "sun": "أحد",
+        "mon": "إثن",
+        "tue": "ثلا",
+        "wed": "أرب",
+        "thu": "خمي",
+        "fri": "جمع",
+        "sat": "سبت"
+      }
+    },
+    "loading": "جارٍ التحميل…",
+    "loadingAvailability": "جارٍ تحميل التوفر…",
+    "loadingMenu": "جارٍ تحميل القائمة…",
+    "noMenuItems": "لا توجد أصناف متاحة.",
+    "available": "الأيام المتاحة",
+    "notFound": {
+      "title": "المطعم غير موجود",
+      "description": "صفحة الحجز التي تبحث عنها غير موجودة أو لم تعد متاحة."
+    },
+    "unavailable": {
+      "title": "الحجز غير متاح",
+      "description": "الحجوزات عبر الإنترنت غير متاحة حالياً في <strong>{{name}}</strong>. يرجى التواصل مع المطعم مباشرة."
+    },
+    "header": {
+      "reservationTitle": "احجز طاولة في {{name}}",
+      "collectionTitle": "اطلب عبر الإنترنت من {{name}}"
+    },
+    "modeSelection": {
+      "prompt": "ماذا تريد أن تفعل؟",
+      "reservationTitle": "حجز طاولة",
+      "reservationDescriptionWithPreorder": "احجز طاولة لتناول الطعام في المطعم، مع طلب مسبق اختياري",
+      "reservationDescription": "احجز طاولة لتناول الطعام في المطعم",
+      "collectionTitle": "اطلب للاستلام أو التوصيل",
+      "collectionDescriptionScheduled": "تصفح القائمة، اختر الاستلام أو التوصيل، واختر موعداً أو اطلب فوراً",
+      "collectionDescriptionAsap": "تصفح القائمة وقدّم طلباً فورياً للاستلام أو التوصيل",
+      "collectionDescriptionUnavailable": "الطلب الفوري غير متاح مؤقتاً"
+    },
+    "fulfillment": {
+      "collection": "استلام",
+      "delivery": "توصيل",
+      "collectionDescription": "استلم طلبك من المطعم.",
+      "deliveryDescription": "يلزم تحديد وقت وعنوان التوصيل.",
+      "closedToday": "مغلق اليوم.",
+      "closedThisDate": "مغلق في هذا التاريخ."
+    },
+    "reservation": {
+      "partySizeTitle": "كم عدد الأشخاص؟",
+      "person": "شخص",
+      "people": "أشخاص",
+      "largeParties": "للمجموعات الأكبر من 20 شخصاً، يرجى التواصل معنا مباشرة.",
+      "chooseDate": "اختر تاريخاً",
+      "chooseTime": "اختر وقتاً",
+      "noTimeSlots": "لا توجد مواعيد متاحة لهذا التاريخ. يرجى اختيار يوم آخر.",
+      "preOrderTitle": "طلب مسبق (اختياري)",
+      "preOrderDescription": "أعلم المطبخ بما تريده مسبقاً. يمكنك دائماً طلب المزيد عند وصولك.",
+      "skip": "تخطي",
+      "yourDetails": "بياناتك",
+      "submit": "طلب الحجز"
+    },
+    "collection": {
+      "chooseDate": "اختر تاريخاً",
+      "chooseDeliveryTime": "اختر وقت التوصيل",
+      "chooseCollectionTime": "اختر وقت الاستلام",
+      "asap": "فوري",
+      "asapSubtitleAvailable": "اطلب الآن",
+      "asapSubtitleAvailableWithSlot": "اطلب الآن · {{slot}}",
+      "asapSubtitleUnavailable": "الطلب الفوري غير متاح حالياً",
+      "orChooseDate": "أو اختر تاريخاً",
+      "noDeliveryHours": "لم يتم تكوين أوقات توصيل. يرجى التواصل مع المطعم مباشرة.",
+      "noOrderHours": "لم يتم تكوين أوقات طلب. يرجى التواصل مع المطعم مباشرة.",
+      "noTimeSlots": "لا توجد مواعيد متاحة لهذا التاريخ. يرجى اختيار يوم آخر.",
+      "yourOrderTitle": "طلبك",
+      "yourOrderDescription": "اختر صنفاً واحداً على الأقل لطلبك.",
+      "yourDetails": "بياناتك",
+      "submit": "تقديم الطلب"
+    },
+    "menu": {
+      "all": "الكل",
+      "add": "إضافة"
+    },
+    "buttons": {
+      "back": "رجوع",
+      "continue": "متابعة",
+      "continueWithItems_one": "متابعة ({{count}} صنف)",
+      "continueWithItems_other": "متابعة ({{count}} أصناف)",
+      "continueWithItemsAdded_one": "متابعة (تمت إضافة {{count}} صنف)",
+      "continueWithItemsAdded_other": "متابعة (تمت إضافة {{count}} أصناف)"
+    },
+    "form": {
+      "nameLabel": "الاسم *",
+      "namePlaceholder": "اسمك الكامل",
+      "phoneLabel": "الهاتف *",
+      "phonePlaceholder": "+971 50 123 4567",
+      "emailLabel": "البريد الإلكتروني",
+      "emailLabelRequired": "البريد الإلكتروني *",
+      "emailPlaceholder": "your@email.com",
+      "deliveryAddressLabel": "عنوان التوصيل *",
+      "deliveryAddressPlaceholder": "الشارع، المبنى، الطابق، الشقة",
+      "deliveryAgentNote": "سيتصل بك مندوب التوصيل عند وصوله إلى موقعك.",
+      "useGps": "استخدم موقعي الحالي عبر GPS",
+      "gpsHint": "سيتم كتابة موقعك المباشر في عنوان التوصيل.",
+      "messageLabel": "رسالة (اختياري)",
+      "messagePlaceholder": "أي طلبات خاصة أو ملاحظات…",
+      "selectOption": "اختر خياراً…",
+      "termsAccept": "لقد قرأت وأوافق على",
+      "termsLink": "الشروط والأحكام",
+      "yourAnswer": "إجابتك…"
+    },
+    "summary": {
+      "asapWithTime": "فوري ({{time}})"
+    },
+    "reservationConfirmation": {
+      "title": "تم كل شيء!",
+      "description": "تم استلام طلب حجزك في <strong>{{name}}</strong>. سنؤكد لك الحجز قريباً.",
+      "date": "التاريخ",
+      "time": "الوقت",
+      "partySize": "عدد الأشخاص",
+      "ref": "رقم المرجع",
+      "contactNote": "يرجى التواصل مع {{name}} إذا كنت بحاجة لتعديل أو إلغاء حجزك."
+    },
+    "collectionConfirmation": {
+      "stages": {
+        "requestSent": "تم إرسال الطلب",
+        "accepted": "تم القبول",
+        "onTheWay": "في الطريق",
+        "ready": "جاهز",
+        "delivered": "تم التوصيل",
+        "collected": "تم الاستلام"
+      },
+      "badges": {
+        "pending": "في انتظار الموافقة",
+        "preparing": "قيد التحضير",
+        "leavingNow": "يغادر الآن",
+        "readyForPickup": "جاهز للاستلام",
+        "onItsWay": "في الطريق",
+        "completed": "مكتمل",
+        "canceled": "ملغى"
+      },
+      "titles": {
+        "waiting": "في انتظار موافقة {{name}}...",
+        "accepted": "تم قبول الطلب",
+        "dispatching": "الطلب في طريقه",
+        "ready": "طلبك جاهز",
+        "onTheWay": "الطلب في الطريق",
+        "delivered": "تم توصيل الطلب",
+        "collected": "تم استلام الطلب",
+        "canceled": "تم إلغاء الطلب"
+      },
+      "descriptions": {
+        "waiting": "انتظر قليلاً. سيؤكد المطعم طلبك خلال لحظات.",
+        "acceptedDelivery": "تم قبول طلبك ويقوم المطبخ بتحضيره الآن.",
+        "acceptedPickup": "تم قبول طلبك ويتم تحضيره الآن.",
+        "dispatching": "انتهى تحضير طلبك ويغادر المطعم الآن.",
+        "ready": "طلبك جاهز. يرجى المجيء لاستلامه.",
+        "onTheWay": "طلبك في طريقه إلى موقعك.",
+        "delivered": "تم توصيل طلبك. بالعافية!",
+        "collected": "تم استلام طلبك. بالعافية!",
+        "canceled": "تم إلغاء هذا الطلب. يرجى التواصل مع {{name}} مباشرة لمزيد من المعلومات أو لتقديم طلب جديد."
+      },
+      "liveCountdown": "العد التنازلي المباشر",
+      "estimatedReady": "الوقت المتوقع للجاهزية: {{minutes}} دقيقة",
+      "untilNextStage": "حتى المرحلة التالية",
+      "date": "التاريخ",
+      "deliveryTime": "وقت التوصيل",
+      "collectionTime": "وقت الاستلام",
+      "method": "الطريقة",
+      "ref": "رقم المرجع",
+      "orderSummary": "ملخص الطلب",
+      "itemLines_one": "{{count}} سطر صنف",
+      "itemLines_other": "{{count}} سطور أصناف",
+      "total": "المجموع",
+      "grandTotal": "الإجمالي العام",
+      "qty": "الكمية",
+      "each": "للقطعة",
+      "deliveryAddress": "عنوان التوصيل",
+      "statusLink": "رابط الحالة",
+      "statusLinkDescription": "استخدم هذا الرابط لإعادة فتح حالة الطلب المباشرة من أي جهاز.",
+      "copyLink": "نسخ الرابط",
+      "contactNoteWithPhone": "يرجى التواصل مع {{name}} على <a>{{phone}}</a> إذا كنت بحاجة لتعديل أو إلغاء طلبك.",
+      "contactNote": "يرجى التواصل مع {{name}} إذا كنت بحاجة لتعديل أو إلغاء طلبك."
+    },
+    "persistedOrderBanner": {
+      "checkStatus": "تحقق من حالة الطلب",
+      "items_one": "{{count}} صنف",
+      "items_other": "{{count}} أصناف"
+    }
   }
 }

@@ -32,22 +32,24 @@ function detectDeviceLanguage(): SupportedLanguage {
   return 'en';
 }
 
-export function applyRTL(lang: SupportedLanguage) {
-  const shouldBeRTL = isRTL(lang);
-  if (I18nManager.isRTL !== shouldBeRTL) {
-    I18nManager.allowRTL(shouldBeRTL);
-    I18nManager.forceRTL(shouldBeRTL);
-    // A reload is required to fully apply RTL on Android.
-    if (Platform.OS === 'android') {
-      // Lazy-import to avoid a hard dependency at module init time.
-      try {
-        const Updates = require('expo-updates');
-        if (typeof Updates?.reloadAsync === 'function') {
-          Updates.reloadAsync();
-        }
-      } catch {
-        // expo-updates not installed — caller should prompt user to restart.
+// We intentionally keep the layout in LTR for every language, including Arabic.
+// Arabic glyphs still render right-to-left within each line of text via Unicode
+// bidi, but flexbox direction, navigation gestures, and screen layouts do not
+// flip. This avoids the sticky `forceRTL` reload cycle that otherwise traps
+// users in a mirrored UI even after switching back to a LTR language.
+export function applyRTL(_lang: SupportedLanguage) {
+  if (!I18nManager.isRTL) return;
+  // Device was previously flipped to RTL by an older build — undo it.
+  I18nManager.allowRTL(false);
+  I18nManager.forceRTL(false);
+  if (Platform.OS === 'android') {
+    try {
+      const Updates = require('expo-updates');
+      if (typeof Updates?.reloadAsync === 'function') {
+        Updates.reloadAsync();
       }
+    } catch {
+      // expo-updates not installed — the next cold launch will pick up LTR.
     }
   }
 }

@@ -419,5 +419,25 @@
       "label": "تحديث حالة الطابعة",
       "detail": "حالة الطابعة {{code}}"
     }
+  },
+  "receipt": {
+    "section": {
+      "booking": "حجز",
+      "pickup": "استلام",
+      "delivery": "توصيل"
+    },
+    "field": {
+      "when": "الوقت",
+      "guests": "الضيوف",
+      "stay": "المدة",
+      "tables": "الطاولات",
+      "name": "الاسم",
+      "phone": "الهاتف"
+    },
+    "scanForNavigation": "امسح للتوجيه:",
+    "note": "ملاحظة",
+    "total": "الإجمالي",
+    "walkIn": "بدون حجز",
+    "minutes": "دقيقة"
   }
 }

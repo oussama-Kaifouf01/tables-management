@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { Minus, Plus, X } from 'lucide-react-native';
 import { Button } from './ui/Button';
@@ -27,6 +28,7 @@ function formatMoney(value: number, currency = 'EUR') {
 
 export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecline, onClose }: Props) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES);
   const currency = useAuthStore((s) => s.restaurantCurrency) ?? 'EUR';
 
@@ -63,7 +65,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
             borderTopRightRadius: radius.xl,
             paddingHorizontal: spacing.lg,
             paddingTop: spacing.md,
-            paddingBottom: spacing.xl,
+            paddingBottom: spacing.xl + insets.bottom,
             maxHeight: '92%',
           }}
         >

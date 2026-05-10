@@ -419,5 +419,25 @@
       "label": "Mise à jour du statut",
       "detail": "État imprimante {{code}}"
     }
+  },
+  "receipt": {
+    "section": {
+      "booking": "RESERVATION",
+      "pickup": "RETRAIT",
+      "delivery": "LIVRAISON"
+    },
+    "field": {
+      "when": "Quand",
+      "guests": "Convives",
+      "stay": "Durée",
+      "tables": "Tables",
+      "name": "Nom",
+      "phone": "Tel"
+    },
+    "scanForNavigation": "Scannez pour naviguer :",
+    "note": "Note",
+    "total": "TOTAL",
+    "walkIn": "Sans réserv.",
+    "minutes": "min"
   }
 }

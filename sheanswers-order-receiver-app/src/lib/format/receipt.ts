@@ -1,5 +1,6 @@
 import type { Booking } from '../../types/booking';
 import { parseISO, format } from 'date-fns';
+import i18n from '../i18n';
 import { getFulfillmentMethod, isOrderBooking } from './bookingSemantics';
 
 /** 
@@ -93,36 +94,40 @@ export function buildReceipt(
   const method = getFulfillmentMethod(booking);
   const isDelivery = method === 'delivery';
   
+  const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options) as string;
+
   const lines: string[] = [];
   const lineStyles: Receipt['lineStyles'] = {};
   const qrCodes: NonNullable<Receipt['qrCodes']> = [];
   const ref = booking.documentId.slice(-4).toUpperCase();
-  const guestName = booking.guest?.name?.trim() || 'Walk-in';
+  const guestName = booking.guest?.name?.trim() || t('receipt.walkIn');
 
   // --- Header ---
   if (!isOrder) lines.push(utils.center(restaurantName));
-  const typeLabel = isOrder ? (isDelivery ? 'DELIVERY' : 'PICKUP') : 'BOOKING';
+  const typeLabel = isOrder
+    ? (isDelivery ? t('receipt.section.delivery') : t('receipt.section.pickup'))
+    : t('receipt.section.booking');
   lines.push(utils.center(`${typeLabel} #${ref}`));
   lines.push(utils.divider('='));
 
   // --- Time & Logistics ---
-  let dateStr = booking.dateTime 
-    ? format(parseISO(booking.dateTime), 'EEE d MMM HH:mm') 
+  let dateStr = booking.dateTime
+    ? format(parseISO(booking.dateTime), 'EEE d MMM HH:mm')
     : `${booking.date} ${booking.time}`;
-  
-  addField(lines, '📅 When', dateStr);
+
+  addField(lines, `📅 ${t('receipt.field.when')}`, dateStr);
 
   if (!isOrder) {
-    addField(lines, '👥 Guests', String(booking.people));
-    if (booking.duration) addField(lines, '⏳ Stay', `${booking.duration} min`);
-    const tables = booking.bookingTables?.map(t => t.name).join(', ');
-    if (tables) addField(lines, '📍 Tables', tables);
+    addField(lines, `👥 ${t('receipt.field.guests')}`, String(booking.people));
+    if (booking.duration) addField(lines, `⏳ ${t('receipt.field.stay')}`, `${booking.duration} ${t('receipt.minutes')}`);
+    const tables = booking.bookingTables?.map(table => table.name).join(', ');
+    if (tables) addField(lines, `📍 ${t('receipt.field.tables')}`, tables);
   }
 
   // --- Customer Info ---
   lines.push(utils.divider());
-  addField(lines, '👤 Name', guestName);
-  if (booking.guest?.phone) addField(lines, '📞 Phone', booking.guest.phone);
+  addField(lines, `👤 ${t('receipt.field.name')}`, guestName);
+  if (booking.guest?.phone) addField(lines, `📞 ${t('receipt.field.phone')}`, booking.guest.phone);
 
   if (isOrder && isDelivery) {
     const addr = booking.deliveryAddress || booking.metadata?.deliveryAddress;
@@ -131,13 +136,14 @@ export function buildReceipt(
       // still works on both iOS and Android. Saves ~25 chars vs the api=1 form,
       // which lets the QR encode at a smaller version (fewer modules).
       const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(String(addr))}`;
-      lines.push('🏠 Scan for navigation:');
+      lines.push(`🏠 ${t('receipt.scanForNavigation')}`);
       qrCodes.push({
         afterLineIndex: lines.length - 1,
         data: mapsUrl,
       });
     }
   }
+
 
   // --- Items & Pricing ---
   const items = booking.preOrderItems ?? [];
@@ -157,11 +163,11 @@ export function buildReceipt(
         false,
       );
       lineStyles[lineIndex] = { fontSize: 26 };
-      if (item.notes) lines.push(...utils.wrap(`Note: ${item.notes}`, 2));
+      if (item.notes) lines.push(...utils.wrap(`${t('receipt.note')}: ${item.notes}`, 2));
     });
 
     lines.push(utils.divider());
-    const totalLineIndex = addPricedLine(lines, 'TOTAL', total, currency, CONFIG.LARGE_PRICE_WIDTH);
+    const totalLineIndex = addPricedLine(lines, t('receipt.total'), total, currency, CONFIG.LARGE_PRICE_WIDTH);
     lineStyles[totalLineIndex] = { fontSize: 30 };
   }
 
