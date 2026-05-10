@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,16 +12,19 @@ import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
 import { useLogin } from '../lib/hooks/useAuth';
 import { getApiUrl } from '../lib/api/client';
 
-const schema = z.object({
-  identifier: z.string().min(1, 'Email is required'),
-  password: z.string().min(1, 'Password is required'),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = { identifier: string; password: string };
 
 export function LoginScreen() {
+  const { t } = useTranslation();
   const { login, isLoading, error } = useLogin();
   const [showPassword, setShowPassword] = useState(false);
+  const schema = useMemo(
+    () => z.object({
+      identifier: z.string().min(1, t('login.errors.emailRequired')),
+      password: z.string().min(1, t('login.errors.passwordRequired')),
+    }),
+    [t],
+  );
 
   const {
     control,
@@ -84,7 +88,7 @@ export function LoginScreen() {
                   marginBottom: 4,
                 }}
               >
-                SheAnswers Receiver
+                {t('login.title')}
               </Text>
               <Text
                 style={{
@@ -94,7 +98,7 @@ export function LoginScreen() {
                   textAlign: 'center',
                 }}
               >
-                Sign in to receive bookings & orders
+                {t('login.subtitle')}
               </Text>
             </View>
 
@@ -104,10 +108,13 @@ export function LoginScreen() {
                 name="identifier"
                 render={({ field: { value, onChange, onBlur } }) => (
                   <Input
-                    label="Email"
+                    label={t('login.emailLabel')}
                     autoCapitalize="none"
                     keyboardType="email-address"
-                    placeholder="you@restaurant.com"
+                    autoComplete="email"
+                    textContentType="emailAddress"
+                    importantForAutofill="no"
+                    placeholder={t('login.emailPlaceholder')}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
@@ -123,9 +130,13 @@ export function LoginScreen() {
                 render={({ field: { value, onChange, onBlur } }) => (
                   <View>
                     <Input
-                      label="Password"
-                      placeholder="Your password"
+                      label={t('login.passwordLabel')}
+                      placeholder={t('login.passwordPlaceholder')}
                       secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoComplete="password"
+                      textContentType="password"
+                      importantForAutofill="no"
                       value={value}
                       onChangeText={onChange}
                       onBlur={onBlur}
@@ -173,7 +184,7 @@ export function LoginScreen() {
               )}
 
               <Button onPress={handleSubmit(onSubmit)} loading={isLoading} size="lg" fullWidth>
-                Sign in
+                {t('login.submit')}
               </Button>
 
               <View
@@ -198,7 +209,7 @@ export function LoginScreen() {
                     flex: 1,
                   }}
                 >
-                  Server: {getApiUrl()}
+                  {t('login.server', { url: getApiUrl() })}
                 </Text>
               </View>
             </View>

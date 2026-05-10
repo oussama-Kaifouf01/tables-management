@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { useTranslation } from 'react-i18next';
 import { Server, Printer } from 'lucide-react-native';
+import { changeLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from '../lib/i18n';
 import { Screen } from '../components/ui/Screen';
 import { Card } from '../components/ui/Card';
 import { Switch } from '../components/ui/Switch';
@@ -37,6 +39,7 @@ import {
 const POLL_OPTIONS: PollInterval[] = [15, 30, 60];
 
 export function SettingsScreen() {
+  const { t, i18n } = useTranslation();
   const settings = useSettingsStore();
   const restaurantName = useAuthStore((s) => s.restaurantName);
   const logout = useLogout();
@@ -75,14 +78,14 @@ export function SettingsScreen() {
       await testPrinterReceipt();
       logCrashBreadcrumb('printer', 'manual_test_succeeded');
       setPrinterStatus(describePrinterStatusAction(1));
-      Alert.alert('Printer test sent', 'If this device has the Sunmi native module, a sample receipt should print now.');
+      Alert.alert(t('settings.printer.testSuccessTitle'), t('settings.printer.testSuccessMessage'));
       await loadPrinterInfo();
     } catch (error) {
       logCrashBreadcrumb('printer', 'manual_test_failed', {
         message: error instanceof Error ? error.message : String(error),
       });
-      const message = error instanceof Error ? error.message : 'Unknown printer error';
-      Alert.alert('Printer test failed', message);
+      const message = error instanceof Error ? error.message : t('settings.printer.testFailedMessage');
+      Alert.alert(t('settings.printer.testFailedTitle'), message);
     } finally {
       setTestingPrinter(false);
     }
@@ -108,12 +111,12 @@ export function SettingsScreen() {
 
   function handleClearCrashLogs() {
     Alert.alert(
-      'Clear diagnostics',
-      'Remove saved crash and unexpected-exit logs from this device?',
+      t('settings.diagnostics.clearTitle'),
+      t('settings.diagnostics.clearMessage'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Clear',
+          text: t('common.clear'),
           style: 'destructive',
           onPress: () => {
             void (async () => {
@@ -133,12 +136,12 @@ export function SettingsScreen() {
 
   function handleClearPerformanceProfile() {
     Alert.alert(
-      'Reset profiling',
-      'Clear saved performance counters and start a fresh profiling session on this device?',
+      t('settings.performance.resetTitle'),
+      t('settings.performance.resetMessage'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'Reset',
+          text: t('common.reset'),
           style: 'destructive',
           onPress: () => {
             void (async () => {
@@ -164,7 +167,7 @@ export function SettingsScreen() {
     <Screen edges={['top']}>
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm }}>
         <Text style={{ color: colors.text.primary, fontFamily: fonts.display, fontSize: fontSize['2xl'] }}>
-          Settings
+          {t('settings.title')}
         </Text>
       </View>
 
@@ -173,46 +176,14 @@ export function SettingsScreen() {
         scrollIndicatorInsets={{ bottom: bottomContentInset }}
       >
         <Card>
-          <SectionTitle>Restaurant</SectionTitle>
+          <SectionTitle>{t('settings.restaurant')}</SectionTitle>
           <Text style={{ color: colors.text.primary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.base }}>
             {restaurantName ?? '—'}
           </Text>
         </Card>
 
         <Card>
-          <SectionTitle>Auto-print</SectionTitle>
-          <ToggleRow
-            label="Print bookings"
-            description="Auto-print short thermal slips for new reservations"
-            value={settings.autoPrintBookings}
-            onChange={(v) => settings.set('autoPrintBookings', v)}
-          />
-          <ToggleRow
-            label="Print orders"
-            description="Print one compact prep slip when an order is accepted"
-            value={settings.autoPrintOrders}
-            onChange={(v) => settings.set('autoPrintOrders', v)}
-          />
-        </Card>
-
-        <Card>
-          <SectionTitle>Alerts</SectionTitle>
-          <ToggleRow
-            label="Sound"
-            description="Play system sound on new items"
-            value={settings.soundOn}
-            onChange={(v) => settings.set('soundOn', v)}
-          />
-          <ToggleRow
-            label="Vibration"
-            description="Vibrate on new items"
-            value={settings.vibrateOn}
-            onChange={(v) => settings.set('vibrateOn', v)}
-          />
-        </Card>
-
-        <Card>
-          <SectionTitle>Poll interval</SectionTitle>
+          <SectionTitle>{t('settings.language.title')}</SectionTitle>
           <Text
             style={{
               color: colors.text.muted,
@@ -221,7 +192,87 @@ export function SettingsScreen() {
               marginBottom: spacing.sm,
             }}
           >
-            Backup polling cadence — push notifications still arrive instantly
+            {t('settings.language.hint')}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {SUPPORTED_LANGUAGES.map((lng) => {
+              const active = i18n.language === lng;
+              return (
+                <Pressable
+                  key={lng}
+                  onPress={() => {
+                    settings.set('language', lng);
+                    void changeLanguage(lng);
+                  }}
+                  style={{
+                    flexGrow: 1,
+                    flexBasis: '45%',
+                    paddingVertical: 10,
+                    borderRadius: radius.md,
+                    backgroundColor: active ? colors.accent.amberDim : colors.bg.elevated,
+                    borderWidth: 1,
+                    borderColor: active ? colors.accent.amber : colors.border.default,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: active ? colors.accent.amber : colors.text.secondary,
+                      fontFamily: fonts.bodySemiBold,
+                      fontSize: fontSize.sm,
+                    }}
+                  >
+                    {t(`settings.language.${lng}`)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+
+        <Card>
+          <SectionTitle>{t('settings.autoPrint.title')}</SectionTitle>
+          <ToggleRow
+            label={t('settings.autoPrint.bookingsLabel')}
+            description={t('settings.autoPrint.bookingsDesc')}
+            value={settings.autoPrintBookings}
+            onChange={(v) => settings.set('autoPrintBookings', v)}
+          />
+          <ToggleRow
+            label={t('settings.autoPrint.ordersLabel')}
+            description={t('settings.autoPrint.ordersDesc')}
+            value={settings.autoPrintOrders}
+            onChange={(v) => settings.set('autoPrintOrders', v)}
+          />
+        </Card>
+
+        <Card>
+          <SectionTitle>{t('settings.alerts.title')}</SectionTitle>
+          <ToggleRow
+            label={t('settings.alerts.soundLabel')}
+            description={t('settings.alerts.soundDesc')}
+            value={settings.soundOn}
+            onChange={(v) => settings.set('soundOn', v)}
+          />
+          <ToggleRow
+            label={t('settings.alerts.vibrationLabel')}
+            description={t('settings.alerts.vibrationDesc')}
+            value={settings.vibrateOn}
+            onChange={(v) => settings.set('vibrateOn', v)}
+          />
+        </Card>
+
+        <Card>
+          <SectionTitle>{t('settings.poll.title')}</SectionTitle>
+          <Text
+            style={{
+              color: colors.text.muted,
+              fontFamily: fonts.body,
+              fontSize: fontSize.xs,
+              marginBottom: spacing.sm,
+            }}
+          >
+            {t('settings.poll.hint')}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {POLL_OPTIONS.map((opt) => {
@@ -256,7 +307,7 @@ export function SettingsScreen() {
         </Card>
 
         <Card>
-          <SectionTitle>Appearance</SectionTitle>
+          <SectionTitle>{t('settings.appearance.title')}</SectionTitle>
           <Text
             style={{
               color: colors.text.muted,
@@ -265,7 +316,7 @@ export function SettingsScreen() {
               marginBottom: spacing.sm,
             }}
           >
-            Choose how the receiver app should look on this device.
+            {t('settings.appearance.hint')}
           </Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {(['dark', 'light'] as const).map((mode) => {
@@ -289,10 +340,9 @@ export function SettingsScreen() {
                       color: active ? colors.accent.amber : colors.text.secondary,
                       fontFamily: fonts.bodySemiBold,
                       fontSize: fontSize.sm,
-                      textTransform: 'capitalize',
                     }}
                   >
-                    {mode}
+                    {t(`settings.appearance.${mode}`)}
                   </Text>
                 </Pressable>
               );
@@ -301,7 +351,7 @@ export function SettingsScreen() {
         </Card>
 
         <Card>
-          <SectionTitle>Performance profiling</SectionTitle>
+          <SectionTitle>{t('settings.performance.title')}</SectionTitle>
           <Text
             style={{
               color: colors.text.muted,
@@ -311,12 +361,12 @@ export function SettingsScreen() {
               lineHeight: 16,
             }}
           >
-            Tracks request timings, websocket traffic, and query invalidation churn for this app session.
+            {t('settings.performance.hint')}
           </Text>
 
           {loadingPerformanceProfile ? (
             <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.xs }}>
-              Loading profiling data...
+              {t('settings.performance.loading')}
             </Text>
           ) : profile ? (
             <View style={{ gap: spacing.md }}>
@@ -330,32 +380,32 @@ export function SettingsScreen() {
                   gap: 6,
                 }}
               >
-                <PrinterDetailRow label="Started" value={formatTimestamp(profile.startedAt)} />
-                <PrinterDetailRow label="Updated" value={formatTimestamp(profile.lastUpdatedAt)} />
+                <PrinterDetailRow label={t('settings.performance.started')} value={formatTimestamp(profile.startedAt)} />
+                <PrinterDetailRow label={t('settings.performance.updated')} value={formatTimestamp(profile.lastUpdatedAt)} />
                 <PrinterDetailRow
-                  label="Fetches"
-                  value={`${profile.fetches.totalCount} total / ${profile.fetches.totalErrors} errors`}
+                  label={t('settings.performance.fetches')}
+                  value={t('settings.performance.fetchesValue', { total: profile.fetches.totalCount, errors: profile.fetches.totalErrors })}
                 />
                 <PrinterDetailRow
-                  label="Realtime"
-                  value={`${profile.realtime.messageCount} msgs / ${profile.realtime.errorCount} errors`}
+                  label={t('settings.performance.realtime')}
+                  value={t('settings.performance.realtimeValue', { messages: profile.realtime.messageCount, errors: profile.realtime.errorCount })}
                 />
                 <PrinterDetailRow
-                  label="Invalidations"
-                  value={`${profile.invalidations.executedCount} executed / ${profile.invalidations.coalescedCount} coalesced`}
+                  label={t('settings.performance.invalidations')}
+                  value={t('settings.performance.invalidationsValue', { executed: profile.invalidations.executedCount, coalesced: profile.invalidations.coalescedCount })}
                 />
               </View>
 
               <ProfileSection
-                title="Top endpoints"
-                emptyText="No requests recorded yet."
+                title={t('settings.performance.topEndpoints')}
+                emptyText={t('settings.performance.noRequests')}
                 items={profile.fetches.endpoints.slice(0, 5)}
                 renderItem={(endpoint) => <EndpointProfileCard key={endpoint.key} endpoint={endpoint} />}
               />
 
               <ProfileSection
-                title="Realtime"
-                emptyText="No websocket traffic recorded yet."
+                title={t('settings.performance.realtimeSection')}
+                emptyText={t('settings.performance.noTraffic')}
                 items={Object.entries(profile.realtime.byType)}
                 renderItem={([type, count]) => (
                   <PrinterDetailRow key={type} label={type} value={`${count}`} />
@@ -373,18 +423,18 @@ export function SettingsScreen() {
                 }}
               >
                 <Text style={{ color: colors.text.primary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.sm }}>
-                  Query invalidations
+                  {t('settings.performance.queryInvalidations')}
                 </Text>
-                <PrinterDetailRow label="All" value={`${profile.invalidations.byTarget.all}`} />
-                <PrinterDetailRow label="Orders" value={`${profile.invalidations.byTarget.orders}`} />
-                <PrinterDetailRow label="Reservations" value={`${profile.invalidations.byTarget.reservations}`} />
-                <PrinterDetailRow label="Scheduled" value={`${profile.invalidations.scheduledCount}`} />
-                <PrinterDetailRow label="Coalesced" value={`${profile.invalidations.coalescedCount}`} />
+                <PrinterDetailRow label={t('settings.performance.all')} value={`${profile.invalidations.byTarget.all}`} />
+                <PrinterDetailRow label={t('settings.performance.ordersLabel')} value={`${profile.invalidations.byTarget.orders}`} />
+                <PrinterDetailRow label={t('settings.performance.reservations')} value={`${profile.invalidations.byTarget.reservations}`} />
+                <PrinterDetailRow label={t('settings.performance.scheduled')} value={`${profile.invalidations.scheduledCount}`} />
+                <PrinterDetailRow label={t('settings.performance.coalesced')} value={`${profile.invalidations.coalescedCount}`} />
               </View>
 
               <ProfileSection
-                title="Recent events"
-                emptyText="No slow or notable events yet."
+                title={t('settings.performance.recentEvents')}
+                emptyText={t('settings.performance.noEvents')}
                 items={profile.recentEvents.slice(0, 5)}
                 renderItem={(event) => <PerformanceEventCard key={event.id} event={event} />}
               />
@@ -394,7 +444,7 @@ export function SettingsScreen() {
           <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
             <View style={{ flex: 1 }}>
               <Button variant="secondary" fullWidth onPress={() => void loadPerformanceProfile()}>
-                Refresh profile
+                {t('settings.performance.refresh')}
               </Button>
             </View>
             <View style={{ flex: 1 }}>
@@ -404,14 +454,14 @@ export function SettingsScreen() {
                 loading={clearingPerformanceProfile}
                 onPress={handleClearPerformanceProfile}
               >
-                Reset profile
+                {t('settings.performance.resetBtn')}
               </Button>
             </View>
           </View>
         </Card>
 
         <Card>
-          <SectionTitle>Diagnostics</SectionTitle>
+          <SectionTitle>{t('settings.diagnostics.title')}</SectionTitle>
           <Text
             style={{
               color: colors.text.muted,
@@ -421,7 +471,7 @@ export function SettingsScreen() {
               lineHeight: 16,
             }}
           >
-            Saves recent JS crashes and flags the previous session if it ended unexpectedly while the app was active.
+            {t('settings.diagnostics.hint')}
           </Text>
 
           {currentSession ? (
@@ -436,20 +486,20 @@ export function SettingsScreen() {
                 marginBottom: spacing.md,
               }}
             >
-              <PrinterDetailRow label="Session" value={currentSession.sessionId} />
-              <PrinterDetailRow label="Started" value={formatTimestamp(currentSession.startedAt)} />
-              <PrinterDetailRow label="Route" value={currentSession.lastRoute ?? 'Unknown'} />
-              <PrinterDetailRow label="App state" value={currentSession.lastAppState} />
+              <PrinterDetailRow label={t('settings.diagnostics.session')} value={currentSession.sessionId} />
+              <PrinterDetailRow label={t('settings.diagnostics.started')} value={formatTimestamp(currentSession.startedAt)} />
+              <PrinterDetailRow label={t('settings.diagnostics.route')} value={currentSession.lastRoute ?? t('common.unknown')} />
+              <PrinterDetailRow label={t('settings.diagnostics.appState')} value={currentSession.lastAppState} />
             </View>
           ) : null}
 
           {loadingCrashDiagnostics ? (
             <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.xs }}>
-              Loading diagnostics...
+              {t('settings.diagnostics.loading')}
             </Text>
           ) : crashRecords.length === 0 ? (
             <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.xs }}>
-              No crash or unexpected-exit records saved on this device yet.
+              {t('settings.diagnostics.noRecords')}
             </Text>
           ) : (
             <View style={{ gap: spacing.sm }}>
@@ -462,7 +512,7 @@ export function SettingsScreen() {
           <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
             <View style={{ flex: 1 }}>
               <Button variant="secondary" fullWidth onPress={() => void loadCrashDiagnostics()}>
-                Refresh diagnostics
+                {t('settings.diagnostics.refresh')}
               </Button>
             </View>
             <View style={{ flex: 1 }}>
@@ -472,18 +522,18 @@ export function SettingsScreen() {
                 loading={clearingCrashDiagnostics}
                 onPress={handleClearCrashLogs}
               >
-                Clear logs
+                {t('settings.diagnostics.clearBtn')}
               </Button>
             </View>
           </View>
         </Card>
 
         <Card>
-          <SectionTitle>Server</SectionTitle>
+          <SectionTitle>{t('settings.server.title')}</SectionTitle>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: spacing.sm }}>
             <Server color={colors.text.muted} size={16} />
             <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.xs }}>
-              Global backend URL from app env
+              {t('settings.server.hint')}
             </Text>
           </View>
           <Text style={{ color: colors.text.primary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.sm }}>
@@ -498,33 +548,33 @@ export function SettingsScreen() {
               lineHeight: 16,
             }}
           >
-            Set `EXPO_PUBLIC_API_URL` in the app env to change it globally.
+            {t('settings.server.envHint')}
           </Text>
         </Card>
 
         <Card>
-          <SectionTitle>Sunmi printer</SectionTitle>
+          <SectionTitle>{t('settings.printer.title')}</SectionTitle>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: spacing.sm }}>
             <Printer color={colors.text.muted} size={16} />
             <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.xs }}>
               {loadingPrinterInfo
-                ? 'Checking printer status...'
+                ? t('settings.printer.checking')
                 : printerInfo?.nativeModuleLoaded
                   ? printerInfo?.hasPrinter === false
-                    ? 'Native module loaded, but no Sunmi printer service responded'
-                    : 'Native Sunmi printer module detected'
-                  : 'No native Sunmi module loaded in this build'}
+                    ? t('settings.printer.loadedNoPrinter')
+                    : t('settings.printer.loaded')
+                  : t('settings.printer.notLoaded')}
             </Text>
           </View>
 
           {!loadingPrinterInfo && printerInfo ? (
             <View style={{ gap: 6 }}>
-              <PrinterDetailRow label="Adapter" value={printerInfo.adapter} />
-              <PrinterDetailRow label="Module" value={printerInfo.nativeModuleLoaded ? 'Loaded' : 'Missing'} />
-              <PrinterDetailRow label="Printer" value={printerInfo.hasPrinter == null ? 'Unknown' : printerInfo.hasPrinter ? 'Available' : 'Unavailable'} />
-              <PrinterDetailRow label="Model" value={printerInfo.model ?? 'Unknown'} />
-              <PrinterDetailRow label="Version" value={printerInfo.version ?? 'Unknown'} />
-              <PrinterDetailRow label="Serial" value={printerInfo.serialNo ?? 'Unknown'} />
+              <PrinterDetailRow label={t('settings.printer.adapter')} value={printerInfo.adapter} />
+              <PrinterDetailRow label={t('settings.printer.module')} value={printerInfo.nativeModuleLoaded ? t('settings.printer.moduleLoaded') : t('settings.printer.moduleMissing')} />
+              <PrinterDetailRow label={t('settings.printer.printer')} value={printerInfo.hasPrinter == null ? t('common.unknown') : printerInfo.hasPrinter ? t('settings.printer.printerAvailable') : t('settings.printer.printerUnavailable')} />
+              <PrinterDetailRow label={t('settings.printer.model')} value={printerInfo.model ?? t('common.unknown')} />
+              <PrinterDetailRow label={t('settings.printer.version')} value={printerInfo.version ?? t('common.unknown')} />
+              <PrinterDetailRow label={t('settings.printer.serial')} value={printerInfo.serialNo ?? t('common.unknown')} />
             </View>
           ) : null}
 
@@ -573,19 +623,19 @@ export function SettingsScreen() {
           <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
             <View style={{ flex: 1 }}>
               <Button variant="secondary" fullWidth onPress={() => void loadPrinterInfo()}>
-                Refresh status
+                {t('settings.printer.refresh')}
               </Button>
             </View>
             <View style={{ flex: 1 }}>
               <Button fullWidth loading={testingPrinter} onPress={() => void handleTestPrinter()}>
-                Test Sunmi printer
+                {t('settings.printer.test')}
               </Button>
             </View>
           </View>
         </Card>
 
         <Button variant="danger" fullWidth onPress={logout}>
-          Sign out
+          {t('settings.signOut')}
         </Button>
       </ScrollView>
     </Screen>
@@ -645,15 +695,16 @@ function ProfileSection<T>({
 }
 
 function EndpointProfileCard({ endpoint }: { endpoint: EndpointProfile }) {
+  const { t } = useTranslation();
   return (
     <View style={{ gap: 4 }}>
       <Text style={{ color: colors.text.primary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.xs }}>
         {endpoint.method} {endpoint.path}
       </Text>
-      <PrinterDetailRow label="Calls" value={`${endpoint.count}`} />
-      <PrinterDetailRow label="Avg" value={formatDuration(endpoint.averageDurationMs)} />
-      <PrinterDetailRow label="Max" value={formatDuration(endpoint.maxDurationMs)} />
-      <PrinterDetailRow label="Errors" value={`${endpoint.errorCount}`} />
+      <PrinterDetailRow label={t('settings.performance.calls')} value={`${endpoint.count}`} />
+      <PrinterDetailRow label={t('settings.performance.avg')} value={formatDuration(endpoint.averageDurationMs)} />
+      <PrinterDetailRow label={t('settings.performance.max')} value={formatDuration(endpoint.maxDurationMs)} />
+      <PrinterDetailRow label={t('settings.performance.errors')} value={`${endpoint.errorCount}`} />
     </View>
   );
 }
@@ -684,6 +735,7 @@ function PerformanceEventCard({ event }: { event: RecentPerformanceEvent }) {
 }
 
 function CrashLogCard({ record }: { record: CrashRecord }) {
+  const { t } = useTranslation();
   return (
     <View
       style={{
@@ -706,8 +758,8 @@ function CrashLogCard({ record }: { record: CrashRecord }) {
       <Text style={{ color: colors.text.primary, fontFamily: fonts.body, fontSize: fontSize.xs, lineHeight: 16 }}>
         {record.message}
       </Text>
-      <PrinterDetailRow label="Route" value={record.route ?? 'Unknown'} />
-      <PrinterDetailRow label="State" value={record.appState} />
+      <PrinterDetailRow label={t('settings.diagnostics.route')} value={record.route ?? t('common.unknown')} />
+      <PrinterDetailRow label={t('settings.diagnostics.state')} value={record.appState} />
       {record.stack ? (
         <Text
           numberOfLines={4}

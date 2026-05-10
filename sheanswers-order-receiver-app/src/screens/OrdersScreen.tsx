@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, SectionList, Text, View } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight, ShoppingBag, Store } from 'lucide-react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Screen } from '../components/ui/Screen';
@@ -33,24 +34,24 @@ interface Props {
 type OrdersTab = 'now' | 'scheduled';
 
 interface GroupConfig {
-  key: string;
-  title: string;
+  key: 'request' | 'approved' | 'arrived' | 'in_delivery' | 'left';
   status: BookingStatus;
   bg: string;
   fg: string;
 }
 
 interface GroupSection extends GroupConfig {
+  title: string;
   data: Booking[];
   totalCount: number;
 }
 
 const GROUPS: GroupConfig[] = [
-  { key: 'request', title: 'New Orders', status: 'request', bg: colors.accent.greenDim, fg: colors.accent.green },
-  { key: 'approved', title: 'En preparation', status: 'approved', bg: colors.accent.amberDim, fg: colors.accent.amber },
-  { key: 'arrived', title: 'Ready', status: 'arrived', bg: colors.accent.blueDim, fg: colors.accent.blue },
-  { key: 'in_delivery', title: 'In Delivery', status: 'in_delivery', bg: colors.accent.blueDim, fg: colors.accent.blue },
-  { key: 'left', title: 'Collected', status: 'left', bg: colors.accent.greenDim, fg: colors.accent.green },
+  { key: 'request', status: 'request', bg: colors.accent.greenDim, fg: colors.accent.green },
+  { key: 'approved', status: 'approved', bg: colors.accent.amberDim, fg: colors.accent.amber },
+  { key: 'arrived', status: 'arrived', bg: colors.accent.blueDim, fg: colors.accent.blue },
+  { key: 'in_delivery', status: 'in_delivery', bg: colors.accent.blueDim, fg: colors.accent.blue },
+  { key: 'left', status: 'left', bg: colors.accent.greenDim, fg: colors.accent.green },
 ];
 
 function actionVariant(status: BookingStatus) {
@@ -72,10 +73,14 @@ function actionVariant(status: BookingStatus) {
   }
 }
 
-function getCardActions(order: Booking, scheduledOnly: boolean) {
+function getCardActions(
+  order: Booking,
+  scheduledOnly: boolean,
+  t: (k: string) => string,
+) {
   if (scheduledOnly) {
     if (order.status === 'approved') {
-      return [{ label: 'Decline', targetStatus: 'canceled' as const }];
+      return [{ label: t('orders.actions.decline'), targetStatus: 'canceled' as const }];
     }
 
     return [];
@@ -85,15 +90,15 @@ function getCardActions(order: Booking, scheduledOnly: boolean) {
     case 'approved':
       return [
         isDeliveryOrder(order)
-          ? { label: 'In Delivery', targetStatus: 'in_delivery' as const }
-          : { label: 'Ready', targetStatus: 'arrived' as const },
+          ? { label: t('orders.actions.inDelivery'), targetStatus: 'in_delivery' as const }
+          : { label: t('orders.actions.ready'), targetStatus: 'arrived' as const },
       ];
     case 'arrived':
       return isDeliveryOrder(order)
-        ? [{ label: 'In Delivery', targetStatus: 'in_delivery' as const }]
-        : [{ label: 'Collected', targetStatus: 'left' as const }];
+        ? [{ label: t('orders.actions.inDelivery'), targetStatus: 'in_delivery' as const }]
+        : [{ label: t('orders.actions.collected'), targetStatus: 'left' as const }];
     case 'in_delivery':
-      return [{ label: 'Delivered', targetStatus: 'left' as const }];
+      return [{ label: t('orders.actions.delivered'), targetStatus: 'left' as const }];
     default:
       return [];
   }
@@ -103,6 +108,7 @@ function buildNowSections(
   orders: Booking[],
   collapsed: Record<string, boolean>,
   leadMinutes: number,
+  t: (k: string) => string,
 ): GroupSection[] {
   const now = new Date();
   const visibleOrders = orders.filter((order) => isNowOrder(order, now, leadMinutes));
@@ -113,6 +119,7 @@ function buildNowSections(
 
     return {
       ...group,
+      title: t(`orders.groups.${group.key}`),
       totalCount: sectionOrders.length,
       data: isCollapsed ? [] : sectionOrders,
     };
@@ -123,6 +130,7 @@ function buildScheduledSections(
   orders: Booking[],
   collapsed: Record<string, boolean>,
   leadMinutes: number,
+  t: (k: string) => string,
 ): GroupSection[] {
   const now = new Date();
   const scheduledOrders = orders
@@ -138,6 +146,7 @@ function buildScheduledSections(
 
     return {
       ...group,
+      title: t(`orders.groups.${group.key}`),
       totalCount: sectionOrders.length,
       data: isCollapsed ? [] : sectionOrders,
     };
@@ -145,6 +154,7 @@ function buildScheduledSections(
 }
 
 export function OrdersScreen({ navigation }: Props) {
+  const { t } = useTranslation();
   const isFocused = useIsFocused();
   const { data, isLoading, isRefetching, refetch } = useOrders(isFocused);
   const { data: customerData } = useCustomerProfiles();
@@ -173,12 +183,12 @@ export function OrdersScreen({ navigation }: Props) {
     return orders.filter((order) => isFutureScheduledOrder(order, now, scheduledOrderLeadMinutes));
   }, [orders, scheduledOrderLeadMinutes]);
   const nowSections = useMemo(
-    () => buildNowSections(orders, collapsedSections, scheduledOrderLeadMinutes),
-    [collapsedSections, orders, scheduledOrderLeadMinutes],
+    () => buildNowSections(orders, collapsedSections, scheduledOrderLeadMinutes, t),
+    [collapsedSections, orders, scheduledOrderLeadMinutes, t],
   );
   const scheduledSections = useMemo(
-    () => buildScheduledSections(orders, collapsedSections, scheduledOrderLeadMinutes),
-    [collapsedSections, orders, scheduledOrderLeadMinutes],
+    () => buildScheduledSections(orders, collapsedSections, scheduledOrderLeadMinutes, t),
+    [collapsedSections, orders, scheduledOrderLeadMinutes, t],
   );
   const sections = activeTab === 'scheduled' ? scheduledSections : nowSections;
   const nowCount = nowOrders.filter((order) => order.status !== 'canceled' && order.status !== 'no_show').length;
@@ -283,7 +293,7 @@ export function OrdersScreen({ navigation }: Props) {
         keyExtractor={(order) => order.documentId}
         renderItem={({ item }) => {
           const scheduledOnly = activeTab === 'scheduled';
-          const actions = getCardActions(item, scheduledOnly);
+          const actions = getCardActions(item, scheduledOnly, t);
           const primaryAction = actions[0];
           const secondaryAction = actions[1];
           const noShowCount = getProfileNoShowCount(customerData?.profileMap.get(guestKey(item)), item.documentId);
@@ -373,7 +383,7 @@ export function OrdersScreen({ navigation }: Props) {
                   fontSize: fontSize.sm,
                 }}
               >
-                No orders in {section.title.toLowerCase()}
+                {t('orders.emptyInSection', { section: section.title.toLowerCase() })}
               </Text>
             </View>
           );
@@ -444,7 +454,7 @@ export function OrdersScreen({ navigation }: Props) {
                     fontSize: fontSize.xl,
                   }}
                 >
-                  Orders
+                  {t('orders.title')}
                 </Text>
                 <View
                   style={{
@@ -461,7 +471,7 @@ export function OrdersScreen({ navigation }: Props) {
                     fontSize: fontSize.xs,
                   }}
                 >
-                  {socketConnected ? 'live' : 'polling'}
+                  {socketConnected ? t('orders.live') : t('orders.polling')}
                 </Text>
               </View>
 
@@ -526,10 +536,9 @@ export function OrdersScreen({ navigation }: Props) {
                         color: active ? colors.bg.surface : colors.text.secondary,
                         fontFamily: fonts.bodyBold,
                         fontSize: fontSize.sm,
-                        textTransform: 'capitalize',
                       }}
                     >
-                      {tab}
+                      {t(`orders.tabs.${tab}`)}
                     </Text>
                     <View
                       style={{
@@ -563,11 +572,11 @@ export function OrdersScreen({ navigation }: Props) {
           <View style={{ flex: 1, justifyContent: 'center', paddingBottom: spacing['2xl'] }}>
             <EmptyState
               icon={<ShoppingBag color={colors.text.muted} size={36} />}
-              title={activeTab === 'scheduled' ? 'No scheduled orders' : 'No current orders'}
+              title={activeTab === 'scheduled' ? t('orders.empty.scheduledTitle') : t('orders.empty.nowTitle')}
               description={
                 activeTab === 'scheduled'
-                  ? 'Future scheduled orders stay here until they reach the live prep window.'
-                  : 'ASAP orders and due scheduled orders will appear here.'
+                  ? t('orders.empty.scheduledDesc')
+                  : t('orders.empty.nowDesc')
               }
             />
           </View>
@@ -654,7 +663,7 @@ export function OrdersScreen({ navigation }: Props) {
                 marginBottom: spacing.xs,
               }}
             >
-              Store
+              {t('orders.store.title')}
             </Text>
             <Text
               style={{
@@ -664,7 +673,7 @@ export function OrdersScreen({ navigation }: Props) {
                 marginBottom: spacing.xs,
               }}
             >
-              Right now you are {acceptAsapOrders ? 'accepting' : 'not accepting'} ASAP orders.
+              {acceptAsapOrders ? t('orders.store.currentlyAccepting') : t('orders.store.currentlyNotAccepting')}
             </Text>
             <Text
               style={{
@@ -674,7 +683,7 @@ export function OrdersScreen({ navigation }: Props) {
                 marginBottom: spacing.lg,
               }}
             >
-              Scheduled orders move into Now {scheduledOrderLeadMinutes} min before pickup.
+              {t('orders.store.leadTime', { minutes: scheduledOrderLeadMinutes })}
             </Text>
 
             <View
@@ -699,7 +708,7 @@ export function OrdersScreen({ navigation }: Props) {
                     marginBottom: 2,
                   }}
                 >
-                  Accept ASAP orders
+                  {t('orders.store.toggleLabel')}
                 </Text>
                 <Text
                   style={{
@@ -708,7 +717,7 @@ export function OrdersScreen({ navigation }: Props) {
                     fontSize: fontSize.sm,
                   }}
                 >
-                  When enabled, customers can choose ASAP even outside opening hours.
+                  {t('orders.store.toggleHint')}
                 </Text>
               </View>
 

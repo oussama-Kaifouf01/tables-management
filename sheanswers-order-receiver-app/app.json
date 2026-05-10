@@ -30,7 +30,9 @@
       "permissions": [
         "VIBRATE",
         "INTERNET",
-        "RECEIVE_BOOT_COMPLETED"
+        "RECEIVE_BOOT_COMPLETED",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
       ]
     },
     "web": {
@@ -50,6 +52,11 @@
         }
       ],
       "expo-audio"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6782c5a3-732e-4b68-b56c-49701d9ae0a5"
+      }
+    }
   }
 }

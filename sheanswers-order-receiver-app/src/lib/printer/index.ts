@@ -126,33 +126,37 @@ export async function testPrinterReceipt(): Promise<void> {
 }
 
 export function describePrinterStatusAction(action: string | number): PrinterStatusSnapshot {
+  // Lazy-import to avoid a startup-time dependency on i18n init.
+  const i18n = require('../i18n').default as { t: (k: string, opts?: Record<string, unknown>) => string };
   const code = typeof action === 'number' ? action : Number(action);
-  const byValue = new Map<number, Omit<PrinterStatusSnapshot, 'action'>>([
-    [1, { label: 'Printer ready', detail: 'The Sunmi printer is ready to print.', severity: 'success' }],
-    [2, { label: 'Preparing printer', detail: 'The printer is waking up or initializing.', severity: 'warning' }],
-    [3, { label: 'Communication error', detail: 'The app could not communicate with the Sunmi printer service.', severity: 'error' }],
-    [4, { label: 'Out of paper', detail: 'Reload the paper roll and run the printer test again.', severity: 'error' }],
-    [5, { label: 'Printer overheating', detail: 'Let the printer cool down before sending more jobs.', severity: 'warning' }],
-    [6, { label: 'Cover open', detail: 'Close the printer cover fully before trying again.', severity: 'error' }],
-    [7, { label: 'Cutter issue', detail: 'The paper cutter is reporting a fault and may need manual attention.', severity: 'error' }],
-    [8, { label: 'Cutter recovered', detail: 'The cutter recovered and the printer is operational again.', severity: 'success' }],
-    [9, { label: 'Black mark missing', detail: 'The printer could not detect a black mark on the label stock.', severity: 'warning' }],
-    [505, { label: 'No printer detected', detail: 'The native module is loaded, but no Sunmi printer service responded on this device.', severity: 'error' }],
-    [507, { label: 'Firmware update failed', detail: 'The printer firmware update failed and may require device maintenance.', severity: 'error' }],
+  const byValue = new Map<number, { key: string; severity: PrinterStatusSnapshot['severity'] }>([
+    [1, { key: 'ready', severity: 'success' }],
+    [2, { key: 'preparing', severity: 'warning' }],
+    [3, { key: 'commError', severity: 'error' }],
+    [4, { key: 'outOfPaper', severity: 'error' }],
+    [5, { key: 'overheating', severity: 'warning' }],
+    [6, { key: 'coverOpen', severity: 'error' }],
+    [7, { key: 'cutterIssue', severity: 'error' }],
+    [8, { key: 'cutterRecovered', severity: 'success' }],
+    [9, { key: 'blackMarkMissing', severity: 'warning' }],
+    [505, { key: 'noPrinter', severity: 'error' }],
+    [507, { key: 'firmwareFailed', severity: 'error' }],
   ]);
 
   const snapshot = byValue.get(code);
   if (snapshot) {
     return {
       action: String(code),
-      ...snapshot,
+      label: i18n.t(`printerStatus.${snapshot.key}.label`),
+      detail: i18n.t(`printerStatus.${snapshot.key}.detail`),
+      severity: snapshot.severity,
     };
   }
 
   return {
     action: typeof action === 'string' ? action : String(action),
-    label: 'Printer status update',
-    detail: Number.isFinite(code) ? `Printer state ${code}` : String(action),
+    label: i18n.t('printerStatus.generic.label'),
+    detail: Number.isFinite(code) ? i18n.t('printerStatus.generic.detail', { code }) : String(action),
     severity: 'info',
   };
 }

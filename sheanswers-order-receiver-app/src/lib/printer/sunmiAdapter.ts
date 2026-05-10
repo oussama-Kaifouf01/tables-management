@@ -46,6 +46,40 @@ async function fetchImageAsBase64(url: string): Promise<string | null> {
   }
 }
 
+async function printQrBlock(qr: { data: string; caption?: string }): Promise<void> {
+  try {
+    await withTimeout(
+      SunmiPrinterLibrary.setAlignment('center'),
+      PRINTER_CALL_TIMEOUT_MS,
+      'setAlignment(center)-qr',
+    );
+    // moduleSize 5 + 'middle' (M, ~15%) ECL keeps the QR compact on 58mm
+    // paper while still recovering from minor smudges. Bump moduleSize up
+    // (max 16) if the print is too small to scan reliably.
+    await withTimeout(
+      SunmiPrinterLibrary.printQRCode(qr.data, 5, 'middle'),
+      PRINTER_CALL_TIMEOUT_MS * 2,
+      'printQRCode',
+    );
+    await withTimeout(SunmiPrinterLibrary.lineWrap(1), PRINTER_CALL_TIMEOUT_MS, 'lineWrap-after-qr');
+    if (qr.caption) {
+      await withTimeout(
+        SunmiPrinterLibrary.printText(`${qr.caption}\n`),
+        PRINTER_CALL_TIMEOUT_MS,
+        'printText-qr-caption',
+      );
+    }
+  } catch (err) {
+    console.warn('[sunmiAdapter] QR print failed', err);
+  } finally {
+    await withTimeout(
+      SunmiPrinterLibrary.setAlignment('left'),
+      PRINTER_CALL_TIMEOUT_MS,
+      'setAlignment(left)-after-qr',
+    ).catch(() => undefined);
+  }
+}
+
 async function printBase64Image(base64: string, pixelWidth: number, label: string): Promise<boolean> {
   try {
     await withTimeout(
@@ -222,6 +256,14 @@ export const sunmiAdapter: PrinterAdapter = {
         'setAlignment(left)-before-lines',
       );
 
+      // Index QRs by the line they should appear after.
+      const qrsByLine = new Map<number, NonNullable<Receipt['qrCodes']>[number][]>();
+      for (const qr of receipt.qrCodes ?? []) {
+        const list = qrsByLine.get(qr.afterLineIndex) ?? [];
+        list.push(qr);
+        qrsByLine.set(qr.afterLineIndex, list);
+      }
+
       for (const [index, line] of receipt.lines.entries()) {
         const style = receipt.lineStyles?.[index];
         if (style?.bold) {
@@ -254,6 +296,13 @@ export const sunmiAdapter: PrinterAdapter = {
             PRINTER_CALL_TIMEOUT_MS,
             'setTextStyle(line-bold,off)',
           ).catch(() => undefined);
+        }
+
+        const qrs = qrsByLine.get(index);
+        if (qrs) {
+          for (const qr of qrs) {
+            await printQrBlock(qr);
+          }
         }
       }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Minus, Plus, X } from 'lucide-react-native';
 import { Button } from './ui/Button';
 import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
@@ -25,6 +26,7 @@ function formatMoney(value: number, currency = 'EUR') {
 }
 
 export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecline, onClose }: Props) {
+  const { t } = useTranslation();
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES);
   const currency = useAuthStore((s) => s.restaurantCurrency) ?? 'EUR';
 
@@ -92,7 +94,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                   fontSize: fontSize.xl,
                 }}
               >
-                {booking.guest?.name ?? 'Walk-in'}
+                {booking.guest?.name ?? t('common.walkIn')}
               </Text>
               <Text
                 style={{
@@ -102,7 +104,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                   marginTop: 2,
                 }}
               >
-                {booking.time} | {items.length} item{items.length === 1 ? '' : 's'}
+                {t('orderModal.summary', { time: booking.time, itemsLabel: t('common.itemsCount', { count: items.length }) })}
               </Text>
             </View>
             <Pressable onPress={onClose} hitSlop={10}>
@@ -121,7 +123,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                 marginBottom: spacing.sm,
               }}
             >
-              Ready in
+              {t('orderModal.readyIn')}
             </Text>
             <View
               style={{
@@ -175,7 +177,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                     marginTop: 2,
                   }}
                 >
-                  minutes
+                  {t('common.minutesShort')}
                 </Text>
               </View>
 
@@ -213,7 +215,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                     marginBottom: spacing.sm,
                   }}
                 >
-                  Order
+                  {t('orderModal.order')}
                 </Text>
                 <View
                   style={{
@@ -258,7 +260,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                               fontSize: fontSize.md,
                             }}
                           >
-                            {item.menuItem?.name ?? 'Unknown'}
+                            {item.menuItem?.name ?? t('orderModal.unknown')}
                           </Text>
                           {price > 0 ? (
                             <Text
@@ -269,7 +271,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                                 marginTop: 2,
                               }}
                             >
-                              {formatMoney(price, currency)} each
+                              {t('orderModal.pricePer', { price: formatMoney(price, currency) })}
                             </Text>
                           ) : null}
                           {item.notes ? (
@@ -319,7 +321,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                           fontSize: fontSize.sm,
                         }}
                       >
-                        Total
+                        {t('orderModal.total')}
                       </Text>
                       <Text
                         style={{
@@ -355,7 +357,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                     marginBottom: 4,
                   }}
                 >
-                  Customer note
+                  {t('orderModal.customerNote')}
                 </Text>
                 <Text
                   style={{
@@ -380,12 +382,12 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
           >
             <View style={{ flex: 1 }}>
               <Button size="lg" variant="danger" fullWidth onPress={onDecline} disabled={loading}>
-                Decline
+                {t('common.decline')}
               </Button>
             </View>
             <View style={{ flex: 2 }}>
               <Button size="lg" variant="success" fullWidth loading={loading} onPress={() => onAccept(minutes)}>
-                Accept ({minutes} min)
+                {t('orderModal.acceptWithMinutes', { minutes })}
               </Button>
             </View>
           </View>

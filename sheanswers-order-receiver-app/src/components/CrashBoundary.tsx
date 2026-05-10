@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
+import i18n from '../lib/i18n';
 import { captureBoundaryError } from '../lib/diagnostics/crashReporter';
 import { colors, fonts, fontSize, spacing } from '../theme/tokens';
 
@@ -48,7 +49,7 @@ export class CrashBoundary extends Component<Props, State> {
             textAlign: 'center',
           }}
         >
-          Something went wrong
+          {i18n.t('crashBoundary.title')}
         </Text>
         <Text
           style={{
@@ -59,7 +60,7 @@ export class CrashBoundary extends Component<Props, State> {
             textAlign: 'center',
           }}
         >
-          The error was saved to local diagnostics. Reopen the app and check Settings to review the latest crash log.
+          {i18n.t('crashBoundary.description')}
         </Text>
       </View>
     );

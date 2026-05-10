@@ -1,0 +1,423 @@
+{
+  "common": {
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "clear": "Effacer",
+    "reset": "Réinitialiser",
+    "decline": "Refuser",
+    "approve": "Approuver",
+    "accept": "Accepter",
+    "details": "Détails",
+    "history": "Historique",
+    "phone": "Téléphone",
+    "email": "Email",
+    "call": "Appeler",
+    "save": "Enregistrer",
+    "unknown": "Inconnu",
+    "walkIn": "Sans réservation",
+    "loading": "Chargement...",
+    "restaurant": "Restaurant",
+    "noShowCount_one": "{{count}} absence",
+    "noShowCount_other": "{{count}} absences",
+    "guestCount_one": "{{count}} invité",
+    "guestCount_other": "{{count}} invités",
+    "minutes": "min",
+    "minutesShort": "minutes",
+    "itemsCount_one": "{{count}} article",
+    "itemsCount_other": "{{count}} articles",
+    "visitsCount_one": "{{count}} visite",
+    "visitsCount_other": "{{count}} visites"
+  },
+  "tabs": {
+    "bookings": "Réservations",
+    "orders": "Commandes",
+    "customers": "Clients",
+    "settings": "Réglages"
+  },
+  "login": {
+    "title": "SheAnswers Receiver",
+    "subtitle": "Connectez-vous pour recevoir réservations & commandes",
+    "emailLabel": "Email",
+    "emailPlaceholder": "vous@restaurant.com",
+    "passwordLabel": "Mot de passe",
+    "passwordPlaceholder": "Votre mot de passe",
+    "submit": "Se connecter",
+    "errors": {
+      "emailRequired": "L'email est requis",
+      "passwordRequired": "Le mot de passe est requis"
+    },
+    "server": "Serveur : {{url}}"
+  },
+  "orders": {
+    "title": "Commandes",
+    "live": "en direct",
+    "polling": "synchronisation",
+    "tabs": {
+      "now": "Maintenant",
+      "scheduled": "Programmées"
+    },
+    "groups": {
+      "request": "Nouvelles commandes",
+      "approved": "En préparation",
+      "arrived": "Prêtes",
+      "in_delivery": "En livraison",
+      "left": "Récupérées"
+    },
+    "actions": {
+      "decline": "Refuser",
+      "ready": "Prête",
+      "inDelivery": "En livraison",
+      "collected": "Récupérée",
+      "delivered": "Livrée"
+    },
+    "emptyInSection": "Aucune commande dans {{section}}",
+    "empty": {
+      "scheduledTitle": "Aucune commande programmée",
+      "scheduledDesc": "Les commandes futures restent ici jusqu'à ce qu'elles atteignent la fenêtre de préparation.",
+      "nowTitle": "Aucune commande en cours",
+      "nowDesc": "Les commandes ASAP et programmées arrivant à échéance s'afficheront ici."
+    },
+    "store": {
+      "title": "Boutique",
+      "currentlyAccepting": "Vous acceptez actuellement les commandes ASAP.",
+      "currentlyNotAccepting": "Vous n'acceptez pas actuellement les commandes ASAP.",
+      "leadTime": "Les commandes programmées passent en Maintenant {{minutes}} min avant le retrait.",
+      "toggleLabel": "Accepter les commandes ASAP",
+      "toggleHint": "Si activé, les clients peuvent choisir ASAP même hors des heures d'ouverture."
+    }
+  },
+  "bookings": {
+    "header": {
+      "title": "File de réservations",
+      "subtitle": "Gérez le service en direct depuis un seul écran. Nouvelles demandes, arrivées confirmées et tables terminées sont triées par urgence.",
+      "live": "En direct",
+      "syncing": "Synchronisation",
+      "liveDetail": "Les mises à jour en temps réel sont connectées",
+      "syncingDetail": "La synchronisation de secours est active"
+    },
+    "stats": {
+      "needsAction": "Action requise",
+      "inService": "En service",
+      "noShows": "Absences"
+    },
+    "filters": {
+      "needsAction": "Action requise",
+      "live": "En direct",
+      "all": "Toutes",
+      "done": "Terminées",
+      "noShow": "Absence",
+      "canceled": "Annulées"
+    },
+    "empty": {
+      "noBookings": "Aucune réservation pour le moment",
+      "noBookingsDesc": "Les nouvelles réservations apparaîtront ici dès leur arrivée.",
+      "nothingInLane": "Rien dans cette catégorie",
+      "noShowDesc": "Les absences restent visibles pour que l'équipe puisse vérifier le client avant d'accepter la suivante.",
+      "canceledDesc": "Les éléments annulés restent ici pour que l'équipe puisse les restaurer en cas d'erreur.",
+      "tryAnother": "Essayez un autre filtre ou tirez pour rafraîchir."
+    },
+    "footer_one": "{{count}} réservation dans cette catégorie",
+    "footer_other": "{{count}} réservations dans cette catégorie"
+  },
+  "requestDetail": {
+    "lane": {
+      "delivery": "Commande en livraison",
+      "collection": "Commande à emporter",
+      "table": "Réservation de table"
+    },
+    "createdAgo": "Créée {{ago}}",
+    "lanePrimary": {
+      "delivery": "Voie de livraison",
+      "pickup": "Voie de retrait",
+      "table": "Voie de salle"
+    },
+    "contact": "Contact",
+    "noShowWarning_one": "Ce client a {{count}} absence précédente.",
+    "noShowWarning_other": "Ce client a {{count}} absences précédentes.",
+    "noShowWarningDesc": "Vérifiez son historique avant d'accepter de futures commandes ou réservations.",
+    "checkHistory": "Voir l'historique",
+    "items": "Articles",
+    "unknownItem": "Article inconnu",
+    "serviceNote": "Note de service",
+    "reprintReceipt": "Réimprimer le ticket"
+  },
+  "customers": {
+    "title": "Clients",
+    "intro": "Consultez l'historique client, les absences répétées et les numéros de téléphone à confirmer avant d'accepter à nouveau.",
+    "searchPlaceholder": "Rechercher par nom, téléphone ou email",
+    "unknown": "Client inconnu",
+    "cleanHistory": "Historique vierge",
+    "stats": {
+      "visits": "Visites",
+      "guests": "Invités",
+      "avgParty": "Groupe moyen"
+    },
+    "list": "Liste des clients",
+    "noResults": "Aucun client ne correspond à cette recherche.",
+    "noContact": "Pas d'info de contact",
+    "history": "Historique",
+    "atTime": "{{date}} à {{time}}",
+    "viewBooking": "Voir la réservation"
+  },
+  "settings": {
+    "title": "Réglages",
+    "restaurant": "Restaurant",
+    "language": {
+      "title": "Langue",
+      "hint": "Choisissez la langue d'affichage pour cet appareil.",
+      "en": "English",
+      "fr": "Français",
+      "ar": "العربية",
+      "es": "Español"
+    },
+    "autoPrint": {
+      "title": "Impression auto",
+      "bookingsLabel": "Imprimer les réservations",
+      "bookingsDesc": "Imprime automatiquement de courts tickets thermiques pour les nouvelles réservations",
+      "ordersLabel": "Imprimer les commandes",
+      "ordersDesc": "Imprime un ticket de préparation compact à l'acceptation d'une commande"
+    },
+    "alerts": {
+      "title": "Alertes",
+      "soundLabel": "Son",
+      "soundDesc": "Joue un son système sur les nouveaux éléments",
+      "vibrationLabel": "Vibration",
+      "vibrationDesc": "Vibre sur les nouveaux éléments"
+    },
+    "poll": {
+      "title": "Intervalle de sondage",
+      "hint": "Cadence de sondage de secours — les notifications push arrivent toujours instantanément"
+    },
+    "appearance": {
+      "title": "Apparence",
+      "hint": "Choisissez l'apparence de l'app sur cet appareil.",
+      "dark": "Sombre",
+      "light": "Clair"
+    },
+    "performance": {
+      "title": "Profilage des performances",
+      "hint": "Suit les temps de requête, le trafic websocket et l'invalidation des requêtes pour cette session.",
+      "loading": "Chargement des données de profilage...",
+      "started": "Démarré",
+      "updated": "Mis à jour",
+      "fetches": "Requêtes",
+      "fetchesValue": "{{total}} total / {{errors}} erreurs",
+      "realtime": "Temps réel",
+      "realtimeValue": "{{messages}} msgs / {{errors}} erreurs",
+      "invalidations": "Invalidations",
+      "invalidationsValue": "{{executed}} exécutées / {{coalesced}} fusionnées",
+      "topEndpoints": "Endpoints principaux",
+      "noRequests": "Aucune requête enregistrée pour le moment.",
+      "realtimeSection": "Temps réel",
+      "noTraffic": "Aucun trafic websocket enregistré pour le moment.",
+      "queryInvalidations": "Invalidations de requêtes",
+      "all": "Toutes",
+      "ordersLabel": "Commandes",
+      "reservations": "Réservations",
+      "scheduled": "Programmées",
+      "coalesced": "Fusionnées",
+      "recentEvents": "Événements récents",
+      "noEvents": "Aucun événement notable pour le moment.",
+      "refresh": "Rafraîchir le profil",
+      "resetBtn": "Réinitialiser le profil",
+      "resetTitle": "Réinitialiser le profilage",
+      "resetMessage": "Effacer les compteurs et démarrer une nouvelle session de profilage sur cet appareil ?",
+      "calls": "Appels",
+      "avg": "Moy",
+      "max": "Max",
+      "errors": "Erreurs",
+      "msUnit": "{{ms}} ms"
+    },
+    "diagnostics": {
+      "title": "Diagnostics",
+      "hint": "Enregistre les plantages JS récents et signale la session précédente si elle s'est terminée inopinément.",
+      "session": "Session",
+      "started": "Démarrée",
+      "route": "Route",
+      "appState": "État app",
+      "loading": "Chargement des diagnostics...",
+      "noRecords": "Aucun plantage ou arrêt inattendu enregistré sur cet appareil.",
+      "refresh": "Rafraîchir les diagnostics",
+      "clearBtn": "Effacer les logs",
+      "clearTitle": "Effacer les diagnostics",
+      "clearMessage": "Supprimer les logs de plantages et d'arrêts inattendus de cet appareil ?",
+      "state": "État"
+    },
+    "server": {
+      "title": "Serveur",
+      "hint": "URL du backend global depuis l'env de l'app",
+      "envHint": "Définissez `EXPO_PUBLIC_API_URL` dans l'env de l'app pour la changer globalement."
+    },
+    "printer": {
+      "title": "Imprimante Sunmi",
+      "checking": "Vérification du statut de l'imprimante...",
+      "loaded": "Module Sunmi natif détecté",
+      "loadedNoPrinter": "Module natif chargé, mais aucun service Sunmi n'a répondu",
+      "notLoaded": "Aucun module Sunmi natif chargé dans ce build",
+      "adapter": "Adaptateur",
+      "module": "Module",
+      "moduleLoaded": "Chargé",
+      "moduleMissing": "Manquant",
+      "printer": "Imprimante",
+      "printerAvailable": "Disponible",
+      "printerUnavailable": "Indisponible",
+      "model": "Modèle",
+      "version": "Version",
+      "serial": "N° de série",
+      "refresh": "Rafraîchir le statut",
+      "test": "Tester l'imprimante Sunmi",
+      "testSuccessTitle": "Test envoyé",
+      "testSuccessMessage": "Si l'appareil dispose du module Sunmi natif, un ticket d'exemple devrait s'imprimer.",
+      "testFailedTitle": "Échec du test d'imprimante",
+      "testFailedMessage": "Erreur d'imprimante inconnue"
+    },
+    "signOut": "Se déconnecter"
+  },
+  "bookingCard": {
+    "actions": {
+      "acceptOrder": "Accepter la commande",
+      "markReady": "Marquer prête",
+      "markCollected": "Marquer récupérée",
+      "markDelivered": "Marquer livrée",
+      "approveBooking": "Approuver la réservation",
+      "guestArrived": "Client arrivé",
+      "closeBooking": "Clôturer la réservation"
+    },
+    "urgency": {
+      "newOrder": "Nouvelle commande",
+      "preparing": "En préparation",
+      "ready": "Prête",
+      "inDelivery": "En livraison",
+      "delivered": "Livrée",
+      "collected": "Récupérée",
+      "needsAction": "Action requise",
+      "inService": "En service",
+      "scheduled": "Programmée",
+      "queue": "File"
+    },
+    "summaryItems_one": "{{count}} article à préparer",
+    "summaryItems_other": "{{count}} articles à préparer",
+    "summaryGuests_one": "{{count}} invité",
+    "summaryGuests_other": "{{count}} invités",
+    "summaryGuestsWithDuration_one": "{{count}} invité pendant {{minutes}} min",
+    "summaryGuestsWithDuration_other": "{{count}} invités pendant {{minutes}} min",
+    "scheduleDelivery": "Livraison {{time}}",
+    "schedulePickup": "Retrait {{time}}",
+    "nextStep": "Étape suivante"
+  },
+  "orderModal": {
+    "summary": "{{time}} | {{itemsLabel}}",
+    "readyIn": "Prêt dans",
+    "order": "Commande",
+    "unknown": "Inconnu",
+    "pricePer": "{{price}} l'unité",
+    "total": "Total",
+    "customerNote": "Note du client",
+    "acceptWithMinutes": "Accepter ({{minutes}} min)"
+  },
+  "receiptPreview": {
+    "title": "Aperçu du ticket"
+  },
+  "crashBoundary": {
+    "title": "Une erreur est survenue",
+    "description": "L'erreur a été enregistrée dans les diagnostics locaux. Rouvrez l'app et consultez Réglages pour voir le dernier log de plantage."
+  },
+  "status": {
+    "request": "Demande",
+    "approved": "Confirmée",
+    "arrived": "Arrivée",
+    "in_delivery": "En livraison",
+    "seated": "Installée",
+    "left": "Partie",
+    "no_show": "Absence",
+    "canceled": "Annulée",
+    "waitlist": "Liste d'attente",
+    "collection": {
+      "request": "Nouvelle",
+      "approved": "En préparation",
+      "arrived": "Prête",
+      "in_delivery": "En livraison",
+      "left": "Récupérée",
+      "no_show": "Absence",
+      "canceled": "Annulée"
+    }
+  },
+  "source": {
+    "she_answers": "SheAnswers",
+    "website": "Page de réservation",
+    "collection": "À emporter",
+    "phone": "Téléphone",
+    "walkin": "Sans réservation"
+  },
+  "actions": {
+    "accept": "Accepter",
+    "cancel": "Annuler",
+    "approve": "Approuver",
+    "decline": "Refuser",
+    "ready": "Prête",
+    "inDelivery": "En livraison",
+    "collected": "Récupérée",
+    "delivered": "Livrée",
+    "noShow": "Absence",
+    "markArrived": "Marquer arrivée",
+    "markLeft": "Marquer partie",
+    "restore": "Restaurer"
+  },
+  "date": {
+    "today": "Aujourd'hui",
+    "tomorrow": "Demain",
+    "justNow": "à l'instant",
+    "minutesAgo": "il y a {{count}}m",
+    "hoursAgo": "il y a {{count}}h"
+  },
+  "printerStatus": {
+    "ready": {
+      "label": "Imprimante prête",
+      "detail": "L'imprimante Sunmi est prête à imprimer."
+    },
+    "preparing": {
+      "label": "Préparation de l'imprimante",
+      "detail": "L'imprimante démarre ou s'initialise."
+    },
+    "commError": {
+      "label": "Erreur de communication",
+      "detail": "L'app n'a pas pu communiquer avec le service d'imprimante Sunmi."
+    },
+    "outOfPaper": {
+      "label": "Plus de papier",
+      "detail": "Rechargez le rouleau et relancez le test d'imprimante."
+    },
+    "overheating": {
+      "label": "Imprimante en surchauffe",
+      "detail": "Laissez l'imprimante refroidir avant d'envoyer plus de tâches."
+    },
+    "coverOpen": {
+      "label": "Capot ouvert",
+      "detail": "Fermez complètement le capot avant de réessayer."
+    },
+    "cutterIssue": {
+      "label": "Problème de massicot",
+      "detail": "Le massicot signale une anomalie et peut nécessiter une intervention manuelle."
+    },
+    "cutterRecovered": {
+      "label": "Massicot rétabli",
+      "detail": "Le massicot est rétabli et l'imprimante est de nouveau opérationnelle."
+    },
+    "blackMarkMissing": {
+      "label": "Marque noire manquante",
+      "detail": "L'imprimante n'a pas pu détecter de marque noire sur le papier."
+    },
+    "noPrinter": {
+      "label": "Aucune imprimante détectée",
+      "detail": "Le module natif est chargé, mais aucun service Sunmi n'a répondu sur cet appareil."
+    },
+    "firmwareFailed": {
+      "label": "Échec mise à jour firmware",
+      "detail": "La mise à jour du firmware a échoué et peut nécessiter une maintenance."
+    },
+    "generic": {
+      "label": "Mise à jour du statut",
+      "detail": "État imprimante {{code}}"
+    }
+  }
+}

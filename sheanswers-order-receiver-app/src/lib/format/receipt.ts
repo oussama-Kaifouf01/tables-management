@@ -68,6 +68,16 @@ export interface Receipt {
     iconBase64: string;
     pixelWidth: number;
   } | null;
+  /**
+   * QR codes anchored to a specific line. When the printer reaches `afterLineIndex`
+   * (after printing that line), it emits the QR code immediately below it.
+   * `data` is the URL/text encoded into the QR. `caption` (optional) prints below.
+   */
+  qrCodes?: Array<{
+    afterLineIndex: number;
+    data: string;
+    caption?: string;
+  }>;
 }
 
 /**
@@ -85,6 +95,7 @@ export function buildReceipt(
   
   const lines: string[] = [];
   const lineStyles: Receipt['lineStyles'] = {};
+  const qrCodes: NonNullable<Receipt['qrCodes']> = [];
   const ref = booking.documentId.slice(-4).toUpperCase();
   const guestName = booking.guest?.name?.trim() || 'Walk-in';
 
@@ -115,7 +126,17 @@ export function buildReceipt(
 
   if (isOrder && isDelivery) {
     const addr = booking.deliveryAddress || booking.metadata?.deliveryAddress;
-    if (addr) addField(lines, '🏠 Addr', String(addr));
+    if (addr) {
+      // `https://maps.google.com/?q=...` is the shortest Google Maps URL that
+      // still works on both iOS and Android. Saves ~25 chars vs the api=1 form,
+      // which lets the QR encode at a smaller version (fewer modules).
+      const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(String(addr))}`;
+      lines.push('🏠 Scan for navigation:');
+      qrCodes.push({
+        afterLineIndex: lines.length - 1,
+        data: mapsUrl,
+      });
+    }
   }
 
   // --- Items & Pricing ---
@@ -160,7 +181,8 @@ export function buildReceipt(
       label: typeLabel,
       iconBase64: isDelivery ? PRINT_ICONS.DELIVERY : PRINT_ICONS.PICKUP,
       pixelWidth: CONFIG.ICON_SIZE
-    } : null
+    } : null,
+    qrCodes: qrCodes.length > 0 ? qrCodes : undefined,
   };
 }
 

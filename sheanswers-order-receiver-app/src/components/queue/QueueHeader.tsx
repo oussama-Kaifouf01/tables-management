@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { Radio } from 'lucide-react-native';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
@@ -48,6 +49,7 @@ export function QueueHeader({
   activeFilter,
   onFilterPress,
 }: Props) {
+  const { t } = useTranslation();
   return (
     <View style={{ marginBottom: spacing.lg, gap: spacing.md }}>
       <Card padding={spacing.lg}>
@@ -84,7 +86,7 @@ export function QueueHeader({
           </View>
 
           <Badge
-            label={socketConnected ? 'Live' : 'Syncing'}
+            label={socketConnected ? t('bookings.header.live') : t('bookings.header.syncing')}
             bg={socketConnected ? colors.accent.greenDim : colors.accent.amberDim}
             fg={socketConnected ? colors.accent.green : colors.accent.amber}
             size="md"
@@ -94,7 +96,7 @@ export function QueueHeader({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Radio color={socketConnected ? colors.accent.green : colors.accent.amber} size={16} />
           <Text style={{ color: colors.text.secondary, fontFamily: fonts.bodyMedium, fontSize: fontSize.xs }}>
-            {socketConnected ? 'Realtime updates are connected' : 'Fallback sync is active'}
+            {socketConnected ? t('bookings.header.liveDetail') : t('bookings.header.syncingDetail')}
           </Text>
         </View>
       </Card>

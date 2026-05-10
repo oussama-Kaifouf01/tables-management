@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { X, Printer } from 'lucide-react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { colors, fonts, fontSize, radius } from '../theme/tokens';
 import { printPreviewBus } from '../lib/printer/previewAdapter';
 import type { Receipt } from '../lib/format/receipt';
 import { Button } from './ui/Button';
 
 export function ReceiptPreview() {
+  const { t } = useTranslation();
   const [receipt, setReceipt] = useState<Receipt | null>(null);
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export function ReceiptPreview() {
             <Printer color={colors.accent.amber} size={20} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.text.primary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.base }}>
-                Receipt preview
+                {t('receiptPreview.title')}
               </Text>
               <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.xs }}>
                 {receipt.title}
@@ -102,19 +105,42 @@ export function ReceiptPreview() {
             <View>
               {receipt.lines.map((line, i) => {
                 const style = receipt.lineStyles?.[i];
+                const qrsForLine = (receipt.qrCodes ?? []).filter((qr) => qr.afterLineIndex === i);
                 return (
-                  <Text
-                    key={i}
-                    style={{
-                      fontFamily: fonts.mono,
-                      fontSize: style?.fontSize ? 17 : 13,
-                      lineHeight: style?.fontSize ? 21 : 16,
-                      fontWeight: style?.bold ? '700' : '400',
-                      color: '#000',
-                    }}
-                  >
-                    {line || ' '}
-                  </Text>
+                  <View key={i}>
+                    <Text
+                      style={{
+                        fontFamily: fonts.mono,
+                        fontSize: style?.fontSize ? 17 : 13,
+                        lineHeight: style?.fontSize ? 21 : 16,
+                        fontWeight: style?.bold ? '700' : '400',
+                        color: '#000',
+                      }}
+                    >
+                      {line || ' '}
+                    </Text>
+                    {qrsForLine.map((qr, qrIdx) => (
+                      <View
+                        key={qrIdx}
+                        style={{ alignItems: 'center', marginVertical: 8 }}
+                      >
+                        <QRCode value={qr.data} size={100} ecl="M" />
+                        {qr.caption ? (
+                          <Text
+                            style={{
+                              fontFamily: fonts.mono,
+                              fontSize: 11,
+                              color: '#000',
+                              marginTop: 4,
+                              textAlign: 'center',
+                            }}
+                          >
+                            {qr.caption}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
                 );
               })}
             </View>
@@ -131,7 +157,7 @@ export function ReceiptPreview() {
           >
             <View style={{ flex: 1 }}>
               <Button variant="secondary" fullWidth onPress={() => setReceipt(null)}>
-                Close
+                {t('common.close')}
               </Button>
             </View>
           </View>

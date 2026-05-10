@@ -1,4 +1,5 @@
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Calendar, Clock3, Mail, MapPin, Phone, Users } from 'lucide-react-native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NavigationProp } from '@react-navigation/native';
@@ -43,11 +44,12 @@ function actionVariant(
 }
 
 export function RequestDetailScreen({ route, navigation }: Props) {
+  const { t } = useTranslation();
   const { documentId } = route.params;
   const { data: booking, isLoading } = useBooking(documentId);
   const { data: customerData } = useCustomerProfiles();
   const updateStatus = useUpdateStatus();
-  const restaurantName = useAuthStore((s) => s.restaurantName) ?? 'Restaurant';
+  const restaurantName = useAuthStore((s) => s.restaurantName) ?? t('common.restaurant');
   const restaurantCurrency = useAuthStore((s) => s.restaurantCurrency) ?? 'EUR';
   const ticketLogoUrl = useAuthStore((s) => s.ticketLogoUrl);
 
@@ -105,10 +107,10 @@ export function RequestDetailScreen({ route, navigation }: Props) {
 
         <View style={{ flex: 1 }}>
           <Text style={{ color: colors.text.muted, fontFamily: fonts.bodyMedium, fontSize: fontSize.xs }}>
-            {isCollection ? (isDelivery ? 'Delivery order' : 'Collection order') : 'Table booking'}
+            {isCollection ? (isDelivery ? t('requestDetail.lane.delivery') : t('requestDetail.lane.collection')) : t('requestDetail.lane.table')}
           </Text>
           <Text style={{ color: colors.text.primary, fontFamily: fonts.bodyBold, fontSize: fontSize['2xl'] }}>
-            {booking.guest?.name ?? 'Walk-in'}
+            {booking.guest?.name ?? t('common.walkIn')}
           </Text>
         </View>
 
@@ -127,10 +129,10 @@ export function RequestDetailScreen({ route, navigation }: Props) {
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.md }}>
             <View>
               <Text style={{ color: colors.text.muted, fontFamily: fonts.bodyMedium, fontSize: fontSize.xs }}>
-                Created {formatRelative(booking.createdAt)}
+                {t('requestDetail.createdAgo', { ago: formatRelative(booking.createdAt) })}
               </Text>
               <Text style={{ color: colors.text.primary, fontFamily: fonts.bodyBold, fontSize: fontSize['2xl'], marginTop: 4 }}>
-                {isCollection ? (isDelivery ? 'Delivery lane' : 'Pickup lane') : 'Front-of-house lane'}
+                {isCollection ? (isDelivery ? t('requestDetail.lanePrimary.delivery') : t('requestDetail.lanePrimary.pickup')) : t('requestDetail.lanePrimary.table')}
               </Text>
             </View>
             <Badge label={getSourceLabel(booking.source)} bg={sourceColor.bg} fg={sourceColor.fg} size="md" />
@@ -142,11 +144,11 @@ export function RequestDetailScreen({ route, navigation }: Props) {
             {!isCollection ? (
               <MetaChip
                 icon={<Users color={colors.text.muted} size={14} />}
-                label={`${booking.people} guest${booking.people === 1 ? '' : 's'}`}
+                label={t('common.guestCount', { count: booking.people })}
               />
             ) : null}
             {!isCollection && booking.duration > 0 ? (
-              <MetaChip icon={<Clock3 color={colors.text.muted} size={14} />} label={`${booking.duration} min`} />
+              <MetaChip icon={<Clock3 color={colors.text.muted} size={14} />} label={`${booking.duration} ${t('common.minutes')}`} />
             ) : null}
             {tableNames ? (
               <MetaChip icon={<MapPin color={colors.text.muted} size={14} />} label={tableNames} />
@@ -156,22 +158,22 @@ export function RequestDetailScreen({ route, navigation }: Props) {
 
         {(booking.guest?.phone || booking.guest?.email) && (
           <Card>
-            <SectionTitle>Contact</SectionTitle>
+            <SectionTitle>{t('requestDetail.contact')}</SectionTitle>
             {booking.guest?.phone ? (
               <ActionRow
                 icon={<Phone color={colors.accent.blue} size={16} />}
-                label="Phone"
+                label={t('common.phone')}
                 value={booking.guest.phone}
-                actionLabel="Call"
+                actionLabel={t('common.call')}
                 onPress={() => Linking.openURL(`tel:${booking.guest?.phone}`)}
               />
             ) : null}
             {booking.guest?.email ? (
               <ActionRow
                 icon={<Mail color={colors.accent.blue} size={16} />}
-                label="Email"
+                label={t('common.email')}
                 value={booking.guest.email}
-                actionLabel="Email"
+                actionLabel={t('common.email')}
                 onPress={() => Linking.openURL(`mailto:${booking.guest?.email}`)}
               />
             ) : null}
@@ -187,10 +189,10 @@ export function RequestDetailScreen({ route, navigation }: Props) {
                 }}
               >
                 <Text style={{ color: colors.accent.red, fontFamily: fonts.bodySemiBold, fontSize: fontSize.sm }}>
-                  This customer has {noShowCount} previous no-show{noShowCount === 1 ? '' : 's'}.
+                  {t('requestDetail.noShowWarning', { count: noShowCount })}
                 </Text>
                 <Text style={{ color: colors.text.secondary, fontFamily: fonts.body, fontSize: fontSize.xs, marginTop: 4 }}>
-                  Review their history before accepting future orders or bookings.
+                  {t('requestDetail.noShowWarningDesc')}
                 </Text>
                 <View style={{ marginTop: spacing.sm }}>
                   <Button
@@ -198,7 +200,7 @@ export function RequestDetailScreen({ route, navigation }: Props) {
                     variant="ghost"
                     onPress={() => navigation.navigate('Tabs', { screen: 'Customers', params: { guestKey: guestKey(booking) } })}
                   >
-                    Check history
+                    {t('requestDetail.checkHistory')}
                   </Button>
                 </View>
               </View>
@@ -208,7 +210,7 @@ export function RequestDetailScreen({ route, navigation }: Props) {
 
         {(booking.preOrderItems?.length ?? 0) > 0 && (
           <Card>
-            <SectionTitle>Items</SectionTitle>
+            <SectionTitle>{t('requestDetail.items')}</SectionTitle>
             {booking.preOrderItems!.map((item, index) => (
               <View
                 key={item.documentId ?? index}
@@ -236,7 +238,7 @@ export function RequestDetailScreen({ route, navigation }: Props) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.text.primary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.sm }}>
-                    {item.menuItem?.name ?? 'Unknown item'}
+                    {item.menuItem?.name ?? t('requestDetail.unknownItem')}
                   </Text>
                   {item.notes ? (
                     <Text
@@ -259,7 +261,7 @@ export function RequestDetailScreen({ route, navigation }: Props) {
 
         {booking.comment ? (
           <Card>
-            <SectionTitle>Service note</SectionTitle>
+            <SectionTitle>{t('requestDetail.serviceNote')}</SectionTitle>
             <Text
               style={{
                 color: colors.text.secondary,
@@ -286,7 +288,7 @@ export function RequestDetailScreen({ route, navigation }: Props) {
         }}
       >
         <Button variant="ghost" fullWidth onPress={handleReprint}>
-          Reprint receipt
+          {t('requestDetail.reprintReceipt')}
         </Button>
 
         {actions.length > 0 ? (

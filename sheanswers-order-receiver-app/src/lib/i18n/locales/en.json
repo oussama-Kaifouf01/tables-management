@@ -1,0 +1,423 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "close": "Close",
+    "clear": "Clear",
+    "reset": "Reset",
+    "decline": "Decline",
+    "approve": "Approve",
+    "accept": "Accept",
+    "details": "Details",
+    "history": "History",
+    "phone": "Phone",
+    "email": "Email",
+    "call": "Call",
+    "save": "Save",
+    "unknown": "Unknown",
+    "walkIn": "Walk-in",
+    "loading": "Loading...",
+    "restaurant": "Restaurant",
+    "noShowCount_one": "{{count}} no-show",
+    "noShowCount_other": "{{count}} no-shows",
+    "guestCount_one": "{{count}} guest",
+    "guestCount_other": "{{count}} guests",
+    "minutes": "min",
+    "minutesShort": "minutes",
+    "itemsCount_one": "{{count}} item",
+    "itemsCount_other": "{{count}} items",
+    "visitsCount_one": "{{count}} visit",
+    "visitsCount_other": "{{count}} visits"
+  },
+  "tabs": {
+    "bookings": "Bookings",
+    "orders": "Orders",
+    "customers": "Customers",
+    "settings": "Settings"
+  },
+  "login": {
+    "title": "SheAnswers Receiver",
+    "subtitle": "Sign in to receive bookings & orders",
+    "emailLabel": "Email",
+    "emailPlaceholder": "you@restaurant.com",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "Your password",
+    "submit": "Sign in",
+    "errors": {
+      "emailRequired": "Email is required",
+      "passwordRequired": "Password is required"
+    },
+    "server": "Server: {{url}}"
+  },
+  "orders": {
+    "title": "Orders",
+    "live": "live",
+    "polling": "polling",
+    "tabs": {
+      "now": "Now",
+      "scheduled": "Scheduled"
+    },
+    "groups": {
+      "request": "New Orders",
+      "approved": "In preparation",
+      "arrived": "Ready",
+      "in_delivery": "In Delivery",
+      "left": "Collected"
+    },
+    "actions": {
+      "decline": "Decline",
+      "ready": "Ready",
+      "inDelivery": "In Delivery",
+      "collected": "Collected",
+      "delivered": "Delivered"
+    },
+    "emptyInSection": "No orders in {{section}}",
+    "empty": {
+      "scheduledTitle": "No scheduled orders",
+      "scheduledDesc": "Future scheduled orders stay here until they reach the live prep window.",
+      "nowTitle": "No current orders",
+      "nowDesc": "ASAP orders and due scheduled orders will appear here."
+    },
+    "store": {
+      "title": "Store",
+      "currentlyAccepting": "Right now you are accepting ASAP orders.",
+      "currentlyNotAccepting": "Right now you are not accepting ASAP orders.",
+      "leadTime": "Scheduled orders move into Now {{minutes}} min before pickup.",
+      "toggleLabel": "Accept ASAP orders",
+      "toggleHint": "When enabled, customers can choose ASAP even outside opening hours."
+    }
+  },
+  "bookings": {
+    "header": {
+      "title": "Booking queue",
+      "subtitle": "Run live service from one screen. New requests, confirmed arrivals, and completed tables are split by urgency.",
+      "live": "Live",
+      "syncing": "Syncing",
+      "liveDetail": "Realtime updates are connected",
+      "syncingDetail": "Fallback sync is active"
+    },
+    "stats": {
+      "needsAction": "Needs action",
+      "inService": "In service",
+      "noShows": "No-shows"
+    },
+    "filters": {
+      "needsAction": "Needs action",
+      "live": "Live",
+      "all": "All",
+      "done": "Done",
+      "noShow": "No-show",
+      "canceled": "Canceled"
+    },
+    "empty": {
+      "noBookings": "No bookings yet",
+      "noBookingsDesc": "New reservations will appear here as they come in.",
+      "nothingInLane": "Nothing in this lane",
+      "noShowDesc": "No-show bookings stay visible so the team can review the customer before accepting the next one.",
+      "canceledDesc": "Canceled items stay here so the team can restore them if a tap was accidental.",
+      "tryAnother": "Try another filter or pull to refresh."
+    },
+    "footer_one": "{{count}} booking in this lane",
+    "footer_other": "{{count}} bookings in this lane"
+  },
+  "requestDetail": {
+    "lane": {
+      "delivery": "Delivery order",
+      "collection": "Collection order",
+      "table": "Table booking"
+    },
+    "createdAgo": "Created {{ago}}",
+    "lanePrimary": {
+      "delivery": "Delivery lane",
+      "pickup": "Pickup lane",
+      "table": "Front-of-house lane"
+    },
+    "contact": "Contact",
+    "noShowWarning_one": "This customer has {{count}} previous no-show.",
+    "noShowWarning_other": "This customer has {{count}} previous no-shows.",
+    "noShowWarningDesc": "Review their history before accepting future orders or bookings.",
+    "checkHistory": "Check history",
+    "items": "Items",
+    "unknownItem": "Unknown item",
+    "serviceNote": "Service note",
+    "reprintReceipt": "Reprint receipt"
+  },
+  "customers": {
+    "title": "Customers",
+    "intro": "Review customer history, repeated no-shows, and the phone numbers that need confirmation before accepting again.",
+    "searchPlaceholder": "Search by name, phone, or email",
+    "unknown": "Unknown customer",
+    "cleanHistory": "Clean history",
+    "stats": {
+      "visits": "Visits",
+      "guests": "Guests",
+      "avgParty": "Avg party"
+    },
+    "list": "Customer List",
+    "noResults": "No customers match this search yet.",
+    "noContact": "No contact info",
+    "history": "History",
+    "atTime": "{{date}} at {{time}}",
+    "viewBooking": "View booking"
+  },
+  "settings": {
+    "title": "Settings",
+    "restaurant": "Restaurant",
+    "language": {
+      "title": "Language",
+      "hint": "Choose the display language for this device.",
+      "en": "English",
+      "fr": "Français",
+      "ar": "العربية",
+      "es": "Español"
+    },
+    "autoPrint": {
+      "title": "Auto-print",
+      "bookingsLabel": "Print bookings",
+      "bookingsDesc": "Auto-print short thermal slips for new reservations",
+      "ordersLabel": "Print orders",
+      "ordersDesc": "Print one compact prep slip when an order is accepted"
+    },
+    "alerts": {
+      "title": "Alerts",
+      "soundLabel": "Sound",
+      "soundDesc": "Play system sound on new items",
+      "vibrationLabel": "Vibration",
+      "vibrationDesc": "Vibrate on new items"
+    },
+    "poll": {
+      "title": "Poll interval",
+      "hint": "Backup polling cadence — push notifications still arrive instantly"
+    },
+    "appearance": {
+      "title": "Appearance",
+      "hint": "Choose how the receiver app should look on this device.",
+      "dark": "Dark",
+      "light": "Light"
+    },
+    "performance": {
+      "title": "Performance profiling",
+      "hint": "Tracks request timings, websocket traffic, and query invalidation churn for this app session.",
+      "loading": "Loading profiling data...",
+      "started": "Started",
+      "updated": "Updated",
+      "fetches": "Fetches",
+      "fetchesValue": "{{total}} total / {{errors}} errors",
+      "realtime": "Realtime",
+      "realtimeValue": "{{messages}} msgs / {{errors}} errors",
+      "invalidations": "Invalidations",
+      "invalidationsValue": "{{executed}} executed / {{coalesced}} coalesced",
+      "topEndpoints": "Top endpoints",
+      "noRequests": "No requests recorded yet.",
+      "realtimeSection": "Realtime",
+      "noTraffic": "No websocket traffic recorded yet.",
+      "queryInvalidations": "Query invalidations",
+      "all": "All",
+      "ordersLabel": "Orders",
+      "reservations": "Reservations",
+      "scheduled": "Scheduled",
+      "coalesced": "Coalesced",
+      "recentEvents": "Recent events",
+      "noEvents": "No slow or notable events yet.",
+      "refresh": "Refresh profile",
+      "resetBtn": "Reset profile",
+      "resetTitle": "Reset profiling",
+      "resetMessage": "Clear saved performance counters and start a fresh profiling session on this device?",
+      "calls": "Calls",
+      "avg": "Avg",
+      "max": "Max",
+      "errors": "Errors",
+      "msUnit": "{{ms}} ms"
+    },
+    "diagnostics": {
+      "title": "Diagnostics",
+      "hint": "Saves recent JS crashes and flags the previous session if it ended unexpectedly while the app was active.",
+      "session": "Session",
+      "started": "Started",
+      "route": "Route",
+      "appState": "App state",
+      "loading": "Loading diagnostics...",
+      "noRecords": "No crash or unexpected-exit records saved on this device yet.",
+      "refresh": "Refresh diagnostics",
+      "clearBtn": "Clear logs",
+      "clearTitle": "Clear diagnostics",
+      "clearMessage": "Remove saved crash and unexpected-exit logs from this device?",
+      "state": "State"
+    },
+    "server": {
+      "title": "Server",
+      "hint": "Global backend URL from app env",
+      "envHint": "Set `EXPO_PUBLIC_API_URL` in the app env to change it globally."
+    },
+    "printer": {
+      "title": "Sunmi printer",
+      "checking": "Checking printer status...",
+      "loaded": "Native Sunmi printer module detected",
+      "loadedNoPrinter": "Native module loaded, but no Sunmi printer service responded",
+      "notLoaded": "No native Sunmi module loaded in this build",
+      "adapter": "Adapter",
+      "module": "Module",
+      "moduleLoaded": "Loaded",
+      "moduleMissing": "Missing",
+      "printer": "Printer",
+      "printerAvailable": "Available",
+      "printerUnavailable": "Unavailable",
+      "model": "Model",
+      "version": "Version",
+      "serial": "Serial",
+      "refresh": "Refresh status",
+      "test": "Test Sunmi printer",
+      "testSuccessTitle": "Printer test sent",
+      "testSuccessMessage": "If this device has the Sunmi native module, a sample receipt should print now.",
+      "testFailedTitle": "Printer test failed",
+      "testFailedMessage": "Unknown printer error"
+    },
+    "signOut": "Sign out"
+  },
+  "bookingCard": {
+    "actions": {
+      "acceptOrder": "Accept order",
+      "markReady": "Mark ready",
+      "markCollected": "Mark collected",
+      "markDelivered": "Mark delivered",
+      "approveBooking": "Approve booking",
+      "guestArrived": "Guest arrived",
+      "closeBooking": "Close booking"
+    },
+    "urgency": {
+      "newOrder": "New order",
+      "preparing": "Preparing",
+      "ready": "Ready",
+      "inDelivery": "In delivery",
+      "delivered": "Delivered",
+      "collected": "Collected",
+      "needsAction": "Needs action",
+      "inService": "In service",
+      "scheduled": "Scheduled",
+      "queue": "Queue"
+    },
+    "summaryItems_one": "{{count}} item to prepare",
+    "summaryItems_other": "{{count}} items to prepare",
+    "summaryGuests_one": "{{count}} guest",
+    "summaryGuests_other": "{{count}} guests",
+    "summaryGuestsWithDuration_one": "{{count}} guest for {{minutes}} min",
+    "summaryGuestsWithDuration_other": "{{count}} guests for {{minutes}} min",
+    "scheduleDelivery": "Delivery {{time}}",
+    "schedulePickup": "Pickup {{time}}",
+    "nextStep": "Next step"
+  },
+  "orderModal": {
+    "summary": "{{time}} | {{itemsLabel}}",
+    "readyIn": "Ready in",
+    "order": "Order",
+    "unknown": "Unknown",
+    "pricePer": "{{price}} each",
+    "total": "Total",
+    "customerNote": "Customer note",
+    "acceptWithMinutes": "Accept ({{minutes}} min)"
+  },
+  "receiptPreview": {
+    "title": "Receipt preview"
+  },
+  "crashBoundary": {
+    "title": "Something went wrong",
+    "description": "The error was saved to local diagnostics. Reopen the app and check Settings to review the latest crash log."
+  },
+  "status": {
+    "request": "Request",
+    "approved": "Confirmed",
+    "arrived": "Arrived",
+    "in_delivery": "In Delivery",
+    "seated": "Seated",
+    "left": "Left",
+    "no_show": "No Show",
+    "canceled": "Canceled",
+    "waitlist": "Waitlist",
+    "collection": {
+      "request": "New",
+      "approved": "Preparing",
+      "arrived": "Ready",
+      "in_delivery": "In Delivery",
+      "left": "Collected",
+      "no_show": "No Show",
+      "canceled": "Canceled"
+    }
+  },
+  "source": {
+    "she_answers": "SheAnswers",
+    "website": "Booking page",
+    "collection": "Collection",
+    "phone": "Phone",
+    "walkin": "Walk-in"
+  },
+  "actions": {
+    "accept": "Accept",
+    "cancel": "Cancel",
+    "approve": "Approve",
+    "decline": "Decline",
+    "ready": "Ready",
+    "inDelivery": "In Delivery",
+    "collected": "Collected",
+    "delivered": "Delivered",
+    "noShow": "No Show",
+    "markArrived": "Mark Arrived",
+    "markLeft": "Mark Left",
+    "restore": "Restore"
+  },
+  "date": {
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "justNow": "just now",
+    "minutesAgo": "{{count}}m ago",
+    "hoursAgo": "{{count}}h ago"
+  },
+  "printerStatus": {
+    "ready": {
+      "label": "Printer ready",
+      "detail": "The Sunmi printer is ready to print."
+    },
+    "preparing": {
+      "label": "Preparing printer",
+      "detail": "The printer is waking up or initializing."
+    },
+    "commError": {
+      "label": "Communication error",
+      "detail": "The app could not communicate with the Sunmi printer service."
+    },
+    "outOfPaper": {
+      "label": "Out of paper",
+      "detail": "Reload the paper roll and run the printer test again."
+    },
+    "overheating": {
+      "label": "Printer overheating",
+      "detail": "Let the printer cool down before sending more jobs."
+    },
+    "coverOpen": {
+      "label": "Cover open",
+      "detail": "Close the printer cover fully before trying again."
+    },
+    "cutterIssue": {
+      "label": "Cutter issue",
+      "detail": "The paper cutter is reporting a fault and may need manual attention."
+    },
+    "cutterRecovered": {
+      "label": "Cutter recovered",
+      "detail": "The cutter recovered and the printer is operational again."
+    },
+    "blackMarkMissing": {
+      "label": "Black mark missing",
+      "detail": "The printer could not detect a black mark on the label stock."
+    },
+    "noPrinter": {
+      "label": "No printer detected",
+      "detail": "The native module is loaded, but no Sunmi printer service responded on this device."
+    },
+    "firmwareFailed": {
+      "label": "Firmware update failed",
+      "detail": "The printer firmware update failed and may require device maintenance."
+    },
+    "generic": {
+      "label": "Printer status update",
+      "detail": "Printer state {{code}}"
+    }
+  }
+}

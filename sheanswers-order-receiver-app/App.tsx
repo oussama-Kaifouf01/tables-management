@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, InteractionManager, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -21,15 +21,7 @@ import { useAuthStore } from './src/lib/store/authStore';
 import { useSettingsStore } from './src/lib/store/settingsStore';
 import { registerForPushNotifications } from './src/lib/push';
 import { getThemeColors } from './src/theme/tokens';
-
-if (__DEV__) {
-  const printer = require('./src/lib/printer');
-  const SunmiPrinterLibrary = require('@mitsuharu/react-native-sunmi-printer-library');
-  // @ts-ignore
-  global.printer = printer;
-  // @ts-ignore
-  global.SunmiPrinterLibrary = SunmiPrinterLibrary;
-}
+import { initI18n, applyRTL } from './src/lib/i18n';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -42,7 +34,24 @@ const queryClient = new QueryClient({
   },
 });
 
-installCrashReporter();
+// Defer non-essential startup work until after the first frame so the initial
+// render and first user interaction (especially the soft keyboard popup on
+// low-end Android) don't fight with AsyncStorage/native-module init on the JS
+// thread.
+InteractionManager.runAfterInteractions(() => {
+  installCrashReporter();
+
+  if (__DEV__) {
+    // Lazy-require dev debug helpers so the SunmiPrinter native module isn't
+    // pulled in during the cold start.
+    const printer = require('./src/lib/printer');
+    const SunmiPrinterLibrary = require('@mitsuharu/react-native-sunmi-printer-library');
+    // @ts-ignore
+    global.printer = printer;
+    // @ts-ignore
+    global.SunmiPrinterLibrary = SunmiPrinterLibrary;
+  }
+});
 
 function PushBootstrapper() {
   usePushNotificationHandlers();
@@ -60,15 +69,35 @@ function PushBootstrapper() {
 
 export default function App() {
   const themeMode = useSettingsStore((s) => s.themeMode);
+  const language = useSettingsStore((s) => s.language);
   const colors = getThemeColors(themeMode);
-  const [fontsLoaded] = useFonts({
+  const [i18nReady, setI18nReady] = useState(false);
+  const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
   });
 
-  if (!fontsLoaded) {
+  useEffect(() => {
+    let cancelled = false;
+    initI18n(language ?? undefined).then((i18n) => {
+      if (cancelled) return;
+      applyRTL((i18n.language as 'en' | 'fr' | 'ar' | 'es') ?? 'en');
+      setI18nReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [language]);
+
+  useEffect(() => {
+    if (fontError) {
+      console.warn('[fonts] failed to load — falling back to system font:', fontError);
+    }
+  }, [fontError]);
+
+  if ((!fontsLoaded && !fontError) || !i18nReady) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg.base }}>
         <ActivityIndicator color={colors.accent.amber} />

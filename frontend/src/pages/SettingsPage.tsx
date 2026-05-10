@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt } from 'lucide-react'
+import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -223,8 +223,209 @@ function IdentityTab() {
         </CardContent>
       </Card>
 
+      <PublicLinkCard restaurant={restaurant} />
+
       <TicketLogoCard restaurant={restaurant} />
     </motion.div>
+  )
+}
+
+// ─── Public Booking Link (slug) ───────────────────────────────────────────────
+
+const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/
+const SLUG_MIN = 3
+const SLUG_MAX = 60
+
+function PublicLinkCard({ restaurant }: { restaurant: any }) {
+  const updateRestaurant = useUpdateRestaurant()
+  const [editOpen, setEditOpen] = useState(false)
+
+  if (!restaurant) return null
+
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  const fullUrl = `${origin}/book/${restaurant.slug ?? ''}`
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(fullUrl)
+      toast.success('Link copied')
+    } catch {
+      toast.error('Could not copy')
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Link2 className="h-4 w-4 text-[var(--color-accent-amber)]" />
+          Public booking link
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-xs text-[var(--color-text-muted)] mb-3">
+          Customers visit this URL to book a table or order. Share it on your website,
+          social profiles, and printed materials.
+        </p>
+
+        <div className="flex items-center gap-2 mb-3">
+          <code className="flex-1 truncate rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] font-mono">
+            {fullUrl}
+          </code>
+          <Button variant="secondary" size="sm" onClick={copy} title="Copy URL">
+            <Copy className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <Button variant="ghost" size="sm" onClick={() => setEditOpen(true)}>
+          Change link
+        </Button>
+      </CardContent>
+
+      <SlugEditModal
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        restaurant={restaurant}
+        origin={origin}
+        updateRestaurant={updateRestaurant}
+      />
+    </Card>
+  )
+}
+
+function SlugEditModal({
+  open,
+  onClose,
+  restaurant,
+  origin,
+  updateRestaurant,
+}: {
+  open: boolean
+  onClose: () => void
+  restaurant: any
+  origin: string
+  updateRestaurant: ReturnType<typeof useUpdateRestaurant>
+}) {
+  const [value, setValue] = useState<string>(restaurant?.slug ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setValue(restaurant?.slug ?? '')
+      setError(null)
+    }
+  }, [open, restaurant?.slug])
+
+  const sanitize = (raw: string) =>
+    raw
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, '-')          // spaces → hyphens
+      .replace(/[^a-z0-9-]/g, '')    // strip everything except a-z, 0-9, -
+      .replace(/-+/g, '-')           // collapse repeated hyphens
+      .replace(/^-+|-+$/g, '')       // strip leading/trailing hyphens
+
+  const validate = (v: string): string | null => {
+    if (v.length < SLUG_MIN) return `Must be at least ${SLUG_MIN} characters`
+    if (v.length > SLUG_MAX) return `Must be at most ${SLUG_MAX} characters`
+    if (!SLUG_PATTERN.test(v)) return 'Use lowercase letters, numbers, and hyphens only'
+    return null
+  }
+
+  const onChange = (raw: string) => {
+    const cleaned = sanitize(raw)
+    setValue(cleaned)
+    setError(cleaned.length === 0 ? null : validate(cleaned))
+  }
+
+  const unchanged = value === restaurant?.slug
+
+  const onSave = async () => {
+    const validationError = validate(value)
+    if (validationError) {
+      setError(validationError)
+      return
+    }
+    if (unchanged) {
+      onClose()
+      return
+    }
+    setSaving(true)
+    try {
+      await new Promise<void>((resolve, reject) => {
+        updateRestaurant.mutate(
+          { documentId: restaurant.documentId, slug: value } as any,
+          {
+            onSuccess: () => resolve(),
+            onError: (err: any) => reject(err),
+          },
+        )
+      })
+      toast.success('Public link updated')
+      onClose()
+    } catch (err: any) {
+      // Strapi UID-uniqueness violation comes back as 400 with details mentioning
+      // the field. Surface a clear message either way.
+      const msg = err?.message ?? ''
+      if (/unique|exists|taken|conflict/i.test(msg) || err?.status === 400) {
+        setError('That link is already taken — try a different one')
+      } else {
+        setError('Could not save. Please try again.')
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Change public booking link">
+      <div className="space-y-4">
+        <div className="rounded-[var(--radius-md)] border border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] p-3 flex gap-2">
+          <AlertTriangle className="h-4 w-4 text-[var(--color-accent-amber)] shrink-0 mt-0.5" />
+          <div className="text-xs text-[var(--color-text-primary)] leading-relaxed">
+            <strong>Heads-up:</strong> changing this link will break any URLs
+            you've already shared (printed menus, social posts, QR codes).
+            Update them everywhere after saving.
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-[var(--color-text-secondary)]">New link</label>
+          <div className="flex items-center rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] focus-within:border-[var(--color-accent-amber)]">
+            <span className="px-3 py-2 text-sm text-[var(--color-text-muted)] font-mono whitespace-nowrap border-r border-[var(--color-border-subtle)]">
+              {origin}/book/
+            </span>
+            <input
+              autoFocus
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder="my-restaurant"
+              className="flex-1 bg-transparent px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none font-mono"
+              maxLength={SLUG_MAX}
+            />
+          </div>
+          {error ? (
+            <p className="text-xs text-[var(--color-accent-red)]">{error}</p>
+          ) : (
+            <p className="text-xs text-[var(--color-text-muted)]">
+              Lowercase letters, numbers, and hyphens. {SLUG_MIN}–{SLUG_MAX} characters.
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <Button variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button
+            onClick={onSave}
+            loading={saving}
+            disabled={!!error || value.length === 0 || unchanged}
+          >
+            Save link
+          </Button>
+        </div>
+      </div>
+    </Modal>
   )
 }
 

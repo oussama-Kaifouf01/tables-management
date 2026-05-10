@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { RouteProp } from '@react-navigation/native';
+import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CalendarClock, Mail, Phone, Users } from 'lucide-react-native';
 import { Screen } from '../components/ui/Screen';
 import { Card } from '../components/ui/Card';
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export function CustomersScreen({ route, navigation }: Props) {
+  const { t } = useTranslation();
   const { data, isLoading } = useCustomerProfiles();
   const bottomContentInset = useBottomTabBarHeight() + spacing.xl;
   const [search, setSearch] = useState('');
@@ -82,7 +84,7 @@ export function CustomersScreen({ route, navigation }: Props) {
               marginBottom: 4,
             }}
           >
-            Customers
+            {t('customers.title')}
           </Text>
           <Text
             style={{
@@ -93,13 +95,19 @@ export function CustomersScreen({ route, navigation }: Props) {
               marginBottom: spacing.md,
             }}
           >
-            Review customer history, repeated no-shows, and the phone numbers that need confirmation before accepting again.
+            {t('customers.intro')}
           </Text>
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search by name, phone, or email"
+            placeholder={t('customers.searchPlaceholder')}
             placeholderTextColor={colors.text.muted}
+            autoCorrect={false}
+            spellCheck={false}
+            autoCapitalize="none"
+            autoComplete="off"
+            importantForAutofill="no"
+            underlineColorAndroid="transparent"
             style={{
               height: 44,
               borderRadius: radius.md,
@@ -119,7 +127,7 @@ export function CustomersScreen({ route, navigation }: Props) {
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md }}>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: colors.text.primary, fontFamily: fonts.display, fontSize: fontSize.xl }}>
-                  {selectedProfile.name || 'Unknown customer'}
+                  {selectedProfile.name || t('customers.unknown')}
                 </Text>
                 {selectedProfile.phone ? (
                   <Text style={{ color: colors.text.secondary, fontFamily: fonts.bodyMedium, fontSize: fontSize.sm, marginTop: 6 }}>
@@ -135,29 +143,29 @@ export function CustomersScreen({ route, navigation }: Props) {
 
               {selectedProfile.noShowCount > 0 ? (
                 <Badge
-                  label={`${selectedProfile.noShowCount} no-show${selectedProfile.noShowCount === 1 ? '' : 's'}`}
+                  label={t('common.noShowCount', { count: selectedProfile.noShowCount })}
                   bg={colors.accent.redDim}
                   fg={colors.accent.red}
                   size="md"
                 />
               ) : (
-                <Badge label="Clean history" bg={colors.accent.greenDim} fg={colors.accent.green} size="md" />
+                <Badge label={t('customers.cleanHistory')} bg={colors.accent.greenDim} fg={colors.accent.green} size="md" />
               )}
             </View>
 
             <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
-              <StatTile label="Visits" value={selectedProfile.visitCount} />
-              <StatTile label="Guests" value={selectedProfile.totalPeople} />
-              <StatTile label="Avg party" value={Math.max(1, Math.round(selectedProfile.totalPeople / selectedProfile.visitCount))} />
+              <StatTile label={t('customers.stats.visits')} value={selectedProfile.visitCount} />
+              <StatTile label={t('customers.stats.guests')} value={selectedProfile.totalPeople} />
+              <StatTile label={t('customers.stats.avgParty')} value={Math.max(1, Math.round(selectedProfile.totalPeople / selectedProfile.visitCount))} />
             </View>
           </Card>
         ) : null}
 
         <Card padding={spacing.lg}>
-          <SectionTitle>Customer List</SectionTitle>
+          <SectionTitle>{t('customers.list')}</SectionTitle>
           {filteredProfiles.length === 0 ? (
             <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.sm }}>
-              No customers match this search yet.
+              {t('customers.noResults')}
             </Text>
           ) : (
             <View style={{ gap: spacing.sm }}>
@@ -178,17 +186,17 @@ export function CustomersScreen({ route, navigation }: Props) {
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
                       <View style={{ flex: 1 }}>
                         <Text style={{ color: colors.text.primary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.sm }}>
-                          {profile.name || 'Unknown customer'}
+                          {profile.name || t('customers.unknown')}
                         </Text>
                         <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.xs, marginTop: 4 }}>
-                          {profile.phone || profile.email || 'No contact info'}
+                          {profile.phone || profile.email || t('customers.noContact')}
                         </Text>
                       </View>
 
                       <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                        <Badge label={`${profile.visitCount} visit${profile.visitCount === 1 ? '' : 's'}`} bg={colors.bg.surface} fg={colors.text.secondary} />
+                        <Badge label={t('common.visitsCount', { count: profile.visitCount })} bg={colors.bg.surface} fg={colors.text.secondary} />
                         {profile.noShowCount > 0 ? (
-                          <Badge label={`${profile.noShowCount} no-show`} bg={colors.accent.redDim} fg={colors.accent.red} />
+                          <Badge label={t('common.noShowCount', { count: profile.noShowCount })} bg={colors.accent.redDim} fg={colors.accent.red} />
                         ) : null}
                       </View>
                     </View>
@@ -201,7 +209,7 @@ export function CustomersScreen({ route, navigation }: Props) {
 
         {selectedProfile ? (
           <Card padding={spacing.lg}>
-            <SectionTitle>History</SectionTitle>
+            <SectionTitle>{t('customers.history')}</SectionTitle>
             <View style={{ gap: spacing.sm }}>
               {selectedProfile.bookings.map((booking) => (
                 <HistoryRow
@@ -261,6 +269,7 @@ function StatTile({ label, value }: { label: string; value: number }) {
 }
 
 function HistoryRow({ booking, onView }: { booking: Booking; onView: () => void }) {
+  const { t } = useTranslation();
   const status = getStatusVisuals(booking.status, booking.source, booking.metadata, booking.fulfillmentMethod);
   const isRisky = booking.status === 'no_show';
 
@@ -278,13 +287,13 @@ function HistoryRow({ booking, onView }: { booking: Booking; onView: () => void 
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Text style={{ color: colors.text.primary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.sm }}>
-              {formatDate(booking.date)} at {booking.time}
+              {t('customers.atTime', { date: formatDate(booking.date), time: booking.time })}
             </Text>
             <Badge label={status.label} bg={status.bg} fg={status.fg} />
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap', marginTop: spacing.sm }}>
-            <Meta icon={<Users color={colors.text.muted} size={14} />} text={`${booking.people} guest${booking.people === 1 ? '' : 's'}`} />
+            <Meta icon={<Users color={colors.text.muted} size={14} />} text={t('common.guestCount', { count: booking.people })} />
             {booking.guest?.phone ? <Meta icon={<Phone color={colors.text.muted} size={14} />} text={booking.guest.phone} /> : null}
             {booking.guest?.email ? <Meta icon={<Mail color={colors.text.muted} size={14} />} text={booking.guest.email} /> : null}
           </View>
@@ -295,7 +304,7 @@ function HistoryRow({ booking, onView }: { booking: Booking; onView: () => void 
 
       <View style={{ marginTop: spacing.md }}>
         <Button size="sm" variant="ghost" onPress={onView}>
-          View booking
+          {t('customers.viewBooking')}
         </Button>
       </View>
     </View>

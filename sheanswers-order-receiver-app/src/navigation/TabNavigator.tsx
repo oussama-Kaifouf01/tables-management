@@ -1,5 +1,6 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
 import { CalendarClock, ShoppingBag, Users, Settings as SettingsIcon } from 'lucide-react-native';
 import { BookingsScreen } from '../screens/BookingsScreen';
 import { OrdersScreen } from '../screens/OrdersScreen';
@@ -13,6 +14,7 @@ const Tab = createBottomTabNavigator<TabParamList>();
 const BASE_TAB_HEIGHT = 56;
 
 export function TabNavigator() {
+  const { t } = useTranslation();
   // On Android with edgeToEdgeEnabled the gesture/3-button bar overlaps the tab bar.
   // We add bottom inset (with a small min so the tap targets stay comfortable
   // even on devices that report 0).
@@ -47,6 +49,7 @@ export function TabNavigator() {
         name="Bookings"
         component={BookingsScreen}
         options={{
+          tabBarLabel: t('tabs.bookings'),
           tabBarIcon: ({ color, size }) => <CalendarClock color={color} size={size} />,
         }}
       />
@@ -54,6 +57,7 @@ export function TabNavigator() {
         name="Orders"
         component={OrdersScreen}
         options={{
+          tabBarLabel: t('tabs.orders'),
           tabBarIcon: ({ color, size }) => <ShoppingBag color={color} size={size} />,
         }}
       />
@@ -61,6 +65,7 @@ export function TabNavigator() {
         name="Customers"
         component={CustomersScreen}
         options={{
+          tabBarLabel: t('tabs.customers'),
           tabBarIcon: ({ color, size }) => <Users color={color} size={size} />,
         }}
       />
@@ -68,6 +73,7 @@ export function TabNavigator() {
         name="Settings"
         component={SettingsScreen}
         options={{
+          tabBarLabel: t('tabs.settings'),
           tabBarIcon: ({ color, size }) => <SettingsIcon color={color} size={size} />,
         }}
       />

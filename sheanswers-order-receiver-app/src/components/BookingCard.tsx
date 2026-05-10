@@ -1,5 +1,7 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { AlertTriangle, Bike, Clock3, PackageCheck, MapPin, Phone, Users } from 'lucide-react-native';
 import type { Booking } from '../types/booking';
 import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
@@ -28,37 +30,25 @@ interface Props {
   hideStatusTags?: boolean;
 }
 
-function getPrimaryActionLabel(booking: Booking, action?: CardAction) {
+function getPrimaryActionLabel(booking: Booking, action: CardAction | undefined, t: TFunction) {
   if (!action) return null;
 
+  // Match by the translated action label coming from getStatusActions.
   if (isOrderBooking(booking)) {
-    switch (action.label) {
-      case 'Accept':
-        return 'Accept order';
-      case 'Ready':
-        return 'Mark ready';
-      case 'Collected':
-        return 'Mark collected';
-      case 'Delivered':
-        return 'Mark delivered';
-      default:
-        return action.label;
-    }
+    if (action.label === t('actions.accept')) return t('bookingCard.actions.acceptOrder');
+    if (action.label === t('actions.ready')) return t('bookingCard.actions.markReady');
+    if (action.label === t('actions.collected')) return t('bookingCard.actions.markCollected');
+    if (action.label === t('actions.delivered')) return t('bookingCard.actions.markDelivered');
+    return action.label;
   }
 
-  switch (action.label) {
-    case 'Approve':
-      return 'Approve booking';
-    case 'Mark Arrived':
-      return 'Guest arrived';
-    case 'Mark Left':
-      return 'Close booking';
-    default:
-      return action.label;
-  }
+  if (action.label === t('actions.approve')) return t('bookingCard.actions.approveBooking');
+  if (action.label === t('actions.markArrived')) return t('bookingCard.actions.guestArrived');
+  if (action.label === t('actions.markLeft')) return t('bookingCard.actions.closeBooking');
+  return action.label;
 }
 
-function getUrgencyStyle(booking: Booking) {
+function getUrgencyStyle(booking: Booking, t: TFunction) {
   if (isOrderBooking(booking)) {
     if (booking.status === 'request') {
         return {
@@ -66,7 +56,7 @@ function getUrgencyStyle(booking: Booking) {
           chipBg: colors.accent.greenDim,
           chipFg: colors.accent.green,
           surface: 'rgba(122,158,126,0.12)',
-          label: 'New order',
+          label: t('bookingCard.urgency.newOrder'),
         };
       }
 
@@ -76,7 +66,7 @@ function getUrgencyStyle(booking: Booking) {
         chipBg: colors.accent.amberDim,
         chipFg: colors.accent.amber,
         surface: 'rgba(232,168,56,0.12)',
-        label: 'Preparing',
+        label: t('bookingCard.urgency.preparing'),
       };
     }
 
@@ -86,7 +76,7 @@ function getUrgencyStyle(booking: Booking) {
         chipBg: colors.accent.blueDim,
         chipFg: colors.accent.blue,
         surface: 'rgba(107,159,212,0.12)',
-        label: 'Ready',
+        label: t('bookingCard.urgency.ready'),
       };
     }
 
@@ -96,7 +86,7 @@ function getUrgencyStyle(booking: Booking) {
         chipBg: colors.accent.blueDim,
         chipFg: colors.accent.blue,
         surface: 'rgba(107,159,212,0.12)',
-        label: 'In delivery',
+        label: t('bookingCard.urgency.inDelivery'),
       };
     }
 
@@ -106,7 +96,7 @@ function getUrgencyStyle(booking: Booking) {
         chipBg: colors.accent.greenDim,
         chipFg: colors.accent.green,
         surface: 'rgba(122,158,126,0.12)',
-        label: isDeliveryOrder(booking) ? 'Delivered' : 'Collected',
+        label: isDeliveryOrder(booking) ? t('bookingCard.urgency.delivered') : t('bookingCard.urgency.collected'),
       };
     }
   }
@@ -117,7 +107,7 @@ function getUrgencyStyle(booking: Booking) {
       chipBg: colors.accent.amberDim,
       chipFg: colors.accent.amber,
       surface: colors.bg.surface,
-      label: 'Needs action',
+      label: t('bookingCard.urgency.needsAction'),
     };
   }
 
@@ -127,7 +117,7 @@ function getUrgencyStyle(booking: Booking) {
       chipBg: colors.accent.greenDim,
       chipFg: colors.accent.green,
       surface: colors.bg.surface,
-      label: 'In service',
+      label: t('bookingCard.urgency.inService'),
     };
   }
 
@@ -137,7 +127,7 @@ function getUrgencyStyle(booking: Booking) {
       chipBg: colors.accent.blueDim,
       chipFg: colors.accent.blue,
       surface: colors.bg.surface,
-      label: 'Scheduled',
+      label: t('bookingCard.urgency.scheduled'),
     };
   }
 
@@ -146,7 +136,7 @@ function getUrgencyStyle(booking: Booking) {
     chipBg: colors.bg.elevated,
     chipFg: colors.text.secondary,
     surface: colors.bg.surface,
-    label: 'Queue',
+    label: t('bookingCard.urgency.queue'),
   };
 }
 
@@ -161,21 +151,26 @@ function BookingCardInner({
   onHistoryPress,
   hideStatusTags = false,
 }: Props) {
+  const { t } = useTranslation();
   const status = getStatusVisuals(booking.status, booking.source, booking.metadata, booking.fulfillmentMethod);
   const sourceColor = getSourceColor(booking.source);
-  const urgency = getUrgencyStyle(booking);
+  const urgency = getUrgencyStyle(booking, t);
   const isCollection = isOrderBooking(booking);
   const isDelivery = isDeliveryOrder(booking);
   const cardSurface = isCollection ? urgency.surface : colors.bg.surface;
   const softenedChrome = hideStatusTags && isCollection;
   const note = booking.comment ?? booking.note;
   const itemCount = (booking.preOrderItems ?? []).reduce((sum, item) => sum + (item.quantity ?? 1), 0);
-  const tableNames = (booking.bookingTables ?? []).map((t) => t.name).join(', ');
-  const primaryActionLabel = getPrimaryActionLabel(booking, primaryAction);
+  const tableNames = (booking.bookingTables ?? []).map((tbl) => tbl.name).join(', ');
+  const primaryActionLabel = getPrimaryActionLabel(booking, primaryAction, t);
   const summaryLabel = isCollection
-    ? `${itemCount || 0} item${itemCount === 1 ? '' : 's'} to prepare`
-    : `${booking.people} guest${booking.people === 1 ? '' : 's'}${booking.duration > 0 ? ` for ${booking.duration} min` : ''}`;
-  const scheduleLabel = isCollection ? `${isDelivery ? 'Delivery' : 'Pickup'} ${booking.time}` : booking.time;
+    ? t('bookingCard.summaryItems', { count: itemCount || 0 })
+    : booking.duration > 0
+      ? t('bookingCard.summaryGuestsWithDuration', { count: booking.people, minutes: booking.duration })
+      : t('bookingCard.summaryGuests', { count: booking.people });
+  const scheduleLabel = isCollection
+    ? (isDelivery ? t('bookingCard.scheduleDelivery', { time: booking.time }) : t('bookingCard.schedulePickup', { time: booking.time }))
+    : booking.time;
   const detailsPress = onDetailsPress ?? onPress;
 
   return (
@@ -267,7 +262,7 @@ function BookingCardInner({
                 fontSize: fontSize.lg,
               }}
             >
-              {(booking.guest?.name ?? 'W').charAt(0).toUpperCase()}
+              {(booking.guest?.name ?? t('common.walkIn')).charAt(0).toUpperCase()}
             </Text>
           </View>
 
@@ -282,14 +277,14 @@ function BookingCardInner({
                   flexShrink: 1,
                 }}
               >
-                {booking.guest?.name ?? 'Walk-in'}
+                {booking.guest?.name ?? t('common.walkIn')}
               </Text>
               {noShowCount > 0 ? <AlertTriangle color={colors.accent.red} size={16} /> : null}
               {!hideStatusTags ? <Badge label={status.label} bg={status.bg} fg={status.fg} /> : null}
               {!hideStatusTags ? <Badge label={getSourceLabel(booking.source)} bg={sourceColor.bg} fg={sourceColor.fg} /> : null}
               {noShowCount > 0 ? (
                 <Badge
-                  label={`${noShowCount} no-show${noShowCount === 1 ? '' : 's'}`}
+                  label={t('common.noShowCount', { count: noShowCount })}
                   bg={colors.accent.redDim}
                   fg={colors.accent.red}
                 />
@@ -426,7 +421,7 @@ function BookingCardInner({
                 marginBottom: spacing.sm,
               }}
             >
-              Next step
+              {t('bookingCard.nextStep')}
             </Text>
             <Button
               size="lg"
@@ -473,12 +468,12 @@ function BookingCardInner({
 
           {onHistoryPress ? (
             <Button size="md" variant="ghost" onPress={onHistoryPress} style={{ borderRadius: radius.lg }}>
-              History
+              {t('common.history')}
             </Button>
           ) : null}
 
           <Button size="md" variant="ghost" onPress={detailsPress} style={{ borderRadius: radius.lg }}>
-            Details
+            {t('common.details')}
           </Button>
         </View>
       </View>

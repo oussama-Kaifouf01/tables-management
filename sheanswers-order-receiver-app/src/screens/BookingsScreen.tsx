@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, RefreshControl, Text, View } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+import { useTranslation } from 'react-i18next';
 import { CalendarClock } from 'lucide-react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Screen } from '../components/ui/Screen';
@@ -42,6 +43,7 @@ function actionVariant(variant: 'primary' | 'danger' | 'default') {
 }
 
 export function BookingsScreen({ navigation }: Props) {
+  const { t } = useTranslation();
   const isFocused = useIsFocused();
   const { data, isLoading, isRefetching, refetch } = useReservations(isFocused);
   const { data: customerData } = useCustomerProfiles();
@@ -70,12 +72,12 @@ export function BookingsScreen({ navigation }: Props) {
   );
 
   const filters = [
-    { key: 'new', label: 'Needs action', count: counts.new },
-    { key: 'active', label: 'Live', count: counts.active },
-    { key: 'all', label: 'All', count: counts.all },
-    { key: 'done', label: 'Done', count: counts.done },
-    { key: 'no_show', label: 'No-show', count: counts.no_show },
-    { key: 'canceled', label: 'Canceled', count: counts.canceled },
+    { key: 'new', label: t('bookings.filters.needsAction'), count: counts.new },
+    { key: 'active', label: t('bookings.filters.live'), count: counts.active },
+    { key: 'all', label: t('bookings.filters.all'), count: counts.all },
+    { key: 'done', label: t('bookings.filters.done'), count: counts.done },
+    { key: 'no_show', label: t('bookings.filters.noShow'), count: counts.no_show },
+    { key: 'canceled', label: t('bookings.filters.canceled'), count: counts.canceled },
   ] as const;
 
   if (isLoading && !data) {
@@ -157,13 +159,13 @@ export function BookingsScreen({ navigation }: Props) {
         }}
         ListHeaderComponent={
           <QueueHeader
-            title="Booking queue"
-            subtitle="Run live service from one screen. New requests, confirmed arrivals, and completed tables are split by urgency."
+            title={t('bookings.header.title')}
+            subtitle={t('bookings.header.subtitle')}
             socketConnected={socketConnected}
             stats={[
-              { label: 'Needs action', value: counts.new, tone: 'danger' },
-              { label: 'In service', value: bookings.filter((b) => b.status === 'arrived' || b.status === 'seated').length, tone: 'success' },
-              { label: 'No-shows', value: counts.no_show, tone: 'danger' },
+              { label: t('bookings.stats.needsAction'), value: counts.new, tone: 'danger' },
+              { label: t('bookings.stats.inService'), value: bookings.filter((b) => b.status === 'arrived' || b.status === 'seated').length, tone: 'success' },
+              { label: t('bookings.stats.noShows'), value: counts.no_show, tone: 'danger' },
             ]}
             filters={filters.map((item) => ({ ...item }))}
             activeFilter={filter}
@@ -174,15 +176,15 @@ export function BookingsScreen({ navigation }: Props) {
           <View style={{ flex: 1, justifyContent: 'center', paddingBottom: spacing['2xl'] }}>
             <EmptyState
               icon={<CalendarClock color={colors.text.muted} size={36} />}
-              title={filter === 'all' ? 'No bookings yet' : 'Nothing in this lane'}
+              title={filter === 'all' ? t('bookings.empty.noBookings') : t('bookings.empty.nothingInLane')}
               description={
                 filter === 'all'
-                  ? 'New reservations will appear here as they come in.'
+                  ? t('bookings.empty.noBookingsDesc')
                   : filter === 'no_show'
-                    ? 'No-show bookings stay visible so the team can review the customer before accepting the next one.'
+                    ? t('bookings.empty.noShowDesc')
                   : filter === 'canceled'
-                    ? 'Canceled items stay here so the team can restore them if a tap was accidental.'
-                  : 'Try another filter or pull to refresh.'
+                    ? t('bookings.empty.canceledDesc')
+                  : t('bookings.empty.tryAnother')
               }
             />
           </View>
@@ -198,7 +200,7 @@ export function BookingsScreen({ navigation }: Props) {
                 paddingTop: spacing.sm,
               }}
             >
-              {filteredBookings.length} booking{filteredBookings.length === 1 ? '' : 's'} in this lane
+              {t('bookings.footer', { count: filteredBookings.length })}
             </Text>
           ) : null
         }
