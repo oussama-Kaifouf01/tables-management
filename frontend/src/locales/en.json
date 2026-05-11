@@ -8,8 +8,9 @@
     "customFields": "Custom Fields",
     "settings": "Settings",
     "sheAnswers": "SheAnswers",
-    "bookingPage": "Booking Page",
+    "customerPage": "Customer Page",
     "pos": "POS",
+    "menu": "Menu",
     "collections": "Collections"
   },
   "common": {

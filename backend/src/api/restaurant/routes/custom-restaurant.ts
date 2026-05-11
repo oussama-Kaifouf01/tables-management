@@ -49,5 +49,17 @@ export default {
       handler: 'restaurant.debugClearPOSOrderHistory',
       config: { policies: [] },
     },
+    {
+      method: 'POST',
+      path: '/restaurants/me/debug/clear-menu',
+      handler: 'restaurant.debugClearMenu',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/restaurants/me/debug/clear-customer-orders',
+      handler: 'restaurant.debugClearCustomerOrders',
+      config: { policies: [] },
+    },
   ],
 };

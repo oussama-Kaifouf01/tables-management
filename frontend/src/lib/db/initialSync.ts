@@ -165,7 +165,7 @@ export async function runInitialSync(
   // ── Step 6: Menu items ──────────────────────────────────────────────── 80→90%
   setProgress(80, 'Syncing menu items…')
   const itemsResp = await strapiGet<MenuItem[]>('/api/menu-items', {
-    filters: { restaurant: { documentId: { $eq: restaurantId } } },
+    filters: { restaurant: { documentId: { $eq: restaurantId } }, deleted: { $ne: true } },
     populate: { category: true, variants: true, modifiers: true },
     sort: ['sortOrder:asc', 'name:asc'],
     pagination: { pageSize: 500 },

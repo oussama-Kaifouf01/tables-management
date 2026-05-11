@@ -8,8 +8,9 @@
     "customFields": "الحقول المخصصة",
     "settings": "الإعدادات",
     "sheAnswers": "SheAnswers",
-    "bookingPage": "صفحة الحجز",
-    "pos": "نقطة البيع"
+    "customerPage": "صفحة العملاء",
+    "pos": "نقطة البيع",
+    "menu": "القائمة"
   },
   "common": {
     "save": "حفظ",

@@ -10,7 +10,7 @@ function useDebugVisible() {
   return new URLSearchParams(window.location.search).get('debug') === 'on'
 }
 
-type Action = 'bookings' | 'customers' | 'autoLayouts' | 'posOrders' | 'posOrderHistory' | null
+type Action = 'bookings' | 'customers' | 'autoLayouts' | 'posOrders' | 'posOrderHistory' | 'menu' | 'customerOrders' | null
 
 const ACTION_CONFIG: Record<NonNullable<Action>, { label: string; desc: string; endpoint: string; invalidateKeys: string[]; clearDexie?: () => Promise<void> }> = {
   bookings: {
@@ -44,6 +44,26 @@ const ACTION_CONFIG: Record<NonNullable<Action>, { label: string; desc: string; 
     endpoint: '/api/restaurants/me/debug/clear-pos-order-history',
     invalidateKeys: ['pos-orders'],
     clearDexie: () => db.posOrders.clear(),
+  },
+  menu: {
+    label: 'Clear All Menu Items',
+    desc: 'Permanently deletes every menu item, variant, modifier, and category. Past order line names will be blank.',
+    endpoint: '/api/restaurants/me/debug/clear-menu',
+    invalidateKeys: ['menu-items', 'menu-categories'],
+    clearDexie: async () => {
+      await db.menuItems.clear()
+      await db.menuCategories.clear()
+    },
+  },
+  customerOrders: {
+    label: 'Clear All Customer Orders',
+    desc: 'Permanently deletes every collection / delivery order and its pre-order items.',
+    endpoint: '/api/restaurants/me/debug/clear-customer-orders',
+    invalidateKeys: ['customer-orders', 'pre-order-items'],
+    clearDexie: async () => {
+      await db.customerOrders.clear()
+      await db.preOrderItems.clear()
+    },
   },
 }
 

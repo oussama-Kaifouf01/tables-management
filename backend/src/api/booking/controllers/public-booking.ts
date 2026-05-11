@@ -816,6 +816,7 @@ export default {
       filters: {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         isAvailable: { $eq: true },
+        deleted: { $ne: true },
       },
       populate: { category: true },
       pagination: { pageSize: 200 },

@@ -29,6 +29,7 @@
     },
     "imageUrl": { "type": "text" },
     "sortOrder": { "type": "integer", "default": 0 },
+    "deleted": { "type": "boolean", "default": false },
     "restaurant": {
       "type": "relation",
       "relation": "manyToOne",

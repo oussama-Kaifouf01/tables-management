@@ -32,6 +32,8 @@ export interface BookingPageConfig {
     formats?: Record<string, { url: string }>
   } | null
   termsAndConditions?: string
+  requireTerms: boolean
+  allowReservations: boolean
   showEmail: boolean
   requireEmail: boolean
   allowPreOrder: boolean
@@ -80,6 +82,8 @@ export function useUpsertBookingPageConfig() {
       const payload: Record<string, unknown> = {
         enabled: data.enabled ?? false,
         termsAndConditions: data.termsAndConditions ?? '',
+        requireTerms: data.requireTerms ?? true,
+        allowReservations: data.allowReservations ?? true,
         showEmail: data.showEmail ?? true,
         requireEmail: data.requireEmail ?? false,
         allowPreOrder: data.allowPreOrder ?? false,
@@ -113,9 +117,9 @@ export function useUpsertBookingPageConfig() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bookingPageConfig'] })
-      toast.success('Booking page settings saved')
+      toast.success('Customer page settings saved')
     },
-    onError: () => toast.error('Failed to save booking page settings'),
+    onError: () => toast.error('Failed to save customer page settings'),
   })
 }
 

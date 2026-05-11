@@ -8,8 +8,9 @@
     "customFields": "Champs personnalisés",
     "settings": "Paramètres",
     "sheAnswers": "SheAnswers",
-    "bookingPage": "Page de réservation",
-    "pos": "PDV"
+    "customerPage": "Page client",
+    "pos": "PDV",
+    "menu": "Menu"
   },
   "common": {
     "save": "Enregistrer",

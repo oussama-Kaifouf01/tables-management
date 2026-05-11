@@ -471,16 +471,28 @@ export default function PublicBookingPage() {
   const showEmail = config?.showEmail ?? true
   const requireEmail = config?.requireEmail ?? false
   const hasTerms = !!(config?.termsAndConditions?.trim())
+  // requireTerms toggles whether the checkbox blocks submission. The terms text
+  // is still rendered when present; this flag only controls the validation gate.
+  const termsRequired = hasTerms && (config?.requireTerms ?? true)
+  const allowReservations = config?.allowReservations ?? true
   const allowPreOrder = config?.allowPreOrder ?? false
   const allowCollectionOrders = config?.allowCollectionOrders ?? false
   const allowScheduledCollectionOrders = config?.allowScheduledCollectionOrders ?? true
   const acceptAsapOrders = restaurant?.acceptAsapOrders ?? false
   const asapOnlyMode = !allowScheduledCollectionOrders
 
-  // When collection orders are not enabled, skip mode selection and go straight to reservation
-  const effectiveMode: Mode = !allowCollectionOrders && mode === null ? 'reservation' : mode
+  // Mode resolution:
+  //   - both off                        → page is unavailable
+  //   - reservations off, collection on → land directly in collection mode
+  //   - collection off, reservations on → land directly in reservation mode
+  //   - both on                         → show mode selection
+  const effectiveMode: Mode = !allowReservations && allowCollectionOrders
+    ? 'collection'
+    : !allowCollectionOrders && allowReservations && mode === null
+      ? 'reservation'
+      : mode
 
-  const schema = buildContactSchema(showEmail, requireEmail, questions, hasTerms, t)
+  const schema = buildContactSchema(showEmail, requireEmail, questions, termsRequired, t)
   const form = useForm<ContactForm>({
     resolver: zodResolver(schema) as any,
     defaultValues: {
@@ -1408,7 +1420,7 @@ export default function PublicBookingPage() {
     )
   }
 
-  if (!config || config.enabled !== true) {
+  if (!config || config.enabled !== true || (!allowReservations && !allowCollectionOrders)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center max-w-sm px-4">

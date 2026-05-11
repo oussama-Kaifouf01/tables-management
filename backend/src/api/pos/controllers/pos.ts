@@ -37,6 +37,25 @@ async function assertPosEnabled(ctx: any, strapiInstance: any) {
   return restaurant;
 }
 
+// Menu management (categories, items, availability, scan, bulk import) does not
+// require POS to be enabled — restaurants on Free or with featurePOS=false can
+// still maintain their menu, e.g. for a customer-page collection flow only.
+async function assertMenuAccess(ctx: any, strapiInstance: any) {
+  const restaurants = await strapiInstance
+    .documents('api::restaurant.restaurant')
+    .findMany({
+      filters: { user: { id: { $eq: ctx.state.user.id } } },
+      fields: ['documentId'],
+      pagination: { pageSize: 1 },
+    });
+  const restaurant = restaurants?.[0];
+  if (!restaurant) {
+    ctx.notFound('Restaurant not found');
+    return null;
+  }
+  return restaurant;
+}
+
 async function writeAuditLog(
   strapiInstance: any,
   restaurantDocumentId: string,
@@ -580,7 +599,7 @@ export default {
 
   // PATCH /pos/menu-items/:id/availability
   async setItemAvailability(ctx: any) {
-    const restaurant = await assertPosEnabled(ctx, strapi);
+    const restaurant = await assertMenuAccess(ctx, strapi);
     if (!restaurant) return;
 
     const item = await strapi.documents('api::menu-item.menu-item').findOne({

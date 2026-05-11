@@ -1,6 +1,5 @@
 import { ShoppingCart, UtensilsCrossed, BarChart3 } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useUIStore } from '@/lib/store/useUIStore'
 import { POSTablesView } from '@/components/pos/POSTablesView'
@@ -18,25 +17,16 @@ export default function POSPage() {
   const posTab = useUIStore((s) => s.posTab)
   const setPosTab = useUIStore((s) => s.setPosTab)
 
+  // POS module disabled → render only the menu manager (no tables / reports / tabs).
+  // The menu API endpoints don't require POS, so users on Free or without
+  // featurePOS can still curate the menu they expose via the customer page.
   if (!featurePOS) {
     return (
-      <div>
-        <PageHeader title="POS System" description="Point-of-sale for your restaurant" />
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-500/10">
-                <ShoppingCart className="h-4 w-4 text-green-400" />
-              </div>
-              POS Not Enabled
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-[var(--color-text-secondary)]">
-              The POS module is not enabled for your account. Contact support to activate it.
-            </p>
-          </CardContent>
-        </Card>
+      <div className="flex flex-col h-full">
+        <PageHeader title="Menu" description="Manage categories and items" />
+        <div className="flex-1 min-h-0">
+          <POSMenuView />
+        </div>
       </div>
     )
   }

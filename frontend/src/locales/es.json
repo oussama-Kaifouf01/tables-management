@@ -8,8 +8,9 @@
     "customFields": "Campos personalizados",
     "settings": "Configuración",
     "sheAnswers": "SheAnswers",
-    "bookingPage": "Página de reservas",
-    "pos": "TPV"
+    "customerPage": "Página de clientes",
+    "pos": "TPV",
+    "menu": "Menú"
   },
   "common": {
     "save": "Guardar",

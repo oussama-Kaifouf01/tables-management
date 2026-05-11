@@ -111,7 +111,13 @@
       "Bash(node -e 'try { JSON.parse\\(require\\('\\\\''fs'\\\\''\\).readFileSync\\('\\\\''c:/TablesManagement/frontend/src/locales/__TRACKED_VAR__'\\\\'','\\\\''utf8'\\\\''\\)\\); console.log\\('\\\\''__TRACKED_VAR__ OK'\\\\''\\); } catch\\(e\\) { console.log\\('\\\\''__TRACKED_VAR__ FAIL:'\\\\'', e.message\\); }')",
       "Bash(npx tsc *)",
       "Bash(echo \"exit: $?\")",
-      "Bash(node -e 'try { JSON.parse\\(require\\('\\\\''fs'\\\\''\\).readFileSync\\('\\\\''c:/TablesManagement/sheanswers-order-receiver-app/src/lib/i18n/locales/__TRACKED_VAR__'\\\\'','\\\\''utf8'\\\\''\\)\\); console.log\\('\\\\''__TRACKED_VAR__ OK'\\\\''\\); } catch\\(e\\) { console.log\\('\\\\''__TRACKED_VAR__ FAIL:'\\\\'', e.message\\); }')"
+      "Bash(node -e 'try { JSON.parse\\(require\\('\\\\''fs'\\\\''\\).readFileSync\\('\\\\''c:/TablesManagement/sheanswers-order-receiver-app/src/lib/i18n/locales/__TRACKED_VAR__'\\\\'','\\\\''utf8'\\\\''\\)\\); console.log\\('\\\\''__TRACKED_VAR__ OK'\\\\''\\); } catch\\(e\\) { console.log\\('\\\\''__TRACKED_VAR__ FAIL:'\\\\'', e.message\\); }')",
+      "Bash(echo \"frontend exit: $?\")",
+      "Bash(echo \"backend exit: $?\")",
+      "Bash(echo \"frontend: $?\")",
+      "Bash(echo \"backend: $?\")",
+      "Bash(findstr /i \"keystore key\")",
+      "Bash(./gradlew.bat assembleRelease)"
     ]
   }
 }

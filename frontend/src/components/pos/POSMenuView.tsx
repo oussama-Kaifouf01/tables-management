@@ -1,7 +1,8 @@
-import { useState } from 'react'
-import { Plus, Pencil, List, ScanLine } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Plus, Pencil, List, ScanLine, FileJson, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { MenuPhotoImportModal } from './MenuPhotoImportModal'
+import { MenuJsonImportModal } from './MenuJsonImportModal'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
@@ -79,12 +80,29 @@ export function POSMenuView() {
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null)
   const [showItemModal, setShowItemModal] = useState(false)
   const [showPhotoImport, setShowPhotoImport] = useState(false)
+  const [showJsonImport, setShowJsonImport] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
 
   const { data: catsResp, isLoading: catsLoading } = useMenuCategories()
   const categories = (catsResp as any)?.data ?? []
 
   const { data: itemsResp, isLoading: itemsLoading } = useMenuItems(selectedCategoryId)
   const items: MenuItem[] = (itemsResp as any)?.data ?? []
+
+  const trimmedQuery = searchQuery.trim().toLowerCase()
+  const filteredItems = useMemo(() => {
+    if (!trimmedQuery) return items
+    return items.filter((item) => {
+      const name = item.name?.toLowerCase() ?? ''
+      const description = item.description?.toLowerCase() ?? ''
+      const categoryName = item.category?.name?.toLowerCase() ?? ''
+      return (
+        name.includes(trimmedQuery) ||
+        description.includes(trimmedQuery) ||
+        categoryName.includes(trimmedQuery)
+      )
+    })
+  }, [items, trimmedQuery])
 
   const setAvailability = useSetItemAvailability()
   const deleteItem = useDeleteMenuItem()
@@ -178,6 +196,30 @@ export function POSMenuView() {
               : 'All Items'}
           </h3>
           <div className="flex items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search items..."
+                className="h-8 w-56 pl-7 pr-7 text-xs rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-accent-amber)]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 h-5 w-5 flex items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-base)] transition-colors"
+                  aria-label="Clear search"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+            <Button size="sm" variant="secondary" onClick={() => setShowJsonImport(true)}>
+              <FileJson className="h-4 w-4 mr-1" />
+              Import from JSON
+            </Button>
             <Button size="sm" variant="secondary" onClick={() => setShowPhotoImport(true)}>
               <ScanLine className="h-4 w-4 mr-1" />
               Import from photos
@@ -208,9 +250,18 @@ export function POSMenuView() {
                 Add Item
               </Button>
             </div>
+          ) : filteredItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <p className="text-sm text-[var(--color-text-muted)]">
+                No items match "{searchQuery.trim()}".
+              </p>
+              <Button size="sm" variant="secondary" className="mt-3" onClick={() => setSearchQuery('')}>
+                Clear search
+              </Button>
+            </div>
           ) : (
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-              {items.map((item) => (
+              {filteredItems.map((item) => (
                 <div
                   key={item.documentId}
                   className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3 flex flex-col gap-2"
@@ -286,6 +337,7 @@ export function POSMenuView() {
         item={editingItem}
       />
       <MenuPhotoImportModal open={showPhotoImport} onClose={() => setShowPhotoImport(false)} />
+      <MenuJsonImportModal open={showJsonImport} onClose={() => setShowJsonImport(false)} />
     </div>
   )
 }

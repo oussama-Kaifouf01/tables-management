@@ -35,6 +35,14 @@
     "termsAndConditions": {
       "type": "text"
     },
+    "requireTerms": {
+      "type": "boolean",
+      "default": true
+    },
+    "allowReservations": {
+      "type": "boolean",
+      "default": true
+    },
     "showEmail": {
       "type": "boolean",
       "default": true

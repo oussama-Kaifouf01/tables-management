@@ -47,6 +47,8 @@ const RESTAURANT_EXTRA_ACTIONS = [
   'debugClearAutoLayouts',
   'debugClearPOSOrders',
   'debugClearPOSOrderHistory',
+  'debugClearMenu',
+  'debugClearCustomerOrders',
 ];
 
 const SHE_ANSWERS_ACTIONS = [
@@ -435,7 +437,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v31' });
+  const marker = await pluginStore.get({ key: 'permissions_v33' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -582,7 +584,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v31', value: true });
+  await pluginStore.set({ key: 'permissions_v33', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

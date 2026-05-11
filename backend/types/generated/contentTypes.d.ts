@@ -568,6 +568,8 @@ export interface ApiBookingPageConfigBookingPageConfig
     allowCollectionOrders: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<false>;
     allowPreOrder: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    allowReservations: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<true>;
     allowScheduledCollectionOrders: Schema.Attribute.Boolean &
       Schema.Attribute.DefaultTo<true>;
     bookosId: Schema.Attribute.String & Schema.Attribute.Unique;
@@ -586,6 +588,7 @@ export interface ApiBookingPageConfigBookingPageConfig
     logo: Schema.Attribute.Media<'images'>;
     publishedAt: Schema.Attribute.DateTime;
     requireEmail: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
+    requireTerms: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;
     restaurant: Schema.Attribute.Relation<
       'oneToOne',
       'api::restaurant.restaurant'
@@ -1371,6 +1374,7 @@ export interface ApiMenuItemMenuItem extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    deleted: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<false>;
     description: Schema.Attribute.Text;
     imageUrl: Schema.Attribute.Text;
     isAvailable: Schema.Attribute.Boolean & Schema.Attribute.DefaultTo<true>;

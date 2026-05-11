@@ -90,7 +90,7 @@ export function useMenuItems(categoryId?: string | null) {
   const all = useLiveQuery(() => db.menuItems.toArray(), [])
   const data = useMemo(() => {
     if (all === undefined) return undefined
-    let result = all.map(normalizeMenuItem)
+    let result = all.map(normalizeMenuItem).filter((i) => !i.deleted)
     if (categoryId) result = result.filter((i) => i.category?.documentId === categoryId)
     return result.slice().sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name))
   }, [all, categoryId])
@@ -140,7 +140,8 @@ export function useUpdateMenuItem() {
 
 export function useDeleteMenuItem() {
   return useMutation({
-    mutationFn: (documentId: string) => strapiDelete(`/api/menu-items/${documentId}`),
+    mutationFn: (documentId: string) =>
+      strapiPut<MenuItem>(`/api/menu-items/${documentId}`, { data: { deleted: true, isAvailable: false } }),
     onSuccess: async (_resp, documentId) => {
       await db.menuItems.delete(documentId)
       toast.success('Item deleted')

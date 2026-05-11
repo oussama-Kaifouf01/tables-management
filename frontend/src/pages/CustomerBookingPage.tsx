@@ -13,8 +13,8 @@ import {
   ChevronDown,
   ChevronUp,
   Upload,
-  Lock,
   Save,
+  CalendarCheck,
 } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card } from '@/components/ui/Card'
@@ -109,7 +109,6 @@ export default function CustomerBookingPage() {
     ? (restaurantResp as any).data[0]
     : null
   const restaurantDocumentId = useAppStore((s) => s.restaurantId)
-  const hasPOS = useAppStore((s) => s.featurePOS)
 
   const { data: configResp } = useBookingPageConfig()
   const existingConfig = Array.isArray((configResp as any)?.data)
@@ -144,6 +143,8 @@ export default function CustomerBookingPage() {
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [existingLogoId, setExistingLogoId] = useState<number | null>(null)
   const [terms, setTerms] = useState('')
+  const [requireTerms, setRequireTerms] = useState(true)
+  const [allowReservations, setAllowReservations] = useState(true)
   const [showEmail, setShowEmail] = useState(true)
   const [requireEmail, setRequireEmail] = useState(false)
   const [allowPreOrder, setAllowPreOrder] = useState(false)
@@ -167,6 +168,8 @@ export default function CustomerBookingPage() {
     initialLoadApplied.current = true
     setEnabled(existingConfig.enabled ?? true)
     setTerms(existingConfig.termsAndConditions ?? '')
+    setRequireTerms(existingConfig.requireTerms ?? true)
+    setAllowReservations(existingConfig.allowReservations ?? true)
     setShowEmail(existingConfig.showEmail ?? true)
     setRequireEmail(existingConfig.requireEmail ?? false)
     setAllowPreOrder(existingConfig.allowPreOrder ?? false)
@@ -259,12 +262,17 @@ export default function CustomerBookingPage() {
         coverImageId,
         logoId,
         termsAndConditions: terms,
+        requireTerms,
+        allowReservations,
         showEmail,
         requireEmail,
-        allowPreOrder: hasPOS ? allowPreOrder : false,
-        allowCollectionOrders: hasPOS ? allowCollectionOrders : false,
-        allowScheduledCollectionOrders: hasPOS ? allowScheduledCollectionOrders : true,
-        scheduledOrderLeadMinutes: hasPOS ? Math.min(180, Math.max(0, Number.parseInt(scheduledOrderLeadMinutes || '30', 10) || 30)) : 30,
+        allowPreOrder,
+        allowCollectionOrders,
+        allowScheduledCollectionOrders,
+        scheduledOrderLeadMinutes: Math.min(
+          180,
+          Math.max(0, Number.parseInt(scheduledOrderLeadMinutes || '30', 10) || 30),
+        ),
         customQuestions: questions,
       })
 
@@ -283,8 +291,8 @@ export default function CustomerBookingPage() {
   return (
     <div>
       <PageHeader
-        title="Customer Booking Page"
-        description="Public online reservation page for your guests"
+        title="Customer Page"
+        description="Public page where guests can reserve tables and place collection orders"
       />
 
       {/* URL Banner */}
@@ -317,15 +325,15 @@ export default function CustomerBookingPage() {
           icon={<Globe className="h-5 w-5 text-blue-400" />}
           iconClass="bg-blue-500/10"
           title="Page visibility"
-          description="Enable or disable your public booking page"
+          description="Enable or disable your public customer page"
         >
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                Enable public booking page
+                Enable public customer page
               </p>
               <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                Guests can discover and book at your restaurant
+                Guests can discover and book or order at your restaurant
               </p>
             </div>
             <Toggle checked={enabled} onChange={() => setEnabled((v) => !v)} />
@@ -428,86 +436,78 @@ export default function CustomerBookingPage() {
           )}
         </SectionCard>
 
-        {/* ── Booking Options ── */}
+        {/* ── Reservations ── */}
+        <SectionCard
+          icon={<CalendarCheck className="h-5 w-5 text-blue-400" />}
+          iconClass="bg-blue-500/10"
+          title="Reservations"
+          description="Let guests book a table on this page"
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                Allow reservations
+              </p>
+              <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                Turn this off if your customer page is for collection / delivery only
+              </p>
+            </div>
+            <Toggle checked={allowReservations} onChange={() => setAllowReservations((v) => !v)} />
+          </div>
+        </SectionCard>
+
+        {/* ── Orders & Pre-orders ── */}
         <SectionCard
           icon={<ShoppingBag className="h-5 w-5 text-orange-400" />}
           iconClass="bg-orange-500/10"
-          title="Booking options"
-          description="Additional options available to guests during booking"
+          title="Orders & pre-orders"
+          description="Browsable menu, collection and delivery options"
         >
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div>
-                  <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                    Allow pre-orders
-                  </p>
-                  <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                    {hasPOS
-                      ? 'Guests can browse the menu and pre-order during booking'
-                      : 'Requires POS feature — contact us to upgrade'}
-                  </p>
-                </div>
-                {!hasPOS && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)]">
-                    <Lock className="h-3 w-3" /> POS
-                  </span>
-                )}
+              <div>
+                <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                  Allow pre-orders
+                </p>
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                  Guests can browse the menu and pre-order while reserving a table
+                </p>
               </div>
               <Toggle
-                checked={hasPOS ? allowPreOrder : false}
+                checked={allowPreOrder}
                 onChange={() => setAllowPreOrder((v) => !v)}
-                disabled={!hasPOS}
+                disabled={!allowReservations}
               />
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-[var(--color-border-subtle)]">
-              <div className="flex items-center gap-3">
-                <div>
-                  <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                    Allow collection orders
-                  </p>
-                  <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                    {hasPOS
-                      ? 'Guests can order from the menu for collection, without booking a table'
-                      : 'Requires POS feature — contact us to upgrade'}
-                  </p>
-                </div>
-                {!hasPOS && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)]">
-                    <Lock className="h-3 w-3" /> POS
-                  </span>
-                )}
+              <div>
+                <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                  Allow collection orders
+                </p>
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                  Guests can order from the menu for collection or delivery, without booking a table
+                </p>
               </div>
               <Toggle
-                checked={hasPOS ? allowCollectionOrders : false}
+                checked={allowCollectionOrders}
                 onChange={() => setAllowCollectionOrders((v) => !v)}
-                disabled={!hasPOS}
               />
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-[var(--color-border-subtle)]">
-              <div className="flex items-center gap-3">
-                <div>
-                  <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                    Allow scheduled ordering
-                  </p>
-                  <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                    {hasPOS
-                      ? 'Let guests choose a future collection date and time instead of ordering ASAP only'
-                      : 'Requires POS feature — contact us to upgrade'}
-                  </p>
-                </div>
-                {!hasPOS && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-muted)]">
-                    <Lock className="h-3 w-3" /> POS
-                  </span>
-                )}
+              <div>
+                <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                  Allow scheduled ordering
+                </p>
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                  Let guests pick a future collection or delivery time instead of ordering ASAP only
+                </p>
               </div>
               <Toggle
-                checked={hasPOS && allowCollectionOrders ? allowScheduledCollectionOrders : false}
+                checked={allowCollectionOrders ? allowScheduledCollectionOrders : false}
                 onChange={() => setAllowScheduledCollectionOrders((v) => !v)}
-                disabled={!hasPOS || !allowCollectionOrders}
+                disabled={!allowCollectionOrders}
               />
             </div>
 
@@ -529,7 +529,7 @@ export default function CustomerBookingPage() {
                     step={1}
                     value={scheduledOrderLeadMinutes}
                     onChange={(e) => setScheduledOrderLeadMinutes(e.target.value)}
-                    disabled={!hasPOS || !allowCollectionOrders || !allowScheduledCollectionOrders}
+                    disabled={!allowCollectionOrders || !allowScheduledCollectionOrders}
                     className="h-9 w-20 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-base)] px-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 disabled:opacity-50 disabled:cursor-not-allowed"
                   />
                   <span className="text-xs font-medium text-[var(--color-text-secondary)]">
@@ -599,7 +599,7 @@ export default function CustomerBookingPage() {
           icon={<FileText className="h-5 w-5 text-[var(--color-accent-green)]" />}
           iconClass="bg-[var(--color-accent-green-dim)]"
           title="Terms & Conditions"
-          description="Guests must accept these before booking. Leave blank to skip."
+          description="Show terms text before guests submit. Leave blank to skip entirely."
         >
           <textarea
             value={terms}
@@ -608,6 +608,19 @@ export default function CustomerBookingPage() {
             rows={7}
             className="w-full px-3 py-2.5 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 resize-y"
           />
+          {terms.trim() && (
+            <div className="flex items-center justify-between pt-3 mt-3 border-t border-[var(--color-border-subtle)]">
+              <div>
+                <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                  Require guests to accept
+                </p>
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                  When off, the terms are shown but the checkbox is optional
+                </p>
+              </div>
+              <Toggle checked={requireTerms} onChange={() => setRequireTerms((v) => !v)} />
+            </div>
+          )}
         </SectionCard>
 
         {/* ── Custom Questions ── */}

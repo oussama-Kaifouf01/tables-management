@@ -44,8 +44,10 @@ export function Sidebar() {
 
   const featureNavItems = [
     featureSheAnswers && { to: '/she-answers', icon: Phone, label: t('nav.sheAnswers'), count: 0 },
-    featureCustomerPage && { to: '/booking-page', icon: Globe, label: t('nav.bookingPage'), count: 0 },
-    featurePOS && { to: '/pos', icon: ShoppingCart, label: t('nav.pos'), count: counts.pos },
+    featureCustomerPage && { to: '/customer-page', icon: Globe, label: t('nav.customerPage'), count: 0 },
+    featurePOS
+      ? { to: '/pos', icon: ShoppingCart, label: t('nav.pos'), count: counts.pos }
+      : { to: '/pos', icon: UtensilsCrossed, label: t('nav.menu'), count: 0 },
     featurePOS && { to: '/collections', icon: Package, label: t('nav.collections'), count: counts.collections },
   ].filter(Boolean) as Array<{ to: string; icon: React.ElementType; label: string; count: number }>
 

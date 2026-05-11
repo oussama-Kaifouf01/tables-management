@@ -8,8 +8,9 @@
     "customFields": "Campi personalizzati",
     "settings": "Impostazioni",
     "sheAnswers": "SheAnswers",
-    "bookingPage": "Pagina prenotazioni",
-    "pos": "POS"
+    "customerPage": "Pagina clienti",
+    "pos": "POS",
+    "menu": "Menu"
   },
   "common": {
     "save": "Salva",

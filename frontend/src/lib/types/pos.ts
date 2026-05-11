@@ -45,6 +45,7 @@ export interface MenuItem {
   prepStation: PrepStation
   imageUrl: string | null
   sortOrder: number
+  deleted?: boolean
   category: MenuCategory | null
   variants: MenuItemVariant[]
   modifiers: MenuModifier[]

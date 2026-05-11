@@ -58,6 +58,8 @@ function App() {
             <Route path="/customers" element={<CustomersPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/she-answers" element={<SheAnswersPage />} />
+            <Route path="/customer-page" element={<CustomerBookingPage />} />
+            {/* Legacy alias — old links / bookmarks still resolve. */}
             <Route path="/booking-page" element={<CustomerBookingPage />} />
             <Route path="/pos" element={<POSPage />} />
             <Route path="/collections" element={<CollectionsPage />} />

@@ -167,6 +167,108 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     return ctx.send({ deleted: orders.length });
   },
 
+  async debugClearMenu(ctx) {
+    const strapiInstance = strapi as any;
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      filters: { user: { id: { $eq: ctx.state.user.id } } },
+      fields: ['documentId'],
+    });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const items = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      fields: ['documentId'],
+      pagination: { pageSize: 5000 },
+    });
+    const itemIds = items.map((i: any) => i.documentId);
+
+    let variantCount = 0;
+    let modifierCount = 0;
+    if (itemIds.length > 0) {
+      const variants = await strapiInstance.documents('api::menu-item-variant.menu-item-variant').findMany({
+        filters: { menuItem: { documentId: { $in: itemIds } } },
+        fields: ['documentId'],
+        pagination: { pageSize: 5000 },
+      });
+      for (const v of variants) {
+        await strapiInstance.documents('api::menu-item-variant.menu-item-variant').delete({ documentId: v.documentId });
+      }
+      variantCount = variants.length;
+
+      const modifiers = await strapiInstance.documents('api::menu-modifier.menu-modifier').findMany({
+        filters: { menuItem: { documentId: { $in: itemIds } } },
+        fields: ['documentId'],
+        pagination: { pageSize: 5000 },
+      });
+      for (const m of modifiers) {
+        await strapiInstance.documents('api::menu-modifier.menu-modifier').delete({ documentId: m.documentId });
+      }
+      modifierCount = modifiers.length;
+    }
+
+    for (const i of items) {
+      await strapiInstance.documents('api::menu-item.menu-item').delete({ documentId: i.documentId });
+    }
+
+    const categories = await strapiInstance.documents('api::menu-category.menu-category').findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      fields: ['documentId'],
+      pagination: { pageSize: 1000 },
+    });
+    for (const c of categories) {
+      await strapiInstance.documents('api::menu-category.menu-category').delete({ documentId: c.documentId });
+    }
+
+    return ctx.send({
+      deleted: items.length + variantCount + modifierCount + categories.length,
+      items: items.length,
+      variants: variantCount,
+      modifiers: modifierCount,
+      categories: categories.length,
+    });
+  },
+
+  async debugClearCustomerOrders(ctx) {
+    const strapiInstance = strapi as any;
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      filters: { user: { id: { $eq: ctx.state.user.id } } },
+      fields: ['documentId'],
+    });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const orders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      fields: ['documentId'],
+      pagination: { pageSize: 5000 },
+    });
+    const orderIds = orders.map((o: any) => o.documentId);
+
+    let preOrderItemCount = 0;
+    if (orderIds.length > 0) {
+      const preOrderItems = await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').findMany({
+        filters: { customerOrder: { documentId: { $in: orderIds } } },
+        fields: ['documentId'],
+        pagination: { pageSize: 10000 },
+      });
+      for (const p of preOrderItems) {
+        await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').delete({ documentId: p.documentId });
+      }
+      preOrderItemCount = preOrderItems.length;
+    }
+
+    for (const o of orders) {
+      await strapiInstance.documents('api::customer-order.customer-order').delete({ documentId: o.documentId });
+    }
+
+    return ctx.send({
+      deleted: orders.length + preOrderItemCount,
+      orders: orders.length,
+      preOrderItems: preOrderItemCount,
+    });
+  },
+
   async getTicketLogo(ctx) {
     const { documentId } = ctx.params;
     if (!documentId) return ctx.badRequest('documentId required');

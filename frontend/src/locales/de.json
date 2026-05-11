@@ -8,8 +8,9 @@
     "customFields": "Benutzerdefinierte Felder",
     "settings": "Einstellungen",
     "sheAnswers": "SheAnswers",
-    "bookingPage": "Buchungsseite",
-    "pos": "Kasse"
+    "customerPage": "Kundenseite",
+    "pos": "Kasse",
+    "menu": "Speisekarte"
   },
   "common": {
     "save": "Speichern",
