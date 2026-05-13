@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { strapiGet, strapiPatch } from '@/lib/strapi'
+import { strapiDelete, strapiGet, strapiPatch } from '@/lib/strapi'
 
 const BASE = '/api/she-answers/admin'
 
@@ -63,6 +63,26 @@ export interface AdminRestaurantAgent {
 export interface AdminGlobalConfig {
   promptTemplate: string
   tools: AdminAgentTool[]
+}
+
+export interface AdminAgentDebugLog {
+  id: string
+  timestamp: string
+  agentId: string
+  restaurantSlug: string
+  restaurantName: string
+  source: 'she_answers' | 'website' | 'unknown'
+  toolName: string
+  method: string
+  path: string
+  status: number
+  durationMs: number
+  request: {
+    query: Record<string, unknown>
+    body: unknown
+  }
+  response: unknown
+  error?: string
 }
 
 // ── Queries ────────────────────────────────────────────────────
@@ -187,5 +207,27 @@ export function useAdminAgentSignedUrl(agentId: string | null, enabled = false) 
     },
     enabled: !!agentId && enabled,
     staleTime: 50_000, // signed URLs typically valid ~60s
+  })
+}
+
+export function useAdminAgentDebugLogs(agentId: string | null) {
+  return useQuery({
+    queryKey: ['admin-agent-debug-logs', agentId],
+    queryFn: async () => {
+      const res = await strapiGet<AdminAgentDebugLog[]>(`${BASE}/agents/${agentId}/debug-logs`)
+      return res.data
+    },
+    enabled: !!agentId,
+    refetchInterval: 3_000,
+  })
+}
+
+export function useAdminClearAgentDebugLogs(agentId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      await strapiDelete(`${BASE}/agents/${agentId}/debug-logs`)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-agent-debug-logs', agentId] }),
   })
 }

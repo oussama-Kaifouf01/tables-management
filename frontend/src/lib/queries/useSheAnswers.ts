@@ -39,7 +39,7 @@ interface ConversationsResult {
 
 interface ProvisionResult {
   agentId: string
-  phoneNumber: string
+  phoneNumber: string | null
   message: string
 }
 
@@ -47,7 +47,7 @@ export function useSheAnswersAvailableNumber(enabled = true) {
   return useQuery({
     queryKey: ['she-answers-available-number'],
     queryFn: async () => {
-      const res = await strapiGet<{ phoneNumber: string }>('/api/she-answers/available-number')
+      const res = await strapiGet<{ phoneNumber: string | null }>('/api/she-answers/available-number')
       return res.data
     },
     enabled,
@@ -128,6 +128,10 @@ export interface AgentConfig {
   firstMessage: string
   voiceId: string
   mood: string
+  allowBookings: boolean
+  allowOrders: boolean
+  expectedToolNames?: string[]
+  liveToolNames?: string[]
 }
 
 export function useAgentConfig(enabled = true) {
@@ -151,6 +155,8 @@ export function useUpdateAgentConfig() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['she-answers-agent-config'] })
+      qc.invalidateQueries({ queryKey: ['my-restaurant'] })
+      qc.invalidateQueries({ queryKey: ['restaurants'] })
       toast.success('Agent settings saved')
     },
     onError: (err: any) => {
@@ -160,12 +166,14 @@ export function useUpdateAgentConfig() {
 }
 
 export function useSyncSheAnswers() {
+  const qc = useQueryClient()
   return useMutation({
     mutationFn: async () => {
       const res = await strapiPost<{ message: string }>('/api/she-answers/sync', {})
       return res.data
     },
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['she-answers-agent-config'] })
       toast.success('Knowledge base synced')
     },
     onError: (err: any) => {

@@ -1,6 +1,7 @@
 import * as el from './elevenlabs';
 import { generateKnowledgeBaseText } from './sheAnswersKnowledge';
 import { buildAgentSystemPrompt } from './sheAnswersPrompt';
+import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from './sheAnswersTools';
 
 /**
  * Re-syncs the ElevenLabs agent's knowledge base and system prompt for a restaurant.
@@ -26,6 +27,8 @@ export async function triggerSheAnswersSync(
         'phone',
         'languageCode',
         'sheAnswersMood',
+        'sheAnswersAllowBookings',
+        'sheAnswersAllowOrders',
         'elevenlabsAgentId',
         'elevenlabsPhoneNumberId',
         'elevenlabsKnowledgeBaseId',
@@ -59,13 +62,28 @@ export async function triggerSheAnswersSync(
   }
   await el.addKnowledgeBase(restaurant.elevenlabsAgentId, `${restaurant.name} Info`, knowledgeText);
 
-  // 4. Regenerate system prompt and push to ElevenLabs
+  // 4. Rebuild tool access from DB flags before other agent PATCH calls.
+  // ElevenLabs may reject prompt updates while old tool document IDs are stale.
+  const strapiPublicBase = process.env.STRAPI_PUBLIC_URL ?? 'http://localhost:1337';
+  const serverTools = buildSheAnswersServerTools(strapiPublicBase, restaurant.slug, {
+    allowBookings: restaurant.sheAnswersAllowBookings === true,
+    allowOrders: restaurant.sheAnswersAllowOrders === true,
+  });
+  const elTools = toElevenLabsWebhookTools(serverTools);
+  strapi.log.info(
+    `[SheAnswers Sync] ${restaurant.slug} flags bookings=${restaurant.sheAnswersAllowBookings === true} orders=${restaurant.sheAnswersAllowOrders === true} tools=${elTools.map((tool) => tool.name).join(',') || 'none'}`,
+  );
+  await el.updateAgentTools(restaurant.elevenlabsAgentId, elTools);
+
+  // 5. Regenerate system prompt and push to ElevenLabs
   const systemPrompt = buildAgentSystemPrompt({
     name: restaurant.name,
     slug: restaurant.slug,
     phone: restaurant.phone,
     languageCode: restaurant.languageCode,
     mood: restaurant.sheAnswersMood ?? 'professional',
+    allowBookings: restaurant.sheAnswersAllowBookings === true,
+    allowOrders: restaurant.sheAnswersAllowOrders === true,
   });
   await el.updateAgentSystemPrompt(restaurant.elevenlabsAgentId, systemPrompt);
 }

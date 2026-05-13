@@ -66,6 +66,8 @@ export default {
     { method: 'GET',   path: '/she-answers/admin/agents',                              handler: 'she-answers.adminListAgents',          config: { policies: [] } },
     { method: 'GET',   path: '/she-answers/admin/agents/:agentId',                     handler: 'she-answers.adminGetAgent',            config: { policies: [] } },
     { method: 'GET',   path: '/she-answers/admin/agents/:agentId/signed-url',          handler: 'she-answers.adminGetAgentSignedUrl',   config: { policies: [] } },
+    { method: 'GET',   path: '/she-answers/admin/agents/:agentId/debug-logs',          handler: 'she-answers.adminListAgentDebugLogs',  config: { policies: [] } },
+    { method: 'DELETE', path: '/she-answers/admin/agents/:agentId/debug-logs',         handler: 'she-answers.adminClearAgentDebugLogs', config: { policies: [] } },
     { method: 'PATCH', path: '/she-answers/admin/agents/:agentId/prompt',              handler: 'she-answers.adminUpdatePrompt',        config: { policies: [] } },
     { method: 'PATCH', path: '/she-answers/admin/agents/:agentId/tools',               handler: 'she-answers.adminUpdateTools',         config: { policies: [] } },
     { method: 'PATCH', path: '/she-answers/admin/agents/:agentId/knowledge-base',      handler: 'she-answers.adminUpdateKnowledgeBase', config: { policies: [] } },

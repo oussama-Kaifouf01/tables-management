@@ -102,6 +102,8 @@ const PLATFORM_ADMIN_ACTIONS = [
   'adminAssignPhone',
   'adminListRestaurantAgents',
   'adminGetAgentSignedUrl',
+  'adminListAgentDebugLogs',
+  'adminClearAgentDebugLogs',
   'adminGetGlobalConfig',
   'adminUpdateGlobalConfig',
 ];
@@ -437,7 +439,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v33' });
+  const marker = await pluginStore.get({ key: 'permissions_v34' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -584,7 +586,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v33', value: true });
+  await pluginStore.set({ key: 'permissions_v34', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

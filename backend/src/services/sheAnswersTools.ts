@@ -1,0 +1,142 @@
+import type { ElevenLabsServerTool } from './elevenlabs';
+
+export function buildSheAnswersServerTools(
+  strapiPublicBase: string,
+  restaurantSlug: string,
+  options: { allowBookings?: boolean; allowOrders?: boolean } = {},
+): ElevenLabsServerTool[] {
+  const tools: ElevenLabsServerTool[] = [];
+
+  if (options.allowBookings === true) {
+    tools.push({
+      name: 'check_availability',
+      description: `Check available booking time slots for a given date and party size. Always call this before confirming a time slot. The restaurant slug is always "${restaurantSlug}" - do not ask the caller for it.`,
+      url: `${strapiPublicBase}/api/public/availability`,
+      method: 'GET',
+      parameters: [
+        { name: 'slug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
+        { name: 'date', type: 'string', description: 'Date in YYYY-MM-DD format', required: true },
+        { name: 'people', type: 'number', description: 'Number of guests', required: true },
+        {
+          name: 'time',
+          type: 'string',
+          description:
+            "Caller's preferred time in HH:MM 24-hour format. The response includes data.requestedSlot for the requested time and data.availableSlots for alternatives.",
+          required: false,
+        },
+      ],
+    });
+
+    tools.push({
+      name: 'create_booking',
+      description: `Create a reservation after confirming all details with the guest. Always call check_availability first. The restaurantSlug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/bookings`,
+      method: 'POST',
+      parameters: [
+        { name: 'restaurantSlug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
+        { name: 'date', type: 'string', description: 'Date in YYYY-MM-DD format', required: true },
+        { name: 'time', type: 'string', description: 'Time in HH:MM 24-hour format', required: true },
+        { name: 'people', type: 'number', description: 'Number of guests', required: true },
+        { name: 'guestName', type: 'string', description: "Guest's full name", required: true },
+        { name: 'guestPhone', type: 'string', description: "Guest's phone number", required: true },
+        { name: 'guestEmail', type: 'string', description: "Guest's email address (optional)", required: false },
+        { name: 'message', type: 'string', description: 'Special requests or notes from the guest (optional)', required: false },
+        { name: 'source', type: 'string', description: 'Always use "she_answers"', required: true },
+        { name: 'acceptedTerms', type: 'boolean', description: 'Always use true', required: true },
+        {
+          name: 'tableDocumentIds',
+          type: 'string',
+          description: 'Comma-separated table documentId(s) from the chosen check_availability slot.',
+          required: true,
+        },
+      ],
+    });
+  }
+
+  if (options.allowOrders === true) {
+    tools.push({
+      name: 'get_menu',
+      description: `Fetch the live menu for this restaurant. Always call this before discussing menu items, prices, or creating an order. The restaurant slug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/menu`,
+      method: 'GET',
+      parameters: [
+        { name: 'slug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
+      ],
+    });
+
+    tools.push({
+      name: 'check_order_settings',
+      description: `Check whether pickup or delivery ordering is currently enabled, including whether ASAP orders are accepted right now. Use this before proceeding with an ASAP order. The restaurant slug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/order-settings`,
+      method: 'GET',
+      parameters: [
+        { name: 'slug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
+      ],
+    });
+
+    tools.push({
+      name: 'check_order_availability',
+      description: `Check pickup or delivery order time slots for a scheduled order date. Do not use this for ASAP orders. The restaurant slug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/order-availability`,
+      method: 'GET',
+      parameters: [
+        { name: 'slug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
+        { name: 'date', type: 'string', description: 'Date in YYYY-MM-DD format', required: true },
+        { name: 'fulfillmentMethod', type: 'string', description: 'Use "pickup" for collection or "delivery" for delivery', required: true },
+      ],
+    });
+
+    tools.push({
+      name: 'create_order',
+      description: `Create a pickup or delivery menu order after confirming all details with the caller. Always call get_menu first. The restaurantSlug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/bookings`,
+      method: 'POST',
+      parameters: [
+        { name: 'restaurantSlug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
+        { name: 'date', type: 'string', description: 'Scheduled order date. Send exactly YYYY-MM-DD. Do not send this for ASAP orders.', required: false },
+        { name: 'time', type: 'string', description: 'Scheduled pickup or delivery time. Send exactly HH:MM in 24-hour format. Do not send this for ASAP orders.', required: false },
+        { name: 'people', type: 'number', description: 'Always use 1 for menu orders', required: true },
+        { name: 'bookingKind', type: 'string', description: 'Always use "order"', required: true },
+        { name: 'fulfillmentMethod', type: 'string', description: 'Use "pickup" or "delivery"', required: true },
+        { name: 'asap', type: 'boolean', description: 'true when the caller asked for ASAP. For ASAP, do not call check_order_availability first.', required: false },
+        { name: 'guestName', type: 'string', description: "Guest's full name", required: true },
+        { name: 'guestPhone', type: 'string', description: "Guest's phone number", required: true },
+        { name: 'guestEmail', type: 'string', description: "Guest's email address (optional)", required: false },
+        { name: 'deliveryAddress', type: 'string', description: 'Full delivery address. Required for delivery orders.', required: false },
+        { name: 'deliveryLocation', type: 'string', description: 'Optional map link or delivery location detail', required: false },
+        { name: 'message', type: 'string', description: 'Order notes or special requests (optional)', required: false },
+        { name: 'source', type: 'string', description: 'Always use "she_answers"', required: true },
+        { name: 'acceptedTerms', type: 'boolean', description: 'Always use true', required: true },
+        {
+          name: 'preOrderItems',
+          type: 'string',
+          description: 'JSON string array, e.g. [{"menuItemDocumentId":"abc123","quantity":2}], using exact documentId values from get_menu.',
+          required: true,
+        },
+      ],
+    });
+  }
+
+  return tools;
+}
+
+export function toElevenLabsWebhookTools(tools: ElevenLabsServerTool[]) {
+  return tools.map((tool) => {
+    const params = tool.parameters || [];
+    const properties = Object.fromEntries(
+      params.map((param) => [param.name, { type: param.type, description: param.description }]),
+    );
+    const required = params.filter((param) => param.required).map((param) => param.name);
+    return {
+      type: 'webhook',
+      name: tool.name,
+      description: tool.description,
+      api_schema: {
+        url: tool.url,
+        method: tool.method,
+        query_params_schema: tool.method === 'GET' ? { properties, required } : undefined,
+        request_body_schema: tool.method === 'POST' ? { type: 'object', properties, required } : undefined,
+      },
+    };
+  });
+}

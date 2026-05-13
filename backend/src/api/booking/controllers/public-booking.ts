@@ -61,6 +61,75 @@ function normalizeOpeningHourMode(mode: string | null | undefined): OpeningHourS
   return null;
 }
 
+function parsePreOrderItems(input: unknown): any[] {
+  let items: unknown = input;
+  if (typeof input === 'string' && input.trim()) {
+    try {
+      items = JSON.parse(input);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((item: any) => typeof item?.menuItemDocumentId === 'string' && item.menuItemDocumentId.trim())
+    .map((item: any) => ({
+      ...item,
+      quantity: Math.max(1, Number(item.quantity) || 1),
+    }));
+}
+
+function normalizePublicDateInput(input: unknown): string | null {
+  if (typeof input !== 'string') return null;
+  const match = input.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/);
+  if (!match) return null;
+  const [, year, month, day] = match;
+  const yr = Number(year);
+  const mo = Number(month);
+  const dy = Number(day);
+  const parsed = new Date(Date.UTC(yr, mo - 1, dy));
+  if (
+    parsed.getUTCFullYear() !== yr ||
+    parsed.getUTCMonth() !== mo - 1 ||
+    parsed.getUTCDate() !== dy
+  ) {
+    return null;
+  }
+  return `${year}-${month}-${day}`;
+}
+
+function normalizePublicTimeInput(input: unknown): string | null {
+  if (typeof input !== 'string') return null;
+  const trimmed = input.trim();
+  const exact = trimmed.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  const isoLike = trimmed.match(/T(\d{1,2}):(\d{2})(?::\d{2})?/);
+  const match = exact ?? isoLike;
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    return null;
+  }
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function getLocalDateTimeParts(timezoneId: string | null | undefined) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezoneId || 'UTC',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return {
+    date: `${part('year')}-${part('month')}-${part('day')}`,
+    time: `${part('hour')}:${part('minute')}`,
+  };
+}
+
 function getScheduleForRequest(
   bookingKind: 'reservation' | 'order',
   fulfillmentMethod?: 'pickup' | 'delivery',
@@ -431,11 +500,141 @@ export default {
     };
   },
 
+  async checkOrderAvailability(ctx: any) {
+    const strapiInstance = strapi as any;
+    const { slug, date, fulfillmentMethod } = ctx.query as {
+      slug?: string;
+      date?: string;
+      fulfillmentMethod?: 'pickup' | 'delivery';
+    };
+
+    if (!slug || !date) {
+      return ctx.badRequest('Missing required query params: slug, date.');
+    }
+
+    const restaurants = await strapiInstance
+      .documents('api::restaurant.restaurant')
+      .findMany({
+        filters: { slug: { $eq: slug } },
+        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'timezoneId'],
+      });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const schedule = fulfillmentMethod === 'delivery' ? 'delivery' : 'order';
+    const openingHours = await strapiInstance
+      .documents('api::opening-hour.opening-hour')
+      .findMany({
+        filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      });
+    const orderHours = (openingHours as any[]).filter(
+      (oh) => normalizeOpeningHourMode(oh.mode) === schedule,
+    );
+
+    const [yr, mo, dy] = (date as string).split('-').map(Number);
+    if (!yr || !mo || !dy) return ctx.badRequest('Invalid date format. Expected YYYY-MM-DD.');
+    const utcDate = new Date(Date.UTC(yr, mo - 1, dy));
+    const jsDay = utcDate.getUTCDay();
+    const storedDay = jsDay === 0 ? 7 : jsDay;
+
+    const dayOHs = orderHours.filter((oh) => !oh.special && oh.day === storedDay);
+    if (dayOHs.length === 0) {
+      ctx.body = {
+        data: {
+          open: false,
+          date,
+          fulfillmentMethod: schedule === 'delivery' ? 'delivery' : 'pickup',
+          slots: [],
+          asapAvailable: false,
+          asapSlot: null,
+        },
+      };
+      return;
+    }
+
+    const allSlots = new Set<string>();
+    for (const oh of dayOHs) {
+      const interval = oh.seatingInterval > 0 ? oh.seatingInterval : 30;
+      const duration = oh.seatingDuration > 0 ? oh.seatingDuration : 30;
+      const openMins = Math.floor(oh.open / 100) * 60 + (oh.open % 100);
+      const closeMins = Math.floor(oh.close / 100) * 60 + (oh.close % 100);
+      const latestStart = closeMins - duration;
+      for (let mins = openMins; mins <= latestStart; mins += interval) {
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        allSlots.add(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+      }
+    }
+
+    const slots = Array.from(allSlots).sort();
+    const tz = restaurant.timezoneId ?? 'UTC';
+    const nowParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date());
+    const part = (type: string) => nowParts.find((p) => p.type === type)?.value ?? '';
+    const today = `${part('year')}-${part('month')}-${part('day')}`;
+    const nowHHMM = `${part('hour')}:${part('minute')}`;
+    const asapSlot =
+      restaurant.acceptAsapOrders && date === today
+        ? (slots.find((slot) => slot >= nowHHMM) ?? slots[0] ?? null)
+        : null;
+
+    ctx.body = {
+      data: {
+        open: true,
+        date,
+        restaurantName: restaurant.name,
+        fulfillmentMethod: schedule === 'delivery' ? 'delivery' : 'pickup',
+        slots,
+        asapAvailable: !!asapSlot,
+        asapSlot,
+      },
+    };
+  },
+
+  async getOrderSettings(ctx: any) {
+    const strapiInstance = strapi as any;
+    const { slug } = ctx.query as { slug?: string };
+
+    if (!slug) {
+      return ctx.badRequest('Missing required query param: slug.');
+    }
+
+    const restaurants = await strapiInstance
+      .documents('api::restaurant.restaurant')
+      .findMany({
+        filters: { slug: { $eq: slug } },
+        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'timezoneId'],
+        populate: { bookingPageConfig: true },
+      });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const now = getLocalDateTimeParts(restaurant.timezoneId);
+    ctx.body = {
+      data: {
+        restaurantName: restaurant.name,
+        restaurantSlug: restaurant.slug,
+        acceptAsapOrders: restaurant.acceptAsapOrders === true,
+        allowCollectionOrders: restaurant.bookingPageConfig?.allowCollectionOrders === true,
+        allowScheduledCollectionOrders: restaurant.bookingPageConfig?.allowScheduledCollectionOrders !== false,
+        currentDate: now.date,
+        currentTime: now.time,
+      },
+    };
+  },
+
   async createPublic(ctx: any) {
     const strapiInstance = strapi as any;
     const body = ctx.request.body as Record<string, unknown>;
 
-    const {
+    let {
       restaurantSlug,
       date,
       time,
@@ -451,6 +650,9 @@ export default {
       customAnswers?: Record<string, unknown>;
     };
 
+    date = normalizePublicDateInput(date) as any;
+    time = normalizePublicTimeInput(time) as any;
+
     // Support both nested guest object (web form) and flat fields (ElevenLabs tool call)
     const guestObj = body.guest as { name?: string; phone?: string; email?: string } | undefined;
     const guestName = guestObj?.name ?? (body.guestName as string | undefined);
@@ -464,7 +666,7 @@ export default {
     const fulfillmentMethodInput = body.fulfillmentMethod as 'pickup' | 'collection' | 'delivery' | undefined;
     const deliveryAddress = body.deliveryAddress as string | undefined;
     const deliveryLocation = body.deliveryLocation as string | undefined;
-    const asap = body.asap === true;
+    const asap = body.asap === true || body.asap === 'true';
     const isLegacyCollectionSource = inputSource === 'collection';
     const bookingKind =
       bookingKindInput === 'order' ||
@@ -484,8 +686,8 @@ export default {
     if (!acceptedTerms) {
       return ctx.badRequest('You must accept the terms and conditions.');
     }
-    if (!restaurantSlug || !date || !time || !people || !guestName) {
-      return ctx.badRequest('Missing required fields: restaurantSlug, date, time, people, guest.name.');
+    if (!restaurantSlug || !people || !guestName) {
+      return ctx.badRequest('Missing required fields: restaurantSlug, people, guest.name.');
     }
     if (!guestPhone) {
       return ctx.badRequest('Phone number is required.');
@@ -494,7 +696,16 @@ export default {
     // Resolve restaurant by slug
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
       filters: { slug: { $eq: restaurantSlug } },
-      fields: ['documentId', 'name', 'slug', 'plan', 'acceptAsapOrders'],
+      fields: [
+        'documentId',
+        'name',
+        'slug',
+        'plan',
+        'acceptAsapOrders',
+        'timezoneId',
+        'sheAnswersAllowBookings',
+        'sheAnswersAllowOrders',
+      ],
       populate: { bookingPageConfig: true },
     });
 
@@ -507,11 +718,28 @@ export default {
     if (!internalSources.includes(source) && !restaurant.bookingPageConfig?.enabled) {
       return ctx.forbidden('Online booking is not enabled for this restaurant.');
     }
-    if (bookingKind === 'order' && !restaurant.bookingPageConfig?.allowCollectionOrders) {
+    if (source === 'she_answers' && bookingKind === 'reservation' && !restaurant.sheAnswersAllowBookings) {
+      return ctx.forbidden('SheAnswers phone reservations are not enabled for this restaurant.');
+    }
+    if (source === 'she_answers' && bookingKind === 'order' && !restaurant.sheAnswersAllowOrders) {
+      return ctx.forbidden('SheAnswers phone ordering is not enabled for this restaurant.');
+    }
+    if (bookingKind === 'order' && !internalSources.includes(source) && !restaurant.bookingPageConfig?.allowCollectionOrders) {
       return ctx.forbidden('Collection orders are not enabled for this restaurant.');
     }
     if (bookingKind === 'order' && asap && !restaurant.acceptAsapOrders) {
       return ctx.badRequest('ASAP orders are not available right now.');
+    }
+    if (bookingKind === 'order' && asap && restaurant.acceptAsapOrders) {
+      const localNow = getLocalDateTimeParts(restaurant.timezoneId);
+      date = localNow.date;
+      time = localNow.time;
+    }
+    if (!date) {
+      return ctx.badRequest('Invalid date format. Expected YYYY-MM-DD, matching the customer page payload.');
+    }
+    if (!time) {
+      return ctx.badRequest('Invalid time format. Expected HH:MM in 24-hour time, matching the customer page payload.');
     }
     if (bookingKind === 'order' && fulfillmentMethod === 'delivery' && !deliveryAddress?.trim()) {
       return ctx.badRequest('Delivery address is required.');
@@ -641,6 +869,11 @@ export default {
     };
 
     if (bookingKind === 'order') {
+      const preOrderItems = parsePreOrderItems(body.preOrderItems);
+      if (preOrderItems.length === 0) {
+        return ctx.badRequest('At least one menu item is required for an order.');
+      }
+
       const order = await strapiInstance.documents('api::customer-order.customer-order').create({
         data: {
           bookosId,
@@ -673,7 +906,6 @@ export default {
         },
       });
 
-      const preOrderItems = (body.preOrderItems as any[]) ?? [];
       for (const item of preOrderItems) {
         if (!item.menuItemDocumentId) continue;
         await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').create({
@@ -771,7 +1003,7 @@ export default {
     // ── Pre-order items ───────────────────────────────────────────────────────
     // Accept optional array of pre-ordered menu items submitted with the booking.
     // Shape: [{ menuItemDocumentId, variantDocumentId?, quantity?, course?, notes? }]
-    const preOrderItems = (body.preOrderItems as any[]) ?? [];
+    const preOrderItems = parsePreOrderItems(body.preOrderItems);
     for (const item of preOrderItems) {
       if (!item.menuItemDocumentId) continue;
       await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').create({

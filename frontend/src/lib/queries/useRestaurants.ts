@@ -23,6 +23,8 @@ export interface Restaurant {
   elevenlabsPhoneNumberId?: string
   sheAnswersPhoneNumber?: string
   elevenlabsKnowledgeBaseId?: string
+  sheAnswersAllowBookings?: boolean
+  sheAnswersAllowOrders?: boolean
   plan?: Plan
   sheAnswersTestCallsUsed?: number
   ticketLogo?: {

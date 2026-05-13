@@ -38,6 +38,24 @@ export default {
     },
     {
       method: 'GET',
+      path: '/public/order-availability',
+      handler: 'public-booking.checkOrderAvailability',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
+      method: 'GET',
+      path: '/public/order-settings',
+      handler: 'public-booking.getOrderSettings',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
+      method: 'GET',
       path: '/public/menu',
       handler: 'public-booking.getPublicMenu',
       config: {

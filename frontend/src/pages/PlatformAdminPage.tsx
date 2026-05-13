@@ -1,10 +1,10 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Conversation } from '@11labs/client'
 import {
   Bot, Phone, BookOpen, Wrench, Search, ChevronRight,
   Save, Loader2, Trash2, Plus, X, Check, ChevronDown, ChevronUp,
-  Settings, Mic, MicOff, User, Headphones,
+  Settings, Mic, MicOff, User, Headphones, Activity,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -20,9 +20,12 @@ import {
   useAdminRestaurantAgents,
   useAdminGlobalConfig,
   useAdminUpdateGlobalConfig,
+  useAdminAgentDebugLogs,
+  useAdminClearAgentDebugLogs,
   type AdminAgent,
   type AdminAgentTool,
   type AdminAgentKbDoc,
+  type AdminAgentDebugLog,
 } from '@/lib/queries/usePlatformAdmin'
 import { storage } from '@/utils/storage'
 import { STRAPI_BASE_URL as STRAPI_URL } from '@/config/api'
@@ -391,6 +394,107 @@ function ToolsTab({ agentId, tools }: { agentId: string; tools: AdminAgentTool[]
 
 // ── Knowledge Base Tab ─────────────────────────────────────────
 
+function JsonBlock({ value }: { value: unknown }) {
+  return (
+    <pre className="max-h-80 overflow-auto rounded-md bg-black/30 border border-[var(--color-border-subtle)] p-3 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+      {JSON.stringify(value, null, 2)}
+    </pre>
+  )
+}
+
+function DebugLogCard({ log }: { log: AdminAgentDebugLog }) {
+  const [expanded, setExpanded] = useState(false)
+  const ok = log.status >= 200 && log.status < 300
+
+  return (
+    <div className="border border-[var(--color-border-subtle)] rounded-lg overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-white/[0.03]"
+      >
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`text-xs font-semibold ${ok ? 'text-emerald-400' : 'text-red-400'}`}>{log.status}</span>
+            <span className="text-sm font-semibold text-[var(--color-text-primary)]">{log.toolName}</span>
+            <span className="text-xs text-[var(--color-text-muted)]">{log.source}</span>
+            <span className="text-xs text-[var(--color-text-muted)]">{log.durationMs}ms</span>
+          </div>
+          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+            {new Date(log.timestamp).toLocaleString()} | {log.method} {log.path}
+          </p>
+        </div>
+        {expanded ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
+      </button>
+
+      {expanded && (
+        <div className="space-y-3 border-t border-[var(--color-border-subtle)] p-4">
+          {log.error && <p className="text-sm text-red-400">{log.error}</p>}
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Request</p>
+            <JsonBlock value={log.request} />
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Response</p>
+            <JsonBlock value={log.response} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function DebugLogsTab({ agentId }: { agentId: string }) {
+  const { data: logs = [], isLoading, refetch } = useAdminAgentDebugLogs(agentId)
+  const clear = useAdminClearAgentDebugLogs(agentId)
+
+  async function clearLogs() {
+    try {
+      await clear.mutateAsync()
+      toast.success('Debug logs cleared')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to clear logs')
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">Payload Debugger</h3>
+          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+            Captures public menu, order availability, and booking/order requests for this restaurant agent.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" onClick={() => refetch()} disabled={isLoading}>
+            Refresh
+          </Button>
+          <Button variant="secondary" size="sm" onClick={clearLogs} disabled={clear.isPending || logs.length === 0}>
+            Clear
+          </Button>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-10">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" />
+        </div>
+      ) : logs.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-[var(--color-border-subtle)] p-6 text-sm text-[var(--color-text-muted)]">
+          No captured payloads yet. Place a customer-page order or test the SheAnswers agent, then this tab will update.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {logs.map((log) => (
+            <DebugLogCard key={log.id} log={log} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function KnowledgeBaseTab({ agentId, kbDocs }: { agentId: string; kbDocs: AdminAgentKbDoc[] }) {
   const [localDocs, setLocalDocs] = useState<AdminAgentKbDoc[]>(kbDocs)
   const [showAdd, setShowAdd] = useState(false)
@@ -727,6 +831,7 @@ const TABS = [
   { id: 'kb', label: 'Knowledge Base', icon: BookOpen },
   { id: 'phone', label: 'Phone Number', icon: Phone },
   { id: 'test', label: 'Test', icon: Headphones },
+  { id: 'debug', label: 'Debug', icon: Activity },
 ] as const
 
 type TabId = (typeof TABS)[number]['id']
@@ -777,6 +882,7 @@ function AgentDetail({ agentId }: { agentId: string }) {
         {activeTab === 'kb' && <KnowledgeBaseTab agentId={agentId} kbDocs={cfg.prompt.knowledge_base ?? []} />}
         {activeTab === 'phone' && <PhoneNumberTab agentId={agentId} />}
         {activeTab === 'test' && <TestTab agentId={agentId} />}
+        {activeTab === 'debug' && <DebugLogsTab agentId={agentId} />}
       </div>
     </div>
   )

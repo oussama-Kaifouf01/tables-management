@@ -3,6 +3,8 @@ import path from 'path';
 import * as el from '../../../services/elevenlabs';
 import { generateKnowledgeBaseText } from '../../../services/sheAnswersKnowledge';
 import { buildAgentSystemPrompt } from '../../../services/sheAnswersPrompt';
+import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from '../../../services/sheAnswersTools';
+import { clearSheAnswersDebugLogs, listSheAnswersDebugLogs } from '../../../services/sheAnswersDebugLog';
 import { PLAN_LIMITS, type Plan } from '../../../utils/planLimits';
 
 const GLOBAL_CONFIG_PATH = path.join(__dirname, '../../../../config/sheAnswersGlobalConfig.json');
@@ -45,6 +47,9 @@ async function getCallerRestaurant(ctx: any, strapiInstance: any) {
         'phone',
         'languageCode',
         'sheAnswersMood',
+        'sheAnswersAllowBookings',
+        'sheAnswersAllowOrders',
+        'timezoneId',
         'elevenlabsAgentId',
         'elevenlabsPhoneNumberId',
         'sheAnswersPhoneNumber',
@@ -57,8 +62,15 @@ async function getCallerRestaurant(ctx: any, strapiInstance: any) {
   return restaurants?.[0] ?? null;
 }
 
-function buildServerTools(strapiPublicBase: string, restaurantSlug: string) {
-  return [
+function buildServerTools(
+  strapiPublicBase: string,
+  restaurantSlug: string,
+  options: { allowBookings?: boolean; allowOrders?: boolean } = {},
+) {
+  const tools: el.ElevenLabsServerTool[] = [];
+
+  if (options.allowBookings === true) {
+    tools.push(
     {
       name: 'check_availability',
       description: `Check available booking time slots for a given date and party size. Always call this before confirming a time slot. The restaurant slug is always "${restaurantSlug}" — do not ask the caller for it.`,
@@ -93,8 +105,8 @@ function buildServerTools(strapiPublicBase: string, restaurantSlug: string) {
           required: false,
         },
       ],
-    },
-    {
+    });
+    tools.push({
       name: 'create_booking',
       description: `Create a reservation after confirming all details with the guest. Always call check_availability first. The restaurantSlug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/bookings`,
@@ -169,8 +181,158 @@ function buildServerTools(strapiPublicBase: string, restaurantSlug: string) {
           required: true,
         },
       ],
-    },
-  ];
+    });
+  }
+
+  if (options.allowOrders === true) {
+    tools.push({
+      name: 'get_menu',
+      description: `Fetch the live menu for this restaurant. Always call this before discussing menu items, prices, or creating an order. The restaurant slug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/menu`,
+      method: 'GET' as const,
+      parameters: [
+        {
+          name: 'slug',
+          type: 'string' as const,
+          description: `Restaurant slug - always use: ${restaurantSlug}`,
+          required: true,
+        },
+      ],
+    });
+    tools.push({
+      name: 'check_order_availability',
+      description: `Check pickup or delivery order time slots for a date. Use this before creating a scheduled order or ASAP order. The restaurant slug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/order-availability`,
+      method: 'GET' as const,
+      parameters: [
+        {
+          name: 'slug',
+          type: 'string' as const,
+          description: `Restaurant slug - always use: ${restaurantSlug}`,
+          required: true,
+        },
+        {
+          name: 'date',
+          type: 'string' as const,
+          description: 'Date in YYYY-MM-DD format',
+          required: true,
+        },
+        {
+          name: 'fulfillmentMethod',
+          type: 'string' as const,
+          description: 'Use "pickup" for collection or "delivery" for delivery',
+          required: true,
+        },
+      ],
+    });
+    tools.push({
+      name: 'create_order',
+      description: `Create a pickup or delivery menu order after confirming all details with the caller. Always call get_menu first. The restaurantSlug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/bookings`,
+      method: 'POST' as const,
+      parameters: [
+        {
+          name: 'restaurantSlug',
+          type: 'string' as const,
+          description: `Restaurant slug - always use: ${restaurantSlug}`,
+          required: true,
+        },
+        {
+          name: 'date',
+          type: 'string' as const,
+          description: 'Order date in YYYY-MM-DD format',
+          required: true,
+        },
+        {
+          name: 'time',
+          type: 'string' as const,
+          description: 'Pickup or delivery time in HH:MM 24-hour format',
+          required: true,
+        },
+        {
+          name: 'people',
+          type: 'number' as const,
+          description: 'Always use 1 for menu orders',
+          required: true,
+        },
+        {
+          name: 'bookingKind',
+          type: 'string' as const,
+          description: 'Always use "order"',
+          required: true,
+        },
+        {
+          name: 'fulfillmentMethod',
+          type: 'string' as const,
+          description: 'Use "pickup" or "delivery"',
+          required: true,
+        },
+        {
+          name: 'asap',
+          type: 'boolean' as const,
+          description: 'true when the caller asked for ASAP, otherwise false',
+          required: false,
+        },
+        {
+          name: 'guestName',
+          type: 'string' as const,
+          description: "Guest's full name",
+          required: true,
+        },
+        {
+          name: 'guestPhone',
+          type: 'string' as const,
+          description: "Guest's phone number",
+          required: true,
+        },
+        {
+          name: 'guestEmail',
+          type: 'string' as const,
+          description: "Guest's email address (optional)",
+          required: false,
+        },
+        {
+          name: 'deliveryAddress',
+          type: 'string' as const,
+          description: 'Full delivery address. Required for delivery orders.',
+          required: false,
+        },
+        {
+          name: 'deliveryLocation',
+          type: 'string' as const,
+          description: 'Optional map link or delivery location detail',
+          required: false,
+        },
+        {
+          name: 'message',
+          type: 'string' as const,
+          description: 'Order notes or special requests (optional)',
+          required: false,
+        },
+        {
+          name: 'source',
+          type: 'string' as const,
+          description: 'Always use "she_answers"',
+          required: true,
+        },
+        {
+          name: 'acceptedTerms',
+          type: 'boolean' as const,
+          description: 'Always use true',
+          required: true,
+        },
+        {
+          name: 'preOrderItems',
+          type: 'string' as const,
+          description:
+            'JSON string array of order items. Example: [{"menuItemDocumentId":"abc123","quantity":2}]. Use exact documentId values from get_menu.',
+          required: true,
+        },
+      ],
+    });
+  }
+
+  return tools;
 }
 
 // ----------------------------------------------------------------
@@ -192,23 +354,13 @@ export default {
     const plan: Plan = (restaurant as any).plan ?? 'free';
     const limits = PLAN_LIMITS[plan];
 
-    if (!limits.phoneNumberAllowed) {
-      return ctx.forbidden(
-        'Phone number assignment requires a Pro or Enterprise plan. Upgrade to assign a real phone number.',
-      );
-    }
-
     const voiceId: string | undefined = (ctx.request.body as any)?.voiceId || undefined;
 
-    // Find an available phone number from the ElevenLabs pool
-    const allNumbers = await el.listPhoneNumbers();
+    // Find an available phone number from the ElevenLabs pool when this plan can use one.
+    // Agents can still be provisioned without a number so restaurants can use browser test calls.
+    const allNumbers = limits.phoneNumberAllowed ? await el.listPhoneNumbers() : [];
     // ElevenLabs API uses `assigned_agent` object (not a top-level `agent_id` field)
-    const available = allNumbers.find((n) => !n.assigned_agent);
-    if (!available) {
-      return ctx.badRequest(
-        'No phone numbers are available in the pool. Please contact support.',
-      );
-    }
+    const available = allNumbers.find((n) => !n.assigned_agent) ?? null;
 
     // Load full restaurant data for knowledge base generation
     const fullRestaurant = await strapiInstance
@@ -225,29 +377,22 @@ export default {
     const strapiPublicBase =
       process.env.STRAPI_PUBLIC_URL || 'http://localhost:1337';
 
-    // Use global config tools if defined, otherwise build per-restaurant defaults
-    const globalConfig = loadGlobalConfig();
-    const serverTools = globalConfig.tools.length > 0
-      ? globalConfig.tools
-      : buildServerTools(strapiPublicBase, restaurant.slug);
+    // Tools and prompt are derived from restaurant-level SheAnswers settings so
+    // disabled workflows cannot be called by existing agents.
+    const serverTools = buildSheAnswersServerTools(strapiPublicBase, restaurant.slug, {
+      allowBookings: restaurant.sheAnswersAllowBookings === true,
+      allowOrders: restaurant.sheAnswersAllowOrders === true,
+    });
 
-    // Use global prompt template if set, otherwise build default
-    let systemPrompt: string;
-    if (globalConfig.promptTemplate) {
-      systemPrompt = globalConfig.promptTemplate
-        .replace('{restaurant_name}', restaurant.name)
-        .replace('{restaurant_slug}', restaurant.slug)
-        .replace('{phone}', restaurant.phone ?? '')
-        .replace('{timezone}', (restaurant as any).timezoneId ?? 'UTC');
-    } else {
-      systemPrompt = buildAgentSystemPrompt({
-        name: restaurant.name,
-        slug: restaurant.slug,
-        phone: restaurant.phone,
-        languageCode: restaurant.languageCode,
-        timezoneId: (restaurant as any).timezoneId ?? 'UTC',
-      });
-    }
+    const systemPrompt = buildAgentSystemPrompt({
+      name: restaurant.name,
+      slug: restaurant.slug,
+      phone: restaurant.phone,
+      languageCode: restaurant.languageCode,
+      timezoneId: (restaurant as any).timezoneId ?? 'UTC',
+      allowBookings: restaurant.sheAnswersAllowBookings === true,
+      allowOrders: restaurant.sheAnswersAllowOrders === true,
+    });
 
     // Create ElevenLabs agent
     const { agent_id } = await el.createAgent({
@@ -261,16 +406,18 @@ export default {
     const knowledgeText = generateKnowledgeBaseText(fullRestaurant);
     const kb = await el.addKnowledgeBase(agent_id, `${restaurant.name} Info`, knowledgeText);
 
-    // Assign phone number to agent and set pre-call webhook
-    await el.assignPhoneNumber(available.phone_number_id, agent_id, strapiPublicBase);
+    // Assign phone number to agent and set pre-call webhook when one is available.
+    if (available) {
+      await el.assignPhoneNumber(available.phone_number_id, agent_id, strapiPublicBase);
+    }
 
     // Persist ElevenLabs IDs back to the restaurant
     await strapiInstance.documents('api::restaurant.restaurant').update({
       documentId: restaurant.documentId,
       data: {
         elevenlabsAgentId: agent_id,
-        elevenlabsPhoneNumberId: available.phone_number_id,
-        sheAnswersPhoneNumber: available.phone_number,
+        elevenlabsPhoneNumberId: available?.phone_number_id ?? null,
+        sheAnswersPhoneNumber: available?.phone_number ?? null,
         elevenlabsKnowledgeBaseId: kb?.id ?? null,
         featureSheAnswers: true,
       },
@@ -280,7 +427,7 @@ export default {
     return {
       data: {
         agentId: agent_id,
-        phoneNumber: available.phone_number,
+        phoneNumber: available?.phone_number ?? null,
         message: 'SheAnswers provisioned successfully.',
       },
     };
@@ -333,27 +480,18 @@ export default {
     }
 
     const strapiPublicBase = process.env.STRAPI_PUBLIC_URL ?? 'http://localhost:1337';
-    const serverTools = buildServerTools(strapiPublicBase, restaurant.slug);
-
-    // Convert ElevenLabsServerTool[] → ElevenLabs webhook tool format
-    const elTools = serverTools.map((t) => {
-      const params = t.parameters || [];
-      const properties = Object.fromEntries(
-        params.map((p) => [p.name, { type: p.type, description: p.description }]),
-      );
-      const required = params.filter((p) => p.required).map((p) => p.name);
-      return {
-        type: 'webhook',
-        name: t.name,
-        description: t.description,
-        api_schema: {
-          url: t.url,
-          method: t.method,
-          query_params_schema: t.method === 'GET' ? { properties, required } : undefined,
-          request_body_schema: t.method === 'POST' ? { type: 'object', properties, required } : undefined,
-        },
-      };
+    const serverTools = buildSheAnswersServerTools(strapiPublicBase, restaurant.slug, {
+      allowBookings: restaurant.sheAnswersAllowBookings === true,
+      allowOrders: restaurant.sheAnswersAllowOrders === true,
     });
+
+    const elTools = toElevenLabsWebhookTools(serverTools);
+    console.log(
+      '[sync] flags:',
+      { allowBookings: restaurant.sheAnswersAllowBookings === true, allowOrders: restaurant.sheAnswersAllowOrders === true },
+      '| tools:',
+      elTools.map((tool) => tool.name),
+    );
 
     // Load full data for KB generation
     console.log('[sync] loading full restaurant data...');
@@ -376,6 +514,8 @@ export default {
       phone: restaurant.phone,
       languageCode: restaurant.languageCode,
       mood: (restaurant as any).sheAnswersMood ?? 'professional',
+      allowBookings: restaurant.sheAnswersAllowBookings === true,
+      allowOrders: restaurant.sheAnswersAllowOrders === true,
     });
 
     // 1. Update tools
@@ -548,21 +688,33 @@ export default {
     if (!restaurant.elevenlabsAgentId) return ctx.badRequest('SheAnswers is not provisioned.');
 
     const agent = await el.getAgent(restaurant.elevenlabsAgentId);
+    const strapiPublicBase = process.env.STRAPI_PUBLIC_URL ?? 'http://localhost:1337';
+    const expectedTools = buildSheAnswersServerTools(strapiPublicBase, restaurant.slug, {
+      allowBookings: restaurant.sheAnswersAllowBookings === true,
+      allowOrders: restaurant.sheAnswersAllowOrders === true,
+    });
+    const liveTools = agent.conversation_config?.agent?.prompt?.tools ?? [];
     return {
       data: {
         firstMessage: agent.conversation_config?.agent?.first_message ?? '',
         voiceId: agent.conversation_config?.tts?.voice_id ?? '',
         mood: (restaurant as any).sheAnswersMood ?? 'professional',
+        allowBookings: restaurant.sheAnswersAllowBookings === true,
+        allowOrders: restaurant.sheAnswersAllowOrders === true,
+        expectedToolNames: expectedTools.map((tool) => tool.name),
+        liveToolNames: liveTools.map((tool: any) => tool.name).filter(Boolean),
       },
     };
   },
 
   // PATCH /api/she-answers/agent-config
   async updateAgentConfig(ctx: any) {
-    const { firstMessage, voiceId, mood } = ctx.request.body as {
+    const { firstMessage, voiceId, mood, allowBookings, allowOrders } = ctx.request.body as {
       firstMessage?: string;
       voiceId?: string;
       mood?: string;
+      allowBookings?: boolean;
+      allowOrders?: boolean;
     };
 
     const strapiInstance = strapi as any;
@@ -570,24 +722,43 @@ export default {
     if (!restaurant) return ctx.notFound('Restaurant not found.');
     if (!restaurant.elevenlabsAgentId) return ctx.badRequest('SheAnswers is not provisioned.');
 
-    // Rebuild system prompt when mood changes
+    // Rebuild system prompt when behavior settings change
     const newMood = mood ?? (restaurant as any).sheAnswersMood ?? 'professional';
-    const systemPrompt = mood !== undefined
+    const nextAllowBookings = allowBookings ?? (restaurant.sheAnswersAllowBookings === true);
+    const nextAllowOrders = allowOrders ?? (restaurant.sheAnswersAllowOrders === true);
+    const promptChanged = mood !== undefined || allowBookings !== undefined || allowOrders !== undefined;
+    const systemPrompt = promptChanged
       ? buildAgentSystemPrompt({
           name: restaurant.name,
           slug: restaurant.slug,
           phone: restaurant.phone,
           languageCode: restaurant.languageCode,
           mood: newMood,
+          allowBookings: nextAllowBookings,
+          allowOrders: nextAllowOrders,
         })
       : undefined;
 
+    // Replace tools first on every settings save. ElevenLabs may reject any
+    // agent PATCH while the current config references deleted tool documents.
+    const strapiPublicBase = process.env.STRAPI_PUBLIC_URL ?? 'http://localhost:1337';
+    const serverTools = buildSheAnswersServerTools(strapiPublicBase, restaurant.slug, {
+      allowBookings: nextAllowBookings,
+      allowOrders: nextAllowOrders,
+    });
+    const elTools = toElevenLabsWebhookTools(serverTools);
+    await el.updateAgentTools(restaurant.elevenlabsAgentId, elTools);
+
     await el.updateAgentConfig(restaurant.elevenlabsAgentId, { firstMessage, voiceId, systemPrompt });
 
-    if (mood !== undefined) {
+    if (mood !== undefined || allowBookings !== undefined || allowOrders !== undefined) {
       await strapiInstance.documents('api::restaurant.restaurant').update({
         documentId: restaurant.documentId,
-        data: { sheAnswersMood: mood },
+        data: {
+          ...(mood !== undefined ? { sheAnswersMood: mood } : {}),
+          ...(allowBookings !== undefined ? { sheAnswersAllowBookings: allowBookings } : {}),
+          ...(allowOrders !== undefined ? { sheAnswersAllowOrders: allowOrders } : {}),
+        },
       });
     }
 
@@ -629,10 +800,20 @@ export default {
 
   // GET /api/she-answers/available-number
   async availableNumber(ctx: any) {
+    const strapiInstance = strapi as any;
+    const restaurant = await getCallerRestaurant(ctx, strapiInstance);
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const plan: Plan = (restaurant as any).plan ?? 'free';
+    const limits = PLAN_LIMITS[plan];
+    if (!limits.phoneNumberAllowed) {
+      return { data: { phoneNumber: null } };
+    }
+
     const allNumbers = await el.listPhoneNumbers();
     const available = allNumbers.find((n) => !n.assigned_agent);
     if (!available) {
-      return ctx.badRequest('No phone numbers are available in the pool.');
+      return { data: { phoneNumber: null } };
     }
     return { data: { phoneNumber: available.phone_number } };
   },
@@ -728,7 +909,17 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { elevenlabsAgentId: { $eq: agent_id } },
-        fields: ['documentId', 'name', 'slug', 'phone', 'languageCode', 'sheAnswersMood', 'timezoneId'],
+        fields: [
+          'documentId',
+          'name',
+          'slug',
+          'phone',
+          'languageCode',
+          'sheAnswersMood',
+          'sheAnswersAllowBookings',
+          'sheAnswersAllowOrders',
+          'timezoneId',
+        ],
       });
     const restaurant = restaurants?.[0];
     if (!restaurant) {
@@ -754,6 +945,8 @@ export default {
       mood: restaurant.sheAnswersMood ?? 'professional',
       timezoneId: tz,
       currentDate,
+      allowBookings: restaurant.sheAnswersAllowBookings === true,
+      allowOrders: restaurant.sheAnswersAllowOrders === true,
     });
 
     ctx.body = {
@@ -789,6 +982,21 @@ export default {
     const { agentId } = ctx.params;
     const url = await el.getConversationSignedUrl(agentId);
     return { data: { url } };
+  },
+
+  // GET /api/she-answers/admin/agents/:agentId/debug-logs
+  async adminListAgentDebugLogs(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const { agentId } = ctx.params;
+    return { data: listSheAnswersDebugLogs(agentId) };
+  },
+
+  // DELETE /api/she-answers/admin/agents/:agentId/debug-logs
+  async adminClearAgentDebugLogs(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const { agentId } = ctx.params;
+    clearSheAnswersDebugLogs(agentId);
+    return { data: { ok: true } };
   },
 
   // GET /api/she-answers/admin/global-config

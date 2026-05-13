@@ -1840,6 +1840,10 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
       'api::pos-order.pos-order'
     >;
     publishedAt: Schema.Attribute.DateTime;
+    sheAnswersAllowBookings: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
+    sheAnswersAllowOrders: Schema.Attribute.Boolean &
+      Schema.Attribute.DefaultTo<false>;
     sheAnswersMood: Schema.Attribute.String &
       Schema.Attribute.DefaultTo<'professional'>;
     sheAnswersPhoneNumber: Schema.Attribute.String;

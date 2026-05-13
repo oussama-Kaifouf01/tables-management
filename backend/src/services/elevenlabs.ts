@@ -43,6 +43,26 @@ export interface ElevenLabsServerTool {
   }>;
 }
 
+interface ElevenLabsWebhookToolConfig {
+  type: 'webhook';
+  name: string;
+  description: string;
+  response_timeout_secs?: number;
+  api_schema: {
+    url: string;
+    method: 'GET' | 'POST';
+    path_params_schema?: Record<string, unknown>;
+    query_params_schema?: { properties: Record<string, unknown>; required: string[] };
+    request_body_schema?: { type: string; properties: Record<string, unknown>; required: string[]; description?: string };
+    request_headers?: Record<string, unknown>;
+  };
+}
+
+interface ElevenLabsToolRecord {
+  id: string;
+  tool_config: ElevenLabsWebhookToolConfig & Record<string, unknown>;
+}
+
 export interface ElevenLabsPhoneNumber {
   phone_number_id: string;
   phone_number: string;
@@ -73,12 +93,102 @@ export interface ElevenLabsConversationDetail extends ElevenLabsConversation {
 // Agents
 // ----------------------------------------------------------------
 
+function serverToolToWebhookToolConfig(tool: ElevenLabsServerTool): ElevenLabsWebhookToolConfig {
+  const params = tool.parameters || [];
+  const properties = Object.fromEntries(
+    params.map((param) => [param.name, { type: param.type, description: param.description }]),
+  );
+  const required = params.filter((param) => param.required).map((param) => param.name);
+
+  return {
+    type: 'webhook',
+    name: tool.name,
+    description: tool.description,
+    response_timeout_secs: 20,
+    api_schema: {
+      url: tool.url,
+      method: tool.method,
+      path_params_schema: {},
+      request_headers: {},
+      query_params_schema: tool.method === 'GET' ? { properties, required } : undefined,
+      request_body_schema:
+        tool.method === 'POST'
+          ? { type: 'object', properties, required, description: '' }
+          : undefined,
+    },
+  };
+}
+
+function sameToolConfig(a: ElevenLabsWebhookToolConfig, b: ElevenLabsWebhookToolConfig): boolean {
+  if (a?.type !== 'webhook' || !a.api_schema || !b?.api_schema) return false;
+  const left = normalizeWebhookToolConfig(a);
+  const right = normalizeWebhookToolConfig(b);
+  return (
+    left.type === right.type &&
+    left.name === right.name &&
+    left.description === right.description &&
+    JSON.stringify(left.api_schema) === JSON.stringify(right.api_schema)
+  );
+}
+
+function normalizeWebhookToolConfig(tool: ElevenLabsWebhookToolConfig): ElevenLabsWebhookToolConfig {
+  const apiSchema = (tool.api_schema ?? {}) as Partial<ElevenLabsWebhookToolConfig['api_schema']>;
+  return {
+    type: 'webhook',
+    name: tool.name,
+    description: tool.description ?? '',
+    response_timeout_secs: tool.response_timeout_secs ?? 20,
+    api_schema: {
+      url: apiSchema.url ?? '',
+      path_params_schema: {},
+      request_headers: {},
+      ...apiSchema,
+      method: apiSchema.method ?? 'GET',
+      request_body_schema: apiSchema.request_body_schema
+        ? { description: '', ...apiSchema.request_body_schema }
+        : undefined,
+    },
+  };
+}
+
+async function listTools(): Promise<ElevenLabsToolRecord[]> {
+  const result = await elRequest('GET', '/convai/tools');
+  if (Array.isArray(result)) return result;
+  if (result && Array.isArray(result.tools)) return result.tools;
+  return [];
+}
+
+async function createTool(toolConfig: ElevenLabsWebhookToolConfig): Promise<ElevenLabsToolRecord> {
+  return elRequest('POST', '/convai/tools', { tool_config: toolConfig });
+}
+
+async function ensureToolIds(toolConfigs: ElevenLabsWebhookToolConfig[]): Promise<string[]> {
+  const existingTools = await listTools();
+  const ids: string[] = [];
+
+  for (const rawToolConfig of toolConfigs) {
+    const toolConfig = normalizeWebhookToolConfig(rawToolConfig);
+    const existing = existingTools.find((tool) => sameToolConfig(tool.tool_config, toolConfig));
+    if (existing) {
+      ids.push(existing.id);
+      continue;
+    }
+
+    const created = await createTool(toolConfig);
+    existingTools.push(created);
+    ids.push(created.id);
+  }
+
+  return ids;
+}
+
 export async function createAgent(payload: {
   name: string;
   systemPrompt: string;
   serverTools: ElevenLabsServerTool[];
   voiceId?: string;
 }): Promise<{ agent_id: string }> {
+  const toolIds = await ensureToolIds(payload.serverTools.map(serverToolToWebhookToolConfig));
   const body: Record<string, unknown> = {
     name: payload.name,
     conversation_config: {
@@ -87,31 +197,7 @@ export async function createAgent(payload: {
           prompt: payload.systemPrompt,
           ignore_default_personality: true,
           rag: { enabled: true },
-          tools: payload.serverTools.map((t) => {
-            const params = t.parameters || [];
-            const properties = Object.fromEntries(
-              params.map((p) => [p.name, { type: p.type, description: p.description }])
-            );
-            const required = params.filter((p) => p.required).map((p) => p.name);
-
-            // api_schema is at the tool top level (not nested under a "webhook" key).
-            // query_params_schema / request_body_schema go inside api_schema.
-            return {
-              type: 'webhook',
-              name: t.name,
-              description: t.description,
-              api_schema: {
-                url: t.url,
-                method: t.method,
-                query_params_schema: t.method === 'GET'
-                  ? { properties, required }
-                  : undefined,
-                request_body_schema: t.method === 'POST'
-                  ? { type: 'object', properties, required }
-                  : undefined,
-              },
-            };
-          }),
+          tool_ids: toolIds,
         },
         first_message: `Hello! You've reached ${payload.name}. How can I help you today?`,
       },
@@ -276,7 +362,8 @@ export interface ElevenLabsAgentDetail {
       first_message: string;
       prompt: {
         prompt: string;
-        tools: any[];
+        tools?: any[];
+        tool_ids?: string[];
         knowledge_base: { id: string; name: string; type: string }[];
         ignore_default_personality: boolean;
         rag: { enabled: boolean };
@@ -294,12 +381,24 @@ export async function listAgents(): Promise<{ agent_id: string; name: string }[]
 }
 
 export async function getAgent(agentId: string): Promise<ElevenLabsAgentDetail> {
-  return elRequest('GET', `/convai/agents/${agentId}`);
+  const agent = await elRequest('GET', `/convai/agents/${agentId}`);
+  const prompt = agent?.conversation_config?.agent?.prompt;
+  const toolIds: string[] = prompt?.tool_ids ?? [];
+
+  if (prompt && !Array.isArray(prompt.tools) && toolIds.length > 0) {
+    const tools = await listTools();
+    prompt.tools = toolIds
+      .map((toolId) => tools.find((tool) => tool.id === toolId)?.tool_config)
+      .filter(Boolean);
+  }
+
+  return agent;
 }
 
 export async function updateAgentTools(agentId: string, tools: any[]): Promise<void> {
+  const toolIds = await ensureToolIds(tools as ElevenLabsWebhookToolConfig[]);
   await elRequest('PATCH', `/convai/agents/${agentId}`, {
-    conversation_config: { agent: { prompt: { tools } } },
+    conversation_config: { agent: { prompt: { tool_ids: toolIds } } },
   });
 }
 

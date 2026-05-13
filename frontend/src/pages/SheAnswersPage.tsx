@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { slideInRight } from '@/lib/motion'
@@ -28,6 +28,7 @@ import {
   Volume2,
   X,
   CalendarCheck,
+  ShoppingBag,
 } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -222,6 +223,7 @@ function ActivationWizard({
   const hasPhone = !!restaurant?.phone
   const hasAddress = !!(restaurant?.address?.city || restaurant?.address?.address1)
   const hasHours = activeOH.length > 0
+  const hasAvailableNumber = !!availableNumberData?.phoneNumber
 
   const STEPS = ['How it works', 'Choose voice', 'Review setup', 'Confirm']
 
@@ -567,7 +569,13 @@ function ActivationWizard({
               </div>
 
               {/* Assigned phone number preview */}
-              <div className="p-3 rounded-lg border border-purple-500/30 bg-purple-500/5 space-y-1">
+              <div
+                className={`p-3 rounded-lg border space-y-1 ${
+                  hasAvailableNumber
+                    ? 'border-purple-500/30 bg-purple-500/5'
+                    : 'border-amber-500/30 bg-amber-500/5'
+                }`}
+              >
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
                   Phone number that will be assigned
                 </p>
@@ -582,7 +590,9 @@ function ActivationWizard({
                       {availableNumberData.phoneNumber}
                     </span>
                   ) : (
-                    <span className="text-sm text-red-400">No numbers available — contact support</span>
+                    <span className="text-sm text-amber-400">
+                      No number available yet — browser testing will still work
+                    </span>
                   )}
                   {availableNumberData?.phoneNumber && (
                     <span className="flex items-center gap-1 text-xs text-purple-400">
@@ -601,7 +611,7 @@ function ActivationWizard({
               </Button>
               <Button
                 onClick={() => setStep(4)}
-                disabled={!hasHours || !availableNumberData?.phoneNumber}
+                disabled={!hasHours}
                 className="bg-purple-600 hover:bg-purple-500 text-white disabled:opacity-50"
               >
                 Next
@@ -627,9 +637,13 @@ function ActivationWizard({
               {[
                 'Create a dedicated AI voice agent for your restaurant',
                 `Use the ${VOICE_OPTIONS.find((v) => v.voiceId === selectedVoiceId)?.name ?? 'selected'} voice for all calls`,
-                'Assign a real phone number from the shared pool',
+                hasAvailableNumber
+                  ? 'Assign a real phone number from the shared pool'
+                  : 'Create the agent for browser test calls without assigning a phone number yet',
                 'Upload your restaurant info and opening hours as a knowledge base',
-                'Enable 24/7 automated phone reservations immediately',
+                hasAvailableNumber
+                  ? 'Enable 24/7 automated phone reservations immediately'
+                  : 'Keep customer phone calls disabled until a number is assigned',
               ].map((item) => (
                 <div key={item} className="flex gap-2.5 items-start">
                   <CheckCircle2 className="h-4 w-4 text-purple-400 shrink-0 mt-0.5" />
@@ -641,8 +655,9 @@ function ActivationWizard({
             <div className="p-3 rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] flex gap-2.5">
               <MapPin className="h-4 w-4 text-[var(--color-text-muted)] shrink-0 mt-0.5" />
               <p className="text-xs text-[var(--color-text-muted)]">
-                Share the assigned number on your Google Business profile and website so customers
-                can reach the agent. You can always deprovision from the dashboard.
+                {hasAvailableNumber
+                  ? 'Share the assigned number on your Google Business profile and website so customers can reach the agent. You can always deprovision from the dashboard.'
+                  : 'No phone number is available right now, so customers cannot call this agent yet. You can still test the voice agent from the browser while a number is added to the pool.'}
               </p>
             </div>
 
@@ -686,6 +701,30 @@ const MOOD_OPTIONS = [
   { value: 'energetic',    label: 'Energetic' },
 ]
 
+function AgentToggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean
+  onChange: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onChange}
+      className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors ${
+        checked ? 'bg-purple-600' : 'bg-[var(--color-bg-elevated)]'
+      }`}
+    >
+      <span
+        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+          checked ? 'translate-x-4' : 'translate-x-0'
+        }`}
+      />
+    </button>
+  )
+}
+
 function AgentSettingsCard() {
   const { data: config, isLoading } = useAgentConfig(true)
   const update = useUpdateAgentConfig()
@@ -693,23 +732,36 @@ function AgentSettingsCard() {
   const [greeting, setGreeting] = useState('')
   const [selectedVoice, setSelectedVoice] = useState('')
   const [selectedMood, setSelectedMood] = useState('professional')
+  const [allowBookings, setAllowBookings] = useState(false)
+  const [allowOrders, setAllowOrders] = useState(false)
   const [previewLoading, setPreviewLoading] = useState<string | null>(null)
   const [previewPlaying, setPreviewPlaying] = useState<string | null>(null)
   const [initialized, setInitialized] = useState(false)
 
   // Populate form once config loads
-  if (config && !initialized) {
+  useEffect(() => {
+    if (!config || initialized) return
     setGreeting(config.firstMessage)
     setSelectedVoice(config.voiceId)
     setSelectedMood(config.mood ?? 'professional')
+    setAllowBookings(config.allowBookings ?? false)
+    setAllowOrders(config.allowOrders ?? false)
     setInitialized(true)
-  }
+  }, [config, initialized])
 
   function handleSave() {
-    const patch: { firstMessage?: string; voiceId?: string; mood?: string } = {}
+    const patch: {
+      firstMessage?: string
+      voiceId?: string
+      mood?: string
+      allowBookings?: boolean
+      allowOrders?: boolean
+    } = {}
     if (greeting !== config?.firstMessage) patch.firstMessage = greeting
     if (selectedVoice !== config?.voiceId) patch.voiceId = selectedVoice
     if (selectedMood !== config?.mood) patch.mood = selectedMood
+    if (allowBookings !== (config?.allowBookings ?? false)) patch.allowBookings = allowBookings
+    if (allowOrders !== (config?.allowOrders ?? false)) patch.allowOrders = allowOrders
     if (Object.keys(patch).length === 0) {
       return
     }
@@ -770,6 +822,51 @@ function AgentSettingsCard() {
               </div>
               <p className="text-xs text-[var(--color-text-muted)]">
                 Shapes the personality and tone of every call.
+              </p>
+            </div>
+
+            {/* Phone workflows */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                Phone workflows
+              </label>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/10">
+                      <CalendarCheck className="h-4 w-4 text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                        Allow phone reservations
+                      </p>
+                      <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                        Lets the agent check table availability and create reservation requests.
+                      </p>
+                    </div>
+                  </div>
+                  <AgentToggle checked={allowBookings} onChange={() => setAllowBookings((v) => !v)} />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/10">
+                      <ShoppingBag className="h-4 w-4 text-purple-400" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                        Allow phone menu orders
+                      </p>
+                      <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                        Lets the agent fetch the live menu and create pickup or delivery order requests.
+                      </p>
+                    </div>
+                  </div>
+                  <AgentToggle checked={allowOrders} onChange={() => setAllowOrders((v) => !v)} />
+                </div>
+              </div>
+              <p className="text-xs text-[var(--color-text-muted)]">
+                Saving updates the agent prompt and tool access. Sync also rebuilds them from the restaurant settings.
               </p>
             </div>
 
@@ -988,15 +1085,17 @@ function PhoneNumberCard({
   isSyncing,
   isDeprovisioning,
 }: {
-  phoneNumber: string
+  phoneNumber?: string | null
   onSync: () => void
   onDeprovision: () => void
   isSyncing: boolean
   isDeprovisioning: boolean
 }) {
   const [copied, setCopied] = useState(false)
+  const hasPhoneNumber = !!phoneNumber
 
   function copyPhone() {
+    if (!phoneNumber) return
     navigator.clipboard.writeText(phoneNumber)
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
@@ -1010,30 +1109,50 @@ function PhoneNumberCard({
             <p className="text-xs font-semibold uppercase tracking-wide text-purple-400 mb-1">
               Your SheAnswers Number
             </p>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl font-bold text-[var(--color-text-primary)] tracking-wide">
-                {phoneNumber}
-              </span>
-              <button
-                onClick={copyPhone}
-                className="p-1.5 rounded-md hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors"
-                title="Copy number"
-              >
-                {copied ? (
-                  <Check className="h-4 w-4 text-green-400" />
-                ) : (
-                  <Copy className="h-4 w-4" />
-                )}
-              </button>
-            </div>
+            {hasPhoneNumber ? (
+              <div className="flex items-center gap-2">
+                <span className="text-2xl font-bold text-[var(--color-text-primary)] tracking-wide">
+                  {phoneNumber}
+                </span>
+                <button
+                  onClick={copyPhone}
+                  className="p-1.5 rounded-md hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors"
+                  title="Copy number"
+                >
+                  {copied ? (
+                    <Check className="h-4 w-4 text-green-400" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            ) : (
+              <p className="text-lg font-semibold text-[var(--color-text-primary)]">
+                Browser test mode
+              </p>
+            )}
             <p className="text-xs text-[var(--color-text-muted)] mt-1">
-              Add this number to your Google listing, website, and social profiles.
+              {hasPhoneNumber
+                ? 'Add this number to your Google listing, website, and social profiles.'
+                : 'No phone number is assigned yet. You can still test and configure the agent from the browser.'}
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-green-500/10 border border-green-500/20">
-              <span className="h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs font-medium text-green-400">Active</span>
+            <div
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border ${
+                hasPhoneNumber
+                  ? 'bg-green-500/10 border-green-500/20'
+                  : 'bg-amber-500/10 border-amber-500/20'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full animate-pulse ${
+                  hasPhoneNumber ? 'bg-green-400' : 'bg-amber-400'
+                }`}
+              />
+              <span className={`text-xs font-medium ${hasPhoneNumber ? 'text-green-400' : 'text-amber-400'}`}>
+                {hasPhoneNumber ? 'Active' : 'Test only'}
+              </span>
             </div>
           </div>
         </div>
@@ -1499,7 +1618,7 @@ export default function SheAnswersPage() {
         )}
 
         {/* Provisioned — phone number + actions */}
-        {!isLoadingRestaurant && isProvisioned && phoneNumber && (
+        {!isLoadingRestaurant && isProvisioned && (
           <PhoneNumberCard
             phoneNumber={phoneNumber}
             onSync={() => sync.mutate()}
@@ -1510,7 +1629,12 @@ export default function SheAnswersPage() {
         )}
 
         {/* Deprovision confirmation hint */}
-        {confirmDeprovision && (
+        {confirmDeprovision && !phoneNumber && (
+          <p className="text-xs text-red-400 text-center -mt-2">
+            Click "Disable" again to confirm - this will delete the test agent.
+          </p>
+        )}
+        {confirmDeprovision && phoneNumber && (
           <p className="text-xs text-red-400 text-center -mt-2">
             Click "Disable" again to confirm — this will release your phone number.
           </p>
