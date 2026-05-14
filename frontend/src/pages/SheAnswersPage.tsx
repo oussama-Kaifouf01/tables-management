@@ -1580,6 +1580,7 @@ export default function SheAnswersPage() {
 
   const [confirmDeprovision, setConfirmDeprovision] = useState(false)
   const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<'overview' | 'settings' | 'test' | 'conversations'>('overview')
 
   // Lift conversations query to page level so stats row can share it (React Query deduplicates)
   const conversationsQuery = useSheAnswersConversations(
@@ -1597,9 +1598,16 @@ export default function SheAnswersPage() {
     setConfirmDeprovision(false)
   }
 
+  const tabs = [
+    { id: 'overview' as const, label: 'Overview', icon: Phone },
+    { id: 'settings' as const, label: 'Settings', icon: Bot },
+    { id: 'test' as const, label: 'Test Call', icon: Mic },
+    { id: 'conversations' as const, label: 'Conversations', icon: Clock },
+  ]
+
   return (
     <div className="relative">
-      <PageHeader title="SheAnswers" description="AI voice agent for phone reservations" />
+      <PageHeader title="SheAnswers" description="AI voice agent for phone reservations and orders" />
 
       <div className="space-y-4">
         {/* Loading state */}
@@ -1618,30 +1626,52 @@ export default function SheAnswersPage() {
         )}
 
         {/* Provisioned — phone number + actions */}
-        {!isLoadingRestaurant && isProvisioned && (
-          <PhoneNumberCard
-            phoneNumber={phoneNumber}
-            onSync={() => sync.mutate()}
-            onDeprovision={handleDeprovision}
-            isSyncing={sync.isPending}
-            isDeprovisioning={deprovision.isPending}
-          />
-        )}
+        {!isLoadingRestaurant && isProvisioned && restaurant?.elevenlabsAgentId && (
+          <>
+            <div className="flex gap-1 overflow-x-auto rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-1">
+              {tabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  className={`flex min-w-max items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                    activeTab === id
+                      ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] shadow-sm'
+                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === 'overview' && (
+              <div className="space-y-4">
+                <PhoneNumberCard
+                  phoneNumber={phoneNumber}
+                  onSync={() => sync.mutate()}
+                  onDeprovision={handleDeprovision}
+                  isSyncing={sync.isPending}
+                  isDeprovisioning={deprovision.isPending}
+                />
+              </div>
+            )}
 
         {/* Deprovision confirmation hint */}
-        {confirmDeprovision && !phoneNumber && (
+        {activeTab === 'overview' && confirmDeprovision && !phoneNumber && (
           <p className="text-xs text-red-400 text-center -mt-2">
             Click "Disable" again to confirm - this will delete the test agent.
           </p>
         )}
-        {confirmDeprovision && phoneNumber && (
+        {activeTab === 'overview' && confirmDeprovision && phoneNumber && (
           <p className="text-xs text-red-400 text-center -mt-2">
             Click "Disable" again to confirm — this will release your phone number.
           </p>
         )}
 
         {/* Stats row */}
-        {!isLoadingRestaurant && isProvisioned && (
+        {activeTab === 'overview' && (
           <SheAnswersStatsRow
             conversations={conversations}
             isLoading={conversationsQuery.isLoading}
@@ -1649,22 +1679,24 @@ export default function SheAnswersPage() {
         )}
 
         {/* Agent settings — greeting, voice, mood */}
-        {!isLoadingRestaurant && isProvisioned && restaurant?.elevenlabsAgentId && (
+        {activeTab === 'settings' && (
           <AgentSettingsCard />
         )}
 
         {/* Test Agent widget — only when provisioned */}
-        {!isLoadingRestaurant && isProvisioned && restaurant?.elevenlabsAgentId && (
+        {activeTab === 'test' && (
           <TestAgentWidget agentId={restaurant.elevenlabsAgentId} />
         )}
 
         {/* Conversations list — only when provisioned */}
-        {!isLoadingRestaurant && isProvisioned && restaurant?.elevenlabsAgentId && (
+        {activeTab === 'conversations' && (
           <ConversationsList
             conversations={conversations}
             isLoading={conversationsQuery.isLoading}
             onSelectConversation={setSelectedConversationId}
           />
+        )}
+          </>
         )}
       </div>
 
