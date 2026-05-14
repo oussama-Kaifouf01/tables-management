@@ -116,6 +116,11 @@
       "type": "boolean",
       "default": false
     },
+    "deliveryChargePerKm": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
     "bookingPageConfig": {
       "type": "relation",
       "relation": "oneToOne",

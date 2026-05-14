@@ -311,6 +311,8 @@
     "order": "Order",
     "unknown": "Unknown",
     "pricePer": "{{price}} each",
+    "subtotal": "Subtotal",
+    "deliveryFee": "Delivery fee",
     "total": "Total",
     "customerNote": "Customer note",
     "acceptWithMinutes": "Accept ({{minutes}} min)"
@@ -436,6 +438,7 @@
     },
     "scanForNavigation": "Scan for navigation:",
     "note": "Note",
+    "deliveryFee": "Delivery",
     "total": "TOTAL",
     "walkIn": "Walk-in",
     "minutes": "min"

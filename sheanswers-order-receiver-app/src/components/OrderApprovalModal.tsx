@@ -26,6 +26,31 @@ function formatMoney(value: number, currency = 'EUR') {
   return `${code} ${value.toFixed(2)}`;
 }
 
+function PriceRow({ label, value, emphasized = false }: { label: string; value: string; emphasized?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
+      <Text
+        style={{
+          color: emphasized ? colors.text.primary : colors.text.secondary,
+          fontFamily: emphasized ? fonts.bodySemiBold : fonts.body,
+          fontSize: emphasized ? fontSize.md : fontSize.sm,
+        }}
+      >
+        {label}
+      </Text>
+      <Text
+        style={{
+          color: colors.text.primary,
+          fontFamily: emphasized ? fonts.bodyBold : fonts.bodySemiBold,
+          fontSize: emphasized ? fontSize.lg : fontSize.sm,
+        }}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecline, onClose }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -45,6 +70,9 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
     const price = item.menuItem?.basePrice ?? 0;
     return acc + price * (item.quantity ?? 1);
   }, 0);
+  const deliveryFee = Math.max(0, Number(booking.deliveryFee ?? 0) || 0);
+  const deliveryDistanceKm = Math.max(0, Number(booking.deliveryDistanceKm ?? 0) || 0);
+  const grandTotal = subtotal + deliveryFee;
 
   const decrement = () => setMinutes((current) => Math.max(MIN_MINUTES, current - 1));
   const increment = () => setMinutes((current) => Math.min(MAX_MINUTES, current + 1));
@@ -307,33 +335,21 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                   {subtotal > 0 ? (
                     <View
                       style={{
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
                         borderTopWidth: 1,
                         borderTopColor: colors.border.default,
                         paddingTop: spacing.sm,
                         marginTop: spacing.xs,
+                        gap: spacing.xs,
                       }}
                     >
-                      <Text
-                        style={{
-                          color: colors.text.secondary,
-                          fontFamily: fonts.bodySemiBold,
-                          fontSize: fontSize.sm,
-                        }}
-                      >
-                        {t('orderModal.total')}
-                      </Text>
-                      <Text
-                        style={{
-                          color: colors.text.primary,
-                          fontFamily: fonts.bodyBold,
-                          fontSize: fontSize.lg,
-                        }}
-                      >
-                        {formatMoney(subtotal, currency)}
-                      </Text>
+                      <PriceRow label={t('orderModal.subtotal')} value={formatMoney(subtotal, currency)} />
+                      {deliveryFee > 0 ? (
+                        <PriceRow
+                          label={`${t('orderModal.deliveryFee')}${deliveryDistanceKm > 0 ? ` (${deliveryDistanceKm.toFixed(2)} km)` : ''}`}
+                          value={formatMoney(deliveryFee, currency)}
+                        />
+                      ) : null}
+                      <PriceRow label={t('orderModal.total')} value={formatMoney(grandTotal, currency)} emphasized />
                     </View>
                   ) : null}
                 </View>

@@ -75,6 +75,11 @@ export interface Booking {
   asap?: boolean;
   deliveryAddress?: string | null;
   deliveryLocation?: string | null;
+  deliveryLatitude?: number | string | null;
+  deliveryLongitude?: number | string | null;
+  deliveryDistanceKm?: number | string | null;
+  deliveryFee?: number | string | null;
+  deliveryChargePerKm?: number | string | null;
   comment?: string;
   note?: string;
   metadata?: Record<string, unknown>;

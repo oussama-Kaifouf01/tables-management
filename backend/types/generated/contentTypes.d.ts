@@ -1014,7 +1014,33 @@ export interface ApiCustomerOrderCustomerOrder
     date: Schema.Attribute.Date;
     dateTime: Schema.Attribute.DateTime;
     deliveryAddress: Schema.Attribute.Text;
+    deliveryChargePerKm: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    deliveryDistanceKm: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    deliveryFee: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
+    deliveryLatitude: Schema.Attribute.Decimal;
     deliveryLocation: Schema.Attribute.String;
+    deliveryLongitude: Schema.Attribute.Decimal;
     duration: Schema.Attribute.Integer;
     endDateTime: Schema.Attribute.DateTime;
     estimatedReadyMinutes: Schema.Attribute.Integer &
@@ -1796,6 +1822,14 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
       'oneToMany',
       'api::custom-field.custom-field'
     >;
+    deliveryChargePerKm: Schema.Attribute.Decimal &
+      Schema.Attribute.SetMinMax<
+        {
+          min: 0;
+        },
+        number
+      > &
+      Schema.Attribute.DefaultTo<0>;
     elevenlabsAgentId: Schema.Attribute.String;
     elevenlabsKnowledgeBaseId: Schema.Attribute.String;
     elevenlabsPhoneNumberId: Schema.Attribute.String;

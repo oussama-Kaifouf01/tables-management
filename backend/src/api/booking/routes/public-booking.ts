@@ -83,6 +83,15 @@ export default {
     },
     {
       method: 'GET',
+      path: '/public/delivery-quote',
+      handler: 'public-booking.getDeliveryQuote',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
+      method: 'GET',
       path: '/public/menu',
       handler: 'public-booking.getPublicMenu',
       config: {

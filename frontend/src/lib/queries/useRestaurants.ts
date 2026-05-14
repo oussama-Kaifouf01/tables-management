@@ -19,6 +19,7 @@ export interface Restaurant {
   featureCustomerPage?: boolean
   featurePOS?: boolean
   acceptAsapOrders?: boolean
+  deliveryChargePerKm?: number | string
   elevenlabsAgentId?: string
   elevenlabsPhoneNumberId?: string
   sheAnswersPhoneNumber?: string
@@ -40,6 +41,8 @@ export interface Restaurant {
     postalCode?: string
     countryCode?: string
     country?: string
+    latitude?: number | string
+    longitude?: number | string
   }
 }
 

@@ -66,7 +66,7 @@ export function buildSheAnswersServerTools(
 
     tools.push({
       name: 'check_order_settings',
-      description: `Check whether pickup or delivery ordering is currently enabled, including whether ASAP orders are accepted right now. Use this before proceeding with an ASAP order. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Check whether pickup or delivery ordering is currently enabled, including whether ASAP orders are accepted right now and whether delivery has a per-km charge. Use this before proceeding with an ASAP order. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/order-settings`,
       method: 'GET',
       parameters: [
@@ -103,7 +103,9 @@ export function buildSheAnswersServerTools(
         { name: 'guestPhone', type: 'string', description: "Guest's phone number", required: true },
         { name: 'guestEmail', type: 'string', description: "Guest's email address (optional)", required: false },
         { name: 'deliveryAddress', type: 'string', description: 'Full delivery address. Required for delivery orders.', required: false },
-        { name: 'deliveryLocation', type: 'string', description: 'Optional map link or delivery location detail', required: false },
+        { name: 'deliveryLocation', type: 'string', description: 'Optional map link or delivery location detail. If delivery is charged per km, send a map link that contains latitude and longitude.', required: false },
+        { name: 'deliveryLatitude', type: 'number', description: 'Optional delivery latitude. Required when the restaurant charges delivery per km.', required: false },
+        { name: 'deliveryLongitude', type: 'number', description: 'Optional delivery longitude. Required when the restaurant charges delivery per km.', required: false },
         { name: 'message', type: 'string', description: 'Order notes or special requests (optional)', required: false },
         { name: 'source', type: 'string', description: 'Always use "she_answers"', required: true },
         { name: 'acceptedTerms', type: 'boolean', description: 'Always use true', required: true },

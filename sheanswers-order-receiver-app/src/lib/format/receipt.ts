@@ -166,6 +166,17 @@ export function buildReceipt(
       if (item.notes) lines.push(...utils.wrap(`${t('receipt.note')}: ${item.notes}`, 2));
     });
 
+    const deliveryFee = Math.max(0, Number(booking.deliveryFee ?? 0) || 0);
+    const deliveryDistanceKm = Math.max(0, Number(booking.deliveryDistanceKm ?? 0) || 0);
+    if (deliveryFee > 0) {
+      const label = deliveryDistanceKm > 0
+        ? `${t('receipt.deliveryFee')} (${deliveryDistanceKm.toFixed(2)} km)`
+        : t('receipt.deliveryFee');
+      const deliveryLineIndex = addPricedLine(lines, label, deliveryFee, currency, CONFIG.LARGE_PRICE_WIDTH);
+      lineStyles[deliveryLineIndex] = { fontSize: 26 };
+      total += deliveryFee;
+    }
+
     lines.push(utils.divider());
     const totalLineIndex = addPricedLine(lines, t('receipt.total'), total, currency, CONFIG.LARGE_PRICE_WIDTH);
     lineStyles[totalLineIndex] = { fontSize: 30 };

@@ -36,6 +36,7 @@ import {
   usePublicRestaurant,
   usePublicOpeningHours,
   useCreatePublicRequest,
+  fetchPublicDeliveryQuote,
   type CustomQuestion,
 } from '@/lib/queries/useBookingPageConfig'
 import { openingHourMatchesSchedule, type OpeningHourSchedule } from '@/lib/types/openingHour'
@@ -68,6 +69,10 @@ type PersistedPublicOrder = {
   status: CollectionOrderStatus
   estimatedReadyMinutes: number | null
   estimatedReadyAt: string | null
+  subtotal?: number
+  deliveryDistanceKm?: number
+  deliveryFee?: number
+  deliveryChargePerKm?: number
   total: number
   itemCount: number
   items: PublicOrderCartItem[]
@@ -429,6 +434,14 @@ export default function PublicBookingPage() {
   const [menuLoading, setMenuLoading] = useState(false)
   const [locationLoading, setLocationLoading] = useState(false)
   const [locationError, setLocationError] = useState<string | null>(null)
+  const [deliveryCoords, setDeliveryCoords] = useState<{ latitude: number; longitude: number } | null>(null)
+  const [deliveryQuote, setDeliveryQuote] = useState<{
+    distanceKm: number
+    deliveryFee: number
+    deliveryChargePerKm: number
+    method: string
+  } | null>(null)
+  const [deliveryQuoteLoading, setDeliveryQuoteLoading] = useState(false)
 
   // Shared booking state
   const [people, setPeople] = useState(2)
@@ -449,6 +462,7 @@ export default function PublicBookingPage() {
   const restaurants = (restaurantResp as any)?.data
   const restaurant = Array.isArray(restaurants) ? restaurants[0] : null
   const config = restaurant?.bookingPageConfig ?? null
+  const deliveryChargePerKm = Number(restaurant?.deliveryChargePerKm ?? 0) || 0
 
   const { data: ohResp, isLoading: loadingOH } = usePublicOpeningHours(
     restaurant?.documentId ?? null,
@@ -535,7 +549,7 @@ export default function PublicBookingPage() {
   ).length > 0
 
   useEffect(() => {
-    if (mode !== 'collection') return
+    if (effectiveMode !== 'collection') return
 
     if (collectionFulfillment === 'delivery' && !deliveryOpenOnPreviewDate && orderOpenOnPreviewDate) {
       switchCollectionFulfillment('pickup')
@@ -550,7 +564,7 @@ export default function PublicBookingPage() {
     collectionFulfillment,
     collectionPreviewDate,
     deliveryOpenOnPreviewDate,
-    mode,
+    effectiveMode,
     orderOpenOnPreviewDate,
   ])
 
@@ -562,6 +576,30 @@ export default function PublicBookingPage() {
       }).format(amount)
     } catch {
       return `${currency} ${amount.toFixed(2)}`
+    }
+  }
+
+  const requestDeliveryQuote = async (coords: { latitude: number; longitude: number }) => {
+    if (deliveryChargePerKm <= 0) {
+      setDeliveryQuote(null)
+      return
+    }
+
+    setDeliveryQuoteLoading(true)
+    setLocationError(null)
+    try {
+      const quote = await fetchPublicDeliveryQuote(slug, coords.latitude, coords.longitude)
+      setDeliveryQuote({
+        distanceKm: Number(quote.data.distanceKm ?? 0),
+        deliveryFee: Number(quote.data.deliveryFee ?? 0),
+        deliveryChargePerKm: Number(quote.data.deliveryChargePerKm ?? 0),
+        method: quote.data.method,
+      })
+    } catch (err) {
+      setDeliveryQuote(null)
+      setLocationError(err instanceof Error ? err.message : t('publicBooking.errors.deliveryQuoteFailed'))
+    } finally {
+      setDeliveryQuoteLoading(false)
     }
   }
 
@@ -645,6 +683,10 @@ export default function PublicBookingPage() {
           status,
           estimatedReadyMinutes: body.data.estimatedReadyMinutes ?? null,
           estimatedReadyAt: body.data.estimatedReadyAt ?? null,
+          subtotal: Number(body.data.subtotal ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
+          deliveryDistanceKm: Number(body.data.deliveryDistanceKm ?? 0),
+          deliveryFee: Number(body.data.deliveryFee ?? 0),
+          deliveryChargePerKm: Number(body.data.deliveryChargePerKm ?? 0),
           total: Number(body.data.total ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
           itemCount: Number(body.data.itemCount ?? items.reduce((sum, item) => sum + item.quantity, 0)),
           items,
@@ -687,6 +729,11 @@ export default function PublicBookingPage() {
     setCollectionFulfillment(nextFulfillment)
     setLocationError(null)
     form.clearErrors(['deliveryAddress', 'root'])
+    if (nextFulfillment === 'pickup') {
+      setDeliveryCoords(null)
+      setDeliveryQuote(null)
+      setDeliveryQuoteLoading(false)
+    }
 
     if (asapOnlyMode) {
       applyAsapSelection()
@@ -730,6 +777,9 @@ export default function PublicBookingPage() {
     setSeatCheckError(null)
     setCollectionMenuError(null)
     setLocationError(null)
+    setDeliveryCoords(null)
+    setDeliveryQuote(null)
+    setDeliveryQuoteLoading(false)
     form.setValue('deliveryAddress', '')
     form.setValue('deliveryLocation', '')
     form.clearErrors(['deliveryAddress', 'root'])
@@ -845,7 +895,7 @@ export default function PublicBookingPage() {
     if (!collectionAsap || !date || !time) {
       applyAsapSelection()
     }
-    if (collectionStep !== 3) {
+    if (collectionStep < 3) {
       setCollectionStep(3)
     }
     void fetchMenu()
@@ -913,12 +963,17 @@ export default function PublicBookingPage() {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        const lat = position.coords.latitude.toFixed(6)
-        const lng = position.coords.longitude.toFixed(6)
+        const latitude = Number(position.coords.latitude.toFixed(6))
+        const longitude = Number(position.coords.longitude.toFixed(6))
+        const lat = latitude.toFixed(6)
+        const lng = longitude.toFixed(6)
         const value = `https://www.google.com/maps?q=${lat},${lng}`
         form.setValue('deliveryAddress', value, { shouldDirty: true })
+        form.setValue('deliveryLocation', value, { shouldDirty: true })
         form.clearErrors('deliveryAddress')
+        setDeliveryCoords({ latitude, longitude })
         setLocationLoading(false)
+        void requestDeliveryQuote({ latitude, longitude })
       },
       () => {
         setLocationError(t('publicBooking.errors.locationDenied'))
@@ -1030,7 +1085,7 @@ export default function PublicBookingPage() {
     const customAnswers: Record<string, unknown> = {}
     for (const q of questions) customAnswers[q.label] = data[`q_${q.id}`]
 
-    if (mode === 'collection' && (!date || !time)) {
+    if (effectiveMode === 'collection' && (!date || !time)) {
       form.setError('root', {
         message: t('publicBooking.errors.chooseTimeBeforeOrder', {
           kind: collectionFulfillment === 'delivery'
@@ -1042,15 +1097,26 @@ export default function PublicBookingPage() {
       return
     }
 
-    if (mode === 'collection' && collectionFulfillment === 'delivery' && !data.deliveryAddress?.trim()) {
+    if (effectiveMode === 'collection' && collectionFulfillment === 'delivery' && !data.deliveryAddress?.trim()) {
       form.setError('deliveryAddress', {
         message: t('publicBooking.errors.deliveryAddressRequired'),
       })
       return
     }
+    if (
+      effectiveMode === 'collection' &&
+      collectionFulfillment === 'delivery' &&
+      deliveryChargePerKm > 0 &&
+      !deliveryCoords
+    ) {
+      form.setError('deliveryAddress', {
+        message: t('publicBooking.errors.deliveryGpsRequired'),
+      })
+      return
+    }
 
     try {
-      if (mode === 'collection') {
+      if (effectiveMode === 'collection') {
         const result = await createPublicRequest.mutateAsync({
           restaurantSlug: slug,
           date,
@@ -1066,6 +1132,10 @@ export default function PublicBookingPage() {
             collectionFulfillment === 'delivery' ? data.deliveryAddress?.trim() || undefined : undefined,
           deliveryLocation:
             collectionFulfillment === 'delivery' ? data.deliveryLocation?.trim() || undefined : undefined,
+          deliveryLatitude:
+            collectionFulfillment === 'delivery' && deliveryCoords ? deliveryCoords.latitude : undefined,
+          deliveryLongitude:
+            collectionFulfillment === 'delivery' && deliveryCoords ? deliveryCoords.longitude : undefined,
           customAnswers,
           acceptedTerms: true,
           preOrderItems: preOrderItems.map((i) => ({
@@ -1073,12 +1143,15 @@ export default function PublicBookingPage() {
             quantity: i.quantity,
           })),
         })
+        setMode('collection')
         setConfirmationId(result.data?.bookosId ?? result.data?.documentId ?? '')
         setBookingDocumentId(result.data?.documentId ?? null)
         setCollectionOrderStatus('request')
         setEstimatedReadyMinutes(null)
         setEstimatedReadyAt(null)
         if (result.data?.documentId) {
+          const subtotal = preOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+          const deliveryFee = Number(result.data.deliveryFee ?? deliveryQuote?.deliveryFee ?? 0)
           const nextPersistedOrder: PersistedPublicOrder = {
             documentId: result.data.documentId,
             bookosId: result.data.bookosId ?? result.data.documentId,
@@ -1090,7 +1163,11 @@ export default function PublicBookingPage() {
             status: 'request',
             estimatedReadyMinutes: null,
             estimatedReadyAt: null,
-            total: preOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0),
+            subtotal,
+            deliveryDistanceKm: Number(result.data.deliveryDistanceKm ?? deliveryQuote?.distanceKm ?? 0),
+            deliveryFee,
+            deliveryChargePerKm: Number(result.data.deliveryChargePerKm ?? deliveryQuote?.deliveryChargePerKm ?? 0),
+            total: Number(result.data.total ?? subtotal + deliveryFee),
             itemCount: preOrderItems.reduce((sum, item) => sum + item.quantity, 0),
             items: preOrderItems,
             createdAt: new Date().toISOString(),
@@ -1135,7 +1212,7 @@ export default function PublicBookingPage() {
   const MenuGrid = () => (
     <>
       {menuCategories.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-2 mb-4 scrollbar-hide">
+        <div className="sticky top-0 z-10 -mx-3 mb-3 flex gap-2 overflow-x-auto bg-white/95 px-3 pb-3 pt-1 backdrop-blur scrollbar-hide">
           <button
             type="button"
             onClick={() => setMenuCategoryId(null)}
@@ -1286,6 +1363,8 @@ export default function PublicBookingPage() {
               {...form.register('deliveryAddress', {
                 onChange: () => {
                   setLocationError(null)
+                  setDeliveryCoords(null)
+                  setDeliveryQuote(null)
                   form.clearErrors('deliveryAddress')
                 },
               })}
@@ -1305,6 +1384,15 @@ export default function PublicBookingPage() {
               </Button>
               {locationError ? (
                 <p className="text-xs text-red-600">{locationError}</p>
+              ) : deliveryQuoteLoading ? (
+                <p className="text-xs text-gray-500">{t('publicBooking.form.deliveryQuoteLoading')}</p>
+              ) : deliveryQuote ? (
+                <p className="text-xs text-gray-600">
+                  {t('publicBooking.form.deliveryQuote', {
+                    distance: deliveryQuote.distanceKm.toFixed(2),
+                    fee: formatMoney(deliveryQuote.deliveryFee),
+                  })}
+                </p>
               ) : (
                 <p className="text-xs text-gray-500">
                   {t('publicBooking.form.gpsHint')}
@@ -1469,6 +1557,15 @@ export default function PublicBookingPage() {
     .filter(Boolean)
     .join(', ')
   const orderSubtotal = preOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const orderDeliveryFee =
+    collectionFulfillment === 'delivery'
+      ? Number(persistedOrder?.deliveryFee ?? deliveryQuote?.deliveryFee ?? 0)
+      : 0
+  const orderDeliveryDistanceKm =
+    collectionFulfillment === 'delivery'
+      ? Number(persistedOrder?.deliveryDistanceKm ?? deliveryQuote?.distanceKm ?? 0)
+      : 0
+  const orderGrandTotal = orderSubtotal + orderDeliveryFee
   const countdownRemainingMs =
     collectionOrderStatus === 'approved' && estimatedReadyAt
       ? Math.max(0, new Date(estimatedReadyAt).getTime() - countdownNow)
@@ -1496,7 +1593,7 @@ export default function PublicBookingPage() {
   // ── Confirmation ────────────────────────────────────────────────────────────
 
   if (confirmed) {
-    if (mode === 'collection') {
+    if (effectiveMode === 'collection') {
       const isWaiting = effectiveCollectionStatus === 'request'
       const isDeclined = effectiveCollectionStatus === 'canceled'
       const restaurantPhone = restaurant.phone?.trim()
@@ -1705,9 +1802,21 @@ export default function PublicBookingPage() {
                       ))}
                     </div>
 
+                    {orderDeliveryFee > 0 && (
+                      <div className="space-y-2 border-t border-gray-200 pt-4 mt-1">
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="text-sm text-gray-500">
+                            {t('publicBooking.collectionConfirmation.deliveryFee')}
+                            {orderDeliveryDistanceKm > 0 ? ` (${orderDeliveryDistanceKm.toFixed(2)} km)` : ''}
+                          </span>
+                          <span className="text-lg font-semibold text-gray-900">{formatMoney(orderDeliveryFee)}</span>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="flex items-center justify-between border-t border-gray-200 pt-4 mt-1">
                       <span className="text-sm font-semibold uppercase tracking-[0.18em] text-gray-500">{t('publicBooking.collectionConfirmation.grandTotal')}</span>
-                      <span className="text-3xl font-bold text-gray-900">{formatMoney(orderSubtotal)}</span>
+                      <span className="text-3xl font-bold text-gray-900">{formatMoney(orderGrandTotal)}</span>
                     </div>
                   </div>
                 )}

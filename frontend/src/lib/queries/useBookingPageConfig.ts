@@ -172,6 +172,8 @@ interface PublicBookingPayload {
   fulfillmentMethod?: 'pickup' | 'delivery'
   deliveryAddress?: string
   deliveryLocation?: string
+  deliveryLatitude?: number
+  deliveryLongitude?: number
   tableDocumentIds?: string
   preOrderItems?: { menuItemDocumentId: string; quantity: number; course?: string }[]
 }
@@ -183,7 +185,30 @@ interface PublicBookingResult {
   time: string
   people: number
   status: string
+  deliveryDistanceKm?: number
+  deliveryFee?: number
+  deliveryChargePerKm?: number
+  total?: number
   statusUrl?: string | null
+}
+
+export interface PublicDeliveryQuote {
+  enabled: boolean
+  originConfigured: boolean
+  destinationConfigured: boolean
+  distanceKm: number
+  deliveryFee: number
+  deliveryChargePerKm: number
+  method: 'route' | 'estimated' | 'disabled'
+  currency: string
+}
+
+export async function fetchPublicDeliveryQuote(slug: string, latitude: number, longitude: number) {
+  return strapiGet<PublicDeliveryQuote>('/api/public/delivery-quote', {
+    slug,
+    latitude,
+    longitude,
+  })
 }
 
 export function useCreatePublicRequest() {

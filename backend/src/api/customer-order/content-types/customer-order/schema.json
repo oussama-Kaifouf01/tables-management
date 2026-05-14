@@ -107,6 +107,27 @@
     "deliveryLocation": {
       "type": "string"
     },
+    "deliveryLatitude": {
+      "type": "decimal"
+    },
+    "deliveryLongitude": {
+      "type": "decimal"
+    },
+    "deliveryDistanceKm": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
+    "deliveryFee": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
+    "deliveryChargePerKm": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
     "languageCode": {
       "type": "string"
     },

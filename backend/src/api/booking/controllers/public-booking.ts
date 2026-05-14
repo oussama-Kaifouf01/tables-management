@@ -1,5 +1,8 @@
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
+type Coordinates = { latitude: number; longitude: number };
+
+const ROAD_DISTANCE_FACTOR = 1.25;
 
 function getFrontendUrl() {
   return (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
@@ -29,7 +32,9 @@ function summarizePreOrderItems(items: any[] | null | undefined) {
 
 function orderStatusPayload(order: any) {
   const items = summarizePreOrderItems(order.preOrderItems);
-  const total = items.reduce((sum, item) => sum + item.total, 0);
+  const subtotal = items.reduce((sum, item) => sum + item.total, 0);
+  const deliveryFee = Number(order.deliveryFee ?? 0);
+  const total = subtotal + deliveryFee;
   return {
     documentId: order.documentId,
     bookosId: order.bookosId ?? order.documentId,
@@ -49,8 +54,140 @@ function orderStatusPayload(order: any) {
     restaurantSlug: order.restaurant?.slug ?? null,
     items,
     itemCount: items.reduce((sum, item) => sum + item.quantity, 0),
+    subtotal,
+    deliveryDistanceKm: Number(order.deliveryDistanceKm ?? 0),
+    deliveryFee,
+    deliveryChargePerKm: Number(order.deliveryChargePerKm ?? 0),
     total,
     statusUrl: getPublicOrderStatusUrl(order.restaurant?.slug, order.documentId),
+  };
+}
+
+function roundMoney(value: number) {
+  return Math.round(value * 100) / 100;
+}
+
+function roundDistance(value: number) {
+  return Math.round(value * 100) / 100;
+}
+
+function parseCoordinate(value: unknown) {
+  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+function isValidCoordinates(coords: Coordinates | null) {
+  return (
+    coords != null &&
+    coords.latitude >= -90 &&
+    coords.latitude <= 90 &&
+    coords.longitude >= -180 &&
+    coords.longitude <= 180
+  );
+}
+
+function coordinatesFromAddress(address: any): Coordinates | null {
+  const coords = {
+    latitude: parseCoordinate(address?.latitude) ?? NaN,
+    longitude: parseCoordinate(address?.longitude) ?? NaN,
+  };
+  return isValidCoordinates(coords) ? coords : null;
+}
+
+function coordinatesFromBody(body: Record<string, unknown>): Coordinates | null {
+  const explicit = {
+    latitude: parseCoordinate(body.deliveryLatitude ?? body.deliveryLat) ?? NaN,
+    longitude: parseCoordinate(body.deliveryLongitude ?? body.deliveryLng) ?? NaN,
+  };
+  if (isValidCoordinates(explicit)) return explicit;
+
+  const text = [body.deliveryLocation, body.deliveryAddress]
+    .filter((v) => typeof v === 'string')
+    .join(' ');
+  const match = text.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+  if (!match) return null;
+
+  const parsed = {
+    latitude: Number(match[1]),
+    longitude: Number(match[2]),
+  };
+  return isValidCoordinates(parsed) ? parsed : null;
+}
+
+function haversineKm(origin: Coordinates, destination: Coordinates) {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const earthKm = 6371;
+  const dLat = toRad(destination.latitude - origin.latitude);
+  const dLng = toRad(destination.longitude - origin.longitude);
+  const lat1 = toRad(origin.latitude);
+  const lat2 = toRad(destination.latitude);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  return 2 * earthKm * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+async function getRouteDistanceKm(origin: Coordinates, destination: Coordinates) {
+  const base = (process.env.ROUTING_API_BASE_URL || 'https://router.project-osrm.org').replace(/\/+$/, '');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 2500);
+
+  try {
+    const url =
+      `${base}/route/v1/driving/` +
+      `${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}` +
+      '?overview=false';
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`routing HTTP ${res.status}`);
+    const body = await res.json() as any;
+    const meters = body?.routes?.[0]?.distance;
+    if (typeof meters === 'number' && Number.isFinite(meters) && meters > 0) {
+      return { distanceKm: meters / 1000, method: 'route' as const };
+    }
+  } catch {
+    // Fall back below. The order flow must not depend on a third-party router being reachable.
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  return {
+    distanceKm: haversineKm(origin, destination) * ROAD_DISTANCE_FACTOR,
+    method: 'estimated' as const,
+  };
+}
+
+async function calculateDeliveryCharge(restaurant: any, destination: Coordinates | null) {
+  const rate = Math.max(0, Number(restaurant?.deliveryChargePerKm ?? 0) || 0);
+  if (rate <= 0) {
+    return {
+      enabled: false,
+      originConfigured: isValidCoordinates(coordinatesFromAddress(restaurant?.address)),
+      destinationConfigured: isValidCoordinates(destination),
+      distanceKm: 0,
+      deliveryFee: 0,
+      deliveryChargePerKm: 0,
+      method: 'disabled',
+    };
+  }
+
+  const origin = coordinatesFromAddress(restaurant?.address);
+  if (!origin) {
+    throw new Error('Restaurant delivery GPS location is not configured.');
+  }
+  if (!isValidCoordinates(destination)) {
+    throw new Error('Delivery GPS location is required to calculate the delivery fee.');
+  }
+
+  const route = await getRouteDistanceKm(origin, destination);
+  const distanceKm = roundDistance(route.distanceKm);
+  return {
+    enabled: true,
+    originConfigured: true,
+    destinationConfigured: true,
+    distanceKm,
+    deliveryFee: roundMoney(distanceKm * rate),
+    deliveryChargePerKm: rate,
+    method: route.method,
   };
 }
 
@@ -121,12 +258,13 @@ function getLocalDateTimeParts(timezoneId: string | null | undefined) {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hourCycle: 'h23',
   }).formatToParts(new Date());
   const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const hour = part('hour') === '24' ? '00' : part('hour').padStart(2, '0');
   return {
     date: `${part('year')}-${part('month')}-${part('day')}`,
-    time: `${part('hour')}:${part('minute')}`,
+    time: `${hour}:${part('minute').padStart(2, '0')}`,
   };
 }
 
@@ -160,6 +298,9 @@ export default {
         'fulfillmentMethod',
         'asap',
         'estimatedReadyMinutes',
+        'deliveryDistanceKm',
+        'deliveryFee',
+        'deliveryChargePerKm',
         'updatedAt',
       ],
       populate: {
@@ -610,8 +751,8 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'timezoneId'],
-        populate: { bookingPageConfig: true },
+        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'timezoneId', 'deliveryChargePerKm'],
+        populate: { bookingPageConfig: true, address: true },
       });
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
@@ -624,10 +765,54 @@ export default {
         acceptAsapOrders: restaurant.acceptAsapOrders === true,
         allowCollectionOrders: restaurant.bookingPageConfig?.allowCollectionOrders === true,
         allowScheduledCollectionOrders: restaurant.bookingPageConfig?.allowScheduledCollectionOrders !== false,
+        deliveryChargePerKm: Number(restaurant.deliveryChargePerKm ?? 0),
+        deliveryOriginConfigured: isValidCoordinates(coordinatesFromAddress(restaurant.address)),
         currentDate: now.date,
         currentTime: now.time,
       },
     };
+  },
+
+  async getDeliveryQuote(ctx: any) {
+    const strapiInstance = strapi as any;
+    const { slug, latitude, longitude, lat, lng } = ctx.query as {
+      slug?: string;
+      latitude?: string;
+      longitude?: string;
+      lat?: string;
+      lng?: string;
+    };
+
+    if (!slug) return ctx.badRequest('Missing required query param: slug.');
+    const destination = {
+      latitude: parseCoordinate(latitude ?? lat) ?? NaN,
+      longitude: parseCoordinate(longitude ?? lng) ?? NaN,
+    };
+    if (!isValidCoordinates(destination)) {
+      return ctx.badRequest('Valid latitude and longitude are required.');
+    }
+
+    const restaurants = await strapiInstance
+      .documents('api::restaurant.restaurant')
+      .findMany({
+        filters: { slug: { $eq: slug } },
+        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm'],
+        populate: { address: true },
+      });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    try {
+      const quote = await calculateDeliveryCharge(restaurant, destination);
+      ctx.body = {
+        data: {
+          ...quote,
+          currency: restaurant.currency ?? 'EUR',
+        },
+      };
+    } catch (err: any) {
+      return ctx.badRequest(err?.message ?? 'Could not calculate delivery fee.');
+    }
   },
 
   async createPublic(ctx: any) {
@@ -711,8 +896,9 @@ export default {
         'timezoneId',
         'sheAnswersAllowBookings',
         'sheAnswersAllowOrders',
+        'deliveryChargePerKm',
       ],
-      populate: { bookingPageConfig: true },
+      populate: { bookingPageConfig: true, address: true },
     });
 
     const restaurant = restaurants?.[0];
@@ -749,6 +935,17 @@ export default {
     }
     if (bookingKind === 'order' && fulfillmentMethod === 'delivery' && !deliveryAddress?.trim()) {
       return ctx.badRequest('Delivery address is required.');
+    }
+    const deliveryCoordinates = bookingKind === 'order' && fulfillmentMethod === 'delivery'
+      ? coordinatesFromBody(body)
+      : null;
+    let deliveryQuote: Awaited<ReturnType<typeof calculateDeliveryCharge>> | null = null;
+    if (bookingKind === 'order' && fulfillmentMethod === 'delivery') {
+      try {
+        deliveryQuote = await calculateDeliveryCharge(restaurant, deliveryCoordinates);
+      } catch (err: any) {
+        return ctx.badRequest(err?.message ?? 'Could not calculate delivery fee.');
+      }
     }
     const requestedSchedule = getScheduleForRequest(bookingKind, fulfillmentMethod);
 
@@ -801,7 +998,11 @@ export default {
 
     // Build dateTime strings
     const dateTimeStr = `${date}T${time}:00.000Z`;
-    const endMs = new Date(dateTimeStr).getTime() + duration * 60 * 1000;
+    const startMs = new Date(dateTimeStr).getTime();
+    if (!Number.isFinite(startMs)) {
+      return ctx.badRequest('Invalid date/time value.');
+    }
+    const endMs = startMs + duration * 60 * 1000;
     const endDateTimeStr = new Date(endMs).toISOString();
 
     // ── Pre-flight table conflict check ──────────────────────────────────────
@@ -868,6 +1069,16 @@ export default {
         ? {
             fulfillmentMethod: fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
             asap: isAsapCollectionOrder,
+            ...(deliveryCoordinates ? {
+              deliveryLatitude: deliveryCoordinates.latitude,
+              deliveryLongitude: deliveryCoordinates.longitude,
+            } : {}),
+            ...(deliveryQuote ? {
+              deliveryDistanceKm: deliveryQuote.distanceKm,
+              deliveryFee: deliveryQuote.deliveryFee,
+              deliveryChargePerKm: deliveryQuote.deliveryChargePerKm,
+              deliveryDistanceMethod: deliveryQuote.method,
+            } : {}),
             ...(deliveryAddress?.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
             ...(deliveryLocation?.trim() ? { deliveryLocation: deliveryLocation.trim() } : {}),
           }
@@ -897,6 +1108,11 @@ export default {
           asap: isAsapCollectionOrder,
           deliveryAddress: deliveryAddress?.trim() || null,
           deliveryLocation: deliveryLocation?.trim() || null,
+          deliveryLatitude: deliveryCoordinates?.latitude ?? null,
+          deliveryLongitude: deliveryCoordinates?.longitude ?? null,
+          deliveryDistanceKm: deliveryQuote?.distanceKm ?? 0,
+          deliveryFee: deliveryQuote?.deliveryFee ?? 0,
+          deliveryChargePerKm: deliveryQuote?.deliveryChargePerKm ?? 0,
           comment: message || '',
           guest: {
             name: guestName,
@@ -936,6 +1152,9 @@ export default {
           people: order.people,
           status: order.status,
           entity: 'customer-order',
+          deliveryDistanceKm: deliveryQuote?.distanceKm ?? 0,
+          deliveryFee: deliveryQuote?.deliveryFee ?? 0,
+          deliveryChargePerKm: deliveryQuote?.deliveryChargePerKm ?? 0,
           statusUrl: getPublicOrderStatusUrl(restaurant.slug, order.documentId),
         },
       };

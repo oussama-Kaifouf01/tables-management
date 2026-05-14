@@ -78,12 +78,15 @@ const identitySchema = z.object({
   phone: z.string().optional(),
   currency: z.string().trim().min(1, 'Currency is required').max(8, 'Use a short currency code'),
   languageCode: z.string().optional(),
+  deliveryChargePerKm: z.string().optional(),
   address1: z.string().optional(),
   address2: z.string().optional(),
   city: z.string().optional(),
   postalCode: z.string().optional(),
   country: z.string().optional(),
   countryCode: z.string().optional(),
+  latitude: z.string().optional(),
+  longitude: z.string().optional(),
 })
 type IdentityForm = z.infer<typeof identitySchema>
 
@@ -107,9 +110,17 @@ function IdentityTab() {
     resolver: zodResolver(identitySchema) as any,
     defaultValues: {
       name: '', email: '', phone: '', currency: 'EUR', languageCode: '',
+      deliveryChargePerKm: '',
       address1: '', address2: '', city: '', postalCode: '', country: '', countryCode: '',
+      latitude: '', longitude: '',
     },
   })
+
+  const optionalNumber = (value?: string) => {
+    if (!value?.trim()) return undefined
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : undefined
+  }
 
   useEffect(() => {
     if (restaurant) {
@@ -119,12 +130,16 @@ function IdentityTab() {
         phone: restaurant.phone ?? '',
         currency: restaurant.currency ?? 'EUR',
         languageCode: restaurant.languageCode ?? '',
+        deliveryChargePerKm:
+          restaurant.deliveryChargePerKm != null ? String(restaurant.deliveryChargePerKm) : '',
         address1: restaurant.address?.address1 ?? '',
         address2: restaurant.address?.address2 ?? '',
         city: restaurant.address?.city ?? '',
         postalCode: restaurant.address?.postalCode ? String(restaurant.address.postalCode) : '',
         country: restaurant.address?.country ?? '',
         countryCode: restaurant.address?.countryCode ?? '',
+        latitude: restaurant.address?.latitude != null ? String(restaurant.address.latitude) : '',
+        longitude: restaurant.address?.longitude != null ? String(restaurant.address.longitude) : '',
       })
     }
   }, [restaurant?.documentId])
@@ -138,6 +153,7 @@ function IdentityTab() {
       phone: data.phone || undefined,
       currency: data.currency.trim().toUpperCase(),
       languageCode: data.languageCode || undefined,
+      deliveryChargePerKm: optionalNumber(data.deliveryChargePerKm) ?? 0,
       address: {
         address1: data.address1 || undefined,
         address2: data.address2 || undefined,
@@ -145,6 +161,8 @@ function IdentityTab() {
         postalCode: data.postalCode || undefined,
         country: data.country || undefined,
         countryCode: data.countryCode || undefined,
+        latitude: optionalNumber(data.latitude),
+        longitude: optionalNumber(data.longitude),
       },
     } as any, {
       onSuccess: () => {
@@ -201,6 +219,29 @@ function IdentityTab() {
                 <Input label={t('settings.identity.addressLine1')} placeholder="Street address" {...form.register('address1')} />
                 <Input label={t('settings.identity.addressLine2')} placeholder="Suite, floor, etc." {...form.register('address2')} />
                 <Input label={t('settings.identity.postalCode')} placeholder="12345" {...form.register('postalCode')} />
+                <div className="grid grid-cols-2 gap-3">
+                  <Input
+                    label="Restaurant latitude"
+                    type="number"
+                    min="-90"
+                    max="90"
+                    step="any"
+                    placeholder="33.573110"
+                    {...form.register('latitude')}
+                  />
+                  <Input
+                    label="Restaurant longitude"
+                    type="number"
+                    min="-180"
+                    max="180"
+                    step="any"
+                    placeholder="-7.589843"
+                    {...form.register('longitude')}
+                  />
+                </div>
+                <p className="text-xs text-[var(--color-text-muted)]">
+                  Required when delivery is charged by distance. Use the restaurant's exact GPS position.
+                </p>
                 <Controller
                   control={form.control}
                   name="countryCode"
@@ -217,6 +258,20 @@ function IdentityTab() {
                   )}
                 />
               </div>
+            </div>
+            <div className="border-t border-[var(--color-border-subtle)] pt-4">
+              <h4 className="text-sm font-medium text-[var(--color-text-secondary)] mb-3">Delivery pricing</h4>
+              <Input
+                label="Charge per km"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                {...form.register('deliveryChargePerKm')}
+              />
+              <p className="mt-2 text-xs text-[var(--color-text-muted)]">
+                Set to 0 for free delivery. Delivery orders with a positive rate need customer GPS coordinates.
+              </p>
             </div>
             <Button type="submit" loading={updateRestaurant.isPending}>{t('settings.identity.saveChanges')}</Button>
           </form>
