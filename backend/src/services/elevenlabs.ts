@@ -309,6 +309,24 @@ export async function listPhoneNumbers(): Promise<ElevenLabsPhoneNumber[]> {
   return [];
 }
 
+export async function importTwilioPhoneNumber(
+  phoneNumber: string,
+  label?: string,
+): Promise<{ phone_number_id: string }> {
+  const sid = process.env.TWILIO_ACCOUNT_SID;
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  if (!sid || !token) {
+    throw new Error('Twilio credentials are not configured.');
+  }
+
+  return elRequest('POST', '/convai/phone-numbers', {
+    phone_number: phoneNumber,
+    label: label ?? phoneNumber,
+    sid,
+    token,
+  });
+}
+
 export async function assignPhoneNumber(
   phoneNumberId: string,
   agentId: string,

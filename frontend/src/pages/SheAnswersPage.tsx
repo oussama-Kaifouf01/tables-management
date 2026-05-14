@@ -45,7 +45,6 @@ import {
   useSyncSheAnswers,
   useSheAnswersConversations,
   useSheAnswersConversation,
-  useSheAnswersAvailableNumber,
   useAgentConfig,
   useUpdateAgentConfig,
   type SheAnswersConversation,
@@ -212,7 +211,6 @@ function ActivationWizard({
 
   const { data: restaurantRes } = useMyRestaurant()
   const { data: ohRes } = useOpeningHours('booking')
-  const { data: availableNumberData, isLoading: isLoadingNumber } = useSheAnswersAvailableNumber(step >= 3)
 
   const restaurant = Array.isArray((restaurantRes as any)?.data)
     ? (restaurantRes as any).data[0]
@@ -223,7 +221,6 @@ function ActivationWizard({
   const hasPhone = !!restaurant?.phone
   const hasAddress = !!(restaurant?.address?.city || restaurant?.address?.address1)
   const hasHours = activeOH.length > 0
-  const hasAvailableNumber = !!availableNumberData?.phoneNumber
 
   const STEPS = ['How it works', 'Choose voice', 'Review setup', 'Confirm']
 
@@ -568,38 +565,18 @@ function ActivationWizard({
                 </div>
               </div>
 
-              {/* Assigned phone number preview */}
-              <div
-                className={`p-3 rounded-lg border space-y-1 ${
-                  hasAvailableNumber
-                    ? 'border-purple-500/30 bg-purple-500/5'
-                    : 'border-amber-500/30 bg-amber-500/5'
-                }`}
-              >
+              <div className="p-3 rounded-lg border border-purple-500/30 bg-purple-500/5 space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Phone number that will be assigned
+                  Phone mode
                 </p>
                 <div className="flex items-center justify-between">
-                  {isLoadingNumber ? (
-                    <span className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)]">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Checking availability…
-                    </span>
-                  ) : availableNumberData?.phoneNumber ? (
-                    <span className="text-sm font-semibold text-[var(--color-text-primary)] tracking-wide">
-                      {availableNumberData.phoneNumber}
-                    </span>
-                  ) : (
-                    <span className="text-sm text-amber-400">
-                      No number available yet — browser testing will still work
-                    </span>
-                  )}
-                  {availableNumberData?.phoneNumber && (
-                    <span className="flex items-center gap-1 text-xs text-purple-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
-                      Available
-                    </span>
-                  )}
+                  <span className="text-sm text-[var(--color-text-primary)]">
+                    Browser test calls only
+                  </span>
+                  <span className="flex items-center gap-1 text-xs text-purple-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
+                    Test mode
+                  </span>
                 </div>
               </div>
             </div>
@@ -637,13 +614,9 @@ function ActivationWizard({
               {[
                 'Create a dedicated AI voice agent for your restaurant',
                 `Use the ${VOICE_OPTIONS.find((v) => v.voiceId === selectedVoiceId)?.name ?? 'selected'} voice for all calls`,
-                hasAvailableNumber
-                  ? 'Assign a real phone number from the shared pool'
-                  : 'Create the agent for browser test calls without assigning a phone number yet',
+                'Create the agent for browser test calls without assigning a phone number',
                 'Upload your restaurant info and opening hours as a knowledge base',
-                hasAvailableNumber
-                  ? 'Enable 24/7 automated phone reservations immediately'
-                  : 'Keep customer phone calls disabled until a number is assigned',
+                'Keep customer phone calls disabled until an admin assigns a number from the platform',
               ].map((item) => (
                 <div key={item} className="flex gap-2.5 items-start">
                   <CheckCircle2 className="h-4 w-4 text-purple-400 shrink-0 mt-0.5" />
@@ -655,9 +628,7 @@ function ActivationWizard({
             <div className="p-3 rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] flex gap-2.5">
               <MapPin className="h-4 w-4 text-[var(--color-text-muted)] shrink-0 mt-0.5" />
               <p className="text-xs text-[var(--color-text-muted)]">
-                {hasAvailableNumber
-                  ? 'Share the assigned number on your Google Business profile and website so customers can reach the agent. You can always deprovision from the dashboard.'
-                  : 'No phone number is available right now, so customers cannot call this agent yet. You can still test the voice agent from the browser while a number is added to the pool.'}
+                The agent will stay in test mode after activation. A platform admin can assign a Twilio number later from /platform.
               </p>
             </div>
 

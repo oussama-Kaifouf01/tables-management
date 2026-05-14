@@ -51,6 +51,8 @@ export interface AdminPhoneNumber {
   phone_number: string
   label?: string
   assigned_agent?: { agent_id: string; agent_name: string } | null
+  imported?: boolean
+  twilio_phone_number_sid?: string
 }
 
 export interface AdminRestaurantAgent {

@@ -5,6 +5,11 @@ import { generateKnowledgeBaseText } from '../../../services/sheAnswersKnowledge
 import { buildAgentSystemPrompt } from '../../../services/sheAnswersPrompt';
 import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from '../../../services/sheAnswersTools';
 import { clearSheAnswersDebugLogs, listSheAnswersDebugLogs } from '../../../services/sheAnswersDebugLog';
+import {
+  ensureElevenLabsPhoneNumberId,
+  listTwilioOwnedPhoneNumbersForAdmin,
+  withPhoneNumberProvisionLock,
+} from '../../../services/sheAnswersPhoneNumbers';
 import { PLAN_LIMITS, type Plan } from '../../../utils/planLimits';
 
 const GLOBAL_CONFIG_PATH = path.join(__dirname, '../../../../config/sheAnswersGlobalConfig.json');
@@ -351,16 +356,7 @@ export default {
       return ctx.badRequest('SheAnswers is already provisioned for this restaurant.');
     }
 
-    const plan: Plan = (restaurant as any).plan ?? 'free';
-    const limits = PLAN_LIMITS[plan];
-
     const voiceId: string | undefined = (ctx.request.body as any)?.voiceId || undefined;
-
-    // Find an available phone number from the ElevenLabs pool when this plan can use one.
-    // Agents can still be provisioned without a number so restaurants can use browser test calls.
-    const allNumbers = limits.phoneNumberAllowed ? await el.listPhoneNumbers() : [];
-    // ElevenLabs API uses `assigned_agent` object (not a top-level `agent_id` field)
-    const available = allNumbers.find((n) => !n.assigned_agent) ?? null;
 
     // Load full restaurant data for knowledge base generation
     const fullRestaurant = await strapiInstance
@@ -406,18 +402,13 @@ export default {
     const knowledgeText = generateKnowledgeBaseText(fullRestaurant);
     const kb = await el.addKnowledgeBase(agent_id, `${restaurant.name} Info`, knowledgeText);
 
-    // Assign phone number to agent and set pre-call webhook when one is available.
-    if (available) {
-      await el.assignPhoneNumber(available.phone_number_id, agent_id, strapiPublicBase);
-    }
-
     // Persist ElevenLabs IDs back to the restaurant
     await strapiInstance.documents('api::restaurant.restaurant').update({
       documentId: restaurant.documentId,
       data: {
         elevenlabsAgentId: agent_id,
-        elevenlabsPhoneNumberId: available?.phone_number_id ?? null,
-        sheAnswersPhoneNumber: available?.phone_number ?? null,
+        elevenlabsPhoneNumberId: null,
+        sheAnswersPhoneNumber: null,
         elevenlabsKnowledgeBaseId: kb?.id ?? null,
         featureSheAnswers: true,
       },
@@ -427,7 +418,7 @@ export default {
     return {
       data: {
         agentId: agent_id,
-        phoneNumber: available?.phone_number ?? null,
+        phoneNumber: null,
         message: 'SheAnswers provisioned successfully.',
       },
     };
@@ -804,18 +795,7 @@ export default {
     const restaurant = await getCallerRestaurant(ctx, strapiInstance);
     if (!restaurant) return ctx.notFound('Restaurant not found.');
 
-    const plan: Plan = (restaurant as any).plan ?? 'free';
-    const limits = PLAN_LIMITS[plan];
-    if (!limits.phoneNumberAllowed) {
-      return { data: { phoneNumber: null } };
-    }
-
-    const allNumbers = await el.listPhoneNumbers();
-    const available = allNumbers.find((n) => !n.assigned_agent);
-    if (!available) {
-      return { data: { phoneNumber: null } };
-    }
-    return { data: { phoneNumber: available.phone_number } };
+    return { data: { phoneNumber: null } };
   },
 
   // ── Platform Admin ────────────────────────────────────────────
@@ -868,7 +848,7 @@ export default {
   // GET /api/she-answers/admin/phone-numbers
   async adminListPhoneNumbers(ctx: any) {
     if (!await assertPlatformAdmin(ctx)) return;
-    const numbers = await el.listPhoneNumbers();
+    const numbers = await listTwilioOwnedPhoneNumbersForAdmin();
     return { data: numbers };
   },
 
@@ -878,7 +858,10 @@ export default {
     const { phoneNumberId } = ctx.params;
     const { agentId } = ctx.request.body as any;
     if (agentId) {
-      await el.assignPhoneNumber(phoneNumberId, agentId);
+      await withPhoneNumberProvisionLock(async () => {
+        const elevenlabsPhoneNumberId = await ensureElevenLabsPhoneNumberId(phoneNumberId);
+        await el.assignPhoneNumber(elevenlabsPhoneNumberId, agentId);
+      });
     } else {
       await el.unassignPhoneNumber(phoneNumberId);
     }
