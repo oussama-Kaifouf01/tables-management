@@ -65,15 +65,17 @@ function SectionCard({
   title,
   description,
   children,
+  className,
 }: {
   icon: React.ReactNode
   iconClass: string
   title: string
   description: string
   children: React.ReactNode
+  className?: string
 }) {
   return (
-    <Card className="p-6">
+    <Card className={`p-6 ${className ?? ''}`}>
       <div className="flex items-start gap-4 mb-5">
         <div
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-lg)] ${iconClass}`}
@@ -157,6 +159,7 @@ export default function CustomerBookingPage() {
   const [newQRequired, setNewQRequired] = useState(false)
   const [newQOptions, setNewQOptions] = useState('')
   const [expandedQ, setExpandedQ] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<'general' | 'workflows' | 'form'>('general')
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const logoInputRef = useRef<HTMLInputElement>(null)
@@ -288,6 +291,12 @@ export default function CustomerBookingPage() {
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
+  const tabs = [
+    { id: 'general' as const, label: 'General', icon: Globe },
+    { id: 'workflows' as const, label: 'Workflows', icon: ShoppingBag },
+    { id: 'form' as const, label: 'Form', icon: FileText },
+  ]
+
   return (
     <div>
       <PageHeader
@@ -297,7 +306,7 @@ export default function CustomerBookingPage() {
 
       {/* URL Banner */}
       {slug && (
-        <div className="flex items-center gap-2 p-3 rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] mb-6 max-w-3xl">
+        <div className="flex w-full max-w-6xl items-center gap-2 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 mb-6">
           <Globe className="h-4 w-4 text-[var(--color-text-muted)] shrink-0" />
           <span className="flex-1 text-sm font-mono text-[var(--color-text-primary)] truncate">
             {publicUrl}
@@ -318,7 +327,27 @@ export default function CustomerBookingPage() {
         </div>
       )}
 
-      <div className="max-w-3xl space-y-5">
+      <div className="w-full max-w-6xl space-y-5">
+        <div className="flex gap-1 overflow-x-auto rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)] p-1">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`flex min-w-max items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                activeTab === id
+                  ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] shadow-sm'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === 'general' && (
+          <div className="grid gap-5 xl:grid-cols-2">
 
         {/* ── Page Visibility ── */}
         <SectionCard
@@ -326,6 +355,7 @@ export default function CustomerBookingPage() {
           iconClass="bg-blue-500/10"
           title="Page visibility"
           description="Enable or disable your public customer page"
+          className="xl:col-span-2"
         >
           <div className="flex items-center justify-between">
             <div>
@@ -436,6 +466,11 @@ export default function CustomerBookingPage() {
           )}
         </SectionCard>
 
+          </div>
+        )}
+
+        {activeTab === 'workflows' && (
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         {/* ── Reservations ── */}
         <SectionCard
           icon={<CalendarCheck className="h-5 w-5 text-blue-400" />}
@@ -541,6 +576,11 @@ export default function CustomerBookingPage() {
           </div>
         </SectionCard>
 
+          </div>
+        )}
+
+        {activeTab === 'form' && (
+          <div className="grid gap-5 xl:grid-cols-2">
         {/* ── Contact Fields ── */}
         <SectionCard
           icon={<Mail className="h-5 w-5 text-[var(--color-accent-amber)]" />}
@@ -629,6 +669,7 @@ export default function CustomerBookingPage() {
           iconClass="bg-[var(--color-accent-amber-dim)]"
           title="Custom questions"
           description="Extra questions shown to guests during checkout"
+          className="xl:col-span-2"
         >
           {questions.length > 0 && (
             <div className="space-y-2 mb-4">
@@ -721,6 +762,9 @@ export default function CustomerBookingPage() {
             )}
           </div>
         </SectionCard>
+
+          </div>
+        )}
 
         {/* ── Save ── */}
         <div className="flex justify-end pb-8">

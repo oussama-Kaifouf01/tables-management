@@ -809,6 +809,7 @@ export default function PublicBookingPage() {
   // ── Collection navigation ──────────────────────────────────────────────────
 
   const fetchMenu = async () => {
+    if (menuLoading) return
     if (menuItems.length > 0) return
     setMenuLoading(true)
     try {
@@ -834,6 +835,32 @@ export default function PublicBookingPage() {
       setMenuLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (effectiveMode !== 'collection') return
+    if (!asapOnlyMode) return
+    if (confirmed) return
+    if (!acceptAsapOrders) return
+
+    if (!collectionAsap || !date || !time) {
+      applyAsapSelection()
+    }
+    if (collectionStep !== 3) {
+      setCollectionStep(3)
+    }
+    void fetchMenu()
+  }, [
+    acceptAsapOrders,
+    asapOnlyMode,
+    collectionAsap,
+    collectionFulfillment,
+    collectionStep,
+    confirmed,
+    date,
+    effectiveMode,
+    slug,
+    time,
+  ])
 
   const openCollectionMenu = async (selectedDate: string, selectedTime: string, useAsap = false) => {
     setDate(selectedDate)
@@ -2373,7 +2400,7 @@ export default function PublicBookingPage() {
                         </p>
                       </div>
                     )}
-                    <div className="flex gap-3">
+                    <div className="sticky bottom-0 z-30 -mx-4 mt-6 flex gap-3 border-t border-gray-100 bg-white/95 px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-16px_30px_rgba(15,23,42,0.08)] backdrop-blur sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12 xl:-mx-16 xl:px-16">
                       <Button variant="ghost" className="flex-1" onClick={goBackCollection}>
                         <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
@@ -2460,7 +2487,9 @@ export default function PublicBookingPage() {
                     <p className="text-sm text-gray-500 mb-5">
                       {t('publicBooking.collection.yourOrderDescription')}
                     </p>
-                    <MenuGrid />
+                    <div className="mb-4 max-h-[52vh] min-h-[18rem] overflow-y-auto rounded-2xl border border-gray-100 bg-white p-3 pr-2 shadow-inner">
+                      <MenuGrid />
+                    </div>
                     {collectionMenuError && (
                       <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-100 text-sm text-red-700 mb-4">
                         <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
