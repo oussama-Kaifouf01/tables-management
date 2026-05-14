@@ -35,7 +35,7 @@ import { Input } from '@/components/ui/Input'
 import {
   usePublicRestaurant,
   usePublicOpeningHours,
-  useCreatePublicBooking,
+  useCreatePublicRequest,
   type CustomQuestion,
 } from '@/lib/queries/useBookingPageConfig'
 import { openingHourMatchesSchedule, type OpeningHourSchedule } from '@/lib/types/openingHour'
@@ -465,7 +465,7 @@ export default function PublicBookingPage() {
     [collectionSchedule, openingHours],
   )
 
-  const createBooking = useCreatePublicBooking()
+  const createPublicRequest = useCreatePublicRequest()
 
   const questions: CustomQuestion[] = config?.customQuestions ?? []
   const showEmail = config?.showEmail ?? true
@@ -1024,7 +1024,7 @@ export default function PublicBookingPage() {
 
     try {
       if (mode === 'collection') {
-        const result = await createBooking.mutateAsync({
+        const result = await createPublicRequest.mutateAsync({
           restaurantSlug: slug,
           date,
           time,
@@ -1073,7 +1073,7 @@ export default function PublicBookingPage() {
         }
         setConfirmed(true)
       } else {
-        const result = await createBooking.mutateAsync({
+        const result = await createPublicRequest.mutateAsync({
           restaurantSlug: slug,
           date,
           time,
@@ -1378,7 +1378,7 @@ export default function PublicBookingPage() {
           <Button type="button" variant="ghost" className="flex-1" onClick={onBack}>
             <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
           </Button>
-          <Button type="submit" className="flex-1" loading={createBooking.isPending}>
+          <Button type="submit" className="flex-1" loading={createPublicRequest.isPending}>
             {submitLabel} <Check className="h-4 w-4 ml-1" />
           </Button>
         </div>

@@ -186,10 +186,11 @@ interface PublicBookingResult {
   statusUrl?: string | null
 }
 
-export function useCreatePublicBooking() {
+export function useCreatePublicRequest() {
   return useMutation({
     mutationFn: async (payload: PublicBookingPayload) => {
-      const res = await fetch(`${STRAPI_BASE_URL}/api/public/bookings`, {
+      const endpoint = payload.bookingKind === 'order' ? '/api/public/orders' : '/api/public/reservations'
+      const res = await fetch(`${STRAPI_BASE_URL}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -202,6 +203,8 @@ export function useCreatePublicBooking() {
     },
   })
 }
+
+export const useCreatePublicBooking = useCreatePublicRequest
 
 // ─── Image upload ─────────────────────────────────────────────────────────────
 

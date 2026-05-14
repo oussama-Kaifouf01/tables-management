@@ -65,7 +65,7 @@ export function createMcpServer(strapiInstance: any) {
       message:         z.string().optional().describe('Optional guest note'),
     },
     async ({ restaurantSlug, date, time, people, guestName, guestPhone, guestEmail, tableDocumentIds, message }) => {
-      const res = await fetch('http://localhost:1337/api/public/bookings', {
+      const res = await fetch('http://localhost:1337/api/public/reservations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

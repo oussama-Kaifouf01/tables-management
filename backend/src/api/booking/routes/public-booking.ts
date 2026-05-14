@@ -10,6 +10,24 @@ export default {
       },
     },
     {
+      method: 'POST',
+      path: '/public/orders',
+      handler: 'public-booking.createPublic',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
+      method: 'POST',
+      path: '/public/reservations',
+      handler: 'public-booking.createPublic',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
       method: 'GET',
       path: '/public/bookings/:documentId/status',
       handler: 'public-booking.getPublicStatus',
@@ -21,6 +39,15 @@ export default {
     {
       method: 'GET',
       path: '/public/orders/:documentId/status',
+      handler: 'public-booking.getPublicStatus',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
+      method: 'GET',
+      path: '/public/reservations/:documentId/status',
       handler: 'public-booking.getPublicStatus',
       config: {
         auth: false,

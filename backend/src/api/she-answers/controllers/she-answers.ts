@@ -109,7 +109,7 @@ function buildServerTools(
     tools.push({
       name: 'create_booking',
       description: `Create a reservation after confirming all details with the guest. Always call check_availability first. The restaurantSlug is always "${restaurantSlug}".`,
-      url: `${strapiPublicBase}/api/public/bookings`,
+      url: `${strapiPublicBase}/api/public/reservations`,
       method: 'POST' as const,
       parameters: [
         {
@@ -228,7 +228,7 @@ function buildServerTools(
     tools.push({
       name: 'create_order',
       description: `Create a pickup or delivery menu order after confirming all details with the caller. Always call get_menu first. The restaurantSlug is always "${restaurantSlug}".`,
-      url: `${strapiPublicBase}/api/public/bookings`,
+      url: `${strapiPublicBase}/api/public/orders`,
       method: 'POST' as const,
       parameters: [
         {

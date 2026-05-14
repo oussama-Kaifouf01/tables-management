@@ -662,7 +662,13 @@ export default {
     const inputSource = (body.source as string) || 'website';
     const acceptedTerms = body.acceptedTerms as boolean | undefined;
     const tableDocumentIds = body.tableDocumentIds as string | undefined;
-    const bookingKindInput = body.bookingKind as 'reservation' | 'order' | undefined;
+    const routeForcedKind =
+      ctx.path.endsWith('/api/public/orders')
+        ? 'order'
+        : ctx.path.endsWith('/api/public/reservations')
+          ? 'reservation'
+          : undefined;
+    const bookingKindInput = (routeForcedKind ?? body.bookingKind) as 'reservation' | 'order' | undefined;
     const fulfillmentMethodInput = body.fulfillmentMethod as 'pickup' | 'collection' | 'delivery' | undefined;
     const deliveryAddress = body.deliveryAddress as string | undefined;
     const deliveryLocation = body.deliveryLocation as string | undefined;
