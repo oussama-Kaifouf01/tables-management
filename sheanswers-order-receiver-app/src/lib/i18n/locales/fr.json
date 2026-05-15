@@ -311,6 +311,8 @@
     "order": "Commande",
     "unknown": "Inconnu",
     "pricePer": "{{price}} l'unité",
+    "subtotal": "Sous-total",
+    "deliveryFee": "Frais de livraison",
     "total": "Total",
     "customerNote": "Note du client",
     "acceptWithMinutes": "Accepter ({{minutes}} min)"
@@ -436,6 +438,7 @@
     },
     "scanForNavigation": "Scannez pour naviguer :",
     "note": "Note",
+    "deliveryFee": "Livraison",
     "total": "TOTAL",
     "walkIn": "Sans réserv.",
     "minutes": "min"

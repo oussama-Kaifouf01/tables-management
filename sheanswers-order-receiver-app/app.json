@@ -2,7 +2,7 @@
   "expo": {
     "name": "sheanswers-order-receiver",
     "slug": "sheanswers-order-receiver",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -27,6 +27,7 @@
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.sheanswers.receiver",
+      "versionCode": 2,
       "permissions": [
         "VIBRATE",
         "INTERNET",

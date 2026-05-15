@@ -20,6 +20,7 @@ import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { CountrySelect, COUNTRIES } from '@/components/ui/CountrySelect'
+import { GoogleLocationPicker, type LocationSelection } from '@/components/maps/GoogleLocationPicker'
 import { uploadImage } from '@/lib/queries/useBookingPageConfig'
 import { STRAPI_BASE_URL } from '@/config/api'
 
@@ -175,6 +176,21 @@ function IdentityTab() {
     })
   }
 
+  const latitudeValue = optionalNumber(form.watch('latitude'))
+  const longitudeValue = optionalNumber(form.watch('longitude'))
+  const restaurantLocation =
+    latitudeValue != null && longitudeValue != null
+      ? { latitude: latitudeValue, longitude: longitudeValue }
+      : null
+
+  const applyRestaurantLocation = (location: LocationSelection) => {
+    form.setValue('latitude', String(location.latitude), { shouldDirty: true })
+    form.setValue('longitude', String(location.longitude), { shouldDirty: true })
+    if (location.address) {
+      form.setValue('address1', location.address, { shouldDirty: true })
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="space-y-3">
@@ -242,6 +258,12 @@ function IdentityTab() {
                 <p className="text-xs text-[var(--color-text-muted)]">
                   Required when delivery is charged by distance. Use the restaurant's exact GPS position.
                 </p>
+                <GoogleLocationPicker
+                  value={restaurantLocation}
+                  onChange={applyRestaurantLocation}
+                  searchPlaceholder="Search for your restaurant or address"
+                  mapClassName="h-72"
+                />
                 <Controller
                   control={form.control}
                   name="countryCode"

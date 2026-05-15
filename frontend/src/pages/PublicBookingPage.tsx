@@ -27,11 +27,17 @@ import {
   Timer,
   Phone,
   X,
+  MapPin,
 } from 'lucide-react'
 import { getSocket } from '@/lib/socket'
 import { format, addDays } from 'date-fns'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import {
+  GoogleLocationPicker,
+  googleMapsUrl,
+  type LocationSelection,
+} from '@/components/maps/GoogleLocationPicker'
 import {
   usePublicRestaurant,
   usePublicOpeningHours,
@@ -435,6 +441,8 @@ export default function PublicBookingPage() {
   const [locationLoading, setLocationLoading] = useState(false)
   const [locationError, setLocationError] = useState<string | null>(null)
   const [deliveryCoords, setDeliveryCoords] = useState<{ latitude: number; longitude: number } | null>(null)
+  const [deliveryMapOpen, setDeliveryMapOpen] = useState(false)
+  const [deliveryMapDraft, setDeliveryMapDraft] = useState<LocationSelection | null>(null)
   const [deliveryQuote, setDeliveryQuote] = useState<{
     distanceKm: number
     deliveryFee: number
@@ -965,15 +973,9 @@ export default function PublicBookingPage() {
       (position) => {
         const latitude = Number(position.coords.latitude.toFixed(6))
         const longitude = Number(position.coords.longitude.toFixed(6))
-        const lat = latitude.toFixed(6)
-        const lng = longitude.toFixed(6)
-        const value = `https://www.google.com/maps?q=${lat},${lng}`
-        form.setValue('deliveryAddress', value, { shouldDirty: true })
-        form.setValue('deliveryLocation', value, { shouldDirty: true })
-        form.clearErrors('deliveryAddress')
-        setDeliveryCoords({ latitude, longitude })
+        setDeliveryMapDraft({ latitude, longitude })
+        setDeliveryMapOpen(true)
         setLocationLoading(false)
-        void requestDeliveryQuote({ latitude, longitude })
       },
       () => {
         setLocationError(t('publicBooking.errors.locationDenied'))
@@ -981,6 +983,33 @@ export default function PublicBookingPage() {
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
     )
+  }
+
+  const openDeliveryMap = () => {
+    const fallback = deliveryCoords
+      ? { latitude: deliveryCoords.latitude, longitude: deliveryCoords.longitude }
+      : null
+    setDeliveryMapDraft(fallback)
+    setDeliveryMapOpen(true)
+    setLocationError(null)
+  }
+
+  const applyDeliveryLocation = (location: LocationSelection) => {
+    const value = location.address || location.placeName || googleMapsUrl(location)
+    const mapsUrl = googleMapsUrl(location)
+    form.setValue('deliveryAddress', value, { shouldDirty: true })
+    form.setValue('deliveryLocation', mapsUrl, { shouldDirty: true })
+    form.clearErrors('deliveryAddress')
+    setDeliveryCoords({ latitude: location.latitude, longitude: location.longitude })
+    setDeliveryQuote(null)
+    setLocationError(null)
+    void requestDeliveryQuote({ latitude: location.latitude, longitude: location.longitude })
+  }
+
+  const confirmDeliveryMapLocation = () => {
+    if (!deliveryMapDraft) return
+    applyDeliveryLocation(deliveryMapDraft)
+    setDeliveryMapOpen(false)
   }
 
   // ── Menu qty helpers ───────────────────────────────────────────────────────
@@ -1373,15 +1402,21 @@ export default function PublicBookingPage() {
               {t('publicBooking.form.deliveryAgentNote')}
             </div>
             <div className="space-y-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={useCurrentLocation}
-                loading={locationLoading}
-              >
-                <LocateFixed className="mr-1.5 h-4 w-4" />
-                {t('publicBooking.form.useGps')}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={useCurrentLocation}
+                  loading={locationLoading}
+                >
+                  <LocateFixed className="mr-1.5 h-4 w-4" />
+                  {t('publicBooking.form.useGps')}
+                </Button>
+                <Button type="button" variant="ghost" onClick={openDeliveryMap}>
+                  <MapPin className="mr-1.5 h-4 w-4" />
+                  Choose on map
+                </Button>
+              </div>
               {locationError ? (
                 <p className="text-xs text-red-600">{locationError}</p>
               ) : deliveryQuoteLoading ? (
@@ -1399,6 +1434,39 @@ export default function PublicBookingPage() {
                 </p>
               )}
             </div>
+            {deliveryMapOpen ? (
+              <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center">
+                <div className="w-full max-w-3xl rounded-2xl bg-white p-4 shadow-2xl">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-base font-semibold text-gray-900">Confirm delivery location</h3>
+                      <p className="text-xs text-gray-500">Search, drag the pin, or tap the map.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMapOpen(false)}
+                      className="rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+                  <GoogleLocationPicker
+                    value={deliveryMapDraft}
+                    onChange={setDeliveryMapDraft}
+                    searchPlaceholder="Search your delivery address"
+                    mapClassName="h-[58vh] max-h-[480px] min-h-[320px]"
+                  />
+                  <div className="mt-4 flex justify-end gap-2">
+                    <Button type="button" variant="ghost" onClick={() => setDeliveryMapOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="button" onClick={confirmDeliveryMapLocation} disabled={!deliveryMapDraft}>
+                      Use this location
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
         )}
         <div>
