@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle } from 'lucide-react'
+import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -25,6 +25,7 @@ import { uploadImage } from '@/lib/queries/useBookingPageConfig'
 import { STRAPI_BASE_URL } from '@/config/api'
 
 type SettingsTab = 'identity' | 'features' | 'api-keys' | 'notifications' | 'usage'
+type RestaurantSettingsTab = 'profile' | 'location' | 'delivery' | 'public-link' | 'receipt'
 
 export default function SettingsPage() {
   const { t } = useTranslation()
@@ -106,6 +107,15 @@ function IdentityTab() {
   const updateRestaurant = useUpdateRestaurant()
   const restaurant = Array.isArray((resp as any)?.data) ? (resp as any).data[0] : null
   const { setLanguageCode } = useAppStore()
+  const [restaurantTab, setRestaurantTab] = useState<RestaurantSettingsTab>('profile')
+
+  const restaurantTabs: Array<{ id: RestaurantSettingsTab; label: string; icon: React.ElementType }> = [
+    { id: 'profile', label: 'Profile', icon: Building2 },
+    { id: 'location', label: 'Location', icon: MapPin },
+    { id: 'delivery', label: 'Delivery', icon: ShoppingCart },
+    { id: 'public-link', label: 'Public link', icon: Link2 },
+    { id: 'receipt', label: 'Receipt', icon: Receipt },
+  ]
 
   const form = useForm<IdentityForm>({
     resolver: zodResolver(identitySchema) as any,
@@ -203,106 +213,145 @@ function IdentityTab() {
 
   return (
     <motion.div {...fadeInUp} className="space-y-4">
-      <Card>
-        <CardHeader><CardTitle>{t('settings.identity.title')}</CardTitle></CardHeader>
-        <CardContent>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <Input label={t('settings.identity.restaurantName')} error={form.formState.errors.name?.message} {...form.register('name')} />
-            <div className="grid grid-cols-2 gap-3">
-              <Input label={t('settings.identity.email')} type="email" placeholder="contact@restaurant.com" {...form.register('email')} />
-              <Input label={t('settings.identity.phone')} placeholder="+1 234 567 890" {...form.register('phone')} />
-            </div>
-            <Input
-              label="Currency"
-              placeholder="MAD"
-              error={form.formState.errors.currency?.message}
-              {...form.register('currency')}
-            />
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium text-[var(--color-text-secondary)]">{t('settings.identity.language')}</label>
-              <select
-                {...form.register('languageCode')}
-                className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
-              >
-                {LANGUAGE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>
-            <div className="border-t border-[var(--color-border-subtle)] pt-4">
-              <h4 className="text-sm font-medium text-[var(--color-text-secondary)] mb-3">{t('settings.identity.address')}</h4>
-              <div className="space-y-3">
-                <Input label={t('settings.identity.addressLine1')} placeholder="Street address" {...form.register('address1')} />
-                <Input label={t('settings.identity.addressLine2')} placeholder="Suite, floor, etc." {...form.register('address2')} />
-                <Input label={t('settings.identity.postalCode')} placeholder="12345" {...form.register('postalCode')} />
-                <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-wrap gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-2">
+        {restaurantTabs.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setRestaurantTab(id)}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium transition-colors',
+              restaurantTab === id
+                ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]'
+                : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]',
+            )}
+          >
+            <Icon className="h-4 w-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {restaurantTab === 'public-link' ? (
+        <PublicLinkCard restaurant={restaurant} />
+      ) : restaurantTab === 'receipt' ? (
+        <TicketLogoCard restaurant={restaurant} />
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {restaurantTab === 'profile'
+                ? t('settings.identity.title')
+                : restaurantTab === 'location'
+                  ? 'Restaurant location'
+                  : 'Delivery pricing'}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              {restaurantTab === 'profile' && (
+                <>
+                  <Input label={t('settings.identity.restaurantName')} error={form.formState.errors.name?.message} {...form.register('name')} />
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input label={t('settings.identity.email')} type="email" placeholder="contact@restaurant.com" {...form.register('email')} />
+                    <Input label={t('settings.identity.phone')} placeholder="+1 234 567 890" {...form.register('phone')} />
+                  </div>
                   <Input
-                    label="Restaurant latitude"
-                    type="number"
-                    min="-90"
-                    max="90"
-                    step="any"
-                    placeholder="33.573110"
-                    {...form.register('latitude')}
+                    label="Currency"
+                    placeholder="MAD"
+                    error={form.formState.errors.currency?.message}
+                    {...form.register('currency')}
                   />
-                  <Input
-                    label="Restaurant longitude"
-                    type="number"
-                    min="-180"
-                    max="180"
-                    step="any"
-                    placeholder="-7.589843"
-                    {...form.register('longitude')}
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">{t('settings.identity.language')}</label>
+                    <select
+                      {...form.register('languageCode')}
+                      className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
+                    >
+                      {LANGUAGE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
+
+              {restaurantTab === 'location' && (
+                <div className="space-y-3">
+                  <Input label={t('settings.identity.addressLine1')} placeholder="Street address" {...form.register('address1')} />
+                  <Input label={t('settings.identity.addressLine2')} placeholder="Suite, floor, etc." {...form.register('address2')} />
+                  <Input label={t('settings.identity.postalCode')} placeholder="12345" {...form.register('postalCode')} />
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input
+                      label="Restaurant latitude"
+                      type="number"
+                      min="-90"
+                      max="90"
+                      step="any"
+                      placeholder="33.573110"
+                      {...form.register('latitude')}
+                    />
+                    <Input
+                      label="Restaurant longitude"
+                      type="number"
+                      min="-180"
+                      max="180"
+                      step="any"
+                      placeholder="-7.589843"
+                      {...form.register('longitude')}
+                    />
+                  </div>
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    Required when delivery is charged by distance. Use the restaurant's exact GPS position.
+                  </p>
+                  <GoogleLocationPicker
+                    value={restaurantLocation}
+                    onChange={applyRestaurantLocation}
+                    searchPlaceholder="Search for your restaurant or address"
+                    mapClassName="h-72"
+                  />
+                  <Controller
+                    control={form.control}
+                    name="countryCode"
+                    render={({ field }) => (
+                      <CountrySelect
+                        label={t('settings.identity.country')}
+                        value={field.value ?? ''}
+                        onChange={(code) => {
+                          field.onChange(code)
+                          form.setValue('country', COUNTRIES.find((c) => c.code === code)?.name ?? '')
+                          form.setValue('countryCode', code)
+                        }}
+                      />
+                    )}
                   />
                 </div>
-                <p className="text-xs text-[var(--color-text-muted)]">
-                  Required when delivery is charged by distance. Use the restaurant's exact GPS position.
-                </p>
-                <GoogleLocationPicker
-                  value={restaurantLocation}
-                  onChange={applyRestaurantLocation}
-                  searchPlaceholder="Search for your restaurant or address"
-                  mapClassName="h-72"
-                />
-                <Controller
-                  control={form.control}
-                  name="countryCode"
-                  render={({ field }) => (
-                    <CountrySelect
-                      label={t('settings.identity.country')}
-                      value={field.value ?? ''}
-                      onChange={(code) => {
-                        field.onChange(code)
-                        form.setValue('country', COUNTRIES.find((c) => c.code === code)?.name ?? '')
-                        form.setValue('countryCode', code)
-                      }}
-                    />
-                  )}
-                />
-              </div>
-            </div>
-            <div className="border-t border-[var(--color-border-subtle)] pt-4">
-              <h4 className="text-sm font-medium text-[var(--color-text-secondary)] mb-3">Delivery pricing</h4>
-              <Input
-                label="Charge per km"
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="0.00"
-                {...form.register('deliveryChargePerKm')}
-              />
-              <p className="mt-2 text-xs text-[var(--color-text-muted)]">
-                Set to 0 for free delivery. Delivery orders with a positive rate need customer GPS coordinates.
-              </p>
-            </div>
-            <Button type="submit" loading={updateRestaurant.isPending}>{t('settings.identity.saveChanges')}</Button>
-          </form>
-        </CardContent>
-      </Card>
+              )}
 
-      <PublicLinkCard restaurant={restaurant} />
+              {restaurantTab === 'delivery' && (
+                <div className="space-y-3">
+                  <Input
+                    label="Charge per km"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    {...form.register('deliveryChargePerKm')}
+                  />
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    Set to 0 for free delivery. Delivery orders with a positive rate need customer GPS coordinates.
+                  </p>
+                  <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-xs text-[var(--color-text-secondary)]">
+                    Delivery distance is calculated from the restaurant GPS in the Location tab to the customer's pinned delivery location.
+                  </div>
+                </div>
+              )}
 
-      <TicketLogoCard restaurant={restaurant} />
+              <Button type="submit" loading={updateRestaurant.isPending}>{t('settings.identity.saveChanges')}</Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
     </motion.div>
   )
 }
