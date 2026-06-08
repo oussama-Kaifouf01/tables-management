@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Tooltip } from '@/components/ui/Tooltip'
 import { CountrySelect, COUNTRIES } from '@/components/ui/CountrySelect'
-import { useCreateRestaurant, useUpdateRestaurant } from '@/lib/queries/useRestaurants'
+import { useCreateRestaurant, useUpdateRestaurant, type POSMode } from '@/lib/queries/useRestaurants'
 import { useCreateOpeningHour } from '@/lib/queries/useOpeningHours'
 import { OnboardingFloorPlanEditor } from '@/components/floor-plan/OnboardingFloorPlanEditor'
 import { useAppStore } from '@/lib/store/useAppStore'
@@ -76,6 +76,7 @@ interface FeatureState {
   sheAnswers: boolean
   customerPage: boolean
   pos: boolean
+  posMode: POSMode
 }
 
 interface FeatureCardProps {
@@ -167,8 +168,13 @@ export default function OnboardingPage() {
     }
   }
 
-  const [features, setFeatureState] = useState<FeatureState>({ sheAnswers: false, customerPage: false, pos: false })
-  const toggleFeature = (key: keyof FeatureState) =>
+  const [features, setFeatureState] = useState<FeatureState>({
+    sheAnswers: false,
+    customerPage: false,
+    pos: false,
+    posMode: 'hybrid',
+  })
+  const toggleFeature = (key: Exclude<keyof FeatureState, 'posMode'>) =>
     setFeatureState((prev) => ({ ...prev, [key]: !prev[key] }))
 
   const createRestaurant = useCreateRestaurant()
@@ -256,7 +262,7 @@ export default function OnboardingPage() {
 
   // Step 3 uses OnboardingFloorPlanEditor — no local state needed
 
-  const finishOnboarding = async (f: FeatureState = { sheAnswers: false, customerPage: false, pos: false }) => {
+  const finishOnboarding = async (f: FeatureState = { sheAnswers: false, customerPage: false, pos: false, posMode: 'hybrid' }) => {
     const docId = restaurantDocumentId
     if (!docId) {
       setOnboardingCompleted(true)
@@ -270,12 +276,13 @@ export default function OnboardingPage() {
         featureSheAnswers: f.sheAnswers,
         featureCustomerPage: f.customerPage,
         featurePOS: f.pos,
+        posMode: f.posMode,
       } as any)
     } catch {
       // proceed even if update fails
     }
     setOnboardingCompleted(true)
-    setFeatures({ sheAnswers: f.sheAnswers, customerPage: f.customerPage, pos: f.pos })
+    setFeatures({ sheAnswers: f.sheAnswers, customerPage: f.customerPage, pos: f.pos, posMode: f.posMode })
     toast.success('Setup complete! Welcome aboard.')
     navigate('/dashboard')
   }
@@ -645,12 +652,38 @@ export default function OnboardingPage() {
                     enabled={features.pos}
                     onToggle={() => toggleFeature('pos')}
                   />
+                  {features.pos && (
+                    <div className="grid gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] p-3">
+                      {[
+                        { value: 'hybrid' as const, label: 'Hybrid', hint: 'Use tables and counter sales from the same POS.' },
+                        { value: 'integrated' as const, label: 'Tables only', hint: 'Bind POS orders to reservations and floor tables.' },
+                        { value: 'standalone' as const, label: 'Standalone', hint: 'Run POS as a walk-in counter without tables.' },
+                      ].map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => setFeatureState((prev) => ({ ...prev, posMode: option.value }))}
+                          className={`flex items-center justify-between rounded-[var(--radius-md)] border px-3 py-2 text-left transition-colors ${
+                            features.posMode === option.value
+                              ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)]'
+                              : 'border-[var(--color-border-subtle)] hover:border-[var(--color-border-default)]'
+                          }`}
+                        >
+                          <span>
+                            <span className="block text-sm font-semibold text-[var(--color-text-primary)]">{option.label}</span>
+                            <span className="block text-xs text-[var(--color-text-muted)]">{option.hint}</span>
+                          </span>
+                          {features.posMode === option.value && <Check className="h-4 w-4 text-[var(--color-accent-amber)]" />}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div className="flex gap-3">
                   <Button
                     variant="ghost"
                     className="flex-1"
-                    onClick={() => finishOnboarding({ sheAnswers: false, customerPage: false, pos: false })}
+                    onClick={() => finishOnboarding({ sheAnswers: false, customerPage: false, pos: false, posMode: 'hybrid' })}
                     loading={updateRestaurant.isPending}
                   >
                     Skip for now

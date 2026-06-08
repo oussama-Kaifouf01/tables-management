@@ -315,9 +315,10 @@ export function useCreatePOSOrder() {
   const qc = useQueryClient()
 
   return useMutation({
-    mutationFn: async (data: { tableDocumentId: string; covers?: number; notes?: string; bookingDocumentId?: string }) => {
+    mutationFn: async (data: { tableDocumentId?: string | null; covers?: number; notes?: string; bookingDocumentId?: string; serviceMode?: 'table' | 'counter' | 'takeaway' }) => {
+      const serviceMode = data.serviceMode ?? (data.tableDocumentId ? 'table' : 'counter')
       const tempId = `temp-order-${Date.now()}`
-      const tableRecord = await db.floorTables.get(data.tableDocumentId)
+      const tableRecord = data.tableDocumentId ? await db.floorTables.get(data.tableDocumentId) : null
       const tempOrder: POSOrder = {
         id: -1,
         documentId: tempId,
@@ -327,13 +328,14 @@ export function useCreatePOSOrder() {
         notes: data.notes ?? '',
         openedAt: new Date().toISOString(),
         closedAt: null,
+        serviceMode,
         table: tableRecord
           ? { id: tableRecord.id, documentId: tableRecord.documentId, name: tableRecord.name, seatsMax: tableRecord.seatsMax }
-          : { id: -1, documentId: data.tableDocumentId, name: '', seatsMax: 0 },
+          : null,
         booking: data.bookingDocumentId ? { documentId: data.bookingDocumentId } : null,
         orderItems: [],
         payments: [],
-        tableDocId: data.tableDocumentId,
+        tableDocId: data.tableDocumentId ?? '',
       }
       await db.posOrders.put(tempOrder)
       await queueManager.enqueue({
@@ -341,9 +343,10 @@ export function useCreatePOSOrder() {
         path: '/api/pos/orders',
         body: {
           tableDocumentId: data.tableDocumentId,
+          serviceMode,
           covers: data.covers,
           notes: data.notes,
-          ...(data.bookingDocumentId ? { booking: data.bookingDocumentId } : {}),
+          ...(data.bookingDocumentId ? { bookingDocumentId: data.bookingDocumentId } : {}),
           restaurant: restaurantId,
         },
         tempId,
@@ -364,8 +367,7 @@ export function useSendToKitchen() {
   return useMutation({
     mutationFn: async (orderDocumentId: string) => {
       if (orderDocumentId.startsWith('temp-')) {
-        toast.error('Sync pending — please retry when connected')
-        return 0
+        throw new Error('Sync pending - send to kitchen after the order syncs')
       }
       const order = await db.posOrders.get(orderDocumentId)
       if (!order) throw new Error('Order not found')
@@ -389,7 +391,7 @@ export function useSendToKitchen() {
       const n = count ?? 0
       toast.success(n > 0 ? `${n} item${n !== 1 ? 's' : ''} sent to kitchen` : 'All items already sent')
     },
-    onError: () => toast.error('Failed to send to kitchen'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to send to kitchen'),
   })
 }
 
@@ -400,8 +402,7 @@ export function useVoidOrder() {
   return useMutation({
     mutationFn: async (orderDocumentId: string) => {
       if (orderDocumentId.startsWith('temp-')) {
-        toast.error('Sync pending — please retry when connected')
-        return
+        throw new Error('Sync pending - void after the order syncs')
       }
       await db.posOrders.update(orderDocumentId, {
         status: 'voided',
@@ -415,7 +416,7 @@ export function useVoidOrder() {
       if (isOnline) syncService.processQueue(qc).catch(console.error)
     },
     onSuccess: () => toast.success('Order voided'),
-    onError: () => toast.error('Failed to void order'),
+    onError: (err: Error) => toast.error(err.message || 'Failed to void order'),
   })
 }
 
@@ -451,8 +452,7 @@ export function useProcessPayment() {
       gatewayRef?: string
     }) => {
       if (data.orderDocumentId.startsWith('temp-')) {
-        toast.error('Order not yet synced — please wait')
-        return
+        throw new Error('Order not yet synced - payment is available after sync')
       }
       const order = await db.posOrders.get(data.orderDocumentId)
       if (!order) throw new Error('Order not found')
@@ -513,7 +513,7 @@ export function useProcessPayment() {
       })
       if (isOnline) syncService.processQueue(qc).catch(console.error)
     },
-    onError: () => toast.error('Payment failed'),
+    onError: (err: Error) => toast.error(err.message || 'Payment failed'),
   })
 }
 
@@ -981,7 +981,7 @@ export function useEnsurePOSOrderForBooking() {
         await queueManager.enqueue({
           method: 'POST',
           path: '/api/pos/orders',
-          body: { tableDocumentId, booking: bookingDocumentId, covers, restaurant: restaurantId },
+          body: { tableDocumentId, bookingDocumentId, covers, restaurant: restaurantId },
           tempId,
         })
       } else {

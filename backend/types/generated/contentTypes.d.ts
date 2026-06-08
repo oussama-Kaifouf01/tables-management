@@ -1721,6 +1721,10 @@ export interface ApiPosOrderPosOrder extends Struct.CollectionTypeSchema {
       'manyToOne',
       'api::restaurant.restaurant'
     >;
+    serviceMode: Schema.Attribute.Enumeration<
+      ['table', 'counter', 'takeaway']
+    > &
+      Schema.Attribute.DefaultTo<'table'>;
     status: Schema.Attribute.Enumeration<
       ['open', 'sent', 'partially_paid', 'paid', 'voided', 'closed']
     > &
@@ -1869,6 +1873,10 @@ export interface ApiRestaurantRestaurant extends Struct.CollectionTypeSchema {
     plan: Schema.Attribute.Enumeration<['free', 'pro', 'enterprise']> &
       Schema.Attribute.DefaultTo<'free'>;
     planActivatedAt: Schema.Attribute.DateTime;
+    posMode: Schema.Attribute.Enumeration<
+      ['integrated', 'standalone', 'hybrid']
+    > &
+      Schema.Attribute.DefaultTo<'hybrid'>;
     posOrders: Schema.Attribute.Relation<
       'oneToMany',
       'api::pos-order.pos-order'

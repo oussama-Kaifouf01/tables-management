@@ -3,6 +3,7 @@ import { strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
 import { toast } from 'sonner'
 
 export type Plan = 'free' | 'pro' | 'enterprise'
+export type POSMode = 'integrated' | 'standalone' | 'hybrid'
 
 export interface Restaurant {
   id: number
@@ -18,6 +19,7 @@ export interface Restaurant {
   featureSheAnswers?: boolean
   featureCustomerPage?: boolean
   featurePOS?: boolean
+  posMode?: POSMode
   acceptAsapOrders?: boolean
   deliveryChargePerKm?: number | string
   elevenlabsAgentId?: string

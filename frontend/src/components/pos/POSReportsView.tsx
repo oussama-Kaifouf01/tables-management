@@ -58,7 +58,7 @@ function HistoryTab() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="h-full space-y-4 overflow-y-auto pr-1">
       {/* Controls row */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
@@ -97,7 +97,7 @@ function HistoryTab() {
               </span>
             </div>
             {isClosed ? (
-              <Button variant="outline" size="sm" onClick={() => reopenDay.mutate(TODAY)} disabled={reopenDay.isPending}>
+              <Button variant="secondary" size="sm" onClick={() => reopenDay.mutate(TODAY)} disabled={reopenDay.isPending}>
                 Reopen
               </Button>
             ) : (
@@ -250,6 +250,7 @@ function AnalyticsTab() {
                   <YAxis tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip
                     contentStyle={{ backgroundColor: 'var(--color-bg-elevated)', border: '1px solid var(--color-border-subtle)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-primary)', fontSize: 12 }}
+                    // @ts-expect-error Recharts may pass undefined values even when the series is numeric.
                     formatter={(v: number) => [`€${fmt(v)}`, 'Revenue']}
                   />
                   <Bar dataKey="revenue" fill="var(--color-accent-amber)" radius={[4, 4, 0, 0]} />

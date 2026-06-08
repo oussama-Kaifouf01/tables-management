@@ -1,0 +1,11 @@
+# Add this block to C:\Users\Akram Jad Houari\.codex\config.toml to enable
+# the project-local Playwright MCP server in Codex.
+
+[mcp_servers.playwright]
+command = "C:\\TablesManagement\\frontend\\node_modules\\.bin\\playwright-mcp.cmd"
+args = [
+  "--headless",
+  "--isolated",
+  "--output-dir",
+  "C:\\TablesManagement\\frontend\\test-results\\mcp",
+]

@@ -1,5 +1,6 @@
 export type POSOrderStatus = 'open' | 'sent' | 'partially_paid' | 'paid' | 'voided' | 'closed'
 export type POSItemStatus = 'pending' | 'sent' | 'in_progress' | 'ready' | 'served' | 'voided'
+export type POSServiceMode = 'table' | 'counter' | 'takeaway'
 export type TenderType = 'cash' | 'card' | 'digital_wallet' | 'loyalty_points' | 'voucher'
 export type TaxClass = 'standard' | 'reduced' | 'zero'
 export type PrepStation = 'kitchen' | 'bar' | 'grill' | 'cold' | 'none'
@@ -89,7 +90,8 @@ export interface POSOrder {
   notes: string
   openedAt: string
   closedAt: string | null
-  table: { id: number; documentId: string; name: string; seatsMax: number }
+  serviceMode?: POSServiceMode
+  table: { id: number; documentId: string; name: string; seatsMax: number } | null
   booking: {
     documentId: string
     bookingTables?: { table: { documentId: string; name: string } | null }[]

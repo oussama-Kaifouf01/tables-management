@@ -32,7 +32,8 @@ const schema = z.object({
   sortOrder: z.coerce.number().int().default(0),
 })
 
-type FormData = z.infer<typeof schema>
+type FormInput = z.input<typeof schema>
+type FormData = z.output<typeof schema>
 
 interface Props {
   open: boolean
@@ -65,7 +66,7 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
     reset,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<FormData>({
+  } = useForm<FormInput, any, FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       name: '',

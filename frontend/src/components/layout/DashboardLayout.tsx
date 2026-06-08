@@ -10,10 +10,12 @@ import { useSyncEngine } from '@/hooks/useSyncEngine'
 import { runInitialSync } from '@/lib/db/initialSync'
 import { useSyncProgressStore } from '@/lib/store/useSyncProgressStore'
 import { useNetworkStore } from '@/lib/store/useNetworkStore'
+import { useIsMobile } from '@/hooks/useMediaQuery'
 
 export function DashboardLayout() {
   const { sidebarCollapsed, restaurantId, setRestaurantId } = useAppStore()
   const isOnline = useNetworkStore((s) => s.isOnline)
+  const isMobile = useIsMobile()
   const { start, setProgress, done } = useSyncProgressStore()
   useRealtimeSync()
   useSyncEngine()
@@ -56,10 +58,10 @@ export function DashboardLayout() {
       <Sidebar />
       <div
         className="transition-all duration-200 ease-[var(--ease-smooth)]"
-        style={{ marginLeft: sidebarCollapsed ? 64 : 240 }}
+        style={{ marginLeft: isMobile ? 0 : sidebarCollapsed ? 64 : 240 }}
       >
         <Topbar />
-        <main className="p-6">
+        <main className="p-3 md:p-6">
           <Outlet />
         </main>
       </div>

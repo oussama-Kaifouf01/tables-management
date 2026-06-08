@@ -1,6 +1,5 @@
 import { useState, useMemo, useCallback, memo } from 'react'
-import { format } from 'date-fns'
-import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed } from 'lucide-react'
+import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Modal } from '@/components/ui/Modal'
@@ -20,8 +19,6 @@ import {
 } from '@/lib/queries/usePOS'
 import type { MenuItem, POSOrder, POSOrderItem } from '@/lib/types/pos'
 import { toast } from 'sonner'
-
-const TODAY = format(new Date(), 'yyyy-MM-dd')
 
 // ── Colour palette for product tiles (one colour per category) ────────────────
 
@@ -58,6 +55,12 @@ const ORDER_STATUS_COLOR: Record<string, string> = {
   closed:         'bg-zinc-500/15 text-[var(--color-text-muted)]',
 }
 
+const SERVICE_MODE_LABEL: Record<'table' | 'counter' | 'takeaway', string> = {
+  table: 'Table service',
+  counter: 'Counter sale',
+  takeaway: 'Takeaway',
+}
+
 function fmt(n: number) {
   return n.toFixed(2)
 }
@@ -78,9 +81,9 @@ const ProductTile = memo(function ProductTile({
       onClick={() => onTileClick(item)}
       disabled={!item.isAvailable}
       className={[
-        'relative flex flex-col justify-end p-3 rounded-[var(--radius-md)] text-white select-none',
-        'aspect-[4/3]',
-        item.isAvailable ? `${color} cursor-pointer active:scale-95` : 'bg-zinc-700 opacity-40 cursor-not-allowed',
+        'relative flex min-h-[96px] touch-manipulation flex-col justify-end p-3 rounded-[var(--radius-md)] text-white select-none',
+        'aspect-[4/3] transition-transform',
+        item.isAvailable ? `${color} cursor-pointer active:scale-[0.97]` : 'bg-zinc-700 opacity-40 cursor-not-allowed',
       ].join(' ')}
     >
       <span className="font-semibold text-sm leading-tight line-clamp-2 text-left">{item.name}</span>
@@ -102,7 +105,7 @@ const OrderRow = memo(function OrderRow({
   onRemove: () => void
 }) {
   return (
-    <div className="flex items-center gap-2 px-3 py-2 rounded-[var(--radius-sm)] hover:bg-[var(--color-bg-elevated)] group">
+    <div className="group flex min-h-10 items-center gap-2 px-3 py-2 rounded-[var(--radius-sm)] hover:bg-[var(--color-bg-elevated)]">
       <div className={`h-2 w-2 rounded-full shrink-0 ${STATUS_DOT[item.status] ?? 'bg-gray-500'}`} />
       <span className="flex-1 text-sm text-[var(--color-text-primary)] truncate min-w-0">
         <span className="text-[var(--color-text-muted)] mr-1">{item.quantity}×</span>
@@ -119,7 +122,8 @@ const OrderRow = memo(function OrderRow({
       </span>
       <button
         onClick={onRemove}
-        className="opacity-0 group-hover:opacity-100 shrink-0 h-5 w-5 flex items-center justify-center rounded text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-all"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[var(--color-text-muted)] transition-all hover:bg-red-500/10 hover:text-[var(--color-accent-red)] sm:h-6 sm:w-6 sm:opacity-0 sm:group-hover:opacity-100"
+        title="Remove item"
       >
         <X className="h-3.5 w-3.5" />
       </button>
@@ -170,12 +174,20 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
 // ── Main terminal ─────────────────────────────────────────────────────────────
 
 interface Props {
-  tableDocumentId: string
+  tableDocumentId?: string | null
   tableName: string
   onBack: () => void
+  serviceMode?: 'table' | 'counter' | 'takeaway'
+  showBack?: boolean
 }
 
-export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
+export function POSTerminal({
+  tableDocumentId = null,
+  tableName,
+  onBack,
+  serviceMode = tableDocumentId ? 'table' : 'counter',
+  showBack = true,
+}: Props) {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [covers, setCovers] = useState(2)
@@ -185,21 +197,22 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
 
   // ── Data ──────────────────────────────────────────────────────────────────
 
-  const { data: ordersResp } = usePOSOrders(TODAY)
+  const { data: ordersResp } = usePOSOrders(undefined, { refetchInterval: 30_000 })
   const allOrders: POSOrder[] = (ordersResp as any)?.data ?? []
 
   const activeOrder = useMemo(() => {
     const candidates = allOrders
       .filter(
-        (o) =>
-          o.table?.documentId === tableDocumentId &&
-          o.status !== 'voided' &&
-          o.status !== 'paid' &&
-          o.status !== 'closed',
+        (o) => {
+          const isActive = o.status !== 'voided' && o.status !== 'paid' && o.status !== 'closed'
+          if (!isActive) return false
+          if (serviceMode === 'table') return !!tableDocumentId && o.table?.documentId === tableDocumentId
+          return (o.serviceMode ?? (o.table?.documentId ? 'table' : 'counter')) === serviceMode && !o.table?.documentId
+        },
       )
       .sort((a, b) => (b.openedAt > a.openedAt ? 1 : -1))
     return candidates[0] ?? null
-  }, [allOrders, tableDocumentId])
+  }, [allOrders, serviceMode, tableDocumentId])
 
   const { data: fullOrderResp } = usePOSOrder(activeOrder?.documentId ?? null)
   const order: POSOrder | null = (fullOrderResp as any)?.data ?? null
@@ -234,7 +247,10 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
 
   const orderItems = order?.orderItems?.filter((i) => i.status !== 'voided') ?? []
   const pendingCount = orderItems.filter((i) => i.status === 'pending').length
+  const totalItemCount = orderItems.reduce((s, i) => s + i.quantity, 0)
   const grossTotal   = orderItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0)
+  const isSyncPending = !!activeOrder?.documentId.startsWith('temp-')
+  const serviceLabel = SERVICE_MODE_LABEL[serviceMode]
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -244,7 +260,7 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
 
       if (!orderId) {
         try {
-          const res = await createOrder.mutateAsync({ tableDocumentId, covers })
+          const res = await createOrder.mutateAsync({ tableDocumentId, covers, serviceMode })
           orderId = (res as any)?.data?.documentId
           if (!orderId) { toast.error('Could not open order'); return }
         } catch {
@@ -283,7 +299,7 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
         taxRate,
       })
     },
-    [activeOrder, order, createOrder, addItem, updateQty, tableDocumentId, covers],
+    [activeOrder, order, createOrder, addItem, updateQty, tableDocumentId, covers, serviceMode],
   )
 
   const handleTileClick = useCallback(
@@ -311,6 +327,10 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
 
   const handleVoid = () => {
     if (!activeOrder) return
+    if (isSyncPending) {
+      toast.error('Sync pending - void after the order syncs')
+      return
+    }
     if (!confirm(`Void entire order for ${tableName}?`)) return
     voidOrderMut.mutate(activeOrder.documentId, { onSuccess: onBack })
   }
@@ -321,16 +341,21 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
     <div className="flex flex-col h-full bg-[var(--color-bg-base)]">
 
       {/* ── Top bar ──────────────────────────────────────────────────────── */}
-      <div className="shrink-0 flex items-center gap-3 px-4 h-13 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors pr-3 border-r border-[var(--color-border-subtle)]"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Tables
-        </button>
+      <div className="shrink-0 flex min-h-14 flex-wrap items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+        {showBack && (
+          <button
+            onClick={onBack}
+            className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors pr-3 border-r border-[var(--color-border-subtle)]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Tables
+          </button>
+        )}
 
-        <span className="font-semibold text-[var(--color-text-primary)]">{tableName}</span>
+        <span className="min-w-0 truncate font-semibold text-[var(--color-text-primary)]">{tableName}</span>
+        <span className="shrink-0 rounded-full bg-[var(--color-bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
+          {serviceLabel}
+        </span>
 
         {activeOrder && (
           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${ORDER_STATUS_COLOR[activeOrder.status] ?? ''}`}>
@@ -338,7 +363,13 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
           </span>
         )}
 
-        <div className="ml-auto flex items-center gap-3">
+        {isSyncPending && (
+          <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-500/15 text-amber-400">
+            Sync pending
+          </span>
+        )}
+
+        <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
           {/* Covers stepper — only when no order yet */}
           {!activeOrder && (
             <div className="flex items-center gap-1.5 text-sm">
@@ -358,13 +389,15 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
               >
                 +
               </button>
-              <span className="text-xs text-[var(--color-text-muted)] ml-1">covers</span>
+              <span className="hidden text-xs text-[var(--color-text-muted)] sm:inline">covers</span>
             </div>
           )}
 
           {activeOrder && !['paid', 'voided', 'closed'].includes(activeOrder.status) && (
             <button
               onClick={handleVoid}
+              disabled={isSyncPending}
+              title={isSyncPending ? 'Available after this order syncs' : undefined}
               className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-colors px-2 py-1 rounded"
             >
               Void order
@@ -374,10 +407,25 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
       </div>
 
       {/* ── Body ─────────────────────────────────────────────────────────── */}
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
 
         {/* ── Left: order panel ─────────────────────────────────────────── */}
-        <div className="w-[340px] xl:w-[380px] shrink-0 flex flex-col border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+        <div className="w-full lg:w-[340px] xl:w-[380px] lg:shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] min-h-[240px] max-h-[44vh] lg:max-h-none">
+
+          <div className="shrink-0 border-b border-[var(--color-border-subtle)] px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Current ticket</p>
+                <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
+                  {activeOrder ? tableName : 'No open order'}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-xs text-[var(--color-text-muted)]">Items</p>
+                <p className="text-sm font-semibold text-[var(--color-text-primary)]">{totalItemCount}</p>
+              </div>
+            </div>
+          </div>
 
           {/* Items list */}
           <div className="flex-1 overflow-y-auto py-2">
@@ -391,7 +439,7 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
                   variant="secondary"
                   size="sm"
                   loading={createOrder.isPending}
-                  onClick={() => createOrder.mutate({ tableDocumentId, covers })}
+                  onClick={() => createOrder.mutate({ tableDocumentId, covers, serviceMode })}
                 >
                   Open order ({covers} covers)
                 </Button>
@@ -418,23 +466,31 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
               </div>
               {orderItems.length > 0 && (
                 <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                  {orderItems.reduce((s, i) => s + i.quantity, 0)} item{orderItems.reduce((s, i) => s + i.quantity, 0) !== 1 ? 's' : ''}
+                  {totalItemCount} item{totalItemCount !== 1 ? 's' : ''}
                   {order?.covers ? ` · ${order.covers} covers` : ''}
                 </p>
               )}
             </div>
           )}
 
+          {activeOrder && isSyncPending && (
+            <div className="mx-3 mb-3 flex shrink-0 items-start gap-2 rounded-[var(--radius-md)] border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+              <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>This order is queued offline. Kitchen, payment, and void actions unlock after sync.</span>
+            </div>
+          )}
+
           {/* Action buttons */}
           {activeOrder && (
-            <div className="shrink-0 flex gap-2 p-3 border-t border-[var(--color-border-subtle)]">
+            <div className="shrink-0 flex flex-col gap-2 p-3 border-t border-[var(--color-border-subtle)] sm:flex-row">
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={pendingCount === 0}
+                disabled={pendingCount === 0 || isSyncPending}
                 loading={sendKitchen.isPending}
+                title={isSyncPending ? 'Available after this order syncs' : undefined}
                 onClick={() => sendKitchen.mutate(activeOrder.documentId)}
-                className="flex-none"
+                className="w-full justify-center sm:w-auto sm:flex-none"
               >
                 <Send className="h-4 w-4" />
                 Kitchen
@@ -445,8 +501,9 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
                 )}
               </Button>
               <Button
-                className="flex-1"
-                disabled={orderItems.length === 0 || activeOrder.status === 'voided'}
+                className="w-full justify-center sm:flex-1"
+                disabled={orderItems.length === 0 || activeOrder.status === 'voided' || isSyncPending}
+                title={isSyncPending ? 'Payment is available after this order syncs' : undefined}
                 onClick={() => setShowCheckout(true)}
               >
                 <CreditCard className="h-4 w-4" />
@@ -457,7 +514,7 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
         </div>
 
         {/* ── Right: product catalogue ───────────────────────────────────── */}
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
 
           {/* Category tabs + search */}
           <div className="shrink-0 flex items-center gap-1 px-3 py-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] overflow-x-auto"
@@ -497,8 +554,8 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search…"
-                className="h-8 pl-8 pr-3 w-36 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+                placeholder="Search..."
+                className="h-8 w-32 rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] pl-8 pr-3 text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30 sm:w-48"
               />
             </div>
           </div>
@@ -506,7 +563,7 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
           {/* Product grid */}
           <div className="flex-1 overflow-y-auto p-3">
             {itemsLoading ? (
-              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {Array.from({ length: 12 }).map((_, i) => (
                   <Skeleton key={i} variant="rectangular" height={96} />
                 ))}
@@ -516,7 +573,7 @@ export function POSTerminal({ tableDocumentId, tableName, onBack }: Props) {
                 No items found
               </div>
             ) : (
-              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {filteredItems.map((item) => {
                   const color = item.category
                     ? (catColorMap.get(item.category.documentId) ?? 'bg-zinc-600 active:bg-zinc-500')

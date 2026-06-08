@@ -1,0 +1,188 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const qaTables = [
+  { id: 1, documentId: 'table-1', name: 'Walk In 1', seatsMax: 4, area: { name: 'Main' } },
+  { id: 2, documentId: 'table-2', name: 'Walk In 2', seatsMax: 2, area: { name: 'Main' } },
+]
+
+const qaCategories = [
+  { id: 1, documentId: 'cat-food', name: 'Food', sortOrder: 1 },
+  { id: 2, documentId: 'cat-drinks', name: 'Drinks', sortOrder: 2 },
+]
+
+const qaItems = [
+  {
+    id: 1,
+    documentId: 'item-burger',
+    name: 'Burger',
+    description: 'Seeded item',
+    basePrice: 12,
+    taxClass: 'standard',
+    prepStation: 'kitchen',
+    isAvailable: true,
+    stockTracking: false,
+    stockCount: null,
+    imageUrl: null,
+    deleted: false,
+    sortOrder: 1,
+    category: { id: 1, documentId: 'cat-food', name: 'Food', sortOrder: 1 },
+    variants: [],
+    modifiers: [],
+  },
+  {
+    id: 2,
+    documentId: 'item-water',
+    name: 'Water',
+    description: 'Seeded item',
+    basePrice: 3,
+    taxClass: 'zero',
+    prepStation: 'bar',
+    isAvailable: true,
+    stockTracking: false,
+    stockCount: null,
+    imageUrl: null,
+    deleted: false,
+    sortOrder: 2,
+    category: { id: 2, documentId: 'cat-drinks', name: 'Drinks', sortOrder: 2 },
+    variants: [],
+    modifiers: [],
+  },
+]
+
+async function stubApi(page: Page, posMode: 'integrated' | 'standalone' | 'hybrid' = 'hybrid') {
+  await page.route('**/api/**', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { data: [] } })
+    return route.fulfill({ status: 503, json: { error: { message: 'offline test' } } })
+  })
+  await page.route('**/api/users/me', (route) => route.fulfill({ json: { id: 1, username: 'qa', email: 'qa@example.com' } }))
+  await page.route('**/api/restaurants/me', (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            documentId: 'rest-qa',
+            onboardingCompleted: true,
+            featurePOS: true,
+            featureSheAnswers: false,
+            featureCustomerPage: false,
+            posMode,
+            languageCode: 'en',
+          },
+        ],
+      },
+    }),
+  )
+  await page.route('**/api/restaurants**', (route) =>
+    route.fulfill({ json: { data: [{ documentId: 'rest-qa', onboardingCompleted: true, featurePOS: true, posMode }] } }),
+  )
+  await page.route('**/api/tables**', (route) => route.fulfill({ json: { data: qaTables } }))
+  await page.route('**/api/menu-categories**', (route) => route.fulfill({ json: { data: qaCategories } }))
+  await page.route('**/api/menu-items**', (route) => route.fulfill({ json: { data: qaItems } }))
+  await page.route('**/api/table-combinations**', (route) => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/pos/orders**', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { data: [] } })
+    return route.fulfill({ status: 503, json: { error: { message: 'offline test' } } })
+  })
+}
+
+async function seedApp(page: Page, posMode: 'integrated' | 'standalone' | 'hybrid' = 'hybrid') {
+  await page.goto('/vite.svg', { waitUntil: 'domcontentloaded' })
+  await page.evaluate((mode) => {
+    localStorage.setItem('auth_token', 'qa-token')
+    localStorage.setItem('auth_user', JSON.stringify({ id: 1, username: 'qa', email: 'qa@example.com' }))
+    localStorage.setItem(
+      'app-store',
+      JSON.stringify({
+        state: {
+          restaurantId: 'rest-qa',
+          onboardingCompleted: true,
+          sidebarCollapsed: false,
+          featureSheAnswers: false,
+          featureCustomerPage: false,
+          featurePOS: true,
+          posMode: mode,
+          languageCode: 'en',
+        },
+        version: 0,
+      }),
+    )
+    localStorage.setItem(
+      'ui-store',
+      JSON.stringify({
+        state: {
+          posTab: 'tables',
+          posSelectedTableDocumentId: null,
+          posMenuSelectedCategoryId: null,
+        },
+        version: 0,
+      }),
+    )
+  }, posMode)
+  await page.goto('/pos', { waitUntil: 'domcontentloaded' })
+  await page.evaluate(
+    async ({ tables, categories, items }) => {
+      const { db } = await import('/src/lib/db/database.ts')
+      await db.floorTables.clear()
+      await db.menuCategories.clear()
+      await db.menuItems.clear()
+      await db.posOrders.clear()
+      await db.syncQueue.clear()
+      await db.floorTables.bulkPut(tables)
+      await db.menuCategories.bulkPut(categories)
+      await db.menuItems.bulkPut(items)
+    },
+    { tables: qaTables, categories: qaCategories, items: qaItems },
+  )
+}
+
+test('counter sale can open without a table and blocks stale sync-pending actions', async ({ page }) => {
+  await stubApi(page, 'hybrid')
+  await seedApp(page, 'hybrid')
+
+  await expect(page.getByRole('button', { name: /counter sale/i })).toBeVisible()
+
+  await page.getByRole('button', { name: /counter sale/i }).click()
+  await expect(page.getByText('Counter Sale', { exact: true })).toBeVisible()
+  await page.locator('button', { hasText: 'Burger' }).click()
+
+  await expect(page.getByText('Sync pending')).toBeVisible()
+  await expect(page.getByText('1×Burger')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Kitchen/i })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Pay/i })).toBeDisabled()
+})
+
+test('mobile POS does not create horizontal page overflow', async ({ page }) => {
+  await stubApi(page, 'hybrid')
+  await seedApp(page, 'hybrid')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/pos', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('button', { name: /counter sale/i })).toBeVisible()
+
+  const metrics = await page.evaluate(() => ({
+    scrollWidth: document.body.scrollWidth,
+    viewportWidth: window.innerWidth,
+  }))
+
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.viewportWidth)
+})
+
+test('standalone POS opens directly as a counter terminal without tables', async ({ page }) => {
+  await stubApi(page, 'standalone')
+  await seedApp(page, 'standalone')
+
+  await expect(page.getByRole('button', { name: /terminal/i })).toBeVisible()
+  await expect(page.getByText('Counter Sale', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /counter sale/i })).toHaveCount(0)
+  await expect(page.getByText('Walk In 1')).toHaveCount(0)
+  await expect(page.locator('button', { hasText: 'Burger' })).toBeVisible()
+})
+
+test('integrated POS hides counter sales and keeps table flow', async ({ page }) => {
+  await stubApi(page, 'integrated')
+  await seedApp(page, 'integrated')
+
+  await expect(page.getByRole('button', { name: /tables/i })).toBeVisible()
+  await expect(page.getByRole('button', { name: /counter sale/i })).toHaveCount(0)
+  await expect(page.getByText('Walk In 1')).toBeVisible()
+})

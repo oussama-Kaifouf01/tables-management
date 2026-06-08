@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useRef } from 'react'
 import { format } from 'date-fns'
-import { Layers } from 'lucide-react'
+import { Layers, ShoppingBag } from 'lucide-react'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { POSTerminal } from './POSTerminal'
 import { useTables, useTableCombinations } from '@/lib/queries/useTables'
@@ -12,6 +12,7 @@ import type { POSOrder } from '@/lib/types/pos'
 import type { TableCombination } from '@/lib/types/table'
 
 const TODAY = format(new Date(), 'yyyy-MM-dd')
+const COUNTER_SALE_ID = '__counter_sale__'
 
 // ── Status helpers ────────────────────────────────────────────────────────────
 
@@ -139,7 +140,7 @@ function TableCard({
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function POSTablesView() {
+export function POSTablesView({ allowCounterSale = true }: { allowCounterSale?: boolean }) {
   const selectedDocId    = useUIStore((s) => s.posSelectedTableDocumentId)
   const setSelectedDocId = useUIStore((s) => s.setPosSelectedTableDocumentId)
 
@@ -261,6 +262,10 @@ export function POSTablesView() {
     () => tables.filter((t: any) => !combinedTableIds.has(t.id) && !bookingGroupedDocIds.has(t.documentId)),
     [tables, combinedTableIds, bookingGroupedDocIds],
   )
+  const activeTableOrderCount = useMemo(
+    () => orders.filter((o) => o.table?.documentId && !['voided', 'closed', 'paid'].includes(o.status)).length,
+    [orders],
+  )
 
   // Resolve selected entry: standalone table, registered combo, or booking group
   const selectedTable = tables.find((t: any) => t.documentId === selectedDocId)
@@ -268,6 +273,16 @@ export function POSTablesView() {
     (c) => (c.tables ?? [])[0]?.documentId === selectedDocId,
   )
   const selectedGroup = bookingGroups.find((g) => g.tableDocIds[0] === selectedDocId)
+
+  if (allowCounterSale && selectedDocId === COUNTER_SALE_ID) {
+    return (
+      <POSTerminal
+        tableName="Counter Sale"
+        serviceMode="counter"
+        onBack={() => setSelectedDocId(null)}
+      />
+    )
+  }
 
   if (selectedDocId && (selectedTable || selectedCombo || selectedGroup)) {
     const name = selectedCombo
@@ -287,7 +302,27 @@ export function POSTablesView() {
   const isLoading = tablesLoading || combosLoading
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full min-h-0">
+      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2">
+        <div className="flex items-center gap-4 text-xs text-[var(--color-text-muted)]">
+          <span>
+            <span className="font-semibold text-[var(--color-text-primary)]">{standaloneTables.length + combinations.length + bookingGroups.length}</span> floor spots
+          </span>
+          <span>
+            <span className="font-semibold text-[var(--color-text-primary)]">{activeTableOrderCount}</span> active orders
+          </span>
+        </div>
+        {allowCounterSale && (
+          <button
+            onClick={() => setSelectedDocId(COUNTER_SALE_ID)}
+            className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-[var(--color-accent-amber)]/90"
+          >
+            <ShoppingBag className="h-4 w-4" />
+            Counter Sale
+          </button>
+        )}
+      </div>
+
       {/* Grid */}
       {isLoading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
@@ -300,7 +335,7 @@ export function POSTablesView() {
           No tables configured.
         </p>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 overflow-y-auto pb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 overflow-y-auto pb-4 min-h-0">
 
           {/* Combined table cards */}
           {combinations.map((combo) => {

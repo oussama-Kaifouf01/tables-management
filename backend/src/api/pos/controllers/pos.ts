@@ -156,22 +156,28 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { tableDocumentId, bookingDocumentId, covers, notes } = ctx.request.body ?? {};
-    if (!tableDocumentId) {
-      return ctx.badRequest('tableDocumentId is required');
+    const { tableDocumentId, bookingDocumentId, covers, notes, serviceMode: rawServiceMode } = ctx.request.body ?? {};
+    const serviceMode = rawServiceMode ?? (tableDocumentId ? 'table' : 'counter');
+    if (!['table', 'counter', 'takeaway'].includes(serviceMode)) {
+      return ctx.badRequest('Invalid serviceMode');
+    }
+    if (serviceMode === 'table' && !tableDocumentId) {
+      return ctx.badRequest('tableDocumentId is required for table orders');
     }
 
     // Validate table belongs to this restaurant
-    const tables = await strapi.documents('api::table.table').findMany({
-      filters: {
-        documentId: { $eq: tableDocumentId },
-        area: { restaurant: { documentId: { $eq: restaurant.documentId } } },
-      },
-      fields: ['documentId'],
-      pagination: { pageSize: 1 },
-    });
-    if (!tables?.length) {
-      return ctx.badRequest('Table not found or does not belong to your restaurant');
+    if (tableDocumentId) {
+      const tables = await strapi.documents('api::table.table').findMany({
+        filters: {
+          documentId: { $eq: tableDocumentId },
+          area: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+        },
+        fields: ['documentId'],
+        pagination: { pageSize: 1 },
+      });
+      if (!tables?.length) {
+        return ctx.badRequest('Table not found or does not belong to your restaurant');
+      }
     }
 
     // Validate booking if provided
@@ -197,8 +203,9 @@ export default {
         covers: covers ? Number(covers) : null,
         notes: notes ?? null,
         openedAt: new Date().toISOString(),
+        serviceMode,
         restaurant: restaurant.documentId,
-        table: tableDocumentId,
+        table: tableDocumentId ?? null,
         booking: bookingDocumentId ?? null,
       },
     });

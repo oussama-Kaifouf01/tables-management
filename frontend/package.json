@@ -7,7 +7,11 @@
     "dev": "vite --host",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/run-playwright-e2e.ps1",
+    "test:e2e:headed": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/run-playwright-e2e.ps1 -PlaywrightArgs --headed",
+    "test:e2e:ui": "playwright test --ui",
+    "mcp:playwright": "playwright-mcp --headless --isolated --output-dir ./test-results/mcp"
   },
   "dependencies": {
     "@11labs/client": "^0.2.0",
@@ -48,6 +52,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@playwright/mcp": "^0.0.75",
+    "@playwright/test": "^1.60.0",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/google.maps": "^3.64.1",
     "@types/node": "^24.10.1",

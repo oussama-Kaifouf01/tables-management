@@ -20,6 +20,11 @@
     "notes": { "type": "text" },
     "openedAt": { "type": "datetime" },
     "closedAt": { "type": "datetime" },
+    "serviceMode": {
+      "type": "enumeration",
+      "enum": ["table", "counter", "takeaway"],
+      "default": "table"
+    },
     "restaurant": {
       "type": "relation",
       "relation": "manyToOne",

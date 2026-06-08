@@ -112,6 +112,11 @@
       "type": "boolean",
       "default": false
     },
+    "posMode": {
+      "type": "enumeration",
+      "enum": ["integrated", "standalone", "hybrid"],
+      "default": "hybrid"
+    },
     "acceptAsapOrders": {
       "type": "boolean",
       "default": false

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin } from 'lucide-react'
+import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin, Printer, Usb, Cable, Monitor } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -10,7 +10,7 @@ import { Tooltip } from '@/components/ui/Tooltip'
 import { fadeInUp } from '@/lib/motion'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { useMyRestaurant, useUpdateRestaurant, useMyUsage, type Plan } from '@/lib/queries/useRestaurants'
+import { useMyRestaurant, useUpdateRestaurant, useMyUsage, type Plan, type POSMode } from '@/lib/queries/useRestaurants'
 import { useApiKeys, useGenerateApiKey, useRevokeApiKey } from '@/lib/queries/useApiKeys'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useUIStore } from '@/lib/store/useUIStore'
@@ -23,6 +23,9 @@ import { CountrySelect, COUNTRIES } from '@/components/ui/CountrySelect'
 import { GoogleLocationPicker, type LocationSelection } from '@/components/maps/GoogleLocationPicker'
 import { uploadImage } from '@/lib/queries/useBookingPageConfig'
 import { STRAPI_BASE_URL } from '@/config/api'
+import { detectPrinterCapabilities, printReceipt } from '@/lib/pos/receiptPrinter'
+import { usePOSPrinterStore, type POSPrinterMethod, type POSReceiptWidth } from '@/lib/store/usePOSPrinterStore'
+import type { POSOrder } from '@/lib/types/pos'
 
 type SettingsTab = 'identity' | 'features' | 'api-keys' | 'notifications' | 'usage'
 type RestaurantSettingsTab = 'profile' | 'location' | 'delivery' | 'public-link' | 'receipt'
@@ -235,7 +238,10 @@ function IdentityTab() {
       {restaurantTab === 'public-link' ? (
         <PublicLinkCard restaurant={restaurant} />
       ) : restaurantTab === 'receipt' ? (
-        <TicketLogoCard restaurant={restaurant} />
+        <div className="space-y-4">
+          <TicketLogoCard restaurant={restaurant} />
+          <PrinterSetupCard restaurant={restaurant} />
+        </div>
       ) : (
         <Card>
           <CardHeader>
@@ -686,6 +692,233 @@ function TicketLogoCard({ restaurant }: { restaurant: any }) {
 
 // ─── Features Tab ──────────────────────────────────────────────────────────────
 
+function PrinterSetupCard({ restaurant }: { restaurant: any }) {
+  const method = usePOSPrinterStore((s) => s.method)
+  const receiptWidth = usePOSPrinterStore((s) => s.receiptWidth)
+  const autoPrintOnPayment = usePOSPrinterStore((s) => s.autoPrintOnPayment)
+  const lastDetectedAt = usePOSPrinterStore((s) => s.lastDetectedAt)
+  const lastPrinterLabel = usePOSPrinterStore((s) => s.lastPrinterLabel)
+  const setMethod = usePOSPrinterStore((s) => s.setMethod)
+  const setReceiptWidth = usePOSPrinterStore((s) => s.setReceiptWidth)
+  const setAutoPrintOnPayment = usePOSPrinterStore((s) => s.setAutoPrintOnPayment)
+  const setLastPrinter = usePOSPrinterStore((s) => s.setLastPrinter)
+  const [capabilities, setCapabilities] = useState(() => detectPrinterCapabilities())
+  const [testing, setTesting] = useState(false)
+
+  const refreshCapabilities = () => {
+    setCapabilities(detectPrinterCapabilities())
+    toast.success('Printer capabilities refreshed')
+  }
+
+  const testPrint = async () => {
+    const sampleOrder: POSOrder = {
+      id: -1,
+      documentId: 'sample-receipt',
+      bookosId: 'sample-receipt',
+      status: 'paid',
+      covers: 2,
+      notes: '',
+      openedAt: new Date().toISOString(),
+      closedAt: new Date().toISOString(),
+      serviceMode: 'counter',
+      table: null,
+      booking: null,
+      orderItems: [
+        {
+          id: -1,
+          documentId: 'sample-item-1',
+          quantity: 1,
+          unitPrice: 12,
+          taxRate: 0.2,
+          modifiers: null,
+          course: 'main',
+          seatNumber: null,
+          notes: '',
+          status: 'served',
+          sentToKitchenAt: null,
+          servedAt: null,
+          menuItem: {
+            id: -1,
+            documentId: 'sample-burger',
+            bookosId: 'sample-burger',
+            name: 'Sample Burger',
+            description: '',
+            basePrice: 12,
+            taxClass: 'standard',
+            isAvailable: true,
+            stockTracking: false,
+            stockCount: null,
+            prepStation: 'kitchen',
+            imageUrl: null,
+            sortOrder: 1,
+            category: null,
+            variants: [],
+            modifiers: [],
+          },
+          variant: null,
+        },
+      ],
+      payments: [
+        {
+          id: -1,
+          documentId: 'sample-payment',
+          bookosId: 'sample-payment',
+          amount: 14.4,
+          tenderType: 'cash',
+          gatewayRef: null,
+          status: 'completed',
+          tipAmount: 0,
+          processedAt: new Date().toISOString(),
+        },
+      ],
+    }
+
+    try {
+      setTesting(true)
+      const label = await printReceipt({
+        method,
+        width: receiptWidth,
+        order: sampleOrder,
+        restaurant,
+        payment: {
+          amountPaid: 14.4,
+          tipAmount: 0,
+          taxTotal: 2.4,
+          change: 0,
+          tenderType: 'cash',
+        },
+      })
+      setLastPrinter(label)
+      toast.success('Test receipt sent')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Test print failed')
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  const methods: Array<{
+    value: POSPrinterMethod
+    label: string
+    icon: React.ElementType
+    enabled: boolean
+    hint: string
+  }> = [
+    {
+      value: 'system',
+      label: 'System dialog',
+      icon: Monitor,
+      enabled: capabilities.systemPrint,
+      hint: 'Uses the operating system print dialog. Most reliable fallback.',
+    },
+    {
+      value: 'webusb',
+      label: 'USB thermal',
+      icon: Usb,
+      enabled: capabilities.webUsb,
+      hint: 'Direct ESC/POS printing for compatible USB printers in Chromium.',
+    },
+    {
+      value: 'webserial',
+      label: 'Serial thermal',
+      icon: Cable,
+      enabled: capabilities.webSerial,
+      hint: 'Direct ESC/POS printing for serial or USB-serial printers.',
+    },
+  ]
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Printer className="h-4 w-4 text-[var(--color-accent-amber)]" />
+          Receipt printer
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-xs text-[var(--color-text-secondary)]">
+          Browsers cannot silently list installed OS printers. Select a direct printer method when the browser supports it, or use the system print dialog fallback.
+        </div>
+
+        <div className="grid gap-2 md:grid-cols-3">
+          {methods.map(({ value, label, icon: Icon, enabled, hint }) => (
+            <button
+              key={value}
+              type="button"
+              disabled={!enabled}
+              onClick={() => setMethod(value)}
+              className={cn(
+                'rounded-[var(--radius-md)] border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45',
+                method === value
+                  ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)]'
+                  : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] hover:border-[var(--color-border-default)]',
+              )}
+            >
+              <span className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
+                <Icon className="h-4 w-4" />
+                {label}
+              </span>
+              <span className="block text-xs text-[var(--color-text-muted)]">{hint}</span>
+              {!enabled && (
+                <span className="mt-2 block text-xs text-red-300">Not supported by this browser</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="space-y-1.5">
+            <span className="text-sm font-medium text-[var(--color-text-secondary)]">Receipt width</span>
+            <select
+              value={receiptWidth}
+              onChange={(e) => setReceiptWidth(e.target.value as POSReceiptWidth)}
+              className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]"
+            >
+              <option value="80mm">80mm</option>
+              <option value="58mm">58mm</option>
+            </select>
+          </label>
+
+          <label className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2">
+            <span>
+              <span className="block text-sm font-medium text-[var(--color-text-primary)]">Auto-print after payment</span>
+              <span className="block text-xs text-[var(--color-text-muted)]">Runs only after a successful payment.</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={autoPrintOnPayment}
+              onChange={(e) => setAutoPrintOnPayment(e.target.checked)}
+              className="h-4 w-4 accent-[var(--color-accent-amber)]"
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-[var(--color-text-muted)]">
+            {lastPrinterLabel ? (
+              <span>
+                Last printer: <span className="font-medium text-[var(--color-text-secondary)]">{lastPrinterLabel}</span>
+                {lastDetectedAt ? ` · ${new Date(lastDetectedAt).toLocaleString()}` : ''}
+              </span>
+            ) : (
+              <span>No printer tested yet.</span>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={refreshCapabilities}>
+              Detect
+            </Button>
+            <Button size="sm" onClick={testPrint} loading={testing}>
+              <Printer className="h-3.5 w-3.5" />
+              Test print
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 interface FeatureToggleProps {
   icon: React.ElementType
   iconColor: string
@@ -740,12 +973,14 @@ function FeaturesTab() {
   const [sheAnswers, setSheAnswers] = useState(false)
   const [customerPage, setCustomerPage] = useState(false)
   const [pos, setPos] = useState(false)
+  const [posMode, setPosMode] = useState<POSMode>('hybrid')
 
   useEffect(() => {
     if (restaurant) {
       setSheAnswers(restaurant.featureSheAnswers ?? false)
       setCustomerPage(restaurant.featureCustomerPage ?? false)
       setPos(restaurant.featurePOS ?? false)
+      setPosMode(restaurant.posMode ?? 'hybrid')
     }
   }, [restaurant?.documentId])
 
@@ -756,9 +991,10 @@ function FeaturesTab() {
       featureSheAnswers: sheAnswers,
       featureCustomerPage: customerPage,
       featurePOS: pos,
+      posMode,
     } as any, {
       onSuccess: () => {
-        useAppStore.getState().setFeatures({ sheAnswers, customerPage, pos })
+        useAppStore.getState().setFeatures({ sheAnswers, customerPage, pos, posMode })
         toast.success(t('settings.features.saved'))
       },
     })
@@ -800,6 +1036,38 @@ function FeaturesTab() {
             tooltip="A full point-of-sale system built into your dashboard. Manage your menu, take table orders, process payments, and keep operating even when offline. Syncs automatically when back online."
             enabled={pos} onToggle={() => setPos((v) => !v)}
           />
+          {pos && (
+            <div className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] p-4">
+              <div>
+                <p className="text-sm font-semibold text-[var(--color-text-primary)]">POS operating mode</p>
+                <p className="text-xs text-[var(--color-text-muted)]">
+                  Choose whether POS is tied to table reservations, standalone walk-ins, or both.
+                </p>
+              </div>
+              <div className="grid gap-2 md:grid-cols-3">
+                {[
+                  { value: 'hybrid' as const, label: 'Hybrid', hint: 'Tables plus counter sales.' },
+                  { value: 'integrated' as const, label: 'Reservations + tables', hint: 'Orders start from floor/table flow.' },
+                  { value: 'standalone' as const, label: 'Standalone POS', hint: 'Counter sales without table setup.' },
+                ].map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setPosMode(option.value)}
+                    className={cn(
+                      'rounded-[var(--radius-md)] border p-3 text-left transition-colors',
+                      posMode === option.value
+                        ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)]'
+                        : 'border-[var(--color-border-subtle)] hover:border-[var(--color-border-default)]',
+                    )}
+                  >
+                    <span className="block text-sm font-semibold text-[var(--color-text-primary)]">{option.label}</span>
+                    <span className="mt-1 block text-xs text-[var(--color-text-muted)]">{option.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
       <Button onClick={save} loading={updateRestaurant.isPending}>{t('settings.features.savePreferences')}</Button>

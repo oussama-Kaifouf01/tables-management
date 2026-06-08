@@ -1,13 +1,16 @@
 import { useState, useEffect } from 'react'
-import { CheckCircle2, CreditCard, Banknote, Smartphone } from 'lucide-react'
+import { CheckCircle2, CreditCard, Banknote, Smartphone, Printer, Download } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { usePOSOrder, useProcessPayment } from '@/lib/queries/usePOS'
+import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { strapiPost } from '@/lib/strapi'
 import { db } from '@/lib/db/database'
+import { downloadReceiptHtml, printReceipt } from '@/lib/pos/receiptPrinter'
+import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import { toast } from 'sonner'
-import type { TenderType, POSCheckoutTotals } from '@/lib/types/pos'
+import type { TenderType, POSCheckoutTotals, POSOrder } from '@/lib/types/pos'
 
 interface Props {
   open: boolean
@@ -38,7 +41,13 @@ function fmt(n: number) {
 
 export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const { data: orderResp } = usePOSOrder(orderDocumentId)
-  const order = (orderResp as any)?.data
+  const order = (orderResp as any)?.data as POSOrder | null | undefined
+  const { data: restaurantResp } = useMyRestaurant()
+  const restaurant = Array.isArray((restaurantResp as any)?.data) ? (restaurantResp as any).data[0] : null
+  const printerMethod = usePOSPrinterStore((s) => s.method)
+  const receiptWidth = usePOSPrinterStore((s) => s.receiptWidth)
+  const autoPrintOnPayment = usePOSPrinterStore((s) => s.autoPrintOnPayment)
+  const setLastPrinter = usePOSPrinterStore((s) => s.setLastPrinter)
 
   const [totals, setTotals] = useState<POSCheckoutTotals | null>(null)
   const [totalsLoading, setTotalsLoading] = useState(false)
@@ -48,6 +57,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const [customTip, setCustomTip] = useState('')
   const [paid, setPaid] = useState(false)
   const [paidSummary, setPaidSummary] = useState<PaidSummary | null>(null)
+  const [printing, setPrinting] = useState(false)
 
   const processPayment = useProcessPayment()
 
@@ -134,6 +144,41 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
     })
     setPaidSummary(summary)
     setPaid(true)
+    if (autoPrintOnPayment && order) {
+      setTimeout(() => {
+        handlePrint(order, summary).catch(() => undefined)
+      }, 150)
+    }
+  }
+
+  const handlePrint = async (receiptOrder = order, summary = paidSummary) => {
+    if (!receiptOrder) return
+    try {
+      setPrinting(true)
+      const label = await printReceipt({
+        order: receiptOrder,
+        restaurant,
+        payment: summary,
+        width: receiptWidth,
+        method: printerMethod,
+      })
+      setLastPrinter(label)
+      toast.success('Receipt sent to printer')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Receipt print failed')
+    } finally {
+      setPrinting(false)
+    }
+  }
+
+  const handleDownload = () => {
+    if (!order) return
+    downloadReceiptHtml({
+      order,
+      restaurant,
+      payment: paidSummary,
+      width: receiptWidth,
+    })
   }
 
   return (
@@ -158,7 +203,17 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
               <p className="text-sm font-medium text-green-400 mt-1">Change: €{fmt(paidSummary.change)}</p>
             )}
           </div>
-          <Button onClick={onClose}>Close</Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="secondary" onClick={() => handlePrint()} loading={printing} disabled={!order}>
+              <Printer className="h-4 w-4" />
+              Print receipt
+            </Button>
+            <Button variant="secondary" onClick={handleDownload} disabled={!order}>
+              <Download className="h-4 w-4" />
+              Download
+            </Button>
+            <Button onClick={onClose}>Close</Button>
+          </div>
         </div>
       ) : (
         <div className="flex gap-6">

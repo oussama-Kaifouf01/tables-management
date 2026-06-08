@@ -96,7 +96,7 @@ function OrderOpenForm({ tableDocumentId, tableName }: { tableDocumentId: string
 
 function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void }) {
   const { data: orderResp, isLoading } = usePOSOrder(order.documentId)
-  const fullOrder: POSOrder | undefined = (orderResp as any)?.data ?? order
+  const fullOrder = (((orderResp as any)?.data ?? order) as POSOrder)
 
   const sendToKitchen = useSendToKitchen()
   const voidOrder = useVoidOrder()

@@ -33,6 +33,7 @@ async function syncRestaurant(_userId: number): Promise<void> {
         sheAnswers: restaurant.featureSheAnswers ?? false,
         customerPage: restaurant.featureCustomerPage ?? false,
         pos: restaurant.featurePOS ?? false,
+        posMode: restaurant.posMode ?? 'hybrid',
       });
       const lang = restaurant.languageCode ?? 'en'
       store.setLanguageCode(lang)
@@ -41,7 +42,7 @@ async function syncRestaurant(_userId: number): Promise<void> {
     } else {
       store.setRestaurantId(null);
       store.setOnboardingCompleted(false);
-      store.setFeatures({ sheAnswers: false, customerPage: false, pos: false });
+      store.setFeatures({ sheAnswers: false, customerPage: false, pos: false, posMode: 'hybrid' });
     }
   } catch {
     // Keep persisted store values on network/auth errors
@@ -83,7 +84,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
             const store = useAppStore.getState();
             store.setRestaurantId(null);
             store.setOnboardingCompleted(false);
-            store.setFeatures({ sheAnswers: false, customerPage: false, pos: false });
+            store.setFeatures({ sheAnswers: false, customerPage: false, pos: false, posMode: 'hybrid' });
             setState({
               user: null,
               token: null,
@@ -168,7 +169,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const store = useAppStore.getState();
     store.setRestaurantId(null);
     store.setOnboardingCompleted(false);
-    store.setFeatures({ sheAnswers: false, customerPage: false, pos: false });
+    store.setFeatures({ sheAnswers: false, customerPage: false, pos: false, posMode: 'hybrid' });
     store.setLanguageCode('en');
     i18next.changeLanguage('en');
     applyRTL('en');

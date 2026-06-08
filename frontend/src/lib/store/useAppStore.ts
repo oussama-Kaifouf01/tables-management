@@ -8,12 +8,14 @@ interface AppStore {
   featureSheAnswers: boolean
   featureCustomerPage: boolean
   featurePOS: boolean
+  posMode: 'integrated' | 'standalone' | 'hybrid'
   languageCode: string
 
   setRestaurantId: (id: string | null) => void
   setOnboardingCompleted: (v: boolean) => void
   toggleSidebar: () => void
-  setFeatures: (f: { sheAnswers: boolean; customerPage: boolean; pos: boolean }) => void
+  setFeatures: (f: { sheAnswers: boolean; customerPage: boolean; pos: boolean; posMode?: 'integrated' | 'standalone' | 'hybrid' }) => void
+  setPOSMode: (mode: 'integrated' | 'standalone' | 'hybrid') => void
   setLanguageCode: (lang: string) => void
 }
 
@@ -26,16 +28,19 @@ export const useAppStore = create<AppStore>()(
       featureSheAnswers: false,
       featureCustomerPage: false,
       featurePOS: false,
+      posMode: 'hybrid',
       languageCode: 'en',
 
       setRestaurantId: (id) => set({ restaurantId: id }),
       setOnboardingCompleted: (v) => set({ onboardingCompleted: v }),
       toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
-      setFeatures: (f) => set({
+      setFeatures: (f) => set((state) => ({
         featureSheAnswers: f.sheAnswers,
         featureCustomerPage: f.customerPage,
         featurePOS: f.pos,
-      }),
+        posMode: f.posMode ?? state.posMode,
+      })),
+      setPOSMode: (posMode) => set({ posMode }),
       setLanguageCode: (lang) => set({ languageCode: lang }),
     }),
     {
@@ -47,6 +52,7 @@ export const useAppStore = create<AppStore>()(
         featureSheAnswers: state.featureSheAnswers,
         featureCustomerPage: state.featureCustomerPage,
         featurePOS: state.featurePOS,
+        posMode: state.posMode,
         languageCode: state.languageCode,
       }),
     },

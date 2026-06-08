@@ -55,7 +55,7 @@ export function Sidebar() {
     <motion.aside
       animate={{ width: sidebarCollapsed ? 64 : 240 }}
       transition={{ duration: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
-      className="fixed left-0 top-0 bottom-0 z-40 flex flex-col bg-[var(--color-bg-surface)] border-r border-[var(--color-border-subtle)]"
+      className="hidden md:flex fixed left-0 top-0 bottom-0 z-40 flex-col bg-[var(--color-bg-surface)] border-r border-[var(--color-border-subtle)]"
     >
       <div className="flex items-center gap-3 px-4 h-16 border-b border-[var(--color-border-subtle)]">
         <div className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-accent-amber-dim)]">

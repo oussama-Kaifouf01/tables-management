@@ -1,12 +1,10 @@
 import { useAuthStore } from '../store/authStore';
 import { recordFetchProfile } from '../diagnostics/performanceProfiler';
 
-const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
+const DEFAULT_API_URL = 'https://api.sheanswers.com';
+const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API_URL).trim().replace(/\/+$/, '');
 
 export function getApiUrl(): string {
-  if (!API_URL) {
-    throw new Error('Missing EXPO_PUBLIC_API_URL. Configure it in the app environment.');
-  }
   return API_URL;
 }
 

@@ -290,7 +290,7 @@ export function POSMenuView() {
                       €{item.basePrice.toFixed(2)}
                     </span>
                     {item.category && (
-                      <Badge variant="outline" size="sm">{item.category.name}</Badge>
+                      <Badge>{item.category.name}</Badge>
                     )}
                     <span className={`text-xs px-1.5 py-0.5 rounded-full ${STATION_COLOR[item.prepStation]}`}>
                       {item.prepStation}

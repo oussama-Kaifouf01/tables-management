@@ -232,7 +232,9 @@ function ReviewStep({
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         {item.price === null && (
-                          <AlertCircle className="h-3.5 w-3.5 text-amber-500" title="Price not found" />
+                          <span title="Price not found">
+                            <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
+                          </span>
                         )}
                         <span className="text-xs text-[var(--color-text-muted)]">€</span>
                         <input

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "playwright": {
+      "command": "C:\\TablesManagement\\frontend\\node_modules\\.bin\\playwright-mcp.cmd",
+      "args": [
+        "--headless",
+        "--isolated",
+        "--output-dir",
+        "C:\\TablesManagement\\frontend\\test-results\\mcp"
+      ]
+    }
+  }
+}
