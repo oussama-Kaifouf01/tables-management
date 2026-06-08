@@ -7,6 +7,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'sonner'
 import './index.css'
 import App from './App'
+import { initializeTheme, useThemeStore } from './lib/store/useThemeStore'
+
+initializeTheme()
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,21 +28,28 @@ const queryClient = new QueryClient({
   },
 })
 
+function ThemedToaster() {
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme)
+  return (
+    <Toaster
+      position="bottom-right"
+      theme={resolvedTheme}
+      toastOptions={{
+        style: {
+          background: 'var(--color-bg-elevated)',
+          border: '1px solid var(--color-border-subtle)',
+          color: 'var(--color-text-primary)',
+        },
+      }}
+    />
+  )
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <App />
-      <Toaster
-        position="bottom-right"
-        theme="dark"
-        toastOptions={{
-          style: {
-            background: 'var(--color-bg-elevated)',
-            border: '1px solid var(--color-border-subtle)',
-            color: 'var(--color-text-primary)',
-          },
-        }}
-      />
+      <ThemedToaster />
     </QueryClientProvider>
   </StrictMode>,
 )

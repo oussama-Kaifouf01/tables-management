@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin, Printer, Usb, Cable, Monitor } from 'lucide-react'
+import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin, Printer, Usb, Cable, Monitor, Sun, Moon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -25,9 +25,10 @@ import { uploadImage } from '@/lib/queries/useBookingPageConfig'
 import { STRAPI_BASE_URL } from '@/config/api'
 import { detectPrinterCapabilities, printReceipt } from '@/lib/pos/receiptPrinter'
 import { usePOSPrinterStore, type POSPrinterMethod, type POSReceiptWidth } from '@/lib/store/usePOSPrinterStore'
+import { useThemeStore, type ThemeMode } from '@/lib/store/useThemeStore'
 import type { POSOrder } from '@/lib/types/pos'
 
-type SettingsTab = 'identity' | 'features' | 'api-keys' | 'notifications' | 'usage'
+type SettingsTab = 'identity' | 'features' | 'appearance' | 'api-keys' | 'notifications' | 'usage'
 type RestaurantSettingsTab = 'profile' | 'location' | 'delivery' | 'public-link' | 'receipt'
 
 export default function SettingsPage() {
@@ -37,6 +38,7 @@ export default function SettingsPage() {
   const tabs: Array<{ id: SettingsTab; label: string; icon: React.ElementType }> = [
     { id: 'identity', label: t('settings.tabs.identity'), icon: Building2 },
     { id: 'features', label: t('settings.tabs.features'), icon: Sparkles },
+    { id: 'appearance', label: 'Appearance', icon: Monitor },
     { id: 'api-keys', label: t('settings.tabs.apiKeys'), icon: Key },
     { id: 'notifications', label: t('settings.tabs.notifications'), icon: Bell },
     { id: 'usage', label: 'Plan & Usage', icon: BarChart2 },
@@ -66,6 +68,7 @@ export default function SettingsPage() {
         <div className="flex-1">
           {activeTab === 'identity' && <IdentityTab />}
           {activeTab === 'features' && <FeaturesTab />}
+          {activeTab === 'appearance' && <AppearanceTab />}
           {activeTab === 'api-keys' && <ApiKeysTab />}
           {activeTab === 'notifications' && <NotificationsTab />}
           {activeTab === 'usage' && <UsageTab />}
@@ -1076,6 +1079,60 @@ function FeaturesTab() {
 }
 
 // ─── API Keys Tab ──────────────────────────────────────────────────────────────
+
+function AppearanceTab() {
+  const mode = useThemeStore((s) => s.mode)
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme)
+  const setMode = useThemeStore((s) => s.setMode)
+
+  const options: Array<{
+    value: ThemeMode
+    label: string
+    icon: React.ElementType
+    hint: string
+  }> = [
+    { value: 'light', label: 'Light', icon: Sun, hint: 'Bright interface for daytime work.' },
+    { value: 'dark', label: 'Dark', icon: Moon, hint: 'Low-glare interface for long shifts.' },
+    { value: 'system', label: 'System', icon: Monitor, hint: 'Follow the operating system setting.' },
+  ]
+
+  return (
+    <motion.div {...fadeInUp} className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Appearance</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-2 md:grid-cols-3">
+            {options.map(({ value, label, icon: Icon, hint }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setMode(value)}
+                className={cn(
+                  'rounded-[var(--radius-md)] border p-4 text-left transition-colors',
+                  mode === value
+                    ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)]'
+                    : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] hover:border-[var(--color-border-default)]',
+                )}
+              >
+                <span className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </span>
+                <span className="block text-xs text-[var(--color-text-muted)]">{hint}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2 text-xs text-[var(--color-text-secondary)]">
+            Current active theme: <span className="font-semibold capitalize text-[var(--color-text-primary)]">{resolvedTheme}</span>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  )
+}
 
 function ApiKeysTab() {
   const { t } = useTranslation()

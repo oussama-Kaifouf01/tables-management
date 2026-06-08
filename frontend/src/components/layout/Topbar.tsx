@@ -1,17 +1,20 @@
 import { useState, useRef, useEffect } from 'react'
-import { Bell, LogOut, Users, Clock } from 'lucide-react'
+import { Bell, LogOut, Users, Clock, Moon, Sun } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { useNotificationStore } from '@/lib/store/useNotificationStore'
 import { OfflineIndicator } from '@/components/ui/OfflineIndicator'
 import { SyncProgressBar } from '@/components/ui/SyncProgressBar'
+import { useThemeStore } from '@/lib/store/useThemeStore'
 import { format, isToday } from 'date-fns'
 
 export function Topbar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const { notifications, unreadCount, markAllRead } = useNotificationStore()
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme)
+  const toggleTheme = useThemeStore((s) => s.toggleTheme)
   const [open, setOpen] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -43,6 +46,16 @@ export function Topbar() {
       <div className="flex items-center gap-2">
 
         <OfflineIndicator />
+
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={toggleTheme}
+          title={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </Button>
 
         {/* Bell */}
         <div className="relative" ref={panelRef}>

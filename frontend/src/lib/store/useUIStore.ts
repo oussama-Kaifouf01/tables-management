@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 type BookingsView = 'list' | 'timeline' | 'calendar'
-type SettingsTab = 'identity' | 'features' | 'api-keys' | 'notifications' | 'usage'
+type SettingsTab = 'identity' | 'features' | 'appearance' | 'api-keys' | 'notifications' | 'usage'
 type POSTab = 'tables' | 'menu' | 'reports'
 
 interface UIStore {

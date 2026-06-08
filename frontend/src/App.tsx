@@ -22,13 +22,26 @@ import PlatformAdminPage from './pages/PlatformAdminPage'
 import { DebugPanel } from './components/DebugPanel'
 import i18next, { applyRTL } from './lib/i18n'
 import { useAppStore } from './lib/store/useAppStore'
+import { useThemeStore } from './lib/store/useThemeStore'
 
 function App() {
   const languageCode = useAppStore((s) => s.languageCode)
+  const themeMode = useThemeStore((s) => s.mode)
+  const syncResolvedTheme = useThemeStore((s) => s.syncResolvedTheme)
+
   useEffect(() => {
     i18next.changeLanguage(languageCode)
     applyRTL(languageCode)
   }, [languageCode])
+
+  useEffect(() => {
+    syncResolvedTheme()
+    if (themeMode !== 'system') return
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const handler = () => syncResolvedTheme()
+    media.addEventListener?.('change', handler)
+    return () => media.removeEventListener?.('change', handler)
+  }, [themeMode, syncResolvedTheme])
 
   return (
     <AuthProvider>
