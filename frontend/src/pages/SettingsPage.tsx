@@ -26,6 +26,7 @@ import { STRAPI_BASE_URL } from '@/config/api'
 import { detectPrinterCapabilities, printReceipt } from '@/lib/pos/receiptPrinter'
 import { usePOSPrinterStore, type POSPrinterMethod, type POSReceiptWidth } from '@/lib/store/usePOSPrinterStore'
 import { useThemeStore, type ThemeMode } from '@/lib/store/useThemeStore'
+import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
 import type { POSOrder } from '@/lib/types/pos'
 
 type SettingsTab = 'identity' | 'features' | 'appearance' | 'api-keys' | 'notifications' | 'usage'
@@ -977,6 +978,8 @@ function FeaturesTab() {
   const [customerPage, setCustomerPage] = useState(false)
   const [pos, setPos] = useState(false)
   const [posMode, setPosMode] = useState<POSMode>('hybrid')
+  const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
+  const setCoversEnabled = usePOSPreferencesStore((s) => s.setCoversEnabled)
 
   useEffect(() => {
     if (restaurant) {
@@ -1068,6 +1071,23 @@ function FeaturesTab() {
                     <span className="mt-1 block text-xs text-[var(--color-text-muted)]">{option.hint}</span>
                   </button>
                 ))}
+              </div>
+
+              <div className="border-t border-[var(--color-border-subtle)] pt-3">
+                <label className="flex items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-3">
+                  <span>
+                    <span className="block text-sm font-semibold text-[var(--color-text-primary)]">Track covers in POS</span>
+                    <span className="block text-xs text-[var(--color-text-muted)]">
+                      When off, staff can open POS orders without choosing guest count. This is stored locally and does not change the database.
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={coversEnabled}
+                    onChange={(e) => setCoversEnabled(e.target.checked)}
+                    className="h-4 w-4 shrink-0 accent-[var(--color-accent-amber)]"
+                  />
+                </label>
               </div>
             </div>
           )}

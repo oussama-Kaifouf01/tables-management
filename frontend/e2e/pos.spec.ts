@@ -85,9 +85,13 @@ async function stubApi(page: Page, posMode: 'integrated' | 'standalone' | 'hybri
   })
 }
 
-async function seedApp(page: Page, posMode: 'integrated' | 'standalone' | 'hybrid' = 'hybrid') {
+async function seedApp(
+  page: Page,
+  posMode: 'integrated' | 'standalone' | 'hybrid' = 'hybrid',
+  coversEnabled = true,
+) {
   await page.goto('/vite.svg', { waitUntil: 'domcontentloaded' })
-  await page.evaluate((mode) => {
+  await page.evaluate(({ mode, covers }) => {
     localStorage.setItem('auth_token', 'qa-token')
     localStorage.setItem('auth_user', JSON.stringify({ id: 1, username: 'qa', email: 'qa@example.com' }))
     localStorage.setItem(
@@ -117,7 +121,14 @@ async function seedApp(page: Page, posMode: 'integrated' | 'standalone' | 'hybri
         version: 0,
       }),
     )
-  }, posMode)
+    localStorage.setItem(
+      'pos-preferences-store',
+      JSON.stringify({
+        state: { coversEnabled: covers },
+        version: 0,
+      }),
+    )
+  }, { mode: posMode, covers: coversEnabled })
   await page.goto('/pos', { waitUntil: 'domcontentloaded' })
   await page.evaluate(
     async ({ tables, categories, items }) => {
@@ -176,6 +187,23 @@ test('standalone POS opens directly as a counter terminal without tables', async
   await expect(page.getByRole('button', { name: /counter sale/i })).toHaveCount(0)
   await expect(page.getByText('Walk In 1')).toHaveCount(0)
   await expect(page.locator('button', { hasText: 'Burger' })).toBeVisible()
+})
+
+test('POS can open orders without defining covers', async ({ page }) => {
+  await stubApi(page, 'hybrid')
+  await seedApp(page, 'hybrid', false)
+
+  await page.getByRole('button', { name: /counter sale/i }).click()
+  await expect(page.getByRole('button', { name: /^Open order$/ })).toBeVisible()
+  await expect(page.getByText(/covers/i)).toHaveCount(0)
+
+  await page.getByRole('button', { name: /^Open order$/ }).click()
+  const covers = await page.evaluate(async () => {
+    const { db } = await import('/src/lib/db/database.ts')
+    const orders = await db.posOrders.toArray()
+    return orders[0]?.covers ?? null
+  })
+  expect(covers).toBeNull()
 })
 
 test('integrated POS hides counter sales and keeps table flow', async ({ page }) => {

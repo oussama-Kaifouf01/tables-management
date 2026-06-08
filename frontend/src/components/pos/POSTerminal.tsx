@@ -17,6 +17,7 @@ import {
   useMenuItems,
   TAX_CLASS_RATE,
 } from '@/lib/queries/usePOS'
+import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
 import type { MenuItem, POSOrder, POSOrderItem } from '@/lib/types/pos'
 import { toast } from 'sonner'
 
@@ -194,6 +195,7 @@ export function POSTerminal({
   const [showCheckout, setShowCheckout] = useState(false)
   const [variantModal, setVariantModal] = useState<MenuItem | null>(null)
   const [pickedVariantId, setPickedVariantId] = useState<string>('')
+  const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
 
   // ── Data ──────────────────────────────────────────────────────────────────
 
@@ -251,6 +253,7 @@ export function POSTerminal({
   const grossTotal   = orderItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0)
   const isSyncPending = !!activeOrder?.documentId.startsWith('temp-')
   const serviceLabel = SERVICE_MODE_LABEL[serviceMode]
+  const orderCovers = coversEnabled ? covers : undefined
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -260,7 +263,7 @@ export function POSTerminal({
 
       if (!orderId) {
         try {
-          const res = await createOrder.mutateAsync({ tableDocumentId, covers, serviceMode })
+          const res = await createOrder.mutateAsync({ tableDocumentId, covers: orderCovers, serviceMode })
           orderId = (res as any)?.data?.documentId
           if (!orderId) { toast.error('Could not open order'); return }
         } catch {
@@ -299,7 +302,7 @@ export function POSTerminal({
         taxRate,
       })
     },
-    [activeOrder, order, createOrder, addItem, updateQty, tableDocumentId, covers, serviceMode],
+    [activeOrder, order, createOrder, addItem, updateQty, tableDocumentId, orderCovers, serviceMode],
   )
 
   const handleTileClick = useCallback(
@@ -371,7 +374,7 @@ export function POSTerminal({
 
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
           {/* Covers stepper — only when no order yet */}
-          {!activeOrder && (
+          {coversEnabled && !activeOrder && (
             <div className="flex items-center gap-1.5 text-sm">
               <Users className="h-4 w-4 text-[var(--color-text-muted)]" />
               <button
@@ -439,9 +442,9 @@ export function POSTerminal({
                   variant="secondary"
                   size="sm"
                   loading={createOrder.isPending}
-                  onClick={() => createOrder.mutate({ tableDocumentId, covers, serviceMode })}
+                  onClick={() => createOrder.mutate({ tableDocumentId, covers: orderCovers, serviceMode })}
                 >
-                  Open order ({covers} covers)
+                  {coversEnabled ? `Open order (${covers} covers)` : 'Open order'}
                 </Button>
               </div>
             ) : orderItems.length === 0 ? (
