@@ -20,7 +20,7 @@ import type {
 } from '@/lib/types/pos'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { db } from '@/lib/db/database'
-import { normalizeMenuItem } from '@/lib/utils/pos'
+import { normalizeMenuItem, normalizeMenuItems } from '@/lib/utils/pos'
 import { toast } from 'sonner'
 
 // ── Tax class → rate helper ────────────────────────────────────────────────────
@@ -95,6 +95,27 @@ export function useMenuItems(categoryId?: string | null) {
     return result.slice().sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name))
   }, [all, categoryId])
   return { data: data !== undefined ? { data } : undefined, isLoading: data === undefined }
+}
+
+async function refreshMenuStores(restaurantId: string | null) {
+  if (!restaurantId) return
+  const [catResp, itemsResp] = await Promise.all([
+    strapiGet<MenuCategory[]>('/api/menu-categories', {
+      filters: { restaurant: { documentId: { $eq: restaurantId } } },
+      sort: ['sortOrder:asc', 'name:asc'],
+      pagination: { pageSize: 200 },
+    }),
+    strapiGet<MenuItem[]>('/api/menu-items', {
+      filters: { restaurant: { documentId: { $eq: restaurantId } }, deleted: { $ne: true } },
+      populate: { category: true, variants: true, modifiers: true },
+      sort: ['sortOrder:asc', 'name:asc'],
+      pagination: { pageSize: 500 },
+    }),
+  ])
+  await db.menuCategories.clear()
+  await db.menuCategories.bulkPut((catResp as any).data ?? catResp)
+  await db.menuItems.clear()
+  await db.menuItems.bulkPut(normalizeMenuItems((itemsResp as any).data ?? itemsResp))
 }
 
 export function useCreateMenuItem() {
@@ -252,6 +273,21 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
       // Merge server orders with any pending temp items/payments in Dexie.
       // Without this, a refresh before sync completes would wipe locally-added items.
       const serverDocIds = orders.map((o: POSOrder) => o.documentId)
+      if (date) {
+        const serverDocIdSet = new Set(serverDocIds)
+        const from = new Date(`${date}T00:00:00.000`)
+        const to = new Date(`${date}T23:59:59.999`)
+        const staleKeys = await db.posOrders
+          .filter((o) => {
+            const openedAt = new Date(o.openedAt)
+            return openedAt >= from &&
+              openedAt <= to &&
+              !(o.documentId ?? '').startsWith('temp-') &&
+              !serverDocIdSet.has(o.documentId)
+          })
+          .primaryKeys()
+        if (staleKeys.length > 0) await db.posOrders.bulkDelete(staleKeys as string[])
+      }
       const existingOrders = await db.posOrders.where('documentId').anyOf(serverDocIds).toArray()
       const existingByDocId = new Map(existingOrders.map((o) => [o.documentId, o]))
       await db.posOrders.bulkPut(
@@ -733,6 +769,8 @@ export function useClosePOSDay() {
     mutationFn: (date: string) => strapiPost(`/api/pos/day-sessions/${date}/close`, {}),
     onSuccess: (_data, date) => {
       qc.invalidateQueries({ queryKey: ['pos-day-session'] })
+      qc.invalidateQueries({ queryKey: ['pos-report-eod'] })
+      qc.invalidateQueries({ queryKey: ['pos-report-items'] })
       qc.invalidateQueries({ queryKey: ['pos-report-daily'] })
       toast.success(`Day ${date} closed`)
     },
@@ -746,6 +784,8 @@ export function useReopenPOSDay() {
     mutationFn: (date: string) => strapiPost(`/api/pos/day-sessions/${date}/reopen`, {}),
     onSuccess: (_data, date) => {
       qc.invalidateQueries({ queryKey: ['pos-day-session'] })
+      qc.invalidateQueries({ queryKey: ['pos-report-eod'] })
+      qc.invalidateQueries({ queryKey: ['pos-report-items'] })
       qc.invalidateQueries({ queryKey: ['pos-report-daily'] })
       toast.success(`Day ${date} reopened`)
     },
@@ -1041,6 +1081,7 @@ export function useScanMenuPhotos() {
 
 export function useBulkImportMenu() {
   const qc = useQueryClient()
+  const restaurantId = useAppStore((s) => s.restaurantId)
   return useMutation({
     mutationFn: async (categories: ScannedCategory[]) => {
       const res = await fetch(`${STRAPI_BASE_URL}/api/pos/menu/bulk-import`, {
@@ -1057,7 +1098,8 @@ export function useBulkImportMenu() {
       }
       return res.json()
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      await refreshMenuStores(restaurantId)
       qc.invalidateQueries({ queryKey: ['menu-categories'] })
       qc.invalidateQueries({ queryKey: ['menu-items'] })
     },

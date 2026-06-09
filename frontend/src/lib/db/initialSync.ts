@@ -74,6 +74,15 @@ export async function syncBookingsForDate(restaurantId: string, date: string): P
     sort: ['dateTime:asc'],
   })
   const serverBookings = (resp as any).data ?? resp
+  const serverDocIds = new Set(serverBookings.map((b: Booking) => b.documentId))
+  const staleKeys = await db.bookings
+    .filter((b) =>
+      b.date === date &&
+      !(b.documentId ?? '').startsWith('temp-') &&
+      !serverDocIds.has(b.documentId),
+    )
+    .primaryKeys()
+  if (staleKeys.length > 0) await db.bookings.bulkDelete(staleKeys as string[])
   await db.bookings.bulkPut(serverBookings)
 }
 
@@ -93,6 +102,15 @@ export async function syncCustomerOrdersForDate(restaurantId: string, date: stri
     sort: ['dateTime:asc'],
   })
   const serverOrders = (resp as any).data ?? resp
+  const serverDocIds = new Set(serverOrders.map((o: CustomerOrder) => o.documentId))
+  const staleKeys = await db.customerOrders
+    .filter((o) =>
+      o.date === date &&
+      !(o.documentId ?? '').startsWith('temp-') &&
+      !serverDocIds.has(o.documentId),
+    )
+    .primaryKeys()
+  if (staleKeys.length > 0) await db.customerOrders.bulkDelete(staleKeys as string[])
   await db.customerOrders.bulkPut(serverOrders)
 }
 
@@ -116,7 +134,13 @@ export async function runInitialSync(
     pagination: { pageSize: 100 },
     sort: ['name:asc'],
   })
-  await db.areas.bulkPut((areasResp as any).data ?? areasResp)
+  const serverAreas = ((areasResp as any).data ?? areasResp) as Area[]
+  const serverAreaIds = new Set(serverAreas.map((a) => a.documentId))
+  const staleAreaKeys = await db.areas
+    .filter((a) => !serverAreaIds.has(a.documentId))
+    .primaryKeys()
+  if (staleAreaKeys.length > 0) await db.areas.bulkDelete(staleAreaKeys as string[])
+  await db.areas.bulkPut(serverAreas)
   setProgress(20, 'Syncing tables…')
 
   // ── Step 2: Tables ──────────────────────────────────────────────────── 20→40%
@@ -129,7 +153,13 @@ export async function runInitialSync(
     pagination: { pageSize: 200 },
     sort: ['name:asc'],
   })
-  await db.floorTables.bulkPut((tablesResp as any).data ?? tablesResp)
+  const serverTables = ((tablesResp as any).data ?? tablesResp) as Table[]
+  const serverTableIds = new Set(serverTables.map((t) => t.documentId))
+  const staleTableKeys = await db.floorTables
+    .filter((t) => !serverTableIds.has(t.documentId))
+    .primaryKeys()
+  if (staleTableKeys.length > 0) await db.floorTables.bulkDelete(staleTableKeys as string[])
+  await db.floorTables.bulkPut(serverTables)
   setProgress(40, 'Syncing opening hours…')
 
   // ── Step 3: Opening hours ───────────────────────────────────────────── 40→60%
@@ -139,7 +169,13 @@ export async function runInitialSync(
     pagination: { pageSize: 100 },
     sort: ['day:asc', 'open:asc'],
   })
-  await db.openingHours.bulkPut((ohResp as any).data ?? ohResp)
+  const serverOpeningHours = ((ohResp as any).data ?? ohResp) as OpeningHour[]
+  const serverOpeningHourIds = new Set(serverOpeningHours.map((h) => h.documentId))
+  const staleOpeningHourKeys = await db.openingHours
+    .filter((h) => !serverOpeningHourIds.has(h.documentId))
+    .primaryKeys()
+  if (staleOpeningHourKeys.length > 0) await db.openingHours.bulkDelete(staleOpeningHourKeys as string[])
+  await db.openingHours.bulkPut(serverOpeningHours)
   setProgress(60, 'Syncing custom fields…')
 
   // ── Step 4: Custom fields ───────────────────────────────────────────── 60→70%
@@ -149,7 +185,13 @@ export async function runInitialSync(
     pagination: { pageSize: 100 },
     sort: ['sortIndex:asc'],
   })
-  await db.customFields.bulkPut((cfResp as any).data ?? cfResp)
+  const serverCustomFields = ((cfResp as any).data ?? cfResp) as CustomField[]
+  const serverCustomFieldIds = new Set(serverCustomFields.map((f) => f.documentId))
+  const staleCustomFieldKeys = await db.customFields
+    .filter((f) => !serverCustomFieldIds.has(f.documentId))
+    .primaryKeys()
+  if (staleCustomFieldKeys.length > 0) await db.customFields.bulkDelete(staleCustomFieldKeys as string[])
+  await db.customFields.bulkPut(serverCustomFields)
   setProgress(70, 'Syncing bookings…')
 
   // ── Step 5: Menu categories ─────────────────────────────────────────── 70→80%
@@ -195,6 +237,16 @@ export async function runInitialSync(
   // Preserve temp bookings (created offline, not yet synced) across re-sync
   const tempBookings = await db.bookings.filter((b) => (b.documentId ?? '').startsWith('temp-')).toArray()
   // bulkPut merges by primary key — server records overwrite existing, temps stay untouched
+  const serverBookingIds = new Set(serverBookings.map((b: Booking) => b.documentId))
+  const staleBookingKeys = await db.bookings
+    .filter((b) =>
+      b.date >= dateFrom &&
+      b.date <= dateTo &&
+      !(b.documentId ?? '').startsWith('temp-') &&
+      !serverBookingIds.has(b.documentId),
+    )
+    .primaryKeys()
+  if (staleBookingKeys.length > 0) await db.bookings.bulkDelete(staleBookingKeys as string[])
   await db.bookings.bulkPut([...serverBookings, ...tempBookings])
   const customerOrdersResp = await strapiGet<CustomerOrder[]>('/api/customer-orders', {
     filters: {
@@ -210,6 +262,16 @@ export async function runInitialSync(
     sort: ['dateTime:asc'],
   })
   const serverCustomerOrders = (customerOrdersResp as any).data ?? customerOrdersResp
+  const serverCustomerOrderIds = new Set(serverCustomerOrders.map((o: CustomerOrder) => o.documentId))
+  const staleCustomerOrderKeys = await db.customerOrders
+    .filter((o) =>
+      o.date >= dateFrom &&
+      o.date <= dateTo &&
+      !(o.documentId ?? '').startsWith('temp-') &&
+      !serverCustomerOrderIds.has(o.documentId),
+    )
+    .primaryKeys()
+  if (staleCustomerOrderKeys.length > 0) await db.customerOrders.bulkDelete(staleCustomerOrderKeys as string[])
   await db.customerOrders.bulkPut(serverCustomerOrders)
   setProgress(97, 'Syncing pre-orders…')
 
@@ -288,6 +350,17 @@ export async function runInitialSync(
       payments:   [...(o.payments   ?? []), ...tempPayments],
     }
   })
+  const serverPosOrderIds = new Set(serverPosOrders.map((o) => o.documentId))
+  const stalePosOrderKeys = await db.posOrders
+    .filter((o) => {
+      const openedDate = format(new Date(o.openedAt), 'yyyy-MM-dd')
+      return openedDate >= posFrom &&
+        openedDate <= posTo &&
+        !(o.documentId ?? '').startsWith('temp-') &&
+        !serverPosOrderIds.has(o.documentId)
+    })
+    .primaryKeys()
+  if (stalePosOrderKeys.length > 0) await db.posOrders.bulkDelete(stalePosOrderKeys as string[])
   await db.posOrders.bulkPut([...mappedPosOrders, ...tempPosOrders])
   setProgress(100, 'Ready')
 }

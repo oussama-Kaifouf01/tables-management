@@ -1,6 +1,6 @@
 type Handler<T> = (payload: T) => void
 
-export class TypedEventBus<EventMap extends Record<string, unknown>> {
+export class TypedEventBus<EventMap extends object> {
   private handlers = new Map<keyof EventMap, Set<Handler<unknown>>>()
 
   on<K extends keyof EventMap>(event: K, handler: Handler<EventMap[K]>): void {

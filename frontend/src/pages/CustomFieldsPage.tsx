@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'framer-motion'
 import { GripVertical, Plus, Trash2, X } from 'lucide-react'
@@ -40,6 +40,16 @@ export default function CustomFieldsPage() {
   const createOption = useCreateChoiceOption()
   const deleteOption = useDeleteChoiceOption()
   const [newOption, setNewOption] = useState('')
+
+  useEffect(() => {
+    if (!selected) return
+    const liveSelected = fields.find((field) => field.documentId === selected.documentId)
+    if (!liveSelected) {
+      setSelected(null)
+      return
+    }
+    if (liveSelected !== selected) setSelected(liveSelected)
+  }, [fields, selected])
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<FieldForm>({
     resolver: zodResolver(fieldSchema),

@@ -14,7 +14,9 @@ import { BookingPreOrderModal } from './BookingPreOrderModal'
 import { useBooking } from '@/lib/queries/useBookings'
 import { useBookingActions } from '@/lib/hooks/useBookingActions'
 import { useCreateComment } from '@/lib/queries/useComments'
-import { useBookingPreOrderItems, useRemovePreOrderItem, useActivePOSOrderForBooking, useEnsurePOSOrderForBooking } from '@/lib/queries/usePOS'
+import { bookingTableNames, hasBookingTables, hasBrokenBookingTableRefs, hasUsableBookingTable } from '@/lib/booking/core'
+import { useBookingPreOrderItems, useRemovePreOrderItem } from '@/lib/booking/preOrderAdapter'
+import { useActivePOSOrderForBooking, useEnsurePOSOrderForBooking } from '@/lib/booking/posBridge'
 import { BookingStatusTimeline } from './BookingStatusTimeline'
 import { formatDate, formatRelative } from '@/lib/utils/date'
 
@@ -171,11 +173,11 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                             )}
                           </div>
                         )}
-                        {booking.bookingTables && booking.bookingTables.length > 0 && (
+                        {hasBookingTables(booking) && (
                           <div>
                             <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.tables')}</p>
                             <p className="font-medium text-[var(--color-text-primary)]">
-                              {booking.bookingTables.map((bt) => bt.name).join(', ')}
+                              {bookingTableNames(booking).join(', ')}
                             </p>
                           </div>
                         )}
@@ -283,10 +285,9 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                             )}
                           </div>
                         ) : (() => {
-                          const hasBrokenRef = (booking.bookingTables ?? []).length > 0 &&
-                            (booking.bookingTables ?? []).every((bt: any) => !bt.table)
-                          const hasNoTable = (booking.bookingTables ?? []).length === 0
-                          if (hasBrokenRef) {
+                          const brokenRefs = hasBrokenBookingTableRefs(booking)
+                          const hasNoTable = !hasUsableBookingTable(booking)
+                          if (brokenRefs) {
                             return (
                               <p className="text-xs text-amber-400">
                                 ⚠ Table reference broken — re-assign the table in <strong>Strapi Admin → Bookings</strong> then click Create POS Order.

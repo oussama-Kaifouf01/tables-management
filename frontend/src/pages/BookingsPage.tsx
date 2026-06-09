@@ -14,8 +14,8 @@ import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { useBookings } from '@/lib/queries/useBookings'
-import { useAreas } from '@/lib/queries/useAreas'
-import { useOpeningHours } from '@/lib/queries/useOpeningHours'
+import { useAreas } from '@/lib/booking/tableAdapter'
+import { useBookingOpeningHours } from '@/lib/booking/scheduleAdapter'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useUIStore } from '@/lib/store/useUIStore'
 import { staggerContainer } from '@/lib/motion'
@@ -88,7 +88,7 @@ export default function BookingsPage() {
     status: statusFilter.length ? statusFilter : undefined,
   })
   const { data: areasResp } = useAreas()
-  const { data: ohResp } = useOpeningHours('booking')
+  const { data: ohResp } = useBookingOpeningHours()
 
   const bookings     = bookingsResp?.data ?? EMPTY
   const areas        = areasResp?.data   ?? EMPTY
@@ -167,7 +167,7 @@ export default function BookingsPage() {
       />
 
       {/* ── Toolbar ─────────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3 mb-6 flex-wrap">
+      <div className="mb-6 flex min-w-0 flex-wrap items-center gap-3">
 
         {/* View switcher */}
         <div className="flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-1">
@@ -188,8 +188,8 @@ export default function BookingsPage() {
 
         {/* ── List: from → to date range ── */}
         {view === 'list' && (
-          <div className="flex items-center gap-2">
-            <div className="w-44">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+            <div className="w-full min-w-0 sm:w-44">
               <DatePicker
                 value={format(listFrom, 'yyyy-MM-dd')}
                 onChange={(v) => {
@@ -200,7 +200,7 @@ export default function BookingsPage() {
               />
             </div>
             <ArrowRight className="h-3.5 w-3.5 text-[var(--color-text-muted)] shrink-0" />
-            <div className="w-44">
+            <div className="w-full min-w-0 sm:w-44">
               <DatePicker
                 value={format(listTo, 'yyyy-MM-dd')}
                 onChange={(v) => {
@@ -215,23 +215,24 @@ export default function BookingsPage() {
 
         {/* ── Timeline: prev / date / next / Today ── */}
         {view === 'timeline' && (
-          <div className="flex items-center gap-1">
-            <button className={navBtn} onClick={() => setTimelineDate(subDays(timelineDate, 1))}>
+          <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto">
+            <button type="button" className={navBtn} onClick={() => setTimelineDate(subDays(timelineDate, 1))} aria-label="Previous day">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <div className="w-52">
+            <div className="min-w-0 flex-1 sm:w-52 sm:flex-none">
               <DatePicker
                 value={format(timelineDate, 'yyyy-MM-dd')}
                 onChange={(v) => setTimelineDate(new Date(v + 'T12:00:00'))}
               />
             </div>
-            <button className={navBtn} onClick={() => setTimelineDate(addDays(timelineDate, 1))}>
+            <button type="button" className={navBtn} onClick={() => setTimelineDate(addDays(timelineDate, 1))} aria-label="Next day">
               <ChevronRight className="h-4 w-4" />
             </button>
             {!isToday(timelineDate) && (
               <button
                 onClick={() => setTimelineDate(today)}
                 className="ml-1 text-xs text-[var(--color-accent-amber)] hover:underline"
+                type="button"
               >
                 {t('bookings.today')}
               </button>
@@ -242,13 +243,13 @@ export default function BookingsPage() {
         {/* ── Calendar: prev / Month Year / next ── */}
         {view === 'calendar' && (
           <div className="flex items-center gap-1">
-            <button className={navBtn} onClick={() => setCalendarMonth(startOfMonth(subMonths(calendarMonth, 1)))}>
+            <button type="button" className={navBtn} onClick={() => setCalendarMonth(startOfMonth(subMonths(calendarMonth, 1)))} aria-label="Previous month">
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="px-3 text-sm font-medium text-[var(--color-text-primary)] min-w-[120px] text-center">
               {format(calendarMonth, 'MMMM yyyy', { locale: getDateLocale() })}
             </span>
-            <button className={navBtn} onClick={() => setCalendarMonth(startOfMonth(addMonths(calendarMonth, 1)))}>
+            <button type="button" className={navBtn} onClick={() => setCalendarMonth(startOfMonth(addMonths(calendarMonth, 1)))} aria-label="Next month">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>

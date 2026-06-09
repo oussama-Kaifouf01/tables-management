@@ -3,7 +3,7 @@ import { Search, Plus, Minus, X, ChevronLeft } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { useMenuCategories, useMenuItems, useAddPreOrderItem } from '@/lib/queries/usePOS'
+import { useBookingMenuCategories, useBookingMenuItems, useAddPreOrderItem } from '@/lib/booking/preOrderAdapter'
 import type { MenuItem, MenuItemVariant } from '@/lib/types/pos'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -35,6 +35,7 @@ const ItemTile = memo(function ItemTile({
 }) {
   return (
     <button
+      type="button"
       disabled={!item.isAvailable}
       onClick={() => item.isAvailable && onTap(item)}
       className={[
@@ -93,6 +94,7 @@ function OptionPicker({
     <div className="flex flex-col h-full">
       <div className="shrink-0 px-3 pt-3 pb-2 border-b border-[var(--color-border-subtle)]">
         <button
+          type="button"
           onClick={onCancel}
           className="flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] mb-2"
         >
@@ -113,6 +115,7 @@ function OptionPicker({
             <div className="space-y-1">
               {item.variants.map((v) => (
                 <button
+                  type="button"
                   key={v.documentId}
                   onClick={() => onVariantChange(v)}
                   className={[
@@ -149,6 +152,7 @@ function OptionPicker({
           </p>
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={() => onQtyChange(Math.max(1, qty - 1))}
               className="h-7 w-7 rounded-full bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] flex items-center justify-center hover:bg-[var(--color-bg-surface)]"
             >
@@ -156,6 +160,7 @@ function OptionPicker({
             </button>
             <span className="text-base font-bold text-[var(--color-text-primary)] min-w-[1.5rem] text-center">{qty}</span>
             <button
+              type="button"
               onClick={() => onQtyChange(qty + 1)}
               className="h-7 w-7 rounded-full bg-[var(--color-accent-amber)] flex items-center justify-center"
             >
@@ -216,6 +221,7 @@ function CartPanel({
               <div className="grid gap-x-2 items-center" style={{ gridTemplateColumns: '1.75rem 1fr' }}>
                 <div className="flex flex-col items-center gap-0.5">
                   <button
+                    type="button"
                     onClick={() => onAdjust(line.key, 1)}
                     className="h-5 w-5 rounded bg-[var(--color-accent-amber)] flex items-center justify-center"
                   >
@@ -225,6 +231,7 @@ function CartPanel({
                     {line.quantity}
                   </span>
                   <button
+                    type="button"
                     onClick={() => onAdjust(line.key, -1)}
                     className="h-5 w-5 rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] flex items-center justify-center hover:bg-[var(--color-bg-surface)]"
                   >
@@ -241,7 +248,9 @@ function CartPanel({
                       €{((line.item.basePrice + (line.variant?.priceDelta ?? 0)) * line.quantity).toFixed(2)}
                     </span>
                     <button
+                      type="button"
                       onClick={() => onRemove(line.key)}
+                      aria-label={`Remove ${line.item.name}`}
                       className="shrink-0 h-5 w-5 rounded flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-colors"
                     >
                       <X className="h-3 w-3" />
@@ -299,10 +308,10 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
   const [optionQty,     setOptionQty]     = useState(1)
   const [optionNotes,   setOptionNotes]   = useState('')
 
-  const { data: catsResp, isLoading: catsLoading } = useMenuCategories()
+  const { data: catsResp, isLoading: catsLoading } = useBookingMenuCategories()
   const categories = (catsResp as any)?.data ?? []
 
-  const { data: itemsResp, isLoading: itemsLoading } = useMenuItems(selectedCategoryId)
+  const { data: itemsResp, isLoading: itemsLoading } = useBookingMenuItems(selectedCategoryId)
   const allItems: MenuItem[] = (itemsResp as any)?.data ?? []
 
   const addPreOrder = useAddPreOrderItem()
@@ -393,13 +402,14 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="Add Pre-order Items" size="xl" className="max-h-[90vh]">
-      <div className="flex flex-1 min-h-0 -mx-6 -mb-6 divide-x divide-[var(--color-border-subtle)]">
+    <Modal open={open} onClose={handleClose} title="Add Pre-order Items" size="xl" className="max-h-[92vh]">
+      <div className="flex flex-1 min-h-0 -mx-4 -mb-4 flex-col divide-y divide-[var(--color-border-subtle)] sm:-mx-6 sm:-mb-6 md:flex-row md:divide-x md:divide-y-0">
 
         {/* Column 1: Categories */}
-        <div className="w-40 shrink-0 flex flex-col overflow-y-auto">
-          <div className="p-2 space-y-0.5">
+        <div className="max-h-32 shrink-0 overflow-y-auto md:max-h-none md:w-40">
+          <div className="grid grid-cols-2 gap-1 p-2 sm:grid-cols-3 md:block md:space-y-0.5">
             <button
+              type="button"
               onClick={() => setSelectedCategoryId(null)}
               className={[
                 'w-full text-left px-3 py-2 rounded-[var(--radius-sm)] text-xs font-medium transition-colors',
@@ -414,6 +424,7 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
               ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} variant="text" className="mx-2 my-1" />)
               : categories.map((cat: any) => (
                   <button
+                    type="button"
                     key={cat.documentId}
                     onClick={() => setSelectedCategoryId(cat.documentId)}
                     className={[
@@ -445,13 +456,13 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
 
           <div className="flex-1 overflow-y-auto p-2">
             {itemsLoading ? (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} variant="rectangular" height={72} />)}
               </div>
             ) : filteredItems.length === 0 ? (
               <p className="text-xs text-[var(--color-text-muted)] text-center py-8">No items found.</p>
             ) : (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {filteredItems.map((item) => (
                   <ItemTile
                     key={item.documentId}
@@ -467,7 +478,7 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
         </div>
 
         {/* Column 3: Option picker OR cart */}
-        <div className="w-60 shrink-0 flex flex-col overflow-hidden">
+        <div className="max-h-64 shrink-0 overflow-hidden md:max-h-none md:w-60">
           {optionItem ? (
             <OptionPicker
               item={optionItem}

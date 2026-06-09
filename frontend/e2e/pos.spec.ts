@@ -189,6 +189,29 @@ test('standalone POS opens directly as a counter terminal without tables', async
   await expect(page.locator('button', { hasText: 'Burger' })).toBeVisible()
 })
 
+test('POS categories render as colored controls without a horizontal scroller', async ({ page }) => {
+  await stubApi(page, 'hybrid')
+  await seedApp(page, 'hybrid')
+
+  await page.getByRole('button', { name: /counter sale/i }).click()
+
+  const rail = page.getByTestId('pos-category-rail')
+  await expect(rail).toBeVisible()
+  await expect(page.getByRole('button', { name: /^All$/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Food$/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Drinks$/ })).toBeVisible()
+
+  const overflowX = await rail.evaluate((el) => getComputedStyle(el).overflowX)
+  expect(overflowX).toBe('hidden')
+
+  const foodSwatchColor = await page
+    .getByRole('button', { name: /^Food$/ })
+    .locator('span')
+    .first()
+    .evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(foodSwatchColor).not.toBe('rgba(0, 0, 0, 0)')
+})
+
 test('POS can open orders without defining covers', async ({ page }) => {
   await stubApi(page, 'hybrid')
   await seedApp(page, 'hybrid', false)

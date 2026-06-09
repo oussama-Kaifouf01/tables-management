@@ -39,11 +39,16 @@ export function Topbar() {
     navigate(`/bookings/${documentId}`)
   }
 
+  const handleLogout = () => {
+    logout()
+    navigate('/login', { replace: true })
+  }
+
   return (
     <>
     <SyncProgressBar />
-    <header className="sticky top-0 z-30 flex items-center justify-end h-16 px-6 bg-[var(--color-bg-base)]/80 backdrop-blur-md border-b border-[var(--color-border-subtle)]">
-      <div className="flex items-center gap-2">
+    <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center justify-end border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-base)]/80 px-3 backdrop-blur-md sm:px-6">
+      <div className="flex min-w-0 items-center gap-2">
 
         <OfflineIndicator />
 
@@ -60,7 +65,10 @@ export function Topbar() {
         {/* Bell */}
         <div className="relative" ref={panelRef}>
           <button
+            type="button"
             onClick={handleOpen}
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+            aria-expanded={open}
             className="relative flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] transition-colors"
           >
             <Bell className="h-4 w-4" />
@@ -72,11 +80,12 @@ export function Topbar() {
           </button>
 
           {open && (
-            <div className="absolute right-0 top-10 w-80 rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-xl overflow-hidden z-50">
+            <div className="absolute right-0 top-10 z-50 w-[min(calc(100vw-1rem),20rem)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-xl">
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border-subtle)]">
                 <span className="text-sm font-semibold text-[var(--color-text-primary)]">Notifications</span>
                 {notifications.length > 0 && (
                   <button
+                    type="button"
                     onClick={() => useNotificationStore.getState().clear()}
                     className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors"
                   >
@@ -94,6 +103,7 @@ export function Topbar() {
                 <div className="max-h-96 overflow-y-auto divide-y divide-[var(--color-border-subtle)]">
                   {notifications.map((n) => (
                     <button
+                      type="button"
                       key={n.id}
                       onClick={() => handleGoToBooking(n.documentId)}
                       className="w-full text-left px-4 py-3 hover:bg-[var(--color-bg-elevated)] transition-colors"
@@ -125,7 +135,7 @@ export function Topbar() {
           <div className="h-8 w-8 rounded-full bg-[var(--color-accent-amber-dim)] flex items-center justify-center text-xs font-semibold text-[var(--color-accent-amber)]">
             {(user?.fullName?.charAt(0) || user?.email?.charAt(0) || 'U').toUpperCase()}
           </div>
-          <Button variant="ghost" size="icon-sm" onClick={logout}>
+          <Button variant="ghost" size="icon-sm" onClick={handleLogout} title="Log out" aria-label="Log out">
             <LogOut className="h-4 w-4" />
           </Button>
         </div>

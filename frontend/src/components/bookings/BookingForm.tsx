@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useForm, useWatch, Controller } from 'react-hook-form'
+import { useForm, useWatch, Controller, type SubmitHandler } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useState, useCallback, useEffect, useMemo } from 'react'
@@ -12,12 +12,12 @@ import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { TimePicker } from '@/components/ui/TimePicker'
 import { GuestFields } from './GuestFields'
-import { useUpdateBooking, useOccupiedTableIds } from '@/lib/queries/useBookings'
+import { useUpdateBooking } from '@/lib/queries/useBookings'
 import { useBookingActions } from '@/lib/hooks/useBookingActions'
 import { eventBus } from '@/lib/eventBus/events'
-import { useCreateBookingTable, useDeleteBookingTable } from '@/lib/queries/useBookingTables'
-import { useAreas } from '@/lib/queries/useAreas'
-import { useOpeningHours } from '@/lib/queries/useOpeningHours'
+import { bookingTableDocumentIds } from '@/lib/booking/core'
+import { useAreas, useCreateBookingTable, useDeleteBookingTable, useOccupiedTableIds } from '@/lib/booking/tableAdapter'
+import { useBookingOpeningHours } from '@/lib/booking/scheduleAdapter'
 import { isDateOpen, getOpeningHoursForDate } from '@/lib/utils/availability'
 import type { Booking } from '@/lib/types/booking'
 import type { Area } from '@/lib/types/area'
@@ -27,8 +27,8 @@ const bookingSchema = z.object({
   time: z.string().regex(/^\d{2}:\d{2}$/),
   people: z.coerce.number().int().min(1).max(100),
   duration: z.coerce.number().int().min(15).max(480),
-  status: z.enum(['request', 'approved', 'arrived', 'seated', 'left', 'no_show', 'canceled', 'waitlist']),
-  source: z.enum(['api', 'email', 'facebook', 'google', 'import', 'instagram', 'message', 'other', 'phone', 'walkin', 'website']),
+  status: z.enum(['request', 'approved', 'arrived', 'in_delivery', 'seated', 'left', 'no_show', 'canceled', 'waitlist']),
+  source: z.enum(['api', 'email', 'facebook', 'google', 'import', 'instagram', 'message', 'other', 'phone', 'walkin', 'website', 'she_answers', 'collection']),
   guest: z.object({
     name: z.string().min(1, 'Guest name is required'),
     email: z.string().email().optional().or(z.literal('')),
@@ -178,16 +178,16 @@ export function BookingForm({ open, onClose, booking, defaults, onSwitchToWalkIn
   const deleteBookingTable = useDeleteBookingTable()
   const { data: areasResp } = useAreas()
   const areas = areasResp?.data ?? []
-  const { data: ohResp } = useOpeningHours('booking')
+  const { data: ohResp } = useBookingOpeningHours()
   const openingHours = ohResp?.data ?? []
 
   const [selectedTableIds, setSelectedTableIds] = useState<Set<string>>(
-    () => new Set(booking?.bookingTables?.map((bt) => bt.table?.documentId).filter(Boolean) ?? []),
+    () => new Set(bookingTableDocumentIds(booking)),
   )
   const [tableView, setTableView] = useState<'list' | 'map'>('list')
   const [shakingId, setShakingId] = useState<string | null>(null)
 
-  const { register, handleSubmit, control, setValue, reset, formState: { errors } } = useForm({
+  const { register, handleSubmit, control, setValue, reset, formState: { errors } } = useForm<BookingFormData>({
     resolver: zodResolver(bookingSchema) as any,
     defaultValues: booking
       ? {
@@ -235,7 +235,7 @@ export function BookingForm({ open, onClose, booking, defaults, onSwitchToWalkIn
           notificationEmail: booking.guest?.notificationEmail ?? false,
         },
       })
-      setSelectedTableIds(new Set(booking.bookingTables?.map((bt) => bt.table?.documentId).filter(Boolean) ?? []))
+      setSelectedTableIds(new Set(bookingTableDocumentIds(booking)))
     } else {
       reset({
         date: defaults?.date ?? new Date().toISOString().slice(0, 10),
@@ -289,7 +289,7 @@ export function BookingForm({ open, onClose, booking, defaults, onSwitchToWalkIn
   }, [occupiedIds, shakeTable])
 
 
-const onSubmit = (data: BookingFormData) => {
+const onSubmit: SubmitHandler<BookingFormData> = (data) => {
     // Sanitize empty strings → null so Strapi doesn't reject them
     data.guest.email = data.guest.email || (null as any)
     data.guest.phone = data.guest.phone || (null as any)
@@ -430,6 +430,7 @@ const onSubmit = (data: BookingFormData) => {
                     { value: 'request', label: t('bookings.status.request') },
                     { value: 'approved', label: t('bookings.status.approved') },
                     { value: 'arrived', label: t('bookings.status.arrived') },
+                    { value: 'in_delivery', label: t('bookings.status.in_delivery', { defaultValue: 'In delivery' }) },
                     { value: 'seated', label: t('bookings.status.seated') },
                     { value: 'left', label: t('bookings.status.left') },
                     { value: 'no_show', label: t('bookings.status.no_show') },

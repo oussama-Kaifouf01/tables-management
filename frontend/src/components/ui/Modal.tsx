@@ -18,11 +18,13 @@ const sizeClasses = {
   sm: 'max-w-sm',
   md: 'max-w-md',
   lg: 'max-w-lg',
-  xl: 'w-[80vw] max-w-[80vw] max-h-[90vh] flex flex-col',
-  full: 'max-w-[90vw] max-h-[90vh]',
+  xl: 'w-[calc(100vw-1rem)] max-w-5xl max-h-[92vh] flex flex-col sm:w-[92vw] xl:w-[80vw]',
+  full: 'w-[calc(100vw-1rem)] max-w-[90vw] max-h-[92vh]',
 }
 
 export function Modal({ open, onClose, title, children, className, size = 'md' }: ModalProps) {
+  const titleId = title ? `modal-title-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : undefined
+
   useEffect(() => {
     if (!open) return
     const handleEsc = (e: KeyboardEvent) => {
@@ -39,7 +41,7 @@ export function Modal({ open, onClose, title, children, className, size = 'md' }
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -49,26 +51,31 @@ export function Modal({ open, onClose, title, children, className, size = 'md' }
           />
           <motion.div
             {...scaleIn}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
             className={cn(
-              'relative w-full rounded-[var(--radius-lg)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] shadow-2xl overflow-hidden',
+              'relative w-full max-h-[calc(100vh-1rem)] rounded-[var(--radius-lg)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] shadow-2xl overflow-hidden',
               sizeClasses[size],
               className,
             )}
           >
             {title && (
               <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-border-subtle)]">
-                <h2 className="font-display text-lg font-semibold text-[var(--color-text-primary)]">
+                <h2 id={titleId} className="font-display text-lg font-semibold text-[var(--color-text-primary)]">
                   {title}
                 </h2>
                 <button
+                  type="button"
                   onClick={onClose}
+                  aria-label="Close dialog"
                   className="rounded-[var(--radius-sm)] p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             )}
-            <div className="p-6 flex-1 min-h-0 flex flex-col">{children}</div>
+            <div className="p-4 sm:p-6 flex-1 min-h-0 flex flex-col overflow-y-auto">{children}</div>
           </motion.div>
         </div>
       )}

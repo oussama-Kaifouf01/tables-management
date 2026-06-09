@@ -35,7 +35,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { STRAPI_BASE_URL as STRAPI_URL } from '@/config/api'
-import { useOpeningHours } from '@/lib/queries/useOpeningHours'
+import { useBookingOpeningHours } from '@/lib/booking/scheduleAdapter'
 import { useBookings } from '@/lib/queries/useBookings'
 import { storage } from '@/utils/storage'
 import { toast } from 'sonner'
@@ -210,7 +210,7 @@ function ActivationWizard({
   const [previewPlaying, setPreviewPlaying] = useState<string | null>(null)
 
   const { data: restaurantRes } = useMyRestaurant()
-  const { data: ohRes } = useOpeningHours('booking')
+  const { data: ohRes } = useBookingOpeningHours()
 
   const restaurant = Array.isArray((restaurantRes as any)?.data)
     ? (restaurantRes as any).data[0]
@@ -410,7 +410,7 @@ function ActivationWizard({
             </div>
 
             <div className="flex items-center justify-between pt-1">
-              <Button variant="outline" onClick={() => setStep(1)}>
+              <Button variant="secondary" onClick={() => setStep(1)}>
                 <ArrowLeft className="h-4 w-4 mr-1.5" />
                 Back
               </Button>
@@ -582,7 +582,7 @@ function ActivationWizard({
             </div>
 
             <div className="flex items-center justify-between pt-1">
-              <Button variant="outline" onClick={() => setStep(2)}>
+              <Button variant="secondary" onClick={() => setStep(2)}>
                 <ArrowLeft className="h-4 w-4 mr-1.5" />
                 Back
               </Button>
@@ -633,7 +633,7 @@ function ActivationWizard({
             </div>
 
             <div className="flex items-center justify-between pt-1">
-              <Button variant="outline" onClick={() => setStep(3)} disabled={isPending}>
+              <Button variant="secondary" onClick={() => setStep(3)} disabled={isPending}>
                 <ArrowLeft className="h-4 w-4 mr-1.5" />
                 Back
               </Button>
@@ -1003,7 +1003,7 @@ function TestAgentWidget({ agentId }: { agentId: string }) {
               </div>
               <Button
                 onClick={stopCall}
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="text-red-400 border-red-500/30 hover:border-red-500/50"
               >
@@ -1130,7 +1130,7 @@ function PhoneNumberCard({
 
         <div className="flex gap-2 mt-4 pt-4 border-t border-[var(--color-border-subtle)]">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={onSync}
             disabled={isSyncing}
@@ -1143,7 +1143,7 @@ function PhoneNumberCard({
             Sync Knowledge Base
           </Button>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={onDeprovision}
             disabled={isDeprovisioning}

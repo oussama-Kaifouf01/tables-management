@@ -13,8 +13,8 @@ import { RequestsWidget } from '@/components/dashboard/RequestsWidget'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useTodayBookings, useBookings } from '@/lib/queries/useBookings'
-import { useAreas } from '@/lib/queries/useAreas'
-import { useOpeningHours } from '@/lib/queries/useOpeningHours'
+import { useAreas } from '@/lib/booking/tableAdapter'
+import { useBookingOpeningHours } from '@/lib/booking/scheduleAdapter'
 import { useDashboardTour } from '@/hooks/useDashboardTour'
 
 const EMPTY: never[] = []
@@ -48,7 +48,7 @@ export default function DashboardPage() {
   const { data: bookingsResp, isLoading } = useTodayBookings()
   const { data: requestsResp } = useBookings({ status: ['request'], bookingKind: 'reservation', pageSize: 100 })
   const { data: areasResp } = useAreas()
-  const { data: ohResp } = useOpeningHours('booking')
+  const { data: ohResp } = useBookingOpeningHours()
 
   const bookings     = bookingsResp?.data ?? EMPTY
   const requests     = requestsResp?.data ?? EMPTY

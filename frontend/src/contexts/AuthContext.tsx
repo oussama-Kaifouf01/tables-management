@@ -4,6 +4,7 @@ import { authService } from '../services/auth.service';
 import { storage } from '../utils/storage';
 import { strapiGet } from '@/lib/strapi';
 import { useAppStore } from '@/lib/store/useAppStore';
+import { clearDb } from '@/lib/db/database';
 import i18next, { applyRTL } from '@/lib/i18n';
 import type {
   LoginCredentials,
@@ -81,6 +82,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           } catch {
             // Token is invalid, clear storage
             storage.clear();
+            clearDb().catch(console.error);
             const store = useAppStore.getState();
             store.setRestaurantId(null);
             store.setOnboardingCompleted(false);
@@ -119,6 +121,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       storage.setToken(response.jwt);
       storage.setUser(response.user);
 
+      await clearDb();
       await syncRestaurant(response.user.id);
 
       setState({
@@ -144,6 +147,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       storage.setToken(response.jwt);
       storage.setUser(response.user);
 
+      await clearDb();
       // New user has no restaurant yet
       const store = useAppStore.getState();
       store.setRestaurantId(null);
@@ -166,6 +170,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const logout = useCallback((): void => {
     storage.clear();
+    clearDb().catch(console.error);
     const store = useAppStore.getState();
     store.setRestaurantId(null);
     store.setOnboardingCompleted(false);

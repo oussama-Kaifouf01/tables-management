@@ -63,8 +63,22 @@ export function useCreateChoiceOption() {
   // Choice options are nested inside custom fields — re-run initial sync after mutation
   // to keep Dexie up to date (no dedicated Dexie table for choice options)
   return useMutation({
-    mutationFn: (data: Partial<ChoiceOption> & { customField: number }) =>
-      strapiPost<ChoiceOption>('/api/choice-options', { data }),
+    mutationFn: async (data: Partial<ChoiceOption> & { customField: number }) => {
+      const resp = await strapiPost<ChoiceOption>('/api/choice-options', { data })
+      const option = ((resp as any)?.data ?? resp) as ChoiceOption
+      const fields = await db.customFields.toArray()
+      const field = fields.find((f) => f.id === data.customField)
+      if (field && option?.documentId) {
+        await db.customFields.put({
+          ...field,
+          choiceOptions: [
+            ...(field.choiceOptions ?? []).filter((o) => o.documentId !== option.documentId),
+            option,
+          ],
+        })
+      }
+      return resp
+    },
     onSuccess: () => toast.success('Option added'),
     onError: () => toast.error('Failed to add option'),
   })
@@ -72,7 +86,18 @@ export function useCreateChoiceOption() {
 
 export function useDeleteChoiceOption() {
   return useMutation({
-    mutationFn: (documentId: string) => strapiDelete(`/api/choice-options/${documentId}`),
+    mutationFn: async (documentId: string) => {
+      const result = await strapiDelete(`/api/choice-options/${documentId}`)
+      const fields = await db.customFields.toArray()
+      const field = fields.find((f) => f.choiceOptions?.some((o) => o.documentId === documentId))
+      if (field) {
+        await db.customFields.put({
+          ...field,
+          choiceOptions: (field.choiceOptions ?? []).filter((o) => o.documentId !== documentId),
+        })
+      }
+      return result
+    },
     onSuccess: () => toast.success('Option removed'),
     onError: () => toast.error('Failed to remove option'),
   })

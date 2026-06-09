@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Modal } from '@/components/ui/Modal'
 import { POSCheckoutModal } from './POSCheckoutModal'
+import { cn } from '@/lib/utils'
 import {
   usePOSOrders,
   usePOSOrder,
@@ -66,6 +67,10 @@ function fmt(n: number) {
   return n.toFixed(2)
 }
 
+function tileSwatch(color: string) {
+  return color.split(/\s+/)[0] ?? 'bg-zinc-600'
+}
+
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 const ProductTile = memo(function ProductTile({
@@ -79,8 +84,10 @@ const ProductTile = memo(function ProductTile({
 }) {
   return (
     <button
+      type="button"
       onClick={() => onTileClick(item)}
       disabled={!item.isAvailable}
+      aria-label={`${item.name}, ${item.basePrice.toFixed(2)} euros${item.isAvailable ? '' : ', sold out'}`}
       className={[
         'relative flex min-h-[96px] touch-manipulation flex-col justify-end p-3 rounded-[var(--radius-md)] text-white select-none',
         'aspect-[4/3] transition-transform',
@@ -94,6 +101,35 @@ const ProductTile = memo(function ProductTile({
           Sold out
         </span>
       )}
+    </button>
+  )
+})
+
+const CategoryFilterButton = memo(function CategoryFilterButton({
+  label,
+  swatchClass,
+  active,
+  onClick,
+}: {
+  label: string
+  swatchClass: string
+  active: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'flex min-h-11 min-w-0 items-center gap-2 rounded-[var(--radius-md)] border px-2.5 py-2 text-left text-xs font-semibold transition-colors',
+        active
+          ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] text-[var(--color-text-primary)]'
+          : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]',
+      )}
+    >
+      <span className={cn('h-3 w-3 shrink-0 rounded-full ring-1 ring-white/20', swatchClass)} />
+      <span className="min-w-0 truncate">{label}</span>
     </button>
   )
 })
@@ -122,7 +158,9 @@ const OrderRow = memo(function OrderRow({
         €{fmt(item.unitPrice * item.quantity)}
       </span>
       <button
+        type="button"
         onClick={onRemove}
+        aria-label={`Remove ${item.menuItem?.name ?? 'item'}`}
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[var(--color-text-muted)] transition-all hover:bg-red-500/10 hover:text-[var(--color-accent-red)] sm:h-6 sm:w-6 sm:opacity-0 sm:group-hover:opacity-100"
         title="Remove item"
       >
@@ -347,6 +385,7 @@ export function POSTerminal({
       <div className="shrink-0 flex min-h-14 flex-wrap items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
         {showBack && (
           <button
+            type="button"
             onClick={onBack}
             className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors pr-3 border-r border-[var(--color-border-subtle)]"
           >
@@ -378,16 +417,20 @@ export function POSTerminal({
             <div className="flex items-center gap-1.5 text-sm">
               <Users className="h-4 w-4 text-[var(--color-text-muted)]" />
               <button
+                type="button"
                 onClick={() => setCovers((c) => Math.max(1, c - 1))}
                 disabled={createOrder.isPending}
+                aria-label="Decrease covers"
                 className="h-6 w-6 rounded bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-base font-bold leading-none disabled:opacity-40 disabled:pointer-events-none"
               >
                 −
               </button>
               <span className="w-5 text-center font-medium text-[var(--color-text-primary)]">{covers}</span>
               <button
+                type="button"
                 onClick={() => setCovers((c) => c + 1)}
                 disabled={createOrder.isPending}
+                aria-label="Increase covers"
                 className="h-6 w-6 rounded bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-base font-bold leading-none disabled:opacity-40 disabled:pointer-events-none"
               >
                 +
@@ -398,6 +441,7 @@ export function POSTerminal({
 
           {activeOrder && !['paid', 'voided', 'closed'].includes(activeOrder.status) && (
             <button
+              type="button"
               onClick={handleVoid}
               disabled={isSyncPending}
               title={isSyncPending ? 'Available after this order syncs' : undefined}
@@ -518,80 +562,81 @@ export function POSTerminal({
 
         {/* ── Right: product catalogue ───────────────────────────────────── */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
-
-          {/* Category tabs + search */}
-          <div className="shrink-0 flex items-center gap-1 px-3 py-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] overflow-x-auto"
-            style={{ scrollbarWidth: 'none' }}
-          >
-            {/* "All" tab */}
-            <button
-              onClick={() => setSelectedCategoryId(null)}
-              className={[
-                'shrink-0 px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-medium transition-colors whitespace-nowrap',
-                selectedCategoryId === null
-                  ? 'bg-[var(--color-accent-amber)] text-black'
-                  : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]',
-              ].join(' ')}
-            >
-              All
-            </button>
-
-            {categories.map((cat: any, i: number) => (
-              <button
-                key={cat.documentId}
-                onClick={() => setSelectedCategoryId(cat.documentId)}
-                className={[
-                  'shrink-0 px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-medium transition-colors whitespace-nowrap',
-                  selectedCategoryId === cat.documentId
-                    ? 'bg-[var(--color-accent-amber)] text-black'
-                    : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]',
-                ].join(' ')}
-              >
-                {cat.name}
-              </button>
-            ))}
-
-            {/* Search pinned to right */}
-            <div className="ml-auto relative shrink-0">
+          <div className="shrink-0 flex flex-col gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Menu</p>
+              <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                {filteredItems.length} item{filteredItems.length !== 1 ? 's' : ''}
+              </p>
+            </div>
+            <div className="relative w-full sm:w-64">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--color-text-muted)] pointer-events-none" />
               <input
+                aria-label="Search menu items"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search..."
-                className="h-8 w-32 rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] pl-8 pr-3 text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30 sm:w-48"
+                className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] pl-8 pr-3 text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
               />
             </div>
           </div>
 
-          {/* Product grid */}
-          <div className="flex-1 overflow-y-auto p-3">
-            {itemsLoading ? (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {Array.from({ length: 12 }).map((_, i) => (
-                  <Skeleton key={i} variant="rectangular" height={96} />
-                ))}
-              </div>
-            ) : filteredItems.length === 0 ? (
-              <div className="flex items-center justify-center h-full text-sm text-[var(--color-text-muted)]">
-                No items found
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {filteredItems.map((item) => {
-                  const color = item.category
-                    ? (catColorMap.get(item.category.documentId) ?? 'bg-zinc-600 active:bg-zinc-500')
-                    : 'bg-zinc-600 active:bg-zinc-500'
+          <div className="flex-1 flex min-h-0 min-w-0 flex-col xl:flex-row">
+            <div
+              data-testid="pos-category-rail"
+              className="shrink-0 overflow-x-hidden overflow-y-auto border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-2 xl:w-44 xl:border-b-0 xl:border-r"
+            >
+              <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-1">
+                <CategoryFilterButton
+                  label="All"
+                  swatchClass="bg-[var(--color-accent-amber)]"
+                  active={selectedCategoryId === null}
+                  onClick={() => setSelectedCategoryId(null)}
+                />
+                {categories.map((cat: any) => {
+                  const color = catColorMap.get(cat.documentId) ?? 'bg-zinc-600 active:bg-zinc-500'
                   return (
-                    <ProductTile
-                      key={item.documentId}
-                      item={item}
-                      color={color}
-                      onTileClick={handleTileClick}
+                    <CategoryFilterButton
+                      key={cat.documentId}
+                      label={cat.name}
+                      swatchClass={tileSwatch(color)}
+                      active={selectedCategoryId === cat.documentId}
+                      onClick={() => setSelectedCategoryId(cat.documentId)}
                     />
                   )
                 })}
               </div>
-            )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-3">
+              {itemsLoading ? (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+                  {Array.from({ length: 12 }).map((_, i) => (
+                    <Skeleton key={i} variant="rectangular" height={96} />
+                  ))}
+                </div>
+              ) : filteredItems.length === 0 ? (
+                <div className="flex items-center justify-center h-full text-sm text-[var(--color-text-muted)]">
+                  No items found
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+                  {filteredItems.map((item) => {
+                    const color = item.category
+                      ? (catColorMap.get(item.category.documentId) ?? 'bg-zinc-600 active:bg-zinc-500')
+                      : 'bg-zinc-600 active:bg-zinc-500'
+                    return (
+                      <ProductTile
+                        key={item.documentId}
+                        item={item}
+                        color={color}
+                        onTileClick={handleTileClick}
+                      />
+                    )
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -621,6 +666,7 @@ export function POSTerminal({
             <div className="space-y-1">
               {variantModal.variants.map((v) => (
                 <button
+                  type="button"
                   key={v.documentId}
                   onClick={() => setPickedVariantId(v.documentId)}
                   className={[

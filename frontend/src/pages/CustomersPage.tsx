@@ -122,7 +122,7 @@ export default function CustomersPage() {
                               {Number(b.metadata?.spend ?? 0).toFixed(2)}
                               {Number(b.metadata?.tip ?? 0) > 0 && (
                                 <span className="text-[var(--color-text-muted)]">
-                                  {t('customers.tip', { amount: Number(b.metadata.tip).toFixed(2) })}
+                                  {t('customers.tip', { amount: Number(b.metadata?.tip ?? 0).toFixed(2) })}
                                 </span>
                               )}
                             </span>

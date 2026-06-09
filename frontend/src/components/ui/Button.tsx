@@ -44,6 +44,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       className={cn(buttonVariants({ variant, size, className }))}
       ref={ref}
       disabled={disabled || loading}
+      type={props.type ?? 'button'}
       {...props}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" />}

@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Clock, Users } from 'lucide-react'
 import type { Booking } from '@/lib/types/booking'
 import type { OpeningHour } from '@/lib/types/openingHour'
 import type { Area } from '@/lib/types/area'
@@ -43,6 +43,11 @@ function minuteToTime(minute: number): string {
   const h = Math.floor(minute / 60)
   const m = minute % 60
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+function bookingStartMinute(booking: Booking, firstHour: number) {
+  const [hStr, mStr] = booking.time.split(':')
+  return (Number(hStr) - firstHour) * 60 + Number(mStr)
 }
 
 interface DragPreview {
@@ -136,6 +141,11 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
 
   useEffect(() => { if (clearPreviewSignal) setDragPreview(null) }, [clearPreviewSignal])
 
+  const sortedBookings = useMemo(
+    () => [...bookings].sort((a, b) => a.time.localeCompare(b.time)),
+    [bookings],
+  )
+
   const clientXToMinute = useCallback((clientX: number): number => {
     if (!scrollRef.current) return 0
     const rect = scrollRef.current.getBoundingClientRect()
@@ -183,6 +193,118 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
       window.removeEventListener('mouseup', onUp)
     }
   }, [clientXToMinute])
+
+  if (areasWithTables.length === 0) {
+    return (
+      <div className="flex rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] overflow-hidden">
+        <div className="shrink-0 z-10 bg-[var(--color-bg-surface)]" style={{ width: 176 }}>
+          <div
+            className="flex items-center px-3 border-b border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] text-xs font-medium text-[var(--color-text-muted)]"
+            style={{ height: HEADER_H }}
+          >
+            Reservations
+          </div>
+          {sortedBookings.length === 0 ? (
+            <div className="flex h-28 items-center px-3 border-r border-[var(--color-border-subtle)] text-xs text-[var(--color-text-muted)]">
+              No reservations for this view.
+            </div>
+          ) : (
+            sortedBookings.map((booking, i) => (
+              <button
+                key={booking.documentId}
+                onClick={() => onBookingClick(booking.documentId)}
+                className={`flex w-full flex-col justify-center px-3 text-left border-r border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-elevated)] transition-colors ${i < sortedBookings.length - 1 ? 'border-b' : ''}`}
+                style={{ height: ROW_H }}
+              >
+                <span className="text-xs font-medium text-[var(--color-text-primary)] truncate">
+                  {booking.guest?.name ?? 'Walk-in'}
+                </span>
+                <span className="flex items-center gap-2 text-[10px] text-[var(--color-text-muted)]">
+                  <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{booking.time}</span>
+                  <span className="flex items-center gap-1"><Users className="h-3 w-3" />{booking.people}</span>
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+
+        <div ref={scrollRef} className="flex-1 overflow-x-auto">
+          <div className="relative" style={{ width: HOURS.length * COL_W }}>
+            <div
+              id="timeline-header"
+              className="flex border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] sticky top-0 z-10 select-none cursor-grab active:cursor-grabbing overflow-hidden"
+              style={{ height: HEADER_H }}
+              onMouseDown={onMouseDown}
+              onMouseMove={onMouseMove}
+              onMouseUp={onMouseUp}
+              onMouseLeave={onMouseUp}
+            >
+              {HOURS.map((h) => (
+                <div
+                  key={h}
+                  className="shrink-0 flex items-center justify-center text-xs text-[var(--color-text-muted)] border-r border-[var(--color-border-subtle)]"
+                  style={{ width: COL_W }}
+                >
+                  {String(h).padStart(2, '0')}:00
+                </div>
+              ))}
+            </div>
+
+            {sortedBookings.length === 0 ? (
+              <div className="h-28 bg-[var(--color-bg-base)]" />
+            ) : (
+              sortedBookings.map((booking, i) => {
+                const startMinute = bookingStartMinute(booking, HOURS[0])
+                const leftPct = (startMinute / TOTAL_MINUTES) * 100
+                const widthPct = (booking.duration / TOTAL_MINUTES) * 100
+                const cfg = STATUS_CONFIG[booking.status]
+                return (
+                  <div
+                    key={booking.documentId}
+                    className={`relative flex hover:bg-[var(--color-bg-elevated)]/30 ${i < sortedBookings.length - 1 ? 'border-b border-[var(--color-border-subtle)]' : ''}`}
+                    style={{ height: ROW_H }}
+                  >
+                    {HOURS.map((h) => (
+                      <div
+                        key={h}
+                        className="shrink-0 h-full border-r border-[var(--color-border-subtle)]/40 relative"
+                        style={{ width: COL_W }}
+                      >
+                        <div className="absolute w-px bg-[var(--color-border-subtle)]/25" style={{ left: '25%', top: '30%', bottom: '30%' }} />
+                        <div className="absolute w-px bg-[var(--color-border-subtle)]/40" style={{ left: '50%', top: '20%', bottom: '20%' }} />
+                        <div className="absolute w-px bg-[var(--color-border-subtle)]/25" style={{ left: '75%', top: '30%', bottom: '30%' }} />
+                      </div>
+                    ))}
+                    <button
+                      onClick={() => onBookingClick(booking.documentId)}
+                      className={`absolute top-1 h-8 rounded-[var(--radius-sm)] px-2 text-[10px] font-medium truncate ${cfg.color} ${cfg.textColor} hover:opacity-80 transition-opacity cursor-pointer`}
+                      style={{ left: `${Math.max(leftPct, 0)}%`, width: `${Math.max(widthPct, 8)}%` }}
+                      title={`${booking.guest?.name ?? 'Walk-in'} (${booking.people}p)`}
+                    >
+                      {booking.time} · {booking.guest?.name ?? 'Walk-in'}
+                    </button>
+                  </div>
+                )
+              })
+            )}
+
+            {nowVisible && (
+              <div
+                className="absolute top-0 bottom-0 z-20 pointer-events-none"
+                style={{ left: nowPx }}
+              >
+                <div className="absolute -top-1.5 -translate-x-1/2 h-3 w-3 rounded-full bg-red-500 shadow-sm" />
+                <div className="absolute top-0 bottom-0 left-0 w-px bg-red-500/70" />
+                <div className="absolute top-1 -translate-x-1/2 text-[9px] font-semibold text-white bg-red-500 px-2 py-0.5 rounded-full whitespace-nowrap">
+                  {String(now.getHours()).padStart(2, '0')}:{String(now.getMinutes()).padStart(2, '0')}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] overflow-hidden">

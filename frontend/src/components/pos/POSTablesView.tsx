@@ -69,12 +69,20 @@ function TableCard({
   const statusKey = getTableStatus(order)
   const s         = STATUS_STYLE[statusKey]
   const total     = order ? orderTotal(order) : 0
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    onClick()
+  }
 
   return (
-    <button
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={handleKeyDown}
       className={[
-        'relative flex flex-col p-4 rounded-[var(--radius-md)] border-2 text-left transition-all hover:shadow-md active:scale-[0.98]',
+        'relative flex cursor-pointer flex-col p-4 rounded-[var(--radius-md)] border-2 text-left transition-all hover:shadow-md active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-amber)]/50',
         s.bg,
         s.border,
       ].join(' ')}
@@ -128,13 +136,14 @@ function TableCard({
       {/* Free Table button — only on paid cards */}
       {statusKey === 'paid' && onFreeTable && order && (
         <button
+          type="button"
           onClick={(e) => { e.stopPropagation(); onFreeTable(order.documentId) }}
           className="mt-2 w-full text-[11px] font-medium py-1 rounded-[var(--radius-sm)] bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/20 transition-colors"
         >
           Free Table
         </button>
       )}
-    </button>
+    </div>
   )
 }
 
@@ -314,6 +323,7 @@ export function POSTablesView({ allowCounterSale = true }: { allowCounterSale?: 
         </div>
         {allowCounterSale && (
           <button
+            type="button"
             onClick={() => setSelectedDocId(COUNTER_SALE_ID)}
             className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-[var(--color-accent-amber)]/90"
           >

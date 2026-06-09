@@ -54,14 +54,14 @@ export function DashboardLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-base)]">
+    <div className="min-h-screen overflow-x-clip bg-[var(--color-bg-base)]">
       <Sidebar />
       <div
-        className="transition-all duration-200 ease-[var(--ease-smooth)]"
+        className="min-w-0 max-w-full transition-all duration-200 ease-[var(--ease-smooth)]"
         style={{ marginLeft: isMobile ? 0 : sidebarCollapsed ? 64 : 240 }}
       >
         <Topbar />
-        <main className="p-3 md:p-6">
+        <main className="min-w-0 max-w-full overflow-x-clip p-3 md:p-6">
           <Outlet />
         </main>
       </div>

@@ -35,7 +35,13 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
   const updatePos = useCallback(() => {
     if (!buttonRef.current) return
     const r = buttonRef.current.getBoundingClientRect()
-    setPos({ top: r.bottom + 6, left: r.left, width: r.width })
+    const calendarWidth = 256
+    const viewportPad = 8
+    const left = Math.min(
+      Math.max(r.left, viewportPad),
+      Math.max(viewportPad, window.innerWidth - calendarWidth - viewportPad),
+    )
+    setPos({ top: r.bottom + 6, left, width: r.width })
   }, [])
 
   const handleOpen = () => {
@@ -86,6 +92,7 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
             <button
               type="button"
               onClick={() => setViewDate((d) => subMonths(d, 1))}
+              aria-label="Previous month"
               className="p-1.5 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -96,6 +103,7 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
             <button
               type="button"
               onClick={() => setViewDate((d) => addMonths(d, 1))}
+              aria-label="Next month"
               className="p-1.5 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
             >
               <ChevronRight className="h-4 w-4" />

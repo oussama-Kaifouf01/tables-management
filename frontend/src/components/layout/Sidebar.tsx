@@ -77,6 +77,7 @@ export function Sidebar() {
           <NavLink
             key={to}
             to={to}
+            title={sidebarCollapsed ? label : undefined}
             className={({ isActive }) =>
               cn(
                 'relative flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-all duration-200',
@@ -108,9 +109,10 @@ export function Sidebar() {
               <NavLink
                 key={to}
                 to={to}
+                title={sidebarCollapsed ? label : undefined}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-all duration-200',
+                    'relative flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-all duration-200',
                     isActive
                       ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]'
                       : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]',
@@ -137,7 +139,9 @@ export function Sidebar() {
 
       <div className="p-2 border-t border-[var(--color-border-subtle)]">
         <button
+          type="button"
           onClick={toggleSidebar}
+          aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           className="flex w-full items-center justify-center rounded-[var(--radius-md)] py-2 text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
         >
           <ChevronLeft

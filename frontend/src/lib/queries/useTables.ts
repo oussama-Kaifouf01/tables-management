@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { strapiGet, strapiPut, strapiPost, strapiDelete } from '@/lib/strapi'
 import { db } from '@/lib/db/database'
-import type { Table, TableCombination } from '@/lib/types/table'
+import type { Table, TableCombination, TableMetadata } from '@/lib/types/table'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { toast } from 'sonner'
 import { format } from 'date-fns'
@@ -12,6 +12,56 @@ function wrapList<T>(data: T[] | undefined) {
     data: data !== undefined ? { data, meta: { pagination: { total: data.length, page: 1, pageSize: data.length, pageCount: 1 } } } : undefined,
     isLoading: data === undefined,
   }
+}
+
+async function syncTableIntoAreas(table: Table) {
+  const areas = await db.areas.toArray()
+  await Promise.all(
+    areas.map((area) => {
+      const currentTables = area.tables ?? []
+      const hadTable = currentTables.some((t) => t.documentId === table.documentId)
+      const belongsToArea = table.area?.documentId
+        ? area.documentId === table.area.documentId
+        : hadTable
+      const nextTables = currentTables.filter((t) => t.documentId !== table.documentId)
+
+      if (belongsToArea && !table.deleted) nextTables.push(table)
+      if (!hadTable && nextTables.length === currentTables.length) return Promise.resolve()
+      return db.areas.put({ ...area, tables: nextTables })
+    }),
+  )
+}
+
+async function removeTableFromAreas(documentId: string) {
+  const areas = await db.areas.toArray()
+  await Promise.all(
+    areas.map((area) => {
+      const currentTables = area.tables ?? []
+      const nextTables = currentTables.filter((t) => t.documentId !== documentId)
+      if (nextTables.length === currentTables.length) return Promise.resolve()
+      return db.areas.put({ ...area, tables: nextTables })
+    }),
+  )
+}
+
+async function updateAreaEmbeddedTableMetadata(
+  updates: Array<{ documentId: string; metadata: TableMetadata }>,
+) {
+  const updateByDocumentId = new Map(updates.map((u) => [u.documentId, u.metadata]))
+  const areas = await db.areas.toArray()
+  await Promise.all(
+    areas.map((area) => {
+      let changed = false
+      const nextTables = (area.tables ?? []).map((table) => {
+        const metadata = updateByDocumentId.get(table.documentId)
+        if (!metadata) return table
+        changed = true
+        return { ...table, metadata: { ...(table.metadata ?? {}), ...metadata } }
+      })
+      if (!changed) return Promise.resolve()
+      return db.areas.put({ ...area, tables: nextTables })
+    }),
+  )
 }
 
 export function useTables() {
@@ -24,7 +74,10 @@ export function useUpdateTable() {
     mutationFn: async ({ documentId, ...data }: { documentId: string } & Partial<Table>) => {
       const resp = await strapiPut<Table>(`/api/tables/${documentId}`, { data })
       const table = (resp as any).data ?? resp
-      if (table?.documentId) await db.floorTables.put(table)
+      if (table?.documentId) {
+        await db.floorTables.put(table)
+        await syncTableIntoAreas(table)
+      }
       return resp
     },
     onSuccess: () => toast.success('Table updated'),
@@ -39,16 +92,7 @@ export function useCreateTable() {
       const table = (resp as any).data ?? resp
       if (table?.documentId) {
         await db.floorTables.put(table)
-        // Update parent area in Dexie so AreaLayer immediately renders the new table
-        // without waiting for the next full sync
-        const areaId = data.area as number | undefined
-        if (areaId != null) {
-          const areaList = await db.areas.toArray()
-          const area = areaList.find((a) => a.id === areaId)
-          if (area && !area.tables?.some((t) => t.id === table.id)) {
-            await db.areas.put({ ...area, tables: [...(area.tables ?? []), table] })
-          }
-        }
+        await syncTableIntoAreas(table)
       }
       return resp
     },
@@ -74,6 +118,7 @@ export function useSoftDeleteTable() {
       }
       const result = await strapiPut(`/api/tables/${documentId}`, { data: { deleted: true } })
       await db.floorTables.delete(documentId)
+      await removeTableFromAreas(documentId)
       return result
     },
     onSuccess: () => toast.success('Table deleted'),
@@ -84,15 +129,23 @@ export function useSoftDeleteTable() {
 export function useBatchUpdateTablePositions() {
   return useMutation({
     mutationFn: async (updates: Array<{ documentId: string; metadata: { posX: number; posY: number; rotation: number } }>) => {
+      const mergedUpdates = await Promise.all(
+        updates.map(async ({ documentId, metadata }) => {
+          const table = await db.floorTables.get(documentId)
+          const mergedMetadata: TableMetadata = { ...(table?.metadata ?? {}), ...metadata }
+          return { documentId, metadata: mergedMetadata }
+        }),
+      )
       // Update Dexie immediately for instant UI feedback
       await Promise.all(
-        updates.map(({ documentId, metadata }) =>
-          db.floorTables.update(documentId, { metadata: metadata as any }),
+        mergedUpdates.map(({ documentId, metadata }) =>
+          (db.floorTables as any).update(documentId, { metadata }),
         ),
       )
+      await updateAreaEmbeddedTableMetadata(mergedUpdates)
       // Persist to server
       return Promise.all(
-        updates.map(({ documentId, metadata }) =>
+        mergedUpdates.map(({ documentId, metadata }) =>
           strapiPut(`/api/tables/${documentId}`, { data: { metadata } }),
         ),
       )
