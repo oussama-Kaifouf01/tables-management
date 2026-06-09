@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, memo } from 'react'
+import { useState, useMemo, useCallback, memo, type ReactNode } from 'react'
 import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -218,6 +218,7 @@ interface Props {
   onBack: () => void
   serviceMode?: 'table' | 'counter' | 'takeaway'
   showBack?: boolean
+  headerActions?: ReactNode
 }
 
 export function POSTerminal({
@@ -226,6 +227,7 @@ export function POSTerminal({
   onBack,
   serviceMode = tableDocumentId ? 'table' : 'counter',
   showBack = true,
+  headerActions,
 }: Props) {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -395,6 +397,7 @@ export function POSTerminal({
         )}
 
         <span className="min-w-0 truncate font-semibold text-[var(--color-text-primary)]">{tableName}</span>
+        {headerActions && <div className="shrink-0">{headerActions}</div>}
         <span className="shrink-0 rounded-full bg-[var(--color-bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
           {serviceLabel}
         </span>

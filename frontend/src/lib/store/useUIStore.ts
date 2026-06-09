@@ -19,6 +19,7 @@ interface UIStore {
   posOrderDate: string  // yyyy-MM-dd
   posReportsDate: string  // yyyy-MM-dd
   posMenuSelectedCategoryId: string | null
+  posFullscreen: boolean
 
   setBookingsView: (v: BookingsView) => void
   setBookingsListFrom: (d: string) => void
@@ -32,6 +33,8 @@ interface UIStore {
   setPosOrderDate: (d: string) => void
   setPosReportsDate: (d: string) => void
   setPosMenuSelectedCategoryId: (id: string | null) => void
+  setPosFullscreen: (fullscreen: boolean) => void
+  togglePosFullscreen: () => void
 }
 
 const today = new Date()
@@ -55,6 +58,7 @@ export const useUIStore = create<UIStore>()(
       posOrderDate: fmt(today),
       posReportsDate: fmt(today),
       posMenuSelectedCategoryId: null,
+      posFullscreen: false,
 
       setBookingsView: (v) => set({ bookingsView: v }),
       setBookingsListFrom: (d) => set({ bookingsListFrom: d }),
@@ -68,9 +72,24 @@ export const useUIStore = create<UIStore>()(
       setPosOrderDate: (d) => set({ posOrderDate: d }),
       setPosReportsDate: (d) => set({ posReportsDate: d }),
       setPosMenuSelectedCategoryId: (id) => set({ posMenuSelectedCategoryId: id }),
+      setPosFullscreen: (fullscreen) => set({ posFullscreen: fullscreen }),
+      togglePosFullscreen: () => set((state) => ({ posFullscreen: !state.posFullscreen })),
     }),
     {
       name: 'ui-store',
+      partialize: (state) => ({
+        bookingsView: state.bookingsView,
+        bookingsListFrom: state.bookingsListFrom,
+        bookingsListTo: state.bookingsListTo,
+        bookingsTimelineDate: state.bookingsTimelineDate,
+        bookingsCalendarMonth: state.bookingsCalendarMonth,
+        settingsTab: state.settingsTab,
+        posTab: state.posTab,
+        posSelectedTableDocumentId: state.posSelectedTableDocumentId,
+        posOrderDate: state.posOrderDate,
+        posReportsDate: state.posReportsDate,
+        posMenuSelectedCategoryId: state.posMenuSelectedCategoryId,
+      }),
     },
   ),
 )

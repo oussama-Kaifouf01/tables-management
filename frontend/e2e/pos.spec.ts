@@ -189,6 +189,28 @@ test('standalone POS opens directly as a counter terminal without tables', async
   await expect(page.locator('button', { hasText: 'Burger' })).toBeVisible()
 })
 
+test('standalone POS can enter fullscreen terminal mode', async ({ page }) => {
+  await stubApi(page, 'standalone')
+  await seedApp(page, 'standalone')
+
+  const workspace = page.getByTestId('pos-workspace')
+  await expect(workspace).toHaveAttribute('data-pos-fullscreen', 'false')
+
+  await page.getByRole('button', { name: /enter pos fullscreen/i }).click()
+
+  await expect(workspace).toHaveAttribute('data-pos-fullscreen', 'true')
+  await expect(page.getByText('Counter Sale', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /exit pos fullscreen/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'POS System' })).toHaveCount(0)
+  await expect(page.getByText('Standalone POS')).toHaveCount(0)
+  await expect(page.getByText('Counter terminal')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Terminal$/ })).toHaveCount(0)
+  await expect(page.locator('button', { hasText: 'Burger' })).toBeVisible()
+
+  await page.getByRole('button', { name: /exit pos fullscreen/i }).click()
+  await expect(workspace).toHaveAttribute('data-pos-fullscreen', 'false')
+})
+
 test('POS categories render as colored controls without a horizontal scroller', async ({ page }) => {
   await stubApi(page, 'hybrid')
   await seedApp(page, 'hybrid')
