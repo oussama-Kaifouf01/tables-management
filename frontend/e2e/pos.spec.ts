@@ -89,9 +89,10 @@ async function seedApp(
   page: Page,
   posMode: 'integrated' | 'standalone' | 'hybrid' = 'hybrid',
   coversEnabled = true,
+  orderTypePrefs: Record<string, unknown> | null = null,
 ) {
   await page.goto('/vite.svg', { waitUntil: 'domcontentloaded' })
-  await page.evaluate(({ mode, covers }) => {
+  await page.evaluate(({ mode, covers, restaurantPrefs }) => {
     localStorage.setItem('auth_token', 'qa-token')
     localStorage.setItem('auth_user', JSON.stringify({ id: 1, username: 'qa', email: 'qa@example.com' }))
     localStorage.setItem(
@@ -124,11 +125,14 @@ async function seedApp(
     localStorage.setItem(
       'pos-preferences-store',
       JSON.stringify({
-        state: { coversEnabled: covers },
+        state: {
+          coversEnabled: covers,
+          restaurantPreferences: restaurantPrefs ? { 'rest-qa': restaurantPrefs } : {},
+        },
         version: 0,
       }),
     )
-  }, { mode: posMode, covers: coversEnabled })
+  }, { mode: posMode, covers: coversEnabled, restaurantPrefs: orderTypePrefs })
   await page.goto('/pos', { waitUntil: 'domcontentloaded' })
   await page.evaluate(
     async ({ tables, categories, items }) => {
@@ -157,7 +161,7 @@ test('counter sale can open without a table and blocks stale sync-pending action
   await page.locator('button', { hasText: 'Burger' }).click()
 
   await expect(page.getByText('Sync pending')).toBeVisible()
-  await expect(page.getByText('1×Burger')).toBeVisible()
+  await expect(page.locator('[role="button"][aria-pressed="true"]', { hasText: 'Burger' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Kitchen/i })).toBeDisabled()
   await expect(page.getByRole('button', { name: /Pay/i })).toBeDisabled()
 })
@@ -251,6 +255,80 @@ test('POS can open orders without defining covers', async ({ page }) => {
   expect(covers).toBeNull()
 })
 
+test('POS focuses clicked order items and edits quantity and notes', async ({ page }) => {
+  await stubApi(page, 'standalone')
+  await seedApp(page, 'standalone')
+
+  await page.locator('button', { hasText: 'Burger' }).click()
+
+  await expect(page.getByText('Selected item')).toBeVisible()
+  await expect(page.getByLabel('Item note')).toBeVisible()
+  const keyboard = page.getByLabel('Visual note keyboard')
+  await expect(keyboard).toBeVisible()
+
+  await page.getByLabel('Increase item quantity').click()
+  await keyboard.getByRole('button', { name: 'N', exact: true }).click()
+  await keyboard.getByRole('button', { name: 'O', exact: true }).click()
+  await keyboard.getByRole('button', { name: 'Space', exact: true }).click()
+  await keyboard.getByRole('button', { name: 'O', exact: true }).click()
+  await keyboard.getByRole('button', { name: 'N', exact: true }).click()
+  await page.getByRole('button', { name: /save note/i }).click()
+
+  const editedItem = await page.evaluate(async () => {
+    const { db } = await import('/src/lib/db/database.ts')
+    const orders = await db.posOrders.toArray()
+    const item = orders[0]?.orderItems?.[0]
+    const queuedCreate = await db.syncQueue
+      .filter((op: any) => op.tempId === item?.documentId && op.method === 'POST' && op.path === '/api/pos-order-items')
+      .first()
+    return {
+      quantity: item?.quantity ?? null,
+      notes: item?.notes ?? null,
+      queuedQuantity: (queuedCreate?.body as any)?.data?.quantity ?? null,
+      queuedNotes: (queuedCreate?.body as any)?.data?.notes ?? null,
+    }
+  })
+
+  expect(editedItem).toEqual({
+    quantity: 2,
+    notes: 'NO ON',
+    queuedQuantity: 2,
+    queuedNotes: 'NO ON',
+  })
+})
+
+test('POS can expose editable order type options per restaurant', async ({ page }) => {
+  await stubApi(page, 'standalone')
+  await seedApp(page, 'standalone', true, {
+    orderTypeToggleEnabled: true,
+    orderTypeOptions: [
+      { key: 'dine_in', label: 'A table', enabled: true },
+      { key: 'takeaway', label: 'Emporte', enabled: true },
+      { key: 'glovo', label: 'Delivery app', enabled: true },
+    ],
+  })
+
+  await expect(page.getByRole('button', { name: 'A table' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Emporte' })).toBeVisible()
+  await page.getByRole('button', { name: 'Delivery app' }).click()
+  await page.getByRole('button', { name: /^Open order/ }).click()
+
+  const orderMeta = await page.evaluate(async () => {
+    const { db } = await import('/src/lib/db/database.ts')
+    const orders = await db.posOrders.toArray()
+    const order = orders[0]
+    return {
+      serviceMode: order?.serviceMode ?? null,
+      notes: order?.notes ?? null,
+    }
+  })
+
+  expect(orderMeta).toEqual({
+    serviceMode: 'takeaway',
+    notes: 'Order type: Delivery app',
+  })
+})
+
 test('integrated POS hides counter sales and keeps table flow', async ({ page }) => {
   await stubApi(page, 'integrated')
   await seedApp(page, 'integrated')
@@ -259,3 +337,4 @@ test('integrated POS hides counter sales and keeps table flow', async ({ page })
   await expect(page.getByRole('button', { name: /counter sale/i })).toHaveCount(0)
   await expect(page.getByText('Walk In 1')).toBeVisible()
 })
+

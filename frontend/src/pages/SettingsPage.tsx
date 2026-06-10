@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { motion } from 'framer-motion'
 import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin, Printer, Usb, Cable, Monitor, Sun, Moon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -26,7 +26,7 @@ import { STRAPI_BASE_URL } from '@/config/api'
 import { detectPrinterCapabilities, printReceipt } from '@/lib/pos/receiptPrinter'
 import { usePOSPrinterStore, type POSPrinterMethod, type POSReceiptWidth } from '@/lib/store/usePOSPrinterStore'
 import { useThemeStore, type ThemeMode } from '@/lib/store/useThemeStore'
-import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
+import { usePOSPreferencesStore, getPOSRestaurantPreferences, type POSOrderTypeKey } from '@/lib/store/usePOSPreferencesStore'
 import type { POSOrder } from '@/lib/types/pos'
 
 type SettingsTab = 'identity' | 'features' | 'appearance' | 'api-keys' | 'notifications' | 'usage'
@@ -980,6 +980,15 @@ function FeaturesTab() {
   const [posMode, setPosMode] = useState<POSMode>('hybrid')
   const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
   const setCoversEnabled = usePOSPreferencesStore((s) => s.setCoversEnabled)
+  const appRestaurantId = useAppStore((s) => s.restaurantId)
+  const preferenceRestaurantId = restaurant?.documentId ?? appRestaurantId
+  const restaurantPreferences = usePOSPreferencesStore((s) => s.restaurantPreferences)
+  const posRestaurantPrefs = useMemo(
+    () => getPOSRestaurantPreferences(restaurantPreferences, preferenceRestaurantId),
+    [restaurantPreferences, preferenceRestaurantId],
+  )
+  const setOrderTypeToggleEnabled = usePOSPreferencesStore((s) => s.setOrderTypeToggleEnabled)
+  const setOrderTypeOption = usePOSPreferencesStore((s) => s.setOrderTypeOption)
 
   useEffect(() => {
     if (restaurant) {
@@ -1088,6 +1097,56 @@ function FeaturesTab() {
                     className="h-4 w-4 shrink-0 accent-[var(--color-accent-amber)]"
                   />
                 </label>
+              </div>
+
+              <div className="space-y-3 border-t border-[var(--color-border-subtle)] pt-3">
+                <label className="flex items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-3">
+                  <span>
+                    <span className="block text-sm font-semibold text-[var(--color-text-primary)]">Show order type selector</span>
+                    <span className="block text-xs text-[var(--color-text-muted)]">
+                      Let staff choose table, takeaway, or delivery labels from the POS. Labels are stored locally per restaurant.
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={posRestaurantPrefs.orderTypeToggleEnabled}
+                    onChange={(e) => setOrderTypeToggleEnabled(preferenceRestaurantId, e.target.checked)}
+                    className="h-4 w-4 shrink-0 accent-[var(--color-accent-amber)]"
+                  />
+                </label>
+
+                {posRestaurantPrefs.orderTypeToggleEnabled && (
+                  <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3">
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--color-text-primary)]">Order type options</p>
+                      <p className="text-xs text-[var(--color-text-muted)]">
+                        Enable only the choices this restaurant uses, and rename them to match the operation.
+                      </p>
+                    </div>
+                    {posRestaurantPrefs.orderTypeOptions.map((option) => (
+                      <div key={option.key} className="grid gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-2 sm:grid-cols-[minmax(0,1fr)_minmax(160px,220px)] sm:items-center">
+                        <label className="flex min-w-0 items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
+                          <input
+                            type="checkbox"
+                            checked={option.enabled}
+                            onChange={(e) =>
+                              setOrderTypeOption(preferenceRestaurantId, option.key as POSOrderTypeKey, { enabled: e.target.checked })
+                            }
+                            className="h-4 w-4 shrink-0 accent-[var(--color-accent-amber)]"
+                          />
+                          <span className="truncate">{option.label}</span>
+                        </label>
+                        <Input
+                          label="Label"
+                          value={option.label}
+                          onChange={(e) =>
+                            setOrderTypeOption(preferenceRestaurantId, option.key as POSOrderTypeKey, { label: e.target.value })
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

@@ -1,5 +1,5 @@
-import { useState, useMemo, useCallback, memo, type ReactNode } from 'react'
-import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff } from 'lucide-react'
+import { useState, useMemo, useCallback, memo, useEffect, type ReactNode } from 'react'
+import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Delete, Check } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Modal } from '@/components/ui/Modal'
@@ -14,12 +14,14 @@ import {
   useRemoveOrderItem,
   useAddOrderItem,
   useUpdateOrderItemQty,
+  useUpdateOrderItem,
   useMenuCategories,
   useMenuItems,
   TAX_CLASS_RATE,
 } from '@/lib/queries/usePOS'
-import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
-import type { MenuItem, POSOrder, POSOrderItem } from '@/lib/types/pos'
+import { usePOSPreferencesStore, getPOSRestaurantPreferences, type POSOrderTypeKey, type POSOrderTypeOption } from '@/lib/store/usePOSPreferencesStore'
+import { useAppStore } from '@/lib/store/useAppStore'
+import type { MenuItem, POSOrder, POSOrderItem, POSServiceMode } from '@/lib/types/pos'
 import { toast } from 'sonner'
 
 // ── Colour palette for product tiles (one colour per category) ────────────────
@@ -61,6 +63,23 @@ const SERVICE_MODE_LABEL: Record<'table' | 'counter' | 'takeaway', string> = {
   table: 'Table service',
   counter: 'Counter sale',
   takeaway: 'Takeaway',
+}
+
+const NOTE_KEYS = [
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
+  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+  ['Z', 'X', 'C', 'V', 'B', 'N', 'M', '.', ','],
+]
+
+function orderTypeToServiceMode(key: POSOrderTypeKey, fallback: POSServiceMode): POSServiceMode {
+  if (key === 'takeaway' || key === 'glovo') return 'takeaway'
+  return fallback === 'table' ? 'table' : 'counter'
+}
+
+function notePrefixForOrderType(option: POSOrderTypeOption | undefined) {
+  if (!option || option.key === 'dine_in') return undefined
+  return `Order type: ${option.label}`
 }
 
 function fmt(n: number) {
@@ -136,13 +155,31 @@ const CategoryFilterButton = memo(function CategoryFilterButton({
 
 const OrderRow = memo(function OrderRow({
   item,
+  selected,
+  onSelect,
   onRemove,
 }: {
   item: POSOrderItem
+  selected: boolean
+  onSelect: () => void
   onRemove: () => void
 }) {
   return (
-    <div className="group flex min-h-10 items-center gap-2 px-3 py-2 rounded-[var(--radius-sm)] hover:bg-[var(--color-bg-elevated)]">
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onSelect()
+        }
+      }}
+      aria-pressed={selected}
+      className={cn(
+      'group flex min-h-10 items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 transition-colors',
+      selected ? 'bg-[var(--color-accent-amber-dim)] ring-1 ring-[var(--color-accent-amber)]/40' : 'hover:bg-[var(--color-bg-elevated)]',
+    )}>
       <div className={`h-2 w-2 rounded-full shrink-0 ${STATUS_DOT[item.status] ?? 'bg-gray-500'}`} />
       <span className="flex-1 text-sm text-[var(--color-text-primary)] truncate min-w-0">
         <span className="text-[var(--color-text-muted)] mr-1">{item.quantity}×</span>
@@ -159,7 +196,10 @@ const OrderRow = memo(function OrderRow({
       </span>
       <button
         type="button"
-        onClick={onRemove}
+        onClick={(event) => {
+          event.stopPropagation()
+          onRemove()
+        }}
         aria-label={`Remove ${item.menuItem?.name ?? 'item'}`}
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[var(--color-text-muted)] transition-all hover:bg-red-500/10 hover:text-[var(--color-accent-red)] sm:h-6 sm:w-6 sm:opacity-0 sm:group-hover:opacity-100"
         title="Remove item"
@@ -174,10 +214,14 @@ const OrderRow = memo(function OrderRow({
 const OrderItemsList = memo(function OrderItemsList({
   items,
   orderDocumentId,
+  selectedItemId,
+  onSelectItem,
   onRemove,
 }: {
   items: POSOrderItem[]
   orderDocumentId: string
+  selectedItemId: string | null
+  onSelectItem: (documentId: string) => void
   onRemove: (args: { documentId: string; orderDocumentId: string }) => void
 }) {
   return (
@@ -187,6 +231,8 @@ const OrderItemsList = memo(function OrderItemsList({
           key={item.documentId}
           item={item}
           orderDocumentId={orderDocumentId}
+          selected={selectedItemId === item.documentId}
+          onSelectItem={onSelectItem}
           onRemove={onRemove}
         />
       ))}
@@ -197,20 +243,151 @@ const OrderItemsList = memo(function OrderItemsList({
 const OrderRowWrapper = memo(function OrderRowWrapper({
   item,
   orderDocumentId,
+  selected,
+  onSelectItem,
   onRemove,
 }: {
   item: POSOrderItem
   orderDocumentId: string
+  selected: boolean
+  onSelectItem: (documentId: string) => void
   onRemove: (args: { documentId: string; orderDocumentId: string }) => void
 }) {
   const handleRemove = useCallback(
     () => onRemove({ documentId: item.documentId, orderDocumentId }),
     [item.documentId, orderDocumentId, onRemove],
   )
-  return <OrderRow item={item} onRemove={handleRemove} />
+  const handleSelect = useCallback(() => onSelectItem(item.documentId), [item.documentId, onSelectItem])
+  return <OrderRow item={item} selected={selected} onSelect={handleSelect} onRemove={handleRemove} />
 })
 
 // ── Main terminal ─────────────────────────────────────────────────────────────
+
+function VisualNoteKeyboard({
+  onInsert,
+  onBackspace,
+  onClear,
+}: {
+  onInsert: (value: string) => void
+  onBackspace: () => void
+  onClear: () => void
+}) {
+  return (
+    <div className="space-y-1.5" aria-label="Visual note keyboard">
+      {NOTE_KEYS.map((row) => (
+        <div key={row.join('')} className="flex gap-1.5">
+          {row.map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onInsert(key)}
+              className="flex h-8 min-w-0 flex-1 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-xs font-semibold text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-default)]"
+            >
+              {key}
+            </button>
+          ))}
+        </div>
+      ))}
+      <div className="flex gap-1.5">
+        <button
+          type="button"
+          onClick={() => onInsert(' ')}
+          className="flex h-8 flex-[2] items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-xs font-semibold text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-default)]"
+        >
+          Space
+        </button>
+        <button
+          type="button"
+          onClick={onBackspace}
+          aria-label="Delete last character"
+          className="flex h-8 flex-1 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]"
+        >
+          <Delete className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onClear}
+          className="flex h-8 flex-1 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]"
+        >
+          Clear
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function FocusedOrderItemEditor({
+  item,
+  noteDraft,
+  saving,
+  onQuantityChange,
+  onNoteDraftChange,
+  onSaveNote,
+}: {
+  item: POSOrderItem
+  noteDraft: string
+  saving: boolean
+  onQuantityChange: (quantity: number) => void
+  onNoteDraftChange: (value: string) => void
+  onSaveNote: () => void
+}) {
+  return (
+    <div className="shrink-0 border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3">
+      <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-3">
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+              <StickyNote className="h-3.5 w-3.5" />
+              Selected item
+            </p>
+            <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{item.menuItem?.name}</p>
+          </div>
+          <div className="flex shrink-0 items-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)]">
+            <button
+              type="button"
+              aria-label="Decrease item quantity"
+              onClick={() => onQuantityChange(Math.max(1, item.quantity - 1))}
+              disabled={item.quantity <= 1 || saving}
+              className="flex h-8 w-8 items-center justify-center text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <span className="min-w-8 text-center text-sm font-semibold text-[var(--color-text-primary)]">{item.quantity}</span>
+            <button
+              type="button"
+              aria-label="Increase item quantity"
+              onClick={() => onQuantityChange(item.quantity + 1)}
+              disabled={saving}
+              className="flex h-8 w-8 items-center justify-center text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <textarea
+            aria-label="Item note"
+            value={noteDraft}
+            onChange={(event) => onNoteDraftChange(event.target.value)}
+            rows={3}
+            placeholder="Add kitchen note..."
+            className="w-full resize-none rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/40"
+          />
+          <VisualNoteKeyboard
+            onInsert={(value) => onNoteDraftChange(noteDraft + value)}
+            onBackspace={() => onNoteDraftChange(noteDraft.slice(0, -1))}
+            onClear={() => onNoteDraftChange('')}
+          />
+          <Button size="sm" className="w-full justify-center" loading={saving} onClick={onSaveNote}>
+            <Check className="h-4 w-4" />
+            Save note
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 interface Props {
   tableDocumentId?: string | null
@@ -236,6 +413,23 @@ export function POSTerminal({
   const [variantModal, setVariantModal] = useState<MenuItem | null>(null)
   const [pickedVariantId, setPickedVariantId] = useState<string>('')
   const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  const restaurantPreferences = usePOSPreferencesStore((s) => s.restaurantPreferences)
+  const restaurantPrefs = useMemo(
+    () => getPOSRestaurantPreferences(restaurantPreferences, restaurantId),
+    [restaurantPreferences, restaurantId],
+  )
+  const [selectedOrderType, setSelectedOrderType] = useState<POSOrderTypeKey>('dine_in')
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const [noteDraft, setNoteDraft] = useState('')
+  const enabledOrderTypeOptions = restaurantPrefs.orderTypeOptions.filter((option) => option.enabled)
+  const orderTypeSelectorEnabled = restaurantPrefs.orderTypeToggleEnabled && enabledOrderTypeOptions.length > 0
+  const selectedOrderTypeOption =
+    enabledOrderTypeOptions.find((option) => option.key === selectedOrderType) ?? enabledOrderTypeOptions[0]
+  const effectiveServiceMode = orderTypeSelectorEnabled
+    ? orderTypeToServiceMode(selectedOrderTypeOption?.key ?? 'dine_in', serviceMode)
+    : serviceMode
+  const orderTypeNote = orderTypeSelectorEnabled ? notePrefixForOrderType(selectedOrderTypeOption) : undefined
 
   // ── Data ──────────────────────────────────────────────────────────────────
 
@@ -248,13 +442,13 @@ export function POSTerminal({
         (o) => {
           const isActive = o.status !== 'voided' && o.status !== 'paid' && o.status !== 'closed'
           if (!isActive) return false
-          if (serviceMode === 'table') return !!tableDocumentId && o.table?.documentId === tableDocumentId
-          return (o.serviceMode ?? (o.table?.documentId ? 'table' : 'counter')) === serviceMode && !o.table?.documentId
+          if (effectiveServiceMode === 'table') return !!tableDocumentId && o.table?.documentId === tableDocumentId
+          return (o.serviceMode ?? (o.table?.documentId ? 'table' : 'counter')) === effectiveServiceMode && !o.table?.documentId
         },
       )
       .sort((a, b) => (b.openedAt > a.openedAt ? 1 : -1))
     return candidates[0] ?? null
-  }, [allOrders, serviceMode, tableDocumentId])
+  }, [allOrders, effectiveServiceMode, tableDocumentId])
 
   const { data: fullOrderResp } = usePOSOrder(activeOrder?.documentId ?? null)
   const order: POSOrder | null = (fullOrderResp as any)?.data ?? null
@@ -270,6 +464,7 @@ export function POSTerminal({
   const createOrder  = useCreatePOSOrder()
   const addItem      = useAddOrderItem()
   const updateQty    = useUpdateOrderItemQty()
+  const updateItem   = useUpdateOrderItem()
   const removeItem   = useRemoveOrderItem()
   const sendKitchen  = useSendToKitchen()
   const voidOrderMut = useVoidOrder()
@@ -292,8 +487,31 @@ export function POSTerminal({
   const totalItemCount = orderItems.reduce((s, i) => s + i.quantity, 0)
   const grossTotal   = orderItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0)
   const isSyncPending = !!activeOrder?.documentId.startsWith('temp-')
-  const serviceLabel = SERVICE_MODE_LABEL[serviceMode]
+  const serviceLabel = orderTypeSelectorEnabled && selectedOrderTypeOption
+    ? selectedOrderTypeOption.label
+    : SERVICE_MODE_LABEL[effectiveServiceMode]
   const orderCovers = coversEnabled ? covers : undefined
+  const selectedOrderItem = orderItems.find((item) => item.documentId === selectedItemId) ?? null
+
+  useEffect(() => {
+    if (!selectedOrderTypeOption && enabledOrderTypeOptions[0]) {
+      setSelectedOrderType(enabledOrderTypeOptions[0].key)
+    }
+  }, [enabledOrderTypeOptions, selectedOrderTypeOption])
+
+  useEffect(() => {
+    if (!orderItems.length) {
+      setSelectedItemId(null)
+      return
+    }
+    if (!selectedItemId || !orderItems.some((item) => item.documentId === selectedItemId)) {
+      setSelectedItemId(orderItems[0].documentId)
+    }
+  }, [orderItems, selectedItemId])
+
+  useEffect(() => {
+    setNoteDraft(selectedOrderItem?.notes ?? '')
+  }, [selectedOrderItem?.documentId, selectedOrderItem?.notes])
 
   // ── Handlers ──────────────────────────────────────────────────────────────
 
@@ -303,7 +521,7 @@ export function POSTerminal({
 
       if (!orderId) {
         try {
-          const res = await createOrder.mutateAsync({ tableDocumentId, covers: orderCovers, serviceMode })
+          const res = await createOrder.mutateAsync({ tableDocumentId, covers: orderCovers, serviceMode: effectiveServiceMode, notes: orderTypeNote })
           orderId = (res as any)?.data?.documentId
           if (!orderId) { toast.error('Could not open order'); return }
         } catch {
@@ -326,6 +544,7 @@ export function POSTerminal({
 
       if (existingLine) {
         updateQty.mutate({ documentId: existingLine.documentId, quantity: existingLine.quantity + 1 })
+        setSelectedItemId(existingLine.documentId)
         return
       }
 
@@ -333,16 +552,25 @@ export function POSTerminal({
       const unitPrice  = item.basePrice + (variant?.priceDelta ?? 0)
       const taxRate    = TAX_CLASS_RATE[item.taxClass] ?? 0
 
-      addItem.mutate({
-        orderDocumentId:    orderId,
-        menuItemDocumentId: item.documentId,
-        variantDocumentId:  variantId,
-        quantity:  1,
-        unitPrice,
-        taxRate,
-      })
+      addItem.mutate(
+        {
+          orderDocumentId:    orderId,
+          menuItemDocumentId: item.documentId,
+          menuItemSnapshot:   item,
+          variantDocumentId:  variantId,
+          quantity:  1,
+          unitPrice,
+          taxRate,
+        },
+        {
+          onSuccess: (res: any) => {
+            const documentId = res?.data?.documentId
+            if (documentId) setSelectedItemId(documentId)
+          },
+        },
+      )
     },
-    [activeOrder, order, createOrder, addItem, updateQty, tableDocumentId, orderCovers, serviceMode],
+    [activeOrder, order, createOrder, addItem, updateQty, tableDocumentId, orderCovers, effectiveServiceMode, orderTypeNote],
   )
 
   const handleTileClick = useCallback(
@@ -398,6 +626,30 @@ export function POSTerminal({
 
         <span className="min-w-0 truncate font-semibold text-[var(--color-text-primary)]">{tableName}</span>
         {headerActions && <div className="shrink-0">{headerActions}</div>}
+        {orderTypeSelectorEnabled && (
+          <div
+            className="flex shrink-0 items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-1"
+            aria-label="POS order type"
+          >
+            {enabledOrderTypeOptions.map((option) => (
+              <button
+                key={option.key}
+                type="button"
+                aria-pressed={selectedOrderTypeOption?.key === option.key}
+                disabled={!!activeOrder}
+                onClick={() => setSelectedOrderType(option.key)}
+                className={cn(
+                  'rounded-[var(--radius-sm)] px-2 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-70',
+                  selectedOrderTypeOption?.key === option.key
+                    ? 'bg-[var(--color-accent-amber)] text-black'
+                    : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        )}
         <span className="shrink-0 rounded-full bg-[var(--color-bg-elevated)] px-2 py-0.5 text-xs font-medium text-[var(--color-text-secondary)]">
           {serviceLabel}
         </span>
@@ -489,7 +741,14 @@ export function POSTerminal({
                   variant="secondary"
                   size="sm"
                   loading={createOrder.isPending}
-                  onClick={() => createOrder.mutate({ tableDocumentId, covers: orderCovers, serviceMode })}
+                  onClick={() =>
+                    createOrder.mutate({
+                      tableDocumentId,
+                      covers: orderCovers,
+                      serviceMode: effectiveServiceMode,
+                      notes: orderTypeNote,
+                    })
+                  }
                 >
                   {coversEnabled ? `Open order (${covers} covers)` : 'Open order'}
                 </Button>
@@ -502,10 +761,27 @@ export function POSTerminal({
               <OrderItemsList
                 items={orderItems}
                 orderDocumentId={order!.documentId}
+                selectedItemId={selectedItemId}
+                onSelectItem={setSelectedItemId}
                 onRemove={removeItem.mutate}
               />
             )}
           </div>
+
+          {selectedOrderItem && (
+            <FocusedOrderItemEditor
+              item={selectedOrderItem}
+              noteDraft={noteDraft}
+              saving={updateItem.isPending}
+              onQuantityChange={(quantity) =>
+                updateItem.mutate({ documentId: selectedOrderItem.documentId, patch: { quantity } })
+              }
+              onNoteDraftChange={setNoteDraft}
+              onSaveNote={() =>
+                updateItem.mutate({ documentId: selectedOrderItem.documentId, patch: { notes: noteDraft.trim() } })
+              }
+            />
+          )}
 
           {/* Totals */}
           {activeOrder && (

@@ -561,6 +561,7 @@ export function useAddOrderItem() {
     mutationFn: async (data: {
       orderDocumentId: string
       menuItemDocumentId: string
+      menuItemSnapshot?: MenuItem
       variantDocumentId?: string
       quantity?: number
       unitPrice: number
@@ -569,7 +570,7 @@ export function useAddOrderItem() {
       course?: string
       notes?: string
     }) => {
-      const { orderDocumentId, menuItemDocumentId, variantDocumentId, ...rest } = data
+      const { orderDocumentId, menuItemDocumentId, menuItemSnapshot, variantDocumentId, ...rest } = data
 
       // Fetch order from Dexie (with server fallback if not cached yet)
       let order = await db.posOrders.get(orderDocumentId)
@@ -585,7 +586,7 @@ export function useAddOrderItem() {
       if (!order) throw new Error('Order not found')
 
       const rawMenuItem = await db.menuItems.get(menuItemDocumentId)
-      const menuItem = rawMenuItem ? normalizeMenuItem(rawMenuItem) : undefined
+      const menuItem = rawMenuItem ? normalizeMenuItem(rawMenuItem) : (menuItemSnapshot ? normalizeMenuItem(menuItemSnapshot) : undefined)
       const variant = menuItem?.variants?.find((v) => v.documentId === variantDocumentId) ?? null
       const tempItemId = `temp-item-${Date.now()}`
       const tempItem: POSOrderItem = {
@@ -629,6 +630,7 @@ export function useAddOrderItem() {
         tempId: tempItemId,
       })
       if (isOnline) syncService.processQueue(qc).catch(console.error)
+      return { data: tempItem }
     },
     onError: () => toast.error('Failed to add item'),
   })
@@ -671,7 +673,17 @@ export function useUpdateOrderItemQty() {
       await db.posOrders.update(parentOrder.documentId, {
         orderItems: parentOrder.orderItems.map((i) => i.documentId === documentId ? { ...i, quantity } : i),
       })
-      if (!documentId.startsWith('temp-')) {
+      if (documentId.startsWith('temp-')) {
+        const queuedCreate = await db.syncQueue
+          .filter((op) => op.tempId === documentId && op.method === 'POST' && op.path === '/api/pos-order-items')
+          .first()
+        if (queuedCreate) {
+          const body = queuedCreate.body as any
+          await db.syncQueue.update(queuedCreate.id, {
+            body: { ...body, data: { ...(body?.data ?? {}), quantity } },
+          })
+        }
+      } else {
         await queueManager.enqueue({
           method: 'PUT',
           path: `/api/pos-order-items/${documentId}`,
@@ -681,6 +693,66 @@ export function useUpdateOrderItemQty() {
       }
     },
     onError: () => toast.error('Failed to update quantity'),
+  })
+}
+
+export function useUpdateOrderItem() {
+  const isOnline = useNetworkStore((s) => s.isOnline)
+  const qc = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ documentId, patch }: { documentId: string; patch: Partial<Pick<POSOrderItem, 'quantity' | 'notes'>> }) => {
+      const data: Partial<Pick<POSOrderItem, 'quantity' | 'notes'>> = {}
+      if (patch.quantity !== undefined) data.quantity = Math.max(1, patch.quantity)
+      if (patch.notes !== undefined) data.notes = patch.notes
+
+      const isTempItem = documentId.startsWith('temp-')
+      let updated = false
+      await db.transaction('rw', db.posOrders, db.syncQueue, async () => {
+        const cutoff = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
+        const recentOrders = await db.posOrders.where('openedAt').aboveOrEqual(cutoff).toArray()
+        const allOrders = recentOrders.length > 0 ? recentOrders : await db.posOrders.toArray()
+        const parentOrder = allOrders.find((o) => o.orderItems?.some((i) => i.documentId === documentId))
+        if (!parentOrder) return
+
+        const nextItems = parentOrder.orderItems.map((item) =>
+          item.documentId === documentId ? { ...item, ...data } : item,
+        )
+        const nextItem = nextItems.find((item) => item.documentId === documentId)
+        await db.posOrders.update(parentOrder.documentId, { orderItems: nextItems })
+        updated = true
+
+        if (isTempItem) {
+          const queuedCreate = await db.syncQueue
+            .filter((op) => op.tempId === documentId && op.method === 'POST' && op.path === '/api/pos-order-items')
+            .first()
+          if (queuedCreate) {
+            const body = queuedCreate.body as any
+            await db.syncQueue.update(queuedCreate.id, {
+              body: {
+                ...body,
+                data: {
+                  ...(body?.data ?? {}),
+                  quantity: nextItem?.quantity,
+                  notes: nextItem?.notes ?? '',
+                },
+              },
+            })
+          }
+        }
+      })
+
+      if (!updated) return
+      if (isTempItem) return
+
+      await queueManager.enqueue({
+        method: 'PUT',
+        path: `/api/pos-order-items/${documentId}`,
+        body: { data },
+      })
+      if (isOnline) syncService.processQueue(qc).catch(console.error)
+    },
+    onError: () => toast.error('Failed to update item'),
   })
 }
 
