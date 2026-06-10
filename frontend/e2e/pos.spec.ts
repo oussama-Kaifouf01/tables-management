@@ -261,12 +261,16 @@ test('POS focuses clicked order items and edits quantity and notes', async ({ pa
 
   await page.locator('button', { hasText: 'Burger' }).click()
 
-  await expect(page.getByText('Selected item')).toBeVisible()
+  await expect(page.getByLabel('Visual note keyboard')).toHaveCount(0)
+  await page.getByLabel('Increase item quantity').click()
+  await page.getByRole('button', { name: /edit note for burger/i }).click()
   await expect(page.getByLabel('Item note')).toBeVisible()
+
   const keyboard = page.getByLabel('Visual note keyboard')
+  await expect(keyboard).toHaveCount(0)
+  await page.getByRole('button', { name: /show keyboard/i }).click()
   await expect(keyboard).toBeVisible()
 
-  await page.getByLabel('Increase item quantity').click()
   await keyboard.getByRole('button', { name: 'N', exact: true }).click()
   await keyboard.getByRole('button', { name: 'O', exact: true }).click()
   await keyboard.getByRole('button', { name: 'Space', exact: true }).click()
