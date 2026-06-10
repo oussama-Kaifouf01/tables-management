@@ -1,6 +1,7 @@
 import type { POSOrder, TenderType } from '@/lib/types/pos'
 import type { POSPrinterMethod, POSReceiptWidth } from '@/lib/store/usePOSPrinterStore'
 import { STRAPI_BASE_URL } from '@/config/api'
+import { DEFAULT_POS_CURRENCY, formatPOSMoney } from './currency'
 
 export interface PrinterCapabilities {
   systemPrint: boolean
@@ -13,6 +14,7 @@ export interface ReceiptRestaurant {
   name?: string
   email?: string
   phone?: string
+  currency?: string
   address?: {
     address1?: string
     address2?: string
@@ -45,8 +47,8 @@ export interface PrintReceiptOptions extends ReceiptPrintInput {
 
 const encoder = new TextEncoder()
 
-function money(n: number) {
-  return `€${n.toFixed(2)}`
+function money(n: number, currency = DEFAULT_POS_CURRENCY) {
+  return formatPOSMoney(n, currency)
 }
 
 function escapeHtml(value: unknown) {
@@ -90,6 +92,7 @@ export function detectPrinterCapabilities(): PrinterCapabilities {
 
 export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptPrintInput) {
   const totals = receiptTotals(order, payment)
+  const receiptMoney = (amount: number) => money(amount, restaurant?.currency)
   const printedAt = new Date().toLocaleString()
   const service = order.table?.name ? `Table ${order.table.name}` : order.serviceMode === 'takeaway' ? 'Takeaway' : 'Counter sale'
   const logo = logoUrl(restaurant)
@@ -151,18 +154,18 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
     ${totals.items.map((item) => `
       <div class="row">
         <span class="item-name">${escapeHtml(item.quantity)} x ${escapeHtml(item.menuItem?.name ?? 'Item')}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
-        <span class="item-total">${money(item.unitPrice * item.quantity)}</span>
+        <span class="item-total">${receiptMoney(item.unitPrice * item.quantity)}</span>
       </div>
       ${item.notes ? `<div class="small muted">${escapeHtml(item.notes)}</div>` : ''}
     `).join('')}
     <div class="divider"></div>
-    <div class="row"><span>Subtotal</span><span>${money(totals.subtotal)}</span></div>
-    <div class="row"><span>Tax</span><span>${money(totals.taxTotal)}</span></div>
-    ${totals.tipTotal > 0 ? `<div class="row"><span>Tip</span><span>${money(totals.tipTotal)}</span></div>` : ''}
-    <div class="row total"><span>Total</span><span>${money(totals.total)}</span></div>
+    <div class="row"><span>Subtotal</span><span>${receiptMoney(totals.subtotal)}</span></div>
+    <div class="row"><span>Tax</span><span>${receiptMoney(totals.taxTotal)}</span></div>
+    ${totals.tipTotal > 0 ? `<div class="row"><span>Tip</span><span>${receiptMoney(totals.tipTotal)}</span></div>` : ''}
+    <div class="row total"><span>Total</span><span>${receiptMoney(totals.total)}</span></div>
     <div class="divider"></div>
-    <div class="row"><span>Paid</span><span>${money(totals.paidTotal)}</span></div>
-    ${payment?.change ? `<div class="row"><span>Change</span><span>${money(payment.change)}</span></div>` : ''}
+    <div class="row"><span>Paid</span><span>${receiptMoney(totals.paidTotal)}</span></div>
+    ${payment?.change ? `<div class="row"><span>Change</span><span>${receiptMoney(payment.change)}</span></div>` : ''}
     ${payment?.tenderType ? `<div class="row"><span>Tender</span><span>${escapeHtml(String(payment.tenderType).replace('_', ' '))}</span></div>` : ''}
     <div class="divider"></div>
     <div class="center small">Thank you</div>
@@ -174,6 +177,7 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
 export function buildReceiptText(input: ReceiptPrintInput) {
   const { order, restaurant, payment } = input
   const totals = receiptTotals(order, payment)
+  const receiptMoney = (amount: number) => money(amount, restaurant?.currency)
   const lineWidth = input.width === '58mm' ? 32 : 42
   const service = order.table?.name ? `Table ${order.table.name}` : order.serviceMode === 'takeaway' ? 'Takeaway' : 'Counter sale'
   const center = (s: string) => s.padStart(Math.max(0, Math.floor((lineWidth + s.length) / 2))).slice(0, lineWidth)
@@ -192,18 +196,18 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     row('Printed', new Date().toLocaleString()),
     divider,
     ...totals.items.flatMap((item) => [
-      row(`${item.quantity} x ${item.menuItem?.name ?? 'Item'}`, money(item.unitPrice * item.quantity)),
+      row(`${item.quantity} x ${item.menuItem?.name ?? 'Item'}`, receiptMoney(item.unitPrice * item.quantity)),
       item.variant ? `  ${item.variant.name}` : '',
       item.notes ? `  ${item.notes}` : '',
     ]),
     divider,
-    row('Subtotal', money(totals.subtotal)),
-    row('Tax', money(totals.taxTotal)),
-    ...(totals.tipTotal > 0 ? [row('Tip', money(totals.tipTotal))] : []),
-    row('Total', money(totals.total)),
+    row('Subtotal', receiptMoney(totals.subtotal)),
+    row('Tax', receiptMoney(totals.taxTotal)),
+    ...(totals.tipTotal > 0 ? [row('Tip', receiptMoney(totals.tipTotal))] : []),
+    row('Total', receiptMoney(totals.total)),
     divider,
-    row('Paid', money(totals.paidTotal)),
-    ...(payment?.change ? [row('Change', money(payment.change))] : []),
+    row('Paid', receiptMoney(totals.paidTotal)),
+    ...(payment?.change ? [row('Change', receiptMoney(payment.change))] : []),
     ...(payment?.tenderType ? [row('Tender', String(payment.tenderType).replace('_', ' '))] : []),
     divider,
     center('Thank you'),

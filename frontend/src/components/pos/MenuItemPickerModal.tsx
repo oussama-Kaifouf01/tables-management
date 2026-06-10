@@ -4,6 +4,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useMenuCategories, useMenuItems, useAddOrderItem, TAX_CLASS_RATE } from '@/lib/queries/usePOS'
+import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { MenuItem, MenuItemVariant, MenuModifier } from '@/lib/types/pos'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -28,11 +29,13 @@ const ItemTile = memo(function ItemTile({
   item,
   inCart,
   isActive,
+  money,
   onTap,
 }: {
   item:     MenuItem
   inCart:   boolean
   isActive: boolean
+  money:    (amount: number) => string
   onTap:    (item: MenuItem) => void
 }) {
   return (
@@ -56,7 +59,7 @@ const ItemTile = memo(function ItemTile({
       <p className="text-xs font-semibold text-[var(--color-text-primary)] leading-tight line-clamp-2 pr-2">
         {item.name}
       </p>
-      <p className="text-xs text-[var(--color-text-secondary)] mt-1">€{item.basePrice.toFixed(2)}</p>
+      <p className="text-xs text-[var(--color-text-secondary)] mt-1">{money(item.basePrice)}</p>
       {!item.isAvailable && (
         <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">Unavailable</p>
       )}
@@ -72,6 +75,7 @@ function OptionPicker({
   modifiers,
   qty,
   notes,
+  money,
   onVariantChange,
   onModifierToggle,
   onQtyChange,
@@ -84,6 +88,7 @@ function OptionPicker({
   modifiers:        Record<string, MenuModifier>
   qty:              number
   notes:            string
+  money:            (amount: number) => string
   onVariantChange:  (v: MenuItemVariant) => void
   onModifierToggle: (m: MenuModifier) => void
   onQtyChange:      (q: number) => void
@@ -110,7 +115,7 @@ function OptionPicker({
         </button>
         <p className="text-sm font-semibold text-[var(--color-text-primary)] leading-tight">{item.name}</p>
         <p className="text-base font-bold text-[var(--color-accent-amber)] mt-0.5">
-          €{(unitPrice * qty).toFixed(2)}
+          {money(unitPrice * qty)}
         </p>
       </div>
 
@@ -137,10 +142,10 @@ function OptionPicker({
                 >
                   <span className="font-medium">{v.name}</span>
                   <span>
-                    €{(item.basePrice + v.priceDelta).toFixed(2)}
+                    {money(item.basePrice + v.priceDelta)}
                     {v.priceDelta !== 0 && (
                       <span className="text-[var(--color-text-muted)] ml-1">
-                        ({v.priceDelta > 0 ? '+' : ''}€{v.priceDelta.toFixed(2)})
+                        ({v.priceDelta > 0 ? '+' : ''}{money(v.priceDelta)})
                       </span>
                     )}
                   </span>
@@ -181,7 +186,7 @@ function OptionPicker({
                     </span>
                     {m.priceDelta !== 0 && (
                       <span className="text-[var(--color-text-muted)]">
-                        {m.priceDelta > 0 ? '+' : ''}€{m.priceDelta.toFixed(2)}
+                        {m.priceDelta > 0 ? '+' : ''}{money(m.priceDelta)}
                       </span>
                     )}
                   </button>
@@ -241,7 +246,7 @@ function OptionPicker({
           disabled={variantMissing}
           onClick={onConfirm}
         >
-          Add {qty > 1 ? `×${qty} ` : ''}— €{(unitPrice * qty).toFixed(2)}
+          Add {qty > 1 ? `×${qty} ` : ''}— {money(unitPrice * qty)}
         </Button>
       </div>
     </div>
@@ -255,6 +260,7 @@ function CartPanel({
   onAdjust,
   onRemove,
   onUpdateNote,
+  money,
   onSubmit,
   submitting,
 }: {
@@ -262,6 +268,7 @@ function CartPanel({
   onAdjust:     (key: string, delta: number) => void
   onRemove:     (key: string) => void
   onUpdateNote: (key: string, note: string) => void
+  money:        (amount: number) => string
   onSubmit:     () => void
   submitting:   boolean
 }) {
@@ -318,7 +325,7 @@ function CartPanel({
                       {line.item.name}
                     </p>
                     <span className="text-xs font-bold text-[var(--color-text-primary)] shrink-0">
-                      €{(line.unitPrice * line.quantity).toFixed(2)}
+                      {money(line.unitPrice * line.quantity)}
                     </span>
                     <button
                       onClick={() => setExpandedNote(expandedNote === line.key ? null : line.key)}
@@ -380,7 +387,7 @@ function CartPanel({
           {totalItems > 0 ? `${totalItems} item${totalItems !== 1 ? 's' : ''}` : 'No items'}
         </span>
         <span className="text-sm font-bold text-[var(--color-text-primary)]">
-          €{totalAmount.toFixed(2)}
+          {money(totalAmount)}
         </span>
       </div>
 
@@ -409,6 +416,8 @@ interface Props {
 }
 
 export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
+  const currency = usePOSCurrency()
+  const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const [search, setSearch]                         = useState('')
   const [cart, setCart]                             = useState<Map<string, CartLine>>(new Map())
@@ -611,6 +620,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
                     item={item}
                     inCart={cartQtyFor(item) > 0}
                     isActive={optionItem?.documentId === item.documentId}
+                    money={money}
                     onTap={handleItemTap}
                   />
                 ))}
@@ -628,6 +638,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
               modifiers={optionMods}
               qty={optionQty}
               notes={optionNotes}
+              money={money}
               onVariantChange={setOptionVariant}
               onModifierToggle={(m) =>
                 setOptionMods((prev) => {
@@ -648,6 +659,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
               onAdjust={adjustQty}
               onRemove={removeLine}
               onUpdateNote={updateNote}
+              money={money}
               onSubmit={handleSubmit}
               submitting={addItem.isPending}
             />

@@ -6,6 +6,7 @@ import { POSTerminal } from './POSTerminal'
 import { useTables, useTableCombinations } from '@/lib/queries/useTables'
 import { usePOSOrders, useUpdateOrderStatus, useEnsurePOSOrderForBooking } from '@/lib/queries/usePOS'
 import { useUIStore } from '@/lib/store/useUIStore'
+import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/db/database'
 import type { POSOrder } from '@/lib/types/pos'
@@ -33,10 +34,6 @@ const STATUS_STYLE: Record<TableStatusKey, { border: string; bg: string; label: 
   paid:        { border: 'border-blue-500/30',                  bg: 'bg-blue-500/5',                 label: 'Paid · Free',    labelColor: 'text-blue-400',                 dot: 'bg-blue-400' },
 }
 
-function fmt(n: number) {
-  return n.toFixed(2)
-}
-
 function orderTotal(order: POSOrder) {
   return (order.orderItems ?? [])
     .filter((i: any) => i.status !== 'voided')
@@ -53,6 +50,7 @@ function TableCard({
   isCombined,
   combinedTableNames,
   bookingInfo,
+  money,
   onClick,
   onFreeTable,
 }: {
@@ -63,6 +61,7 @@ function TableCard({
   isCombined:         boolean
   combinedTableNames?: string[]
   bookingInfo?:       { guestName: string; people: number }
+  money:              (amount: number) => string
   onClick:            () => void
   onFreeTable?:       (orderDocumentId: string) => void
 }) {
@@ -128,7 +127,7 @@ function TableCard({
         <span className={`text-xs font-medium ${s.labelColor}`}>{s.label}</span>
         {order && total > 0 && (
           <span className="text-xs font-semibold text-[var(--color-text-primary)]">
-            €{fmt(total)}
+            {money(total)}
           </span>
         )}
       </div>
@@ -152,6 +151,8 @@ function TableCard({
 export function POSTablesView({ allowCounterSale = true }: { allowCounterSale?: boolean }) {
   const selectedDocId    = useUIStore((s) => s.posSelectedTableDocumentId)
   const setSelectedDocId = useUIStore((s) => s.setPosSelectedTableDocumentId)
+  const currency = usePOSCurrency()
+  const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
 
   const freeTable = useUpdateOrderStatus()
   const handleFreeTable = (orderDocumentId: string) =>
@@ -366,6 +367,7 @@ export function POSTablesView({ allowCounterSale = true }: { allowCounterSale?: 
                 order={comboOrder}
                 isCombined
                 combinedTableNames={(combo.tables ?? []).map((t) => t.name)}
+                money={money}
                 onClick={() => setSelectedDocId(anchorDocId)}
                 onFreeTable={handleFreeTable}
               />
@@ -382,6 +384,7 @@ export function POSTablesView({ allowCounterSale = true }: { allowCounterSale?: 
               isCombined
               combinedTableNames={group.tableNames}
               bookingInfo={bookingByTableDocId.get(group.tableDocIds[0])}
+              money={money}
               onClick={() => setSelectedDocId(group.tableDocIds[0])}
               onFreeTable={handleFreeTable}
             />
@@ -397,6 +400,7 @@ export function POSTablesView({ allowCounterSale = true }: { allowCounterSale?: 
               order={orderByTable.get(table.documentId)}
               isCombined={false}
               bookingInfo={bookingByTableDocId.get(table.documentId)}
+              money={money}
               onClick={() => setSelectedDocId(table.documentId)}
               onFreeTable={handleFreeTable}
             />

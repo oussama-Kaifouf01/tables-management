@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { CheckCircle2, CreditCard, Banknote, Smartphone, Printer, Download } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
@@ -8,6 +8,7 @@ import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { strapiPost } from '@/lib/strapi'
 import { db } from '@/lib/db/database'
 import { downloadReceiptHtml, printReceipt } from '@/lib/pos/receiptPrinter'
+import { DEFAULT_POS_CURRENCY, formatPOSMoney } from '@/lib/pos/currency'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import { toast } from 'sonner'
 import type { TenderType, POSCheckoutTotals, POSOrder } from '@/lib/types/pos'
@@ -35,15 +36,12 @@ interface PaidSummary {
   tableName: string
 }
 
-function fmt(n: number) {
-  return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
-
 export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const { data: orderResp } = usePOSOrder(orderDocumentId)
   const order = (orderResp as any)?.data as POSOrder | null | undefined
   const { data: restaurantResp } = useMyRestaurant()
   const restaurant = Array.isArray((restaurantResp as any)?.data) ? (restaurantResp as any).data[0] : null
+  const restaurantCurrency = (restaurant?.currency?.trim() || DEFAULT_POS_CURRENCY).toUpperCase()
   const printerMethod = usePOSPrinterStore((s) => s.method)
   const receiptWidth = usePOSPrinterStore((s) => s.receiptWidth)
   const autoPrintOnPayment = usePOSPrinterStore((s) => s.autoPrintOnPayment)
@@ -58,6 +56,10 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const [paid, setPaid] = useState(false)
   const [paidSummary, setPaidSummary] = useState<PaidSummary | null>(null)
   const [printing, setPrinting] = useState(false)
+  const money = useCallback(
+    (amount: number, currency = totals?.currency || restaurantCurrency) => formatPOSMoney(amount, currency),
+    [restaurantCurrency, totals?.currency],
+  )
 
   const processPayment = useProcessPayment()
 
@@ -86,7 +88,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         const totalPaid = completed.reduce((s, p) => s + p.amount, 0)
         const tipTotal  = completed.reduce((s, p) => s + (p.tipAmount ?? 0), 0)
         const balance   = Math.max(0, subtotal + taxTotal - totalPaid)
-        const fallback: POSCheckoutTotals = { subtotal, taxTotal, tipTotal, totalPaid, balance, currency: 'EUR' }
+        const fallback: POSCheckoutTotals = { subtotal, taxTotal, tipTotal, totalPaid, balance, currency: restaurantCurrency }
         setTotals(fallback)
         setAmount(balance.toFixed(2))
       })
@@ -190,17 +192,17 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
             <p className="text-xl font-semibold text-[var(--color-text-primary)]">Order Paid</p>
             {paidSummary.tableName && (
               <p className="text-sm text-[var(--color-text-muted)] mt-1">
-                Table {paidSummary.tableName} — €{fmt(paidSummary.amountPaid)}
+                Table {paidSummary.tableName} — {money(paidSummary.amountPaid)}
               </p>
             )}
             {paidSummary.tipAmount > 0 && (
-              <p className="text-sm text-[var(--color-text-muted)]">Tip: €{fmt(paidSummary.tipAmount)}</p>
+              <p className="text-sm text-[var(--color-text-muted)]">Tip: {money(paidSummary.tipAmount)}</p>
             )}
             {paidSummary.taxTotal > 0 && (
-              <p className="text-sm text-[var(--color-text-muted)]">Tax: €{fmt(paidSummary.taxTotal)}</p>
+              <p className="text-sm text-[var(--color-text-muted)]">Tax: {money(paidSummary.taxTotal)}</p>
             )}
             {paidSummary.change > 0 && (
-              <p className="text-sm font-medium text-green-400 mt-1">Change: €{fmt(paidSummary.change)}</p>
+              <p className="text-sm font-medium text-green-400 mt-1">Change: {money(paidSummary.change)}</p>
             )}
           </div>
           <div className="flex flex-wrap justify-center gap-2">
@@ -236,7 +238,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                       {item.variant ? ` (${item.variant.name})` : ''}
                     </span>
                     <span className="text-[var(--color-text-secondary)] shrink-0 ml-2">
-                      €{fmt(item.unitPrice * item.quantity)}
+                      {money(item.unitPrice * item.quantity)}
                     </span>
                   </div>
                 ))}
@@ -251,27 +253,27 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
               <div className="space-y-1 pt-3 border-t border-[var(--color-border-subtle)] text-sm">
                 <div className="flex justify-between">
                   <span className="text-[var(--color-text-muted)]">Subtotal</span>
-                  <span className="text-[var(--color-text-secondary)]">€{fmt(totals.subtotal)}</span>
+                  <span className="text-[var(--color-text-secondary)]">{money(totals.subtotal)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[var(--color-text-muted)]">Tax</span>
-                  <span className="text-[var(--color-text-secondary)]">€{fmt(totals.taxTotal)}</span>
+                  <span className="text-[var(--color-text-secondary)]">{money(totals.taxTotal)}</span>
                 </div>
                 {totals.tipTotal > 0 && (
                   <div className="flex justify-between">
                     <span className="text-[var(--color-text-muted)]">Tips</span>
-                    <span className="text-[var(--color-text-secondary)]">€{fmt(totals.tipTotal)}</span>
+                    <span className="text-[var(--color-text-secondary)]">{money(totals.tipTotal)}</span>
                   </div>
                 )}
                 {totals.totalPaid > 0 && (
                   <div className="flex justify-between">
                     <span className="text-[var(--color-text-muted)]">Paid</span>
-                    <span className="text-[var(--color-text-secondary)]">€{fmt(totals.totalPaid)}</span>
+                    <span className="text-[var(--color-text-secondary)]">{money(totals.totalPaid)}</span>
                   </div>
                 )}
                 <div className="flex justify-between pt-1 border-t border-[var(--color-border-subtle)]">
                   <span className="font-semibold text-[var(--color-text-primary)]">Balance Due</span>
-                  <span className="font-bold text-lg text-[var(--color-accent-amber)]">€{fmt(balance)}</span>
+                  <span className="font-bold text-lg text-[var(--color-accent-amber)]">{money(balance)}</span>
                 </div>
               </div>
             )}
@@ -340,7 +342,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                   min="0"
                   value={customTip}
                   onChange={(e) => { setCustomTip(e.target.value); setTipPct(null) }}
-                  placeholder="Custom tip €"
+                  placeholder={`Custom tip ${restaurantCurrency}`}
                   className="w-full h-8 px-3 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
                 />
               </div>
@@ -349,7 +351,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
             {/* Cash change */}
             {tender === 'cash' && change > 0 && (
               <div className="rounded-[var(--radius-md)] bg-green-500/10 px-3 py-2 text-sm text-green-400 font-medium text-center">
-                Change: €{fmt(change)}
+                Change: {money(change)}
               </div>
             )}
 

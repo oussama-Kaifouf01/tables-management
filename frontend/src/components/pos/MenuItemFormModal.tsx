@@ -16,6 +16,7 @@ import {
   useCreateMenuModifier,
   useDeleteMenuModifier,
 } from '@/lib/queries/usePOS'
+import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { MenuItem } from '@/lib/types/pos'
 
 const schema = z.object({
@@ -43,6 +44,8 @@ interface Props {
 
 export function MenuItemFormModal({ open, onClose, item }: Props) {
   const isEdit = !!item
+  const currency = usePOSCurrency()
+  const money = (amount: number) => formatPOSMoney(amount, currency)
 
   const { data: catsResp } = useMenuCategories()
   const categories = (catsResp as any)?.data ?? []
@@ -198,7 +201,7 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
             <Input label="Description" {...register('description')} />
           </div>
           <Input
-            label="Base Price (€)"
+            label={`Base Price (${currency})`}
             type="number"
             step="0.01"
             min="0"
@@ -265,7 +268,7 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
                 <span className="text-[var(--color-text-primary)]">{v.name}</span>
                 <div className="flex items-center gap-3">
                   <span className="text-[var(--color-text-muted)]">
-                    {v.priceDelta >= 0 ? '+' : ''}€{v.priceDelta.toFixed(2)}
+                    {v.priceDelta >= 0 ? '+' : ''}{money(v.priceDelta)}
                   </span>
                   <button
                     type="button"
@@ -313,7 +316,7 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
                 <span className="text-[var(--color-text-primary)]">{m.name}</span>
                 <div className="flex items-center gap-3">
                   <span className="text-[var(--color-text-muted)]">
-                    {m.priceDelta >= 0 ? '+' : ''}€{m.priceDelta.toFixed(2)}
+                    {m.priceDelta >= 0 ? '+' : ''}{money(m.priceDelta)}
                   </span>
                   <button
                     type="button"

@@ -4,6 +4,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { toast } from 'sonner'
 import { useScanMenuPhotos, useBulkImportMenu } from '@/lib/queries/usePOS'
+import { usePOSCurrency } from '@/lib/pos/currency'
 import type { ScannedCategory, ScannedItem } from '@/lib/queries/usePOS'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -112,9 +113,11 @@ function DropZone({
 function ReviewStep({
   categories,
   onChange,
+  currency,
 }: {
   categories: ReviewCategory[]
   onChange: (updated: ReviewCategory[]) => void
+  currency: string
 }) {
   const updateItem = (ci: number, ii: number, patch: Partial<ReviewItem>) => {
     const next = categories.map((cat, c) =>
@@ -236,7 +239,7 @@ function ReviewStep({
                             <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
                           </span>
                         )}
-                        <span className="text-xs text-[var(--color-text-muted)]">€</span>
+                        <span className="text-xs text-[var(--color-text-muted)]">{currency}</span>
                         <input
                           type="number"
                           min="0"
@@ -278,6 +281,7 @@ export function MenuPhotoImportModal({
   open: boolean
   onClose: () => void
 }) {
+  const currency = usePOSCurrency()
   const [modalStep, setModalStep] = useState<ModalStep>('upload')
   const [images, setImages] = useState<{ preview: string; base64: string }[]>([])
   const [reviewCategories, setReviewCategories] = useState<ReviewCategory[]>([])
@@ -423,7 +427,7 @@ export function MenuPhotoImportModal({
       {/* REVIEW */}
       {modalStep === 'review' && (
         <div className="space-y-5">
-          <ReviewStep categories={reviewCategories} onChange={setReviewCategories} />
+          <ReviewStep categories={reviewCategories} onChange={setReviewCategories} currency={currency} />
           <div className="flex items-center justify-between pt-1 border-t border-[var(--color-border-subtle)]">
             <button
               type="button"

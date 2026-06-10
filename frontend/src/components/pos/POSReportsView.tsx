@@ -12,15 +12,12 @@ import {
   useClosePOSDay,
   useReopenPOSDay,
 } from '@/lib/queries/usePOS'
+import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { POSOrder, POSOrderStatus } from '@/lib/types/pos'
 
 type ReportTab = 'history' | 'analytics'
 
 const TODAY = format(new Date(), 'yyyy-MM-dd')
-
-function fmt(n: number) {
-  return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
 
 function orderTotal(order: POSOrder) {
   return (order.orderItems ?? [])
@@ -41,6 +38,8 @@ const STATUS_STYLE: Record<POSOrderStatus, { label: string; color: string }> = {
 
 function HistoryTab() {
   const [date, setDate] = useState(TODAY)
+  const currency = usePOSCurrency()
+  const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const isToday = date === TODAY
 
   const { data: ordersResp, isLoading } = usePOSOrders(date, { refetchInterval: isToday ? 30_000 : 0 })
@@ -155,7 +154,7 @@ function HistoryTab() {
                         {itemCount}
                       </td>
                       <td className="px-4 py-3 text-right text-[var(--color-text-primary)] font-medium tabular-nums">
-                        {total > 0 ? `€${fmt(total)}` : '—'}
+                        {total > 0 ? money(total) : '—'}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full ${s.color}`}>
@@ -195,6 +194,8 @@ function KpiCard({ label, value, icon: Icon, color }: { label: string; value: st
 }
 
 function AnalyticsTab() {
+  const currency = usePOSCurrency()
+  const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const { data: eodResp, isLoading } = useEndOfDayReport(TODAY, true)
   const eod = (eodResp as any)?.data
 
@@ -226,16 +227,16 @@ function AnalyticsTab() {
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         <KpiCard label="Orders"        value={String(eod.totalOrders)}      icon={Receipt}    color="bg-blue-500/10 text-blue-400" />
         <KpiCard label="Covers"        value={String(eod.totalCovers)}      icon={Users}      color="bg-purple-500/10 text-purple-400" />
-        <KpiCard label="Gross Revenue" value={`€${fmt(eod.grossRevenue)}`}  icon={DollarSign} color="bg-green-500/10 text-green-400" />
-        <KpiCard label="Tax Collected" value={`€${fmt(eod.taxCollected)}`}  icon={TrendingUp} color="bg-amber-500/10 text-amber-400" />
-        <KpiCard label="Tips"          value={`€${fmt(eod.totalTips)}`}     icon={DollarSign} color="bg-teal-500/10 text-teal-400" />
-        <KpiCard label="Net Revenue"   value={`€${fmt(eod.netRevenue)}`}    icon={TrendingUp} color="bg-green-500/10 text-green-400" />
+        <KpiCard label="Gross Revenue" value={money(eod.grossRevenue)}  icon={DollarSign} color="bg-green-500/10 text-green-400" />
+        <KpiCard label="Tax Collected" value={money(eod.taxCollected)}  icon={TrendingUp} color="bg-amber-500/10 text-amber-400" />
+        <KpiCard label="Tips"          value={money(eod.totalTips)}     icon={DollarSign} color="bg-teal-500/10 text-teal-400" />
+        <KpiCard label="Net Revenue"   value={money(eod.netRevenue)}    icon={TrendingUp} color="bg-green-500/10 text-green-400" />
       </div>
 
       {eod.voidedOrders > 0 && (
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-3 flex items-center justify-between text-sm">
           <span className="text-[var(--color-text-muted)]">Voided orders</span>
-          <span className="font-medium text-[var(--color-text-primary)]">{eod.voidedOrders} (€{fmt(eod.voidedValue)})</span>
+          <span className="font-medium text-[var(--color-text-primary)]">{eod.voidedOrders} ({money(eod.voidedValue)})</span>
         </div>
       )}
 
@@ -251,7 +252,7 @@ function AnalyticsTab() {
                   <Tooltip
                     contentStyle={{ backgroundColor: 'var(--color-bg-elevated)', border: '1px solid var(--color-border-subtle)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-primary)', fontSize: 12 }}
                     // @ts-expect-error Recharts may pass undefined values even when the series is numeric.
-                    formatter={(v: number) => [`€${fmt(v)}`, 'Revenue']}
+                    formatter={(v: number) => [money(v), 'Revenue']}
                   />
                   <Bar dataKey="revenue" fill="var(--color-accent-amber)" radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -280,7 +281,7 @@ function AnalyticsTab() {
                     <td className="px-4 py-2 text-[var(--color-text-muted)] text-xs font-bold w-8">{idx + 1}</td>
                     <td className="px-4 py-2 text-[var(--color-text-primary)]">{item.name}</td>
                     <td className="px-4 py-2 text-right text-[var(--color-text-secondary)]">{item.qty}</td>
-                    <td className="px-4 py-2 text-right text-[var(--color-text-secondary)]">€{fmt(item.revenue)}</td>
+                    <td className="px-4 py-2 text-right text-[var(--color-text-secondary)]">{money(item.revenue)}</td>
                   </tr>
                 ))}
               </tbody>

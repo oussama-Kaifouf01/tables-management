@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+﻿import { useMemo, useState } from 'react'
 import { Plus, Pencil, List, ScanLine, FileJson, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { MenuPhotoImportModal } from './MenuPhotoImportModal'
@@ -17,6 +17,7 @@ import {
   useDeleteMenuItem,
 } from '@/lib/queries/usePOS'
 import { useUIStore } from '@/lib/store/useUIStore'
+import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { MenuItem } from '@/lib/types/pos'
 
 function CategoryFormModal({
@@ -75,6 +76,8 @@ const STATION_COLOR: Record<string, string> = {
 export function POSMenuView() {
   const selectedCategoryId = useUIStore((s) => s.posMenuSelectedCategoryId)
   const setSelectedCategoryId = useUIStore((s) => s.setPosMenuSelectedCategoryId)
+  const currency = usePOSCurrency()
+  const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
 
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null)
@@ -287,7 +290,7 @@ export function POSMenuView() {
 
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-sm font-semibold text-[var(--color-text-primary)]">
-                      €{item.basePrice.toFixed(2)}
+                      {money(item.basePrice)}
                     </span>
                     {item.category && (
                       <Badge>{item.category.name}</Badge>

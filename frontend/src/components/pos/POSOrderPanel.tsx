@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { motion } from 'framer-motion'
 import { X, Send, CreditCard, Trash2, Plus, AlertTriangle } from 'lucide-react'
@@ -17,6 +17,7 @@ import {
   useVoidOrder,
   useRemoveOrderItem,
 } from '@/lib/queries/usePOS'
+import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { POSOrderStatus, POSOrder } from '@/lib/types/pos'
 
 const TODAY = format(new Date(), 'yyyy-MM-dd')
@@ -46,10 +47,6 @@ const STATUS_LABEL: Record<POSOrderStatus, string> = {
 }
 
 const COURSE_ORDER = ['starter', 'main', 'dessert', 'drink', 'side'] as const
-
-function fmt(n: number) {
-  return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
 
 function OrderOpenForm({ tableDocumentId, tableName }: { tableDocumentId: string; tableName: string }) {
   const [covers, setCovers] = useState(2)
@@ -95,6 +92,8 @@ function OrderOpenForm({ tableDocumentId, tableName }: { tableDocumentId: string
 }
 
 function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void }) {
+  const currency = usePOSCurrency()
+  const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const { data: orderResp, isLoading } = usePOSOrder(order.documentId)
   const fullOrder = (((orderResp as any)?.data ?? order) as POSOrder)
 
@@ -151,7 +150,7 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
             <span className="text-sm text-[var(--color-text-muted)]">
               {fullOrder.covers != null ? `${fullOrder.covers} cover${fullOrder.covers !== 1 ? 's' : ''}` : 'No cover count'}
             </span>
-            <span className="text-sm font-semibold text-[var(--color-text-primary)]">€{fmt(subtotal)}</span>
+            <span className="text-sm font-semibold text-[var(--color-text-primary)]">{money(subtotal)}</span>
           </div>
           {fullOrder.notes && (
             <p className="text-xs text-[var(--color-text-muted)] italic">{fullOrder.notes}</p>
@@ -174,7 +173,7 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
                       {item.variant ? ` — ${item.variant.name}` : ''}
                     </span>
                     <span className="text-xs text-[var(--color-text-muted)] shrink-0">
-                      €{fmt(item.unitPrice * item.quantity)}
+                      {money(item.unitPrice * item.quantity)}
                     </span>
                     {item.status === 'pending' && (
                       <button
@@ -245,7 +244,7 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
                   <span className={`text-xs px-1.5 py-0.5 rounded-full ${p.status === 'completed' ? 'bg-green-500/10 text-green-400' : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)]'}`}>
                     {p.status}
                   </span>
-                  <span className="font-medium text-[var(--color-text-primary)]">€{fmt(p.amount)}</span>
+                  <span className="font-medium text-[var(--color-text-primary)]">{money(p.amount)}</span>
                 </div>
               </div>
             ))}

@@ -21,6 +21,7 @@ import {
 } from '@/lib/queries/usePOS'
 import { usePOSPreferencesStore, getPOSRestaurantPreferences, type POSOrderTypeKey, type POSOrderTypeOption } from '@/lib/store/usePOSPreferencesStore'
 import { useAppStore } from '@/lib/store/useAppStore'
+import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { MenuItem, POSOrder, POSOrderItem, POSServiceMode } from '@/lib/types/pos'
 import { toast } from 'sonner'
 
@@ -82,9 +83,6 @@ function notePrefixForOrderType(option: POSOrderTypeOption | undefined) {
   return `Order type: ${option.label}`
 }
 
-function fmt(n: number) {
-  return n.toFixed(2)
-}
 
 function tileSwatch(color: string) {
   return color.split(/\s+/)[0] ?? 'bg-zinc-600'
@@ -95,10 +93,12 @@ function tileSwatch(color: string) {
 const ProductTile = memo(function ProductTile({
   item,
   color,
+  money,
   onTileClick,
 }: {
   item: MenuItem
   color: string
+  money: (amount: number) => string
   onTileClick: (item: MenuItem) => void
 }) {
   return (
@@ -106,7 +106,7 @@ const ProductTile = memo(function ProductTile({
       type="button"
       onClick={() => onTileClick(item)}
       disabled={!item.isAvailable}
-      aria-label={`${item.name}, ${item.basePrice.toFixed(2)} euros${item.isAvailable ? '' : ', sold out'}`}
+      aria-label={`${item.name}, ${money(item.basePrice)}${item.isAvailable ? '' : ', sold out'}`}
       className={[
         'relative flex min-h-[96px] touch-manipulation flex-col justify-end p-3 rounded-[var(--radius-md)] text-white select-none',
         'aspect-[4/3] transition-transform',
@@ -114,7 +114,7 @@ const ProductTile = memo(function ProductTile({
       ].join(' ')}
     >
       <span className="font-semibold text-sm leading-tight line-clamp-2 text-left">{item.name}</span>
-      <span className="text-white/75 text-xs mt-0.5 text-left">€{item.basePrice.toFixed(2)}</span>
+      <span className="text-white/75 text-xs mt-0.5 text-left">{money(item.basePrice)}</span>
       {!item.isAvailable && (
         <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-white/60">
           Sold out
@@ -157,6 +157,7 @@ const OrderRow = memo(function OrderRow({
   item,
   selected,
   saving,
+  money,
   onSelect,
   onQuantityChange,
   onEditNote,
@@ -165,6 +166,7 @@ const OrderRow = memo(function OrderRow({
   item: POSOrderItem
   selected: boolean
   saving: boolean
+  money: (amount: number) => string
   onSelect: () => void
   onQuantityChange: (quantity: number) => void
   onEditNote: () => void
@@ -240,7 +242,7 @@ const OrderRow = memo(function OrderRow({
         </div>
       )}
       <span className="text-sm font-medium text-[var(--color-text-primary)] shrink-0">
-        €{fmt(item.unitPrice * item.quantity)}
+        {money(item.unitPrice * item.quantity)}
       </span>
       <button
         type="button"
@@ -264,6 +266,7 @@ const OrderItemsList = memo(function OrderItemsList({
   orderDocumentId,
   selectedItemId,
   savingItem,
+  money,
   onSelectItem,
   onQuantityChange,
   onEditNote,
@@ -273,6 +276,7 @@ const OrderItemsList = memo(function OrderItemsList({
   orderDocumentId: string
   selectedItemId: string | null
   savingItem: boolean
+  money: (amount: number) => string
   onSelectItem: (documentId: string) => void
   onQuantityChange: (documentId: string, quantity: number) => void
   onEditNote: (documentId: string) => void
@@ -287,6 +291,7 @@ const OrderItemsList = memo(function OrderItemsList({
           orderDocumentId={orderDocumentId}
           selected={selectedItemId === item.documentId}
           savingItem={savingItem}
+          money={money}
           onSelectItem={onSelectItem}
           onQuantityChange={onQuantityChange}
           onEditNote={onEditNote}
@@ -302,6 +307,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
   orderDocumentId,
   selected,
   savingItem,
+  money,
   onSelectItem,
   onQuantityChange,
   onEditNote,
@@ -311,6 +317,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
   orderDocumentId: string
   selected: boolean
   savingItem: boolean
+  money: (amount: number) => string
   onSelectItem: (documentId: string) => void
   onQuantityChange: (documentId: string, quantity: number) => void
   onEditNote: (documentId: string) => void
@@ -332,6 +339,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
       item={item}
       selected={selected}
       saving={savingItem}
+      money={money}
       onSelect={handleSelect}
       onQuantityChange={handleQuantityChange}
       onEditNote={handleEditNote}
@@ -484,6 +492,8 @@ export function POSTerminal({
   headerActions,
 }: Props) {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
+  const currency = usePOSCurrency()
+  const money = useCallback((amount: number) => formatPOSMoney(amount, currency), [currency])
   const [search, setSearch] = useState('')
   const [covers, setCovers] = useState(2)
   const [showCheckout, setShowCheckout] = useState(false)
@@ -870,6 +880,7 @@ export function POSTerminal({
                 orderDocumentId={order!.documentId}
                 selectedItemId={selectedItemId}
                 savingItem={updateItem.isPending}
+                money={money}
                 onSelectItem={setSelectedItemId}
                 onQuantityChange={handleOrderItemQuantityChange}
                 onEditNote={handleEditOrderItemNote}
@@ -901,7 +912,7 @@ export function POSTerminal({
             <div className="shrink-0 px-4 py-3 border-t border-[var(--color-border-subtle)]">
               <div className="flex justify-between text-base font-bold text-[var(--color-text-primary)]">
                 <span>Total</span>
-                <span>€{fmt(grossTotal)}</span>
+                <span>{money(grossTotal)}</span>
               </div>
               {orderItems.length > 0 && (
                 <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
@@ -946,7 +957,7 @@ export function POSTerminal({
                 onClick={() => setShowCheckout(true)}
               >
                 <CreditCard className="h-4 w-4" />
-                Pay · €{fmt(grossTotal)}
+                Pay · {money(grossTotal)}
               </Button>
             </div>
           )}
@@ -1022,6 +1033,7 @@ export function POSTerminal({
                         key={item.documentId}
                         item={item}
                         color={color}
+                        money={money}
                         onTileClick={handleTileClick}
                       />
                     )
@@ -1070,7 +1082,7 @@ export function POSTerminal({
                 >
                   <span>{v.name}</span>
                   <span className="font-medium">
-                    €{(variantModal.basePrice + v.priceDelta).toFixed(2)}
+                    {money(variantModal.basePrice + v.priceDelta)}
                   </span>
                 </button>
               ))}
@@ -1094,4 +1106,5 @@ export function POSTerminal({
     </div>
   )
 }
+
 
