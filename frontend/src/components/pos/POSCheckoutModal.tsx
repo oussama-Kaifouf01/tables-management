@@ -8,7 +8,7 @@ import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { strapiPost } from '@/lib/strapi'
 import { db } from '@/lib/db/database'
 import { downloadReceiptHtml, printReceipt } from '@/lib/pos/receiptPrinter'
-import { DEFAULT_POS_CURRENCY, formatPOSMoney } from '@/lib/pos/currency'
+import { DEFAULT_POS_CURRENCY, formatPOSMoney, restaurantFromResponse } from '@/lib/pos/currency'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import { POSVisualNumpadField } from './POSVisualInput'
 import { toast } from 'sonner'
@@ -41,7 +41,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const { data: orderResp } = usePOSOrder(orderDocumentId)
   const order = (orderResp as any)?.data as POSOrder | null | undefined
   const { data: restaurantResp } = useMyRestaurant()
-  const restaurant = Array.isArray((restaurantResp as any)?.data) ? (restaurantResp as any).data[0] : null
+  const restaurant = restaurantFromResponse(restaurantResp)
   const restaurantCurrency = (restaurant?.currency?.trim() || DEFAULT_POS_CURRENCY).toUpperCase()
   const printerMethod = usePOSPrinterStore((s) => s.method)
   const receiptWidth = usePOSPrinterStore((s) => s.receiptWidth)
@@ -57,9 +57,10 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const [paid, setPaid] = useState(false)
   const [paidSummary, setPaidSummary] = useState<PaidSummary | null>(null)
   const [printing, setPrinting] = useState(false)
+  const displayCurrency = restaurantCurrency
   const money = useCallback(
-    (amount: number, currency = totals?.currency || restaurantCurrency) => formatPOSMoney(amount, currency),
-    [restaurantCurrency, totals?.currency],
+    (amount: number, currency = displayCurrency) => formatPOSMoney(amount, currency),
+    [displayCurrency],
   )
 
   const processPayment = useProcessPayment()
@@ -310,7 +311,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                 label="Amount"
                 value={amount}
                 onChange={setAmount}
-                prefix={totals?.currency || restaurantCurrency}
+                prefix={displayCurrency}
                 quickValues={[
                   { label: 'Balance', value: balance.toFixed(2) },
                   { label: '+5', value: (enteredAmount + 5).toFixed(2) },
@@ -342,8 +343,8 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                 <POSVisualNumpadField
                   value={customTip}
                   onChange={(value) => { setCustomTip(value); setTipPct(null) }}
-                  placeholder={`Custom tip ${restaurantCurrency}`}
-                  prefix={totals?.currency || restaurantCurrency}
+                  placeholder={`Custom tip ${displayCurrency}`}
+                  prefix={displayCurrency}
                   inputClassName="h-8 text-xs"
                 />
               </div>
