@@ -6,6 +6,7 @@ import { Minus, Plus, X } from 'lucide-react-native';
 import { Button } from './ui/Button';
 import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
 import { useAuthStore } from '../lib/store/authStore';
+import { formatMoney } from '../lib/format/currency';
 import type { Booking } from '../types/booking';
 
 const MIN_MINUTES = 1;
@@ -19,11 +20,6 @@ interface Props {
   onAccept: (estimatedReadyMinutes: number) => void;
   onDecline: () => void;
   onClose: () => void;
-}
-
-function formatMoney(value: number, currency = 'EUR') {
-  const code = currency.trim().toUpperCase() || 'EUR';
-  return `${code} ${value.toFixed(2)}`;
 }
 
 function PriceRow({ label, value, emphasized = false }: { label: string; value: string; emphasized?: boolean }) {

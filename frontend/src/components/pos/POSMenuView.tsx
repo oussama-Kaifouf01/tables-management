@@ -1,13 +1,13 @@
 ﻿import { useMemo, useState } from 'react'
-import { Plus, Pencil, List, ScanLine, FileJson, Search, X } from 'lucide-react'
+import { Plus, Pencil, List, ScanLine, FileJson } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { MenuPhotoImportModal } from './MenuPhotoImportModal'
 import { MenuJsonImportModal } from './MenuJsonImportModal'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
-import { Input } from '@/components/ui/Input'
 import { MenuItemFormModal } from './MenuItemFormModal'
+import { POSVisualKeyboardField } from './POSVisualInput'
 import {
   useMenuCategories,
   useMenuItems,
@@ -43,16 +43,16 @@ function CategoryFormModal({
   return (
     <Modal open={open} onClose={onClose} title="New Category" size="sm">
       <form onSubmit={handleSubmit} className="space-y-3">
-        <Input
+        <POSVisualKeyboardField
           label="Name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoFocus
+          onChange={setName}
         />
-        <Input
+        <POSVisualKeyboardField
           label="Description"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={setDescription}
+          multiline
         />
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
@@ -199,25 +199,14 @@ export function POSMenuView() {
               : 'All Items'}
           </h3>
           <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
-              <input
-                type="text"
+            <div>
+              <POSVisualKeyboardField
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={setSearchQuery}
                 placeholder="Search items..."
-                className="h-8 w-56 pl-7 pr-7 text-xs rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-accent-amber)]"
+                className="w-56"
+                inputClassName="h-8 text-xs rounded-[var(--radius-md)]"
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 h-5 w-5 flex items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-base)] transition-colors"
-                  aria-label="Clear search"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
             </div>
             <Button size="sm" variant="secondary" onClick={() => setShowJsonImport(true)}>
               <FileJson className="h-4 w-4 mr-1" />

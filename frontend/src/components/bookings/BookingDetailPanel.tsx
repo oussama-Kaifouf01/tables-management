@@ -19,6 +19,7 @@ import { useBookingPreOrderItems, useRemovePreOrderItem } from '@/lib/booking/pr
 import { useActivePOSOrderForBooking, useEnsurePOSOrderForBooking } from '@/lib/booking/posBridge'
 import { BookingStatusTimeline } from './BookingStatusTimeline'
 import { formatDate, formatRelative } from '@/lib/utils/date'
+import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 
 interface BookingDetailPanelProps {
   documentId: string | null
@@ -28,6 +29,7 @@ interface BookingDetailPanelProps {
 export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelProps) {
   const navigate = useNavigate()
   const { t } = useTranslation()
+  const currency = usePOSCurrency()
   const { data: resp, isLoading } = useBooking(documentId ?? '')
   const bookingActions = useBookingActions()
   const createComment = useCreateComment()
@@ -186,13 +188,13 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                             <div>
                               <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.amountSpent')}</p>
                               <p className="font-medium text-[var(--color-text-primary)]">
-                                ${Number(booking.metadata?.spend ?? 0).toFixed(2)}
+                                {formatPOSMoney(Number(booking.metadata?.spend ?? 0), currency)}
                               </p>
                             </div>
                             <div>
                               <p className="text-[var(--color-text-muted)] text-xs mb-0.5">{t('bookings.detail.tipLeft')}</p>
                               <p className="font-medium text-[var(--color-text-primary)]">
-                                ${Number(booking.metadata?.tip ?? 0).toFixed(2)}
+                                {formatPOSMoney(Number(booking.metadata?.tip ?? 0), currency)}
                               </p>
                             </div>
                           </>

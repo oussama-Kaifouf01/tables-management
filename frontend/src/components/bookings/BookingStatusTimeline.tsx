@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 import type { BookingStatus } from '@/lib/types/booking'
 import { useBookingActions } from '@/lib/hooks/useBookingActions'
+import { usePOSCurrency } from '@/lib/pos/currency'
 
 interface Props {
   documentId: string
@@ -29,6 +30,7 @@ const isOffPath  = (s: BookingStatus) => ['canceled', 'no_show', 'waitlist', 'se
 
 export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
   const { t } = useTranslation()
+  const currency = usePOSCurrency()
   const bookingActions = useBookingActions()
   const [isPending, setIsPending] = useState(false)
 
@@ -174,7 +176,7 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
                     {t('bookings.statusTimeline.amountSpent')}
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[var(--color-text-muted)]">$</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-[var(--color-text-muted)]">{currency}</span>
                     <input
                       type="number"
                       min="0"
@@ -182,7 +184,7 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
                       value={spend}
                       onChange={e => setSpend(e.target.value)}
                       placeholder="0"
-                      className="w-full h-9 pl-6 pr-3 rounded-[var(--radius-md)] bg-[var(--color-bg-base)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      className="w-full h-9 pl-12 pr-3 rounded-[var(--radius-md)] bg-[var(--color-bg-base)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </div>
                 </div>
@@ -191,7 +193,7 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
                     {t('bookings.statusTimeline.tipLeft')}
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-[var(--color-text-muted)]">$</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-[var(--color-text-muted)]">{currency}</span>
                     <input
                       type="number"
                       min="0"
@@ -199,7 +201,7 @@ export function BookingStatusTimeline({ documentId, status, metadata }: Props) {
                       value={tip}
                       onChange={e => setTip(e.target.value)}
                       placeholder="0"
-                      className="w-full h-9 pl-6 pr-3 rounded-[var(--radius-md)] bg-[var(--color-bg-base)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      className="w-full h-9 pl-12 pr-3 rounded-[var(--radius-md)] bg-[var(--color-bg-base)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                     />
                   </div>
                 </div>

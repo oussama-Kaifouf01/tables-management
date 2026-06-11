@@ -1,9 +1,10 @@
 import { useState, useMemo, useCallback, memo, useEffect, type ReactNode } from 'react'
-import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Delete, Check } from 'lucide-react'
+import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Check } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Modal } from '@/components/ui/Modal'
 import { POSCheckoutModal } from './POSCheckoutModal'
+import { POSVisualKeyboard, POSVisualKeyboardField } from './POSVisualInput'
 import { cn } from '@/lib/utils'
 import {
   usePOSOrders,
@@ -65,13 +66,6 @@ const SERVICE_MODE_LABEL: Record<'table' | 'counter' | 'takeaway', string> = {
   counter: 'Counter sale',
   takeaway: 'Takeaway',
 }
-
-const NOTE_KEYS = [
-  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
-  ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
-  ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
-  ['Z', 'X', 'C', 'V', 'B', 'N', 'M', '.', ','],
-]
 
 function orderTypeToServiceMode(key: POSOrderTypeKey, fallback: POSServiceMode): POSServiceMode {
   if (key === 'takeaway' || key === 'glovo') return 'takeaway'
@@ -350,59 +344,6 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
 
 // ── Main terminal ─────────────────────────────────────────────────────────────
 
-function VisualNoteKeyboard({
-  onInsert,
-  onBackspace,
-  onClear,
-}: {
-  onInsert: (value: string) => void
-  onBackspace: () => void
-  onClear: () => void
-}) {
-  return (
-    <div className="space-y-1.5" aria-label="Visual note keyboard">
-      {NOTE_KEYS.map((row) => (
-        <div key={row.join('')} className="flex gap-1.5">
-          {row.map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => onInsert(key)}
-              className="flex h-8 min-w-0 flex-1 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-xs font-semibold text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-default)]"
-            >
-              {key}
-            </button>
-          ))}
-        </div>
-      ))}
-      <div className="flex gap-1.5">
-        <button
-          type="button"
-          onClick={() => onInsert(' ')}
-          className="flex h-8 flex-[2] items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-xs font-semibold text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-default)]"
-        >
-          Space
-        </button>
-        <button
-          type="button"
-          onClick={onBackspace}
-          aria-label="Delete last character"
-          className="flex h-8 flex-1 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]"
-        >
-          <Delete className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={onClear}
-          className="flex h-8 flex-1 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]"
-        >
-          Clear
-        </button>
-      </div>
-    </div>
-  )
-}
-
 function FocusedOrderItemEditor({
   item,
   noteDraft,
@@ -453,11 +394,7 @@ function FocusedOrderItemEditor({
             className="w-full resize-none rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/40"
           />
           {keyboardOpen && (
-            <VisualNoteKeyboard
-              onInsert={(value) => onNoteDraftChange(noteDraft + value)}
-              onBackspace={() => onNoteDraftChange(noteDraft.slice(0, -1))}
-              onClear={() => onNoteDraftChange('')}
-            />
+            <POSVisualKeyboard value={noteDraft} onChange={onNoteDraftChange} />
           )}
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" className="justify-center" onClick={() => onKeyboardOpenChange(!keyboardOpen)}>
@@ -974,12 +911,11 @@ export function POSTerminal({
             </div>
             <div className="relative w-full sm:w-64">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--color-text-muted)] pointer-events-none" />
-              <input
-                aria-label="Search menu items"
+              <POSVisualKeyboardField
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={setSearch}
                 placeholder="Search..."
-                className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] pl-8 pr-3 text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+                inputClassName="pl-8 text-xs"
               />
             </div>
           </div>

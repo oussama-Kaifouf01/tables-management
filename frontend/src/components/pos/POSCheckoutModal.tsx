@@ -10,6 +10,7 @@ import { db } from '@/lib/db/database'
 import { downloadReceiptHtml, printReceipt } from '@/lib/pos/receiptPrinter'
 import { DEFAULT_POS_CURRENCY, formatPOSMoney } from '@/lib/pos/currency'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
+import { POSVisualNumpadField } from './POSVisualInput'
 import { toast } from 'sonner'
 import type { TenderType, POSCheckoutTotals, POSOrder } from '@/lib/types/pos'
 
@@ -305,14 +306,16 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">Amount</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
+              <POSVisualNumpadField
+                label="Amount"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30 text-right font-mono text-base"
+                onChange={setAmount}
+                prefix={totals?.currency || restaurantCurrency}
+                quickValues={[
+                  { label: 'Balance', value: balance.toFixed(2) },
+                  { label: '+5', value: (enteredAmount + 5).toFixed(2) },
+                  { label: '+10', value: (enteredAmount + 10).toFixed(2) },
+                ]}
               />
             </div>
 
@@ -336,14 +339,12 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                     </button>
                   ))}
                 </div>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
+                <POSVisualNumpadField
                   value={customTip}
-                  onChange={(e) => { setCustomTip(e.target.value); setTipPct(null) }}
+                  onChange={(value) => { setCustomTip(value); setTipPct(null) }}
                   placeholder={`Custom tip ${restaurantCurrency}`}
-                  className="w-full h-8 px-3 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+                  prefix={totals?.currency || restaurantCurrency}
+                  inputClassName="h-8 text-xs"
                 />
               </div>
             )}

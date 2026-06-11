@@ -4,6 +4,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useBookingMenuCategories, useBookingMenuItems, useAddPreOrderItem } from '@/lib/booking/preOrderAdapter'
+import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { MenuItem, MenuItemVariant } from '@/lib/types/pos'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -26,11 +27,13 @@ const ItemTile = memo(function ItemTile({
   item,
   inCart,
   isActive,
+  money,
   onTap,
 }: {
   item:     MenuItem
   inCart:   boolean
   isActive: boolean
+  money:    (amount: number) => string
   onTap:    (item: MenuItem) => void
 }) {
   return (
@@ -55,7 +58,7 @@ const ItemTile = memo(function ItemTile({
       <p className="text-xs font-semibold text-[var(--color-text-primary)] leading-tight line-clamp-2 pr-2">
         {item.name}
       </p>
-      <p className="text-xs text-[var(--color-text-secondary)] mt-1">€{item.basePrice.toFixed(2)}</p>
+      <p className="text-xs text-[var(--color-text-secondary)] mt-1">{money(item.basePrice)}</p>
       {!item.isAvailable && (
         <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">Unavailable</p>
       )}
@@ -73,6 +76,7 @@ function OptionPicker({
   onVariantChange,
   onQtyChange,
   onNotesChange,
+  money,
   onConfirm,
   onCancel,
 }: {
@@ -83,6 +87,7 @@ function OptionPicker({
   onVariantChange: (v: MenuItemVariant) => void
   onQtyChange:     (q: number) => void
   onNotesChange:   (n: string) => void
+  money:            (amount: number) => string
   onConfirm:       () => void
   onCancel:        () => void
 }) {
@@ -102,7 +107,7 @@ function OptionPicker({
         </button>
         <p className="text-sm font-semibold text-[var(--color-text-primary)] leading-tight">{item.name}</p>
         <p className="text-base font-bold text-[var(--color-accent-amber)] mt-0.5">
-          €{(unitPrice * qty).toFixed(2)}
+          {money(unitPrice * qty)}
         </p>
       </div>
 
@@ -126,7 +131,7 @@ function OptionPicker({
                   ].join(' ')}
                 >
                   <span className="font-medium">{v.name}</span>
-                  <span>€{(item.basePrice + v.priceDelta).toFixed(2)}</span>
+                  <span>{money(item.basePrice + v.priceDelta)}</span>
                 </button>
               ))}
             </div>
@@ -177,7 +182,7 @@ function OptionPicker({
           </p>
         )}
         <Button className="w-full" size="sm" disabled={variantMissing} onClick={onConfirm}>
-          Add {qty > 1 ? `×${qty} ` : ''}— €{(unitPrice * qty).toFixed(2)}
+          Add {qty > 1 ? `×${qty} ` : ''}— {money(unitPrice * qty)}
         </Button>
       </div>
     </div>
@@ -190,12 +195,14 @@ function CartPanel({
   cart,
   onAdjust,
   onRemove,
+  money,
   onSubmit,
   submitting,
 }: {
   cart:       Map<string, CartLine>
   onAdjust:   (key: string, delta: number) => void
   onRemove:   (key: string) => void
+  money:      (amount: number) => string
   onSubmit:   () => void
   submitting: boolean
 }) {
@@ -245,7 +252,7 @@ function CartPanel({
                       {line.item.name}
                     </p>
                     <span className="text-xs text-[var(--color-text-muted)] shrink-0">
-                      €{((line.item.basePrice + (line.variant?.priceDelta ?? 0)) * line.quantity).toFixed(2)}
+                      {money((line.item.basePrice + (line.variant?.priceDelta ?? 0)) * line.quantity)}
                     </span>
                     <button
                       type="button"
@@ -299,6 +306,8 @@ interface Props {
 }
 
 export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props) {
+  const currency = usePOSCurrency()
+  const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const [search, setSearch]                         = useState('')
   const [cart, setCart]                             = useState<Map<string, CartLine>>(new Map())
@@ -469,6 +478,7 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
                     item={item}
                     inCart={cartQtyFor(item) > 0}
                     isActive={optionItem?.documentId === item.documentId}
+                    money={money}
                     onTap={handleItemTap}
                   />
                 ))}
@@ -485,6 +495,7 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
               variant={optionVariant}
               qty={optionQty}
               notes={optionNotes}
+              money={money}
               onVariantChange={setOptionVariant}
               onQtyChange={setOptionQty}
               onNotesChange={setOptionNotes}
@@ -496,6 +507,7 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
               cart={cart}
               onAdjust={adjustQty}
               onRemove={removeLine}
+              money={money}
               onSubmit={handleSubmit}
               submitting={addPreOrder.isPending}
             />

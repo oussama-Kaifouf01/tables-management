@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { toast } from 'sonner'
 import { useScanMenuPhotos, useBulkImportMenu } from '@/lib/queries/usePOS'
 import { usePOSCurrency } from '@/lib/pos/currency'
+import { POSVisualKeyboardField, POSVisualNumpadField } from './POSVisualInput'
 import type { ScannedCategory, ScannedItem } from '@/lib/queries/usePOS'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -217,20 +218,20 @@ function ReviewStep({
                         className="mt-0.5 rounded"
                       />
                       <div className="flex-1 min-w-0 space-y-1">
-                        <input
+                        <POSVisualKeyboardField
                           value={item.name}
-                          onChange={(e) => updateItem(ci, ii, { name: e.target.value })}
-                          className="w-full text-sm font-medium text-[var(--color-text-primary)] bg-transparent border-b border-transparent hover:border-[var(--color-border-default)] focus:border-[var(--color-accent-amber)]/50 focus:outline-none py-0.5"
+                          onChange={(value) => updateItem(ci, ii, { name: value })}
+                          inputClassName="w-full h-8 text-sm font-medium bg-transparent border-b border-transparent hover:border-[var(--color-border-default)] focus:border-[var(--color-accent-amber)]/50 py-0.5"
                         />
-                        <input
+                        <POSVisualKeyboardField
                           value={item.description ?? ''}
-                          onChange={(e) =>
+                          onChange={(value) =>
                             updateItem(ci, ii, {
-                              description: e.target.value || null,
+                              description: value || null,
                             })
                           }
                           placeholder="No description"
-                          className="w-full text-xs text-[var(--color-text-secondary)] bg-transparent border-b border-transparent hover:border-[var(--color-border-default)] focus:border-[var(--color-accent-amber)]/50 focus:outline-none py-0.5 placeholder:text-[var(--color-text-muted)]"
+                          inputClassName="w-full h-8 text-xs bg-transparent border-b border-transparent hover:border-[var(--color-border-default)] focus:border-[var(--color-accent-amber)]/50 py-0.5"
                         />
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
@@ -239,22 +240,20 @@ function ReviewStep({
                             <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
                           </span>
                         )}
-                        <span className="text-xs text-[var(--color-text-muted)]">{currency}</span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={item.price ?? ''}
-                          onChange={(e) =>
+                        <POSVisualNumpadField
+                          value={item.price == null ? '' : String(item.price)}
+                          onChange={(value) =>
                             updateItem(ci, ii, {
-                              price: e.target.value === '' ? null : parseFloat(e.target.value),
+                              price: value === '' ? null : parseFloat(value),
                             })
                           }
                           placeholder="—"
-                          className={`w-16 text-right text-sm font-medium bg-transparent border-b focus:outline-none py-0.5 ${
+                          prefix={currency}
+                          className="w-32"
+                          inputClassName={`h-8 py-0.5 text-sm ${
                             item.price === null
-                              ? 'border-amber-500/50 text-amber-500 placeholder:text-amber-400'
-                              : 'border-transparent hover:border-[var(--color-border-default)] focus:border-[var(--color-accent-amber)]/50 text-[var(--color-text-primary)]'
+                              ? 'border-amber-500/50 text-amber-500'
+                              : 'text-[var(--color-text-primary)]'
                           }`}
                         />
                       </div>

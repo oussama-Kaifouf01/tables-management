@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useMenuCategories, useMenuItems, useAddOrderItem, TAX_CLASS_RATE } from '@/lib/queries/usePOS'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
+import { POSVisualKeyboardField, POSVisualNumpadField } from './POSVisualInput'
 import type { MenuItem, MenuItemVariant, MenuModifier } from '@/lib/types/pos'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -201,12 +202,13 @@ function OptionPicker({
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">
             Item note
           </p>
-          <textarea
+          <POSVisualKeyboardField
             value={notes}
-            onChange={(e) => onNotesChange(e.target.value)}
+            onChange={onNotesChange}
             placeholder="e.g. no onions, allergies…"
+            multiline
             rows={2}
-            className="w-full px-2.5 py-2 text-xs rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/40 resize-none"
+            inputClassName="text-xs"
           />
         </div>
 
@@ -215,14 +217,21 @@ function OptionPicker({
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">
             Quantity
           </p>
-          <div className="flex items-center gap-3">
+          <div className="flex items-start gap-3">
             <button
               onClick={() => onQtyChange(Math.max(1, qty - 1))}
               className="h-7 w-7 rounded-full bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] flex items-center justify-center hover:bg-[var(--color-bg-surface)]"
             >
               <Minus className="h-3 w-3" />
             </button>
-            <span className="text-base font-bold text-[var(--color-text-primary)] min-w-[1.5rem] text-center">{qty}</span>
+            <POSVisualNumpadField
+              value={String(qty)}
+              onChange={(value) => onQtyChange(Math.max(1, parseInt(value, 10) || 1))}
+              mode="integer"
+              quickValues={[1, 2, 3, 4, 5, 6].map((value) => ({ label: String(value), value: String(value) }))}
+              className="w-24"
+              inputClassName="h-7 px-2"
+            />
             <button
               onClick={() => onQtyChange(qty + 1)}
               className="h-7 w-7 rounded-full bg-[var(--color-accent-amber)] flex items-center justify-center"
@@ -366,12 +375,12 @@ function CartPanel({
 
                   {/* Note input */}
                   {expandedNote === line.key && (
-                    <input
-                      autoFocus
+                    <POSVisualKeyboardField
                       value={line.notes}
-                      onChange={(e) => onUpdateNote(line.key, e.target.value)}
+                      onChange={(value) => onUpdateNote(line.key, value)}
                       placeholder="e.g. no onions…"
-                      className="mt-1 w-full px-2 py-1 text-xs rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-accent-amber)]/40 text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-accent-amber)]"
+                      className="mt-1"
+                      inputClassName="px-2 py-1 text-xs"
                     />
                   )}
                 </div>
@@ -595,11 +604,11 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
           <div className="shrink-0 px-3 py-2.5 border-b border-[var(--color-border-subtle)]">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
-              <input
+              <POSVisualKeyboardField
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={setSearch}
                 placeholder="Search items…"
-                className="w-full h-8 pl-8 pr-3 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+                inputClassName="h-8 pl-8 pr-3 text-xs"
               />
             </div>
           </div>

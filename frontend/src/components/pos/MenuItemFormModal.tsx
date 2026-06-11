@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { POSVisualKeyboardField, POSVisualNumpadField } from './POSVisualInput'
 import {
   useMenuCategories,
   useCreateMenuItem,
@@ -68,6 +69,7 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormInput, any, FormData>({
     resolver: zodResolver(schema),
@@ -87,6 +89,11 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
   })
 
   const stockTracking = watch('stockTracking')
+  const name = watch('name')
+  const description = watch('description')
+  const basePrice = watch('basePrice')
+  const sortOrder = watch('sortOrder')
+  const stockCount = watch('stockCount')
 
   useEffect(() => {
     if (open && item) {
@@ -195,19 +202,32 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
         {/* Basic info */}
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
-            <Input label="Name" {...register('name')} error={errors.name?.message} />
+            <POSVisualKeyboardField
+              label="Name"
+              value={name ?? ''}
+              onChange={(value) => setValue('name', value, { shouldDirty: true, shouldValidate: true })}
+            />
+            {errors.name?.message && (
+              <p className="mt-1 text-xs text-[var(--color-accent-red)]">{errors.name.message}</p>
+            )}
           </div>
           <div className="col-span-2">
-            <Input label="Description" {...register('description')} />
+            <POSVisualKeyboardField
+              label="Description"
+              value={description ?? ''}
+              onChange={(value) => setValue('description', value, { shouldDirty: true, shouldValidate: true })}
+              multiline
+            />
           </div>
-          <Input
+          <POSVisualNumpadField
             label={`Base Price (${currency})`}
-            type="number"
-            step="0.01"
-            min="0"
-            {...register('basePrice')}
-            error={errors.basePrice?.message}
+            value={String(basePrice ?? '')}
+            onChange={(value) => setValue('basePrice', value as any, { shouldDirty: true, shouldValidate: true })}
+            prefix={currency}
           />
+          {errors.basePrice?.message && (
+            <p className="text-xs text-[var(--color-accent-red)]">{errors.basePrice.message}</p>
+          )}
           <Select
             label="Category"
             options={categoryOptions}
@@ -233,7 +253,12 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
             ]}
             {...register('prepStation')}
           />
-          <Input label="Sort Order" type="number" {...register('sortOrder')} />
+          <POSVisualNumpadField
+            label="Sort Order"
+            value={String(sortOrder ?? '')}
+            onChange={(value) => setValue('sortOrder', value as any, { shouldDirty: true, shouldValidate: true })}
+            mode="integer"
+          />
           <Input label="Image URL" {...register('imageUrl')} />
         </div>
 
@@ -249,11 +274,11 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
           </label>
           {stockTracking && (
             <div className="w-28">
-              <Input
+              <POSVisualNumpadField
                 label="Stock"
-                type="number"
-                min="0"
-                {...register('stockCount')}
+                value={stockCount == null ? '' : String(stockCount)}
+                onChange={(value) => setValue('stockCount', value === '' ? null : value as any, { shouldDirty: true, shouldValidate: true })}
+                mode="integer"
               />
             </div>
           )}
@@ -281,19 +306,21 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
               </div>
             ))}
             <div className="flex items-center gap-2">
-              <input
+              <POSVisualKeyboardField
                 value={newVariantName}
-                onChange={(e) => setNewVariantName(e.target.value)}
+                onChange={setNewVariantName}
                 placeholder="Variant name"
-                className="flex-1 h-8 px-2 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+                className="flex-1"
+                inputClassName="h-8 text-sm"
               />
-              <input
+              <POSVisualNumpadField
                 value={newVariantDelta}
-                onChange={(e) => setNewVariantDelta(e.target.value)}
+                onChange={setNewVariantDelta}
                 placeholder="±price"
-                type="number"
-                step="0.01"
-                className="w-24 h-8 px-2 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+                allowNegative
+                prefix={currency}
+                className="w-40"
+                inputClassName="h-8 text-xs"
               />
               <button
                 type="button"
@@ -329,19 +356,21 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
               </div>
             ))}
             <div className="flex items-center gap-2">
-              <input
+              <POSVisualKeyboardField
                 value={newModifierName}
-                onChange={(e) => setNewModifierName(e.target.value)}
+                onChange={setNewModifierName}
                 placeholder="Modifier name"
-                className="flex-1 h-8 px-2 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+                className="flex-1"
+                inputClassName="h-8 text-sm"
               />
-              <input
+              <POSVisualNumpadField
                 value={newModifierDelta}
-                onChange={(e) => setNewModifierDelta(e.target.value)}
+                onChange={setNewModifierDelta}
                 placeholder="±price"
-                type="number"
-                step="0.01"
-                className="w-24 h-8 px-2 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+                allowNegative
+                prefix={currency}
+                className="w-40"
+                inputClassName="h-8 text-xs"
               />
               <button
                 type="button"

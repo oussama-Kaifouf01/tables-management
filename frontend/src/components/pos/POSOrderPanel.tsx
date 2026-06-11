@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { Modal } from '@/components/ui/Modal'
 import { MenuItemPickerModal } from './MenuItemPickerModal'
 import { POSCheckoutModal } from './POSCheckoutModal'
+import { POSVisualKeyboardField, POSVisualNumpadField } from './POSVisualInput'
 import {
   usePOSOrders,
   usePOSOrder,
@@ -64,23 +65,28 @@ function OrderOpenForm({ tableDocumentId, tableName }: { tableDocumentId: string
       </p>
       <div className="space-y-3">
         <div>
-          <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Covers</label>
-          <input
-            type="number"
-            min="1"
-            max="50"
-            value={covers}
-            onChange={(e) => setCovers(parseInt(e.target.value) || 1)}
-            className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+          <POSVisualNumpadField
+            label="Covers"
+            value={String(covers)}
+            onChange={(value) => {
+              const parsed = parseInt(value, 10)
+              setCovers(Number.isFinite(parsed) ? Math.min(Math.max(parsed, 1), 50) : 1)
+            }}
+            mode="integer"
+            quickValues={[
+              { label: '1', value: '1' },
+              { label: '2', value: '2' },
+              { label: '4', value: '4' },
+            ]}
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Notes (optional)</label>
-          <input
+          <POSVisualKeyboardField
+            label="Notes (optional)"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={setNotes}
             placeholder="Allergy info, special requests…"
-            className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
+            multiline
           />
         </div>
       </div>

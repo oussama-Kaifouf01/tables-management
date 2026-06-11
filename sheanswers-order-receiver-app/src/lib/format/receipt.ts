@@ -1,6 +1,7 @@
 import type { Booking } from '../../types/booking';
 import { parseISO, format } from 'date-fns';
 import i18n from '../i18n';
+import { formatMoney } from './currency';
 import { getFulfillmentMethod, isOrderBooking } from './bookingSemantics';
 
 /** 
@@ -38,7 +39,7 @@ const utils = {
 
   divider: (char = '-') => char.repeat(CONFIG.WIDTH),
 
-  money: (val: number, cur = 'EUR') => `${cur.toUpperCase()} ${val.toFixed(2)}`,
+  money: (val: number, cur = 'EUR') => formatMoney(val, cur),
 
   wrap: (text: string, indent = 0): string[] => {
     const max = CONFIG.WIDTH - indent;
