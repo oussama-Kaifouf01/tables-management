@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Restaurant Admin Orders",
+    "slug": "restaurant-admin-order-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.tablesmanagement.adminorders"
+    },
+    "android": {
+      "package": "com.tablesmanagement.adminorders"
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

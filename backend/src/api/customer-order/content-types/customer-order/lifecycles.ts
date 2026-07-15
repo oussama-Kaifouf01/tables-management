@@ -331,6 +331,8 @@ async function dispatchPushForNewOrder(orderDocumentId: string) {
     const sourceLabel =
       originChannel === 'she_answers'
         ? 'via SheAnswers'
+        : originChannel === 'admin_app'
+          ? 'via Admin app'
         : originChannel === 'website'
           ? 'via Booking page'
           : originChannel ?? ''

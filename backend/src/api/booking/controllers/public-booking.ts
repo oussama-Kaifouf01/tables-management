@@ -1053,7 +1053,7 @@ export default {
       return ctx.notFound('Restaurant not found.');
     }
     // Internal agent sources bypass the bookingPageConfig gate — always authorised
-    const internalSources = ['phone', 'she_answers'];
+    const internalSources = ['phone', 'she_answers', 'admin_app'];
     if (!internalSources.includes(source) && !restaurant.bookingPageConfig?.enabled) {
       return ctx.forbidden('Online booking is not enabled for this restaurant.');
     }
