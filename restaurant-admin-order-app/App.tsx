@@ -1,11 +1,31 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
+import {
+  ArrowLeft,
+  CalendarClock,
+  Check,
+  ChevronRight,
+  Clock,
+  History,
+  LogOut,
+  Minus,
+  NotebookPen,
+  Pencil,
+  Plus,
+  Search,
+  ShoppingBag,
+  SlidersHorizontal,
+  UtensilsCrossed,
+} from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -21,7 +41,36 @@ const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://api.sheanswers.com'
 const DEFAULT_RESTAURANT_SLUG = process.env.EXPO_PUBLIC_RESTAURANT_SLUG?.trim() || '';
 const SESSION_KEY = 'restaurant-admin-order-session-v1';
 
+const colors = {
+  bg: '#0f0d0b',
+  surface: '#1a1714',
+  elevated: '#231f1b',
+  overlay: '#2d2823',
+  border: 'rgba(255,255,255,0.10)',
+  borderStrong: 'rgba(255,255,255,0.18)',
+  text: '#f0ebe4',
+  secondary: '#a89e93',
+  muted: '#6b6259',
+  amber: '#e8a838',
+  amberDim: 'rgba(232,168,56,0.15)',
+  green: '#7a9e7e',
+  greenDim: 'rgba(122,158,126,0.15)',
+  red: '#c0614a',
+  redDim: 'rgba(192,97,74,0.15)',
+  blue: '#6b9fd4',
+  blueDim: 'rgba(107,159,212,0.18)',
+};
+
+const fonts = {
+  display: 'PlusJakartaSans_700Bold',
+  body: 'PlusJakartaSans_400Regular',
+  medium: 'PlusJakartaSans_500Medium',
+  semi: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
+};
+
 type Screen = 'menu' | 'create-order' | 'history' | 'edit-menu';
+type OrderStep = 1 | 2 | 3 | 4;
 
 type Session = {
   token: string;
@@ -36,6 +85,13 @@ type Restaurant = {
   currency?: string | null;
 };
 
+type MenuVariant = {
+  documentId: string;
+  name: string;
+  priceDelta?: number | string | null;
+  isAvailable?: boolean | null;
+};
+
 type MenuItem = {
   id?: number;
   documentId: string;
@@ -43,12 +99,14 @@ type MenuItem = {
   description?: string | null;
   basePrice: number | string;
   isAvailable?: boolean;
-  category?: { name?: string | null } | null;
-  variants?: Array<{ documentId: string; name: string; priceDelta?: number | string | null }>;
+  category?: { name?: string | null; documentId?: string | null } | null;
+  variants?: MenuVariant[];
 };
 
 type CartLine = {
+  id: string;
   menuItem: MenuItem;
+  variant?: MenuVariant | null;
   quantity: number;
   notes: string;
 };
@@ -62,7 +120,12 @@ type CustomerOrder = {
   asap?: boolean;
   comment?: string | null;
   guest?: { name?: string | null; phone?: string | null };
-  preOrderItems?: Array<{ quantity: number; menuItem?: { name?: string | null; basePrice?: number | string | null } | null }>;
+  preOrderItems?: Array<{
+    quantity: number;
+    notes?: string | null;
+    menuItem?: { name?: string | null; basePrice?: number | string | null } | null;
+    variant?: { name?: string | null; priceDelta?: number | string | null } | null;
+  }>;
 };
 
 class ApiError extends Error {
@@ -80,9 +143,7 @@ function toQuery(params: Record<string, unknown>, prefix?: string): string {
     if (value === undefined || value === null || value === '') continue;
     const fullKey = prefix ? `${prefix}[${key}]` : key;
     if (Array.isArray(value)) {
-      value.forEach((item, index) => {
-        parts.push(toQuery({ [index]: item }, fullKey));
-      });
+      value.forEach((item, index) => parts.push(toQuery({ [index]: item }, fullKey)));
     } else if (typeof value === 'object') {
       parts.push(toQuery(value as Record<string, unknown>, fullKey));
     } else {
@@ -92,7 +153,10 @@ function toQuery(params: Record<string, unknown>, prefix?: string): string {
   return parts.filter(Boolean).join('&');
 }
 
-async function apiFetch<T>(path: string, options: { method?: string; body?: unknown; token?: string; query?: Record<string, unknown>; noAuth?: boolean } = {}): Promise<T> {
+async function apiFetch<T>(
+  path: string,
+  options: { method?: string; body?: unknown; token?: string; query?: Record<string, unknown>; noAuth?: boolean } = {},
+): Promise<T> {
   const query = options.query ? toQuery(options.query) : '';
   const res = await fetch(`${API_URL}${path}${query ? `?${query}` : ''}`, {
     method: options.method ?? 'GET',
@@ -128,13 +192,35 @@ function todayParts() {
   return { date, time };
 }
 
+function unitPrice(line: CartLine) {
+  return Number(line.menuItem.basePrice ?? 0) + Number(line.variant?.priceDelta ?? 0);
+}
+
 function totalCart(cart: CartLine[]) {
-  return cart.reduce((sum, line) => sum + Number(line.menuItem.basePrice ?? 0) * line.quantity, 0);
+  return cart.reduce((sum, line) => sum + unitPrice(line) * line.quantity, 0);
+}
+
+function categoryName(item: MenuItem) {
+  return item.category?.name?.trim() || 'Uncategorized';
+}
+
+function cartLineId(item: MenuItem, variant?: MenuVariant | null) {
+  return `${item.documentId}:${variant?.documentId ?? 'base'}`;
+}
+
+function availableVariants(item: MenuItem) {
+  return (item.variants ?? []).filter((variant) => variant.isAvailable !== false);
 }
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
+  const [fontsLoaded, fontError] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
 
   useEffect(() => {
     AsyncStorage.getItem(SESSION_KEY)
@@ -150,11 +236,11 @@ export default function App() {
     else await AsyncStorage.removeItem(SESSION_KEY);
   }, []);
 
-  if (booting) {
+  if (booting || (!fontsLoaded && !fontError)) {
     return (
       <SafeAreaProvider>
         <SafeAreaView style={styles.center}>
-          <ActivityIndicator color="#0f766e" />
+          <ActivityIndicator color={colors.amber} />
         </SafeAreaView>
       </SafeAreaProvider>
     );
@@ -162,7 +248,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       {session ? <AdminApp session={session} onLogout={() => saveSession(null)} /> : <LoginScreen onLogin={saveSession} />}
     </SafeAreaProvider>
   );
@@ -188,7 +274,7 @@ function LoginScreen({ onLogin }: { onLogin: (session: Session) => Promise<void>
       });
       const restaurantsRes = await apiFetch<{ data: Restaurant[] }>('/api/restaurants/me', { token: auth.jwt });
       const restaurant =
-        restaurantsRes.data.find((r) => (DEFAULT_RESTAURANT_SLUG ? r.slug === DEFAULT_RESTAURANT_SLUG : true)) ?? restaurantsRes.data[0];
+        restaurantsRes.data.find((row) => (DEFAULT_RESTAURANT_SLUG ? row.slug === DEFAULT_RESTAURANT_SLUG : true)) ?? restaurantsRes.data[0];
 
       if (!restaurant) throw new Error('No restaurant is linked to this admin account.');
       await onLogin({ token: auth.jwt, userEmail: auth.user.email ?? identifier.trim(), restaurant });
@@ -202,14 +288,21 @@ function LoginScreen({ onLogin }: { onLogin: (session: Session) => Promise<void>
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
-        <View style={styles.loginPanel}>
-          <Text style={styles.brand}>Admin Orders</Text>
-          <Text style={styles.muted}>Sign in with the restaurant admin account.</Text>
-          <TextInput autoCapitalize="none" keyboardType="email-address" placeholder="Email" style={styles.input} value={identifier} onChangeText={setIdentifier} />
-          <TextInput placeholder="Password" secureTextEntry style={styles.input} value={password} onChangeText={setPassword} />
-          <PrimaryButton disabled={loading} label={loading ? 'Signing in...' : 'Login'} onPress={submit} />
-          <Text style={styles.footnote}>API: {API_URL}</Text>
-        </View>
+        <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
+          <View style={styles.loginCard}>
+            <View style={styles.logoBox}>
+              <UtensilsCrossed color={colors.amber} size={30} />
+            </View>
+            <Text style={styles.loginTitle}>Admin Orders</Text>
+            <Text style={styles.loginSubtitle}>Create collection orders for the kitchen receiver.</Text>
+            <View style={styles.stack}>
+              <Field label="Email" value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" />
+              <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
+              <PrimaryButton disabled={loading} label={loading ? 'Signing in...' : 'Login'} onPress={submit} />
+              <Text style={styles.serverText}>Server: {API_URL}</Text>
+            </View>
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -220,21 +313,17 @@ function AdminApp({ session, onLogout }: { session: Session; onLogout: () => voi
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>{session.restaurant.name}</Text>
-          <Text style={styles.muted}>{session.userEmail}</Text>
+      <View style={styles.appHeader}>
+        <View style={styles.headerTitleWrap}>
+          <Text style={styles.restaurantName}>{session.restaurant.name}</Text>
+          <Text style={styles.headerMeta}>{screen === 'menu' ? 'Admin console' : screenTitle(screen)}</Text>
         </View>
-        <Pressable onPress={onLogout} style={styles.smallButton}>
-          <Text style={styles.smallButtonText}>Logout</Text>
-        </Pressable>
+        {screen === 'menu' ? (
+          <IconButton label="Logout" icon={<LogOut color={colors.secondary} size={18} />} onPress={onLogout} />
+        ) : (
+          <IconButton label="Back" icon={<ArrowLeft color={colors.text} size={18} />} onPress={() => setScreen('menu')} />
+        )}
       </View>
-
-      {screen !== 'menu' && (
-        <Pressable onPress={() => setScreen('menu')} style={styles.backButton}>
-          <Text style={styles.backText}>Back to main menu</Text>
-        </Pressable>
-      )}
 
       {screen === 'menu' && <MainMenu onSelect={setScreen} />}
       {screen === 'create-order' && <CreateOrderScreen session={session} />}
@@ -244,22 +333,53 @@ function AdminApp({ session, onLogout }: { session: Session; onLogout: () => voi
   );
 }
 
+function screenTitle(screen: Screen) {
+  if (screen === 'create-order') return 'Create order';
+  if (screen === 'history') return 'Order history';
+  if (screen === 'edit-menu') return 'Edit menu';
+  return 'Admin console';
+}
+
 function MainMenu({ onSelect }: { onSelect: (screen: Screen) => void }) {
   return (
-    <View style={styles.mainMenu}>
-      <MenuButton title="Create order" subtitle="Send a new pickup order to the Sunmi receiver." onPress={() => onSelect('create-order')} />
-      <MenuButton title="History" subtitle="See recent admin and customer orders." onPress={() => onSelect('history')} />
-      <MenuButton title="Edit menu" subtitle="Change availability and prices." onPress={() => onSelect('edit-menu')} />
-    </View>
+    <ScrollView contentContainerStyle={styles.pageContent}>
+      <View style={styles.heroBand}>
+        <View style={styles.heroIcon}>
+          <ShoppingBag color={colors.amber} size={28} />
+        </View>
+        <Text style={styles.heroTitle}>Take an order</Text>
+        <Text style={styles.heroCopy}>A focused ordering flow for staff-created collection orders. Sent orders ring the Sunmi receiver.</Text>
+        <PrimaryButton label="Create order" onPress={() => onSelect('create-order')} icon={<Plus color={colors.bg} size={18} />} />
+      </View>
+
+      <View style={styles.menuGrid}>
+        <DashboardTile
+          icon={<History color={colors.blue} size={22} />}
+          title="History"
+          subtitle="Recent customer and admin orders"
+          onPress={() => onSelect('history')}
+        />
+        <DashboardTile
+          icon={<Pencil color={colors.green} size={22} />}
+          title="Edit menu"
+          subtitle="Availability and quick price edits"
+          onPress={() => onSelect('edit-menu')}
+        />
+      </View>
+    </ScrollView>
   );
 }
 
 function CreateOrderScreen({ session }: { session: Session }) {
+  const [step, setStep] = useState<OrderStep>(1);
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [guestName, setGuestName] = useState('Admin');
+  const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [variantItem, setVariantItem] = useState<MenuItem | null>(null);
+  const [guestName, setGuestName] = useState('Walk-in guest');
   const [guestPhone, setGuestPhone] = useState('0000000000');
-  const [note, setNote] = useState('Created from admin app');
+  const [orderNote, setOrderNote] = useState('');
   const [asap, setAsap] = useState(true);
   const [date, setDate] = useState(() => todayParts().date);
   const [time, setTime] = useState(() => todayParts().time);
@@ -286,31 +406,65 @@ function CreateOrderScreen({ session }: { session: Session }) {
     void loadMenu();
   }, [loadMenu]);
 
-  function addItem(item: MenuItem) {
+  const categories = useMemo(() => {
+    const names = Array.from(new Set(menu.map(categoryName))).sort((a, b) => a.localeCompare(b));
+    return ['All', ...names];
+  }, [menu]);
+
+  const groupedMenu = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    const rows = menu.filter((item) => {
+      if (selectedCategory !== 'All' && categoryName(item) !== selectedCategory) return false;
+      if (!normalizedQuery) return true;
+      return `${item.name} ${item.description ?? ''} ${categoryName(item)}`.toLowerCase().includes(normalizedQuery);
+    });
+    const groups = new Map<string, MenuItem[]>();
+    for (const item of rows) {
+      const key = categoryName(item);
+      groups.set(key, [...(groups.get(key) ?? []), item]);
+    }
+    return Array.from(groups.entries()).map(([title, items]) => ({ title, items }));
+  }, [menu, query, selectedCategory]);
+
+  function addLine(item: MenuItem, variant?: MenuVariant | null) {
+    const id = cartLineId(item, variant);
     setCart((current) => {
-      const existing = current.find((line) => line.menuItem.documentId === item.documentId);
-      if (existing) return current.map((line) => (line.menuItem.documentId === item.documentId ? { ...line, quantity: line.quantity + 1 } : line));
-      return [...current, { menuItem: item, quantity: 1, notes: '' }];
+      const existing = current.find((line) => line.id === id);
+      if (existing) return current.map((line) => (line.id === id ? { ...line, quantity: line.quantity + 1 } : line));
+      return [...current, { id, menuItem: item, variant: variant ?? null, quantity: 1, notes: '' }];
     });
   }
 
-  function changeQty(documentId: string, delta: number) {
-    setCart((current) =>
-      current
-        .map((line) => (line.menuItem.documentId === documentId ? { ...line, quantity: Math.max(0, line.quantity + delta) } : line))
-        .filter((line) => line.quantity > 0),
-    );
+  function startAdd(item: MenuItem) {
+    const variants = availableVariants(item);
+    if (variants.length > 0) setVariantItem(item);
+    else addLine(item, null);
+  }
+
+  function changeQty(id: string, delta: number) {
+    setCart((current) => current.map((line) => (line.id === id ? { ...line, quantity: Math.max(0, line.quantity + delta) } : line)).filter((line) => line.quantity > 0));
+  }
+
+  function updateLineNote(id: string, notes: string) {
+    setCart((current) => current.map((line) => (line.id === id ? { ...line, notes } : line)));
+  }
+
+  function canContinue() {
+    if (step === 1 || step === 2) return cart.length > 0;
+    if (step === 3) return guestName.trim().length > 0 && guestPhone.trim().length > 0 && (asap || (date.trim().length > 0 && time.trim().length > 0));
+    return cart.length > 0;
+  }
+
+  function nextStep() {
+    if (!canContinue()) {
+      Alert.alert('Missing details', step <= 2 ? 'Add at least one item.' : 'Complete customer and schedule details.');
+      return;
+    }
+    setStep((current) => Math.min(4, current + 1) as OrderStep);
   }
 
   async function submitOrder() {
-    if (cart.length === 0) {
-      Alert.alert('Empty order', 'Add at least one item.');
-      return;
-    }
-    if (!guestName.trim() || !guestPhone.trim()) {
-      Alert.alert('Guest details', 'Name and phone are required by the order endpoint.');
-      return;
-    }
+    if (!canContinue()) return;
 
     const now = todayParts();
     setSubmitting(true);
@@ -330,16 +484,20 @@ function CreateOrderScreen({ session }: { session: Session }) {
           people: 1,
           guestName: guestName.trim(),
           guestPhone: guestPhone.trim(),
-          message: note.trim(),
+          message: orderNote.trim() || 'Created from admin app',
           preOrderItems: cart.map((line) => ({
             menuItemDocumentId: line.menuItem.documentId,
+            variantDocumentId: line.variant?.documentId,
             quantity: line.quantity,
-            notes: line.notes,
+            notes: line.notes.trim() || undefined,
             course: 'main',
           })),
         },
       });
       setCart([]);
+      setStep(1);
+      setQuery('');
+      setOrderNote('');
       Alert.alert('Order sent', `The receiver should ring for order ${res.data.documentId}.`);
     } catch (error) {
       Alert.alert('Order failed', error instanceof Error ? error.message : 'Could not create order.');
@@ -350,69 +508,113 @@ function CreateOrderScreen({ session }: { session: Session }) {
 
   return (
     <View style={styles.flex}>
-      <View style={styles.formRow}>
-        <TextInput placeholder="Guest name" style={[styles.input, styles.halfInput]} value={guestName} onChangeText={setGuestName} />
-        <TextInput placeholder="Phone" keyboardType="phone-pad" style={[styles.input, styles.halfInput]} value={guestPhone} onChangeText={setGuestPhone} />
-      </View>
-      <TextInput placeholder="Order note" style={styles.input} value={note} onChangeText={setNote} />
-      <View style={styles.segment}>
-        <Pressable onPress={() => setAsap(true)} style={[styles.segmentButton, asap && styles.segmentButtonActive]}>
-          <Text style={[styles.segmentText, asap && styles.segmentTextActive]}>ASAP</Text>
-        </Pressable>
-        <Pressable onPress={() => setAsap(false)} style={[styles.segmentButton, !asap && styles.segmentButtonActive]}>
-          <Text style={[styles.segmentText, !asap && styles.segmentTextActive]}>Scheduled</Text>
-        </Pressable>
-      </View>
-      {!asap && (
-        <View style={styles.formRow}>
-          <TextInput placeholder="YYYY-MM-DD" style={[styles.input, styles.halfInput]} value={date} onChangeText={setDate} />
-          <TextInput placeholder="HH:MM" style={[styles.input, styles.halfInput]} value={time} onChangeText={setTime} />
-        </View>
-      )}
+      <StepHeader step={step} cartCount={cart.reduce((sum, line) => sum + line.quantity, 0)} total={money(totalCart(cart), currency)} />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+        {step === 1 && (
+          <ScrollView contentContainerStyle={styles.pageContent} refreshControl={<RefreshControl refreshing={loading} onRefresh={loadMenu} tintColor={colors.amber} />}>
+            <SearchBox value={query} onChangeText={setQuery} placeholder="Search menu items" />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              {categories.map((category) => (
+                <Chip key={category} label={category} active={selectedCategory === category} onPress={() => setSelectedCategory(category)} />
+              ))}
+            </ScrollView>
+            {loading ? (
+              <ActivityIndicator color={colors.amber} style={{ marginTop: 24 }} />
+            ) : groupedMenu.length === 0 ? (
+              <EmptyState title="No items found" body="Try a different search or category." />
+            ) : (
+              groupedMenu.map((group) => (
+                <View key={group.title} style={styles.groupBlock}>
+                  <Text style={styles.groupTitle}>{group.title}</Text>
+                  {group.items.map((item) => (
+                    <MenuItemRow key={item.documentId} item={item} currency={currency} onAdd={() => startAdd(item)} />
+                  ))}
+                </View>
+              ))
+            )}
+          </ScrollView>
+        )}
 
-      <Text style={styles.sectionTitle}>Cart - {money(totalCart(cart), currency)}</Text>
-      {cart.length === 0 ? (
-        <Text style={styles.emptyText}>No items yet.</Text>
-      ) : (
-        <View style={styles.cartBox}>
-          {cart.map((line) => (
-            <View key={line.menuItem.documentId} style={styles.cartLine}>
-              <View style={styles.flex}>
-                <Text style={styles.itemTitle}>{line.menuItem.name}</Text>
-                <Text style={styles.muted}>{money(Number(line.menuItem.basePrice) * line.quantity, currency)}</Text>
-              </View>
-              <QtyControl quantity={line.quantity} onMinus={() => changeQty(line.menuItem.documentId, -1)} onPlus={() => changeQty(line.menuItem.documentId, 1)} />
+        {step === 2 && (
+          <ScrollView contentContainerStyle={styles.pageContent}>
+            <SectionIntro icon={<NotebookPen color={colors.amber} size={20} />} title="Cart notes" body="Add instructions to the exact item they apply to." />
+            {cart.map((line) => (
+              <CartNoteCard key={line.id} line={line} currency={currency} onMinus={() => changeQty(line.id, -1)} onPlus={() => changeQty(line.id, 1)} onNote={(notes) => updateLineNote(line.id, notes)} />
+            ))}
+          </ScrollView>
+        )}
+
+        {step === 3 && (
+          <ScrollView contentContainerStyle={styles.pageContent} keyboardShouldPersistTaps="handled">
+            <SectionIntro icon={<CalendarClock color={colors.amber} size={20} />} title="Customer and timing" body="Use simple guest details so the order can be tracked." />
+            <View style={styles.panel}>
+              <Field label="Customer name" value={guestName} onChangeText={setGuestName} />
+              <Field label="Phone" value={guestPhone} onChangeText={setGuestPhone} keyboardType="phone-pad" />
+              <Field label="Whole order note" value={orderNote} onChangeText={setOrderNote} placeholder="Optional kitchen or pickup note" multiline inputStyle={styles.textArea} />
             </View>
-          ))}
-        </View>
-      )}
-      <PrimaryButton disabled={submitting || cart.length === 0} label={submitting ? 'Sending...' : 'Send order'} onPress={submitOrder} />
-
-      <Text style={styles.sectionTitle}>Menu</Text>
-      {loading ? (
-        <ActivityIndicator color="#0f766e" />
-      ) : (
-        <FlatList
-          data={menu}
-          keyExtractor={(item) => item.documentId}
-          refreshControl={<RefreshControl refreshing={loading} onRefresh={loadMenu} />}
-          renderItem={({ item }) => (
-            <Pressable onPress={() => addItem(item)} style={styles.menuItem}>
-              <View style={styles.flex}>
-                <Text style={styles.itemTitle}>{item.name}</Text>
-                {!!item.description && <Text style={styles.muted} numberOfLines={1}>{item.description}</Text>}
+            <View style={styles.segment}>
+              <SegmentButton label="ASAP" active={asap} onPress={() => setAsap(true)} icon={<Clock color={asap ? colors.bg : colors.secondary} size={15} />} />
+              <SegmentButton label="Scheduled" active={!asap} onPress={() => setAsap(false)} icon={<CalendarClock color={!asap ? colors.bg : colors.secondary} size={15} />} />
+            </View>
+            {!asap && (
+              <View style={styles.twoCol}>
+                <Field label="Date" value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" containerStyle={styles.col} />
+                <Field label="Time" value={time} onChangeText={setTime} placeholder="HH:MM" containerStyle={styles.col} />
               </View>
-              <Text style={styles.price}>{money(item.basePrice, currency)}</Text>
-            </Pressable>
-          )}
-        />
-      )}
+            )}
+          </ScrollView>
+        )}
+
+        {step === 4 && (
+          <ScrollView contentContainerStyle={styles.pageContent}>
+            <SectionIntro icon={<Check color={colors.green} size={20} />} title="Review order" body="Confirm the cart before sending it to the receiver." />
+            <View style={styles.panel}>
+              <ReviewRow label="Customer" value={`${guestName} - ${guestPhone}`} />
+              <ReviewRow label="Timing" value={asap ? 'ASAP collection' : `${date} at ${time}`} />
+              <ReviewRow label="Total" value={money(totalCart(cart), currency)} strong />
+              {!!orderNote.trim() && <ReviewRow label="Order note" value={orderNote.trim()} />}
+            </View>
+            <View style={styles.groupBlock}>
+              <Text style={styles.groupTitle}>Items</Text>
+              {cart.map((line) => (
+                <View key={line.id} style={styles.reviewItem}>
+                  <View style={styles.flex}>
+                    <Text style={styles.itemTitle}>{line.quantity} x {line.menuItem.name}{line.variant ? ` - ${line.variant.name}` : ''}</Text>
+                    {!!line.notes.trim() && <Text style={styles.noteText}>{line.notes.trim()}</Text>}
+                  </View>
+                  <Text style={styles.priceText}>{money(unitPrice(line) * line.quantity, currency)}</Text>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+        )}
+      </KeyboardAvoidingView>
+
+      <View style={styles.bottomBar}>
+        {step > 1 ? <SecondaryButton label="Back" onPress={() => setStep((current) => Math.max(1, current - 1) as OrderStep)} /> : <Text style={styles.bottomHint}>{cart.length} cart line{cart.length === 1 ? '' : 's'}</Text>}
+        {step < 4 ? (
+          <PrimaryButton label="Continue" disabled={!canContinue()} onPress={nextStep} icon={<ChevronRight color={colors.bg} size={18} />} />
+        ) : (
+          <PrimaryButton label={submitting ? 'Sending...' : 'Send order'} disabled={submitting || !canContinue()} onPress={submitOrder} icon={<ShoppingBag color={colors.bg} size={18} />} />
+        )}
+      </View>
+
+      <VariantModal
+        item={variantItem}
+        currency={currency}
+        onClose={() => setVariantItem(null)}
+        onSelect={(variant) => {
+          if (variantItem) addLine(variantItem, variant);
+          setVariantItem(null);
+        }}
+      />
     </View>
   );
 }
 
 function HistoryScreen({ session }: { session: Session }) {
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const currency = session.restaurant.currency ?? 'EUR';
 
@@ -423,9 +625,9 @@ function HistoryScreen({ session }: { session: Session }) {
         token: session.token,
         query: {
           filters: { restaurant: { documentId: { $eq: session.restaurant.documentId } } },
-          populate: { guest: true, preOrderItems: { populate: { menuItem: true } } },
+          populate: { guest: true, preOrderItems: { populate: { menuItem: true, variant: true } } },
           sort: ['createdAt:desc'],
-          pagination: { pageSize: 30 },
+          pagination: { pageSize: 40 },
         },
       });
       setOrders(res.data ?? []);
@@ -440,36 +642,56 @@ function HistoryScreen({ session }: { session: Session }) {
     void loadOrders();
   }, [loadOrders]);
 
+  const filtered = orders.filter((order) => {
+    const haystack = `${order.guest?.name ?? ''} ${order.guest?.phone ?? ''} ${order.status}`.toLowerCase();
+    return haystack.includes(query.trim().toLowerCase());
+  });
+
   return (
-    <FlatList
-      data={orders}
-      keyExtractor={(item) => item.documentId}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={loadOrders} />}
-      ListEmptyComponent={<Text style={styles.emptyText}>{loading ? 'Loading orders...' : 'No orders found.'}</Text>}
-      renderItem={({ item }) => {
-        const total = (item.preOrderItems ?? []).reduce((sum, line) => sum + Number(line.menuItem?.basePrice ?? 0) * Number(line.quantity ?? 1), 0);
-        return (
-          <View style={styles.card}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.itemTitle}>{item.guest?.name ?? 'Guest'}</Text>
-              <Text style={styles.badge}>{item.status}</Text>
+    <View style={styles.flex}>
+      <View style={styles.listHeader}>
+        <SearchBox value={query} onChangeText={setQuery} placeholder="Search customer or status" />
+      </View>
+      <FlatList
+        data={filtered}
+        keyExtractor={(item) => item.documentId}
+        contentContainerStyle={styles.listContent}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={loadOrders} tintColor={colors.amber} />}
+        ListEmptyComponent={<EmptyState title={loading ? 'Loading orders' : 'No orders found'} body="Recent orders will appear here." />}
+        renderItem={({ item }) => {
+          const total = (item.preOrderItems ?? []).reduce((sum, line) => {
+            const base = Number(line.menuItem?.basePrice ?? 0) + Number(line.variant?.priceDelta ?? 0);
+            return sum + base * Number(line.quantity ?? 1);
+          }, 0);
+          return (
+            <View style={styles.orderCard}>
+              <View style={styles.rowBetween}>
+                <View style={styles.flex}>
+                  <Text style={styles.itemTitle}>{item.guest?.name ?? 'Guest'}</Text>
+                  <Text style={styles.metaText}>{item.date} at {item.time} - {item.fulfillmentMethod ?? 'pickup'}</Text>
+                </View>
+                <StatusPill status={item.status} />
+              </View>
+              <View style={styles.orderItems}>
+                {(item.preOrderItems ?? []).slice(0, 4).map((line, index) => (
+                  <Text key={`${item.documentId}-${index}`} style={styles.metaText}>
+                    {line.quantity} x {line.menuItem?.name ?? 'Menu item'}{line.variant?.name ? ` - ${line.variant.name}` : ''}{line.notes ? ` (${line.notes})` : ''}
+                  </Text>
+                ))}
+              </View>
+              <Text style={styles.priceText}>{money(total, currency)}</Text>
             </View>
-            <Text style={styles.muted}>{item.date} at {item.time} - {item.fulfillmentMethod ?? 'pickup'}</Text>
-            <Text style={styles.price}>{money(total, currency)}</Text>
-            {(item.preOrderItems ?? []).map((line, index) => (
-              <Text key={`${item.documentId}-${index}`} style={styles.muted}>
-                {line.quantity} x {line.menuItem?.name ?? 'Menu item'}
-              </Text>
-            ))}
-          </View>
-        );
-      }}
-    />
+          );
+        }}
+      />
+    </View>
   );
 }
 
 function EditMenuScreen({ session }: { session: Session }) {
   const [items, setItems] = useState<MenuItem[]>([]);
+  const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
   const [loading, setLoading] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [draftPrices, setDraftPrices] = useState<Record<string, string>>({});
@@ -500,6 +722,13 @@ function EditMenuScreen({ session }: { session: Session }) {
     void loadItems();
   }, [loadItems]);
 
+  const categories = useMemo(() => ['All', ...Array.from(new Set(items.map(categoryName))).sort((a, b) => a.localeCompare(b))], [items]);
+  const filtered = items.filter((item) => {
+    if (selectedCategory !== 'All' && categoryName(item) !== selectedCategory) return false;
+    if (!query.trim()) return true;
+    return `${item.name} ${categoryName(item)}`.toLowerCase().includes(query.trim().toLowerCase());
+  });
+
   async function saveItem(item: MenuItem, patch: Partial<MenuItem>) {
     setSavingId(item.documentId);
     try {
@@ -517,58 +746,226 @@ function EditMenuScreen({ session }: { session: Session }) {
   }
 
   return (
-    <FlatList
-      data={items}
-      keyExtractor={(item) => item.documentId}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={loadItems} />}
-      ListEmptyComponent={<Text style={styles.emptyText}>{loading ? 'Loading menu...' : 'No menu items found.'}</Text>}
-      renderItem={({ item }) => (
-        <View style={styles.card}>
-          <View style={styles.rowBetween}>
-            <View style={styles.flex}>
-              <Text style={styles.itemTitle}>{item.name}</Text>
-              <Text style={styles.muted}>{item.category?.name ?? 'Uncategorized'}</Text>
+    <View style={styles.flex}>
+      <View style={styles.listHeader}>
+        <SearchBox value={query} onChangeText={setQuery} placeholder="Search menu" />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRowCompact}>
+          {categories.map((category) => (
+            <Chip key={category} label={category} active={selectedCategory === category} onPress={() => setSelectedCategory(category)} />
+          ))}
+        </ScrollView>
+      </View>
+      <FlatList
+        data={filtered}
+        keyExtractor={(item) => item.documentId}
+        contentContainerStyle={styles.listContent}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={loadItems} tintColor={colors.amber} />}
+        ListEmptyComponent={<EmptyState title={loading ? 'Loading menu' : 'No menu items'} body="Try another search or category." />}
+        renderItem={({ item }) => (
+          <View style={styles.editCard}>
+            <View style={styles.rowBetween}>
+              <View style={styles.flex}>
+                <Text style={styles.itemTitle}>{item.name}</Text>
+                <Text style={styles.metaText}>{categoryName(item)}</Text>
+              </View>
+              <Pressable
+                disabled={savingId === item.documentId}
+                onPress={() => saveItem(item, { isAvailable: !item.isAvailable })}
+                style={[styles.availabilityPill, item.isAvailable ? styles.available : styles.hidden]}
+              >
+                <Text style={styles.availabilityText}>{item.isAvailable ? 'Available' : 'Hidden'}</Text>
+              </Pressable>
             </View>
-            <Pressable
-              disabled={savingId === item.documentId}
-              onPress={() => saveItem(item, { isAvailable: !item.isAvailable })}
-              style={[styles.toggle, item.isAvailable ? styles.toggleOn : styles.toggleOff]}
-            >
-              <Text style={styles.toggleText}>{item.isAvailable ? 'Available' : 'Hidden'}</Text>
-            </Pressable>
+            <View style={styles.priceEditor}>
+              <Field
+                label="Price"
+                value={draftPrices[item.documentId] ?? String(item.basePrice ?? '')}
+                onChangeText={(value) => setDraftPrices((current) => ({ ...current, [item.documentId]: value }))}
+                keyboardType="decimal-pad"
+                containerStyle={styles.flex}
+              />
+              <PrimaryButton
+                label={savingId === item.documentId ? 'Saving' : 'Save'}
+                disabled={savingId === item.documentId}
+                onPress={() => saveItem(item, { basePrice: Number(draftPrices[item.documentId] ?? item.basePrice) })}
+              />
+            </View>
+            <Text style={styles.metaText}>Current {money(item.basePrice, currency)}</Text>
           </View>
-          <View style={styles.formRow}>
-            <TextInput
-              keyboardType="decimal-pad"
-              style={[styles.input, styles.halfInput]}
-              value={draftPrices[item.documentId] ?? String(item.basePrice ?? '')}
-              onChangeText={(value) => setDraftPrices((current) => ({ ...current, [item.documentId]: value }))}
-            />
-            <PrimaryButton
-              disabled={savingId === item.documentId}
-              label={savingId === item.documentId ? 'Saving...' : `Save ${money(draftPrices[item.documentId] ?? item.basePrice, currency)}`}
-              onPress={() => saveItem(item, { basePrice: Number(draftPrices[item.documentId] ?? item.basePrice) })}
-            />
-          </View>
-        </View>
-      )}
-    />
+        )}
+      />
+    </View>
   );
 }
 
-function MenuButton({ title, subtitle, onPress }: { title: string; subtitle: string; onPress: () => void }) {
+function StepHeader({ step, cartCount, total }: { step: OrderStep; cartCount: number; total: string }) {
+  const labels = ['Menu', 'Notes', 'Details', 'Review'];
   return (
-    <Pressable onPress={onPress} style={styles.menuButton}>
-      <Text style={styles.menuButtonTitle}>{title}</Text>
-      <Text style={styles.muted}>{subtitle}</Text>
+    <View style={styles.stepWrap}>
+      <View style={styles.stepTop}>
+        <Text style={styles.stepTitle}>{labels[step - 1]}</Text>
+        <Text style={styles.stepMeta}>{cartCount} items - {total}</Text>
+      </View>
+      <View style={styles.steps}>
+        {labels.map((label, index) => {
+          const active = step === index + 1;
+          const done = step > index + 1;
+          return (
+            <View key={label} style={styles.stepItem}>
+              <View style={[styles.stepDot, (active || done) && styles.stepDotActive]}>
+                <Text style={[styles.stepNumber, (active || done) && styles.stepNumberActive]}>{done ? '✓' : index + 1}</Text>
+              </View>
+              <Text style={[styles.stepLabel, active && styles.stepLabelActive]}>{label}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function VariantModal({ item, currency, onClose, onSelect }: { item: MenuItem | null; currency: string; onClose: () => void; onSelect: (variant: MenuVariant) => void }) {
+  const variants = item ? availableVariants(item) : [];
+  return (
+    <Modal visible={!!item} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.modalBackdrop}>
+        <View style={styles.modalSheet}>
+          <View style={styles.rowBetween}>
+            <View style={styles.flex}>
+              <Text style={styles.modalTitle}>{item?.name}</Text>
+              <Text style={styles.metaText}>Choose a variant</Text>
+            </View>
+            <SecondaryButton label="Close" onPress={onClose} />
+          </View>
+          <View style={styles.stack}>
+            {variants.map((variant) => (
+              <Pressable key={variant.documentId} style={styles.variantRow} onPress={() => onSelect(variant)}>
+                <View>
+                  <Text style={styles.itemTitle}>{variant.name}</Text>
+                  <Text style={styles.metaText}>Base {money(item?.basePrice, currency)}{Number(variant.priceDelta ?? 0) ? ` + ${money(variant.priceDelta, currency)}` : ''}</Text>
+                </View>
+                <Plus color={colors.amber} size={20} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function MenuItemRow({ item, currency, onAdd }: { item: MenuItem; currency: string; onAdd: () => void }) {
+  const variants = availableVariants(item);
+  return (
+    <View style={styles.itemCard}>
+      <View style={styles.flex}>
+        <View style={styles.rowStart}>
+          <Text style={styles.itemTitle}>{item.name}</Text>
+          {variants.length > 0 && <Text style={styles.variantBadge}>{variants.length} variants</Text>}
+        </View>
+        {!!item.description && <Text style={styles.itemDescription} numberOfLines={2}>{item.description}</Text>}
+        <Text style={styles.priceText}>{money(item.basePrice, currency)}</Text>
+      </View>
+      <Pressable style={styles.addButton} onPress={onAdd}>
+        <Plus color={colors.bg} size={18} />
+      </Pressable>
+    </View>
+  );
+}
+
+function CartNoteCard({ line, currency, onMinus, onPlus, onNote }: { line: CartLine; currency: string; onMinus: () => void; onPlus: () => void; onNote: (notes: string) => void }) {
+  return (
+    <View style={styles.cartNoteCard}>
+      <View style={styles.rowBetween}>
+        <View style={styles.flex}>
+          <Text style={styles.itemTitle}>{line.menuItem.name}{line.variant ? ` - ${line.variant.name}` : ''}</Text>
+          <Text style={styles.priceText}>{money(unitPrice(line) * line.quantity, currency)}</Text>
+        </View>
+        <QtyControl quantity={line.quantity} onMinus={onMinus} onPlus={onPlus} />
+      </View>
+      <TextInput
+        value={line.notes}
+        onChangeText={onNote}
+        placeholder="Item note, e.g. less onions"
+        placeholderTextColor={colors.muted}
+        multiline
+        style={styles.lineNoteInput}
+      />
+    </View>
+  );
+}
+
+function DashboardTile({ icon, title, subtitle, onPress }: { icon: React.ReactNode; title: string; subtitle: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={styles.dashboardTile}>
+      <View style={styles.tileIcon}>{icon}</View>
+      <View style={styles.flex}>
+        <Text style={styles.tileTitle}>{title}</Text>
+        <Text style={styles.metaText}>{subtitle}</Text>
+      </View>
+      <ChevronRight color={colors.muted} size={18} />
     </Pressable>
   );
 }
 
-function PrimaryButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+function Field({ label, containerStyle, inputStyle, ...props }: React.ComponentProps<typeof TextInput> & { label: string; containerStyle?: object; inputStyle?: object }) {
+  return (
+    <View style={containerStyle}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <TextInput placeholderTextColor={colors.muted} style={[styles.fieldInput, inputStyle]} {...props} />
+    </View>
+  );
+}
+
+function SearchBox({ value, onChangeText, placeholder }: { value: string; onChangeText: (value: string) => void; placeholder: string }) {
+  return (
+    <View style={styles.searchBox}>
+      <Search color={colors.muted} size={18} />
+      <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted} style={styles.searchInput} />
+      <SlidersHorizontal color={colors.muted} size={17} />
+    </View>
+  );
+}
+
+function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
+      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function SegmentButton({ label, active, onPress, icon }: { label: string; active: boolean; onPress: () => void; icon: React.ReactNode }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.segmentButton, active && styles.segmentButtonActive]}>
+      {icon}
+      <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function PrimaryButton({ label, onPress, disabled, icon }: { label: string; onPress: () => void; disabled?: boolean; icon?: React.ReactNode }) {
   return (
     <Pressable disabled={disabled} onPress={onPress} style={[styles.primaryButton, disabled && styles.disabledButton]}>
       <Text style={styles.primaryText}>{label}</Text>
+      {icon}
+    </Pressable>
+  );
+}
+
+function SecondaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={styles.secondaryButton}>
+      <Text style={styles.secondaryText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function IconButton({ label, icon, onPress }: { label: string; icon: React.ReactNode; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={styles.iconButton}>
+      {icon}
+      <Text style={styles.iconButtonText}>{label}</Text>
     </Pressable>
   );
 }
@@ -576,58 +973,161 @@ function PrimaryButton({ label, onPress, disabled }: { label: string; onPress: (
 function QtyControl({ quantity, onMinus, onPlus }: { quantity: number; onMinus: () => void; onPlus: () => void }) {
   return (
     <View style={styles.qty}>
-      <Pressable onPress={onMinus} style={styles.qtyButton}><Text style={styles.qtyText}>-</Text></Pressable>
+      <Pressable onPress={onMinus} style={styles.qtyButton}><Minus color={colors.text} size={16} /></Pressable>
       <Text style={styles.qtyNumber}>{quantity}</Text>
-      <Pressable onPress={onPlus} style={styles.qtyButton}><Text style={styles.qtyText}>+</Text></Pressable>
+      <Pressable onPress={onPlus} style={styles.qtyButton}><Plus color={colors.text} size={16} /></Pressable>
+    </View>
+  );
+}
+
+function SectionIntro({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
+  return (
+    <View style={styles.sectionIntro}>
+      <View style={styles.sectionIntroIcon}>{icon}</View>
+      <View style={styles.flex}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        <Text style={styles.metaText}>{body}</Text>
+      </View>
+    </View>
+  );
+}
+
+function ReviewRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <View style={styles.reviewRow}>
+      <Text style={styles.metaText}>{label}</Text>
+      <Text style={[styles.reviewValue, strong && styles.reviewValueStrong]}>{value}</Text>
+    </View>
+  );
+}
+
+function StatusPill({ status }: { status: string }) {
+  const good = status === 'approved' || status === 'arrived' || status === 'left';
+  const bad = status === 'canceled' || status === 'no_show';
+  return (
+    <View style={[styles.statusPill, good ? styles.statusGood : bad ? styles.statusBad : styles.statusNeutral]}>
+      <Text style={styles.statusText}>{status}</Text>
+    </View>
+  );
+}
+
+function EmptyState({ title, body }: { title: string; body: string }) {
+  return (
+    <View style={styles.emptyState}>
+      <Text style={styles.emptyTitle}>{title}</Text>
+      <Text style={styles.metaText}>{body}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f8fafc' },
-  keyboard: { flex: 1, justifyContent: 'center', padding: 20 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8fafc' },
+  safe: { flex: 1, backgroundColor: colors.bg },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
   flex: { flex: 1 },
-  loginPanel: { gap: 14 },
-  brand: { fontSize: 34, fontWeight: '800', color: '#0f172a' },
-  title: { fontSize: 22, fontWeight: '800', color: '#0f172a' },
-  muted: { color: '#64748b', fontSize: 13 },
-  footnote: { color: '#94a3b8', fontSize: 12 },
-  header: { paddingHorizontal: 18, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
-  mainMenu: { padding: 18, gap: 12 },
-  menuButton: { backgroundColor: 'white', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, padding: 18, gap: 6 },
-  menuButtonTitle: { fontSize: 20, fontWeight: '800', color: '#0f172a' },
-  input: { minHeight: 48, backgroundColor: 'white', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, paddingHorizontal: 12, color: '#0f172a' },
-  halfInput: { flex: 1 },
-  formRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 10, alignItems: 'center' },
-  primaryButton: { minHeight: 48, borderRadius: 8, backgroundColor: '#0f766e', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, margin: 14 },
-  disabledButton: { opacity: 0.5 },
-  primaryText: { color: 'white', fontWeight: '800' },
-  smallButton: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  smallButtonText: { color: '#0f172a', fontWeight: '700' },
-  backButton: { paddingHorizontal: 18, paddingVertical: 10 },
-  backText: { color: '#0f766e', fontWeight: '800' },
-  segment: { flexDirection: 'row', marginHorizontal: 14, marginTop: 10, padding: 3, borderRadius: 8, backgroundColor: '#e2e8f0' },
-  segmentButton: { flex: 1, minHeight: 38, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  segmentButtonActive: { backgroundColor: 'white' },
-  segmentText: { color: '#64748b', fontWeight: '800' },
-  segmentTextActive: { color: '#0f172a' },
-  sectionTitle: { color: '#0f172a', fontSize: 16, fontWeight: '800', paddingHorizontal: 14, paddingTop: 16, paddingBottom: 8 },
-  emptyText: { color: '#64748b', padding: 18, textAlign: 'center' },
-  cartBox: { marginHorizontal: 14, borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, backgroundColor: 'white' },
-  cartLine: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
-  menuItem: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, marginHorizontal: 14, marginBottom: 8, backgroundColor: 'white', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8 },
-  itemTitle: { color: '#0f172a', fontSize: 16, fontWeight: '800' },
-  price: { color: '#0f766e', fontWeight: '800' },
-  qty: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8 },
-  qtyButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  qtyText: { fontSize: 20, fontWeight: '800', color: '#0f172a' },
-  qtyNumber: { minWidth: 28, textAlign: 'center', fontWeight: '800', color: '#0f172a' },
-  card: { backgroundColor: 'white', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 8, padding: 14, marginHorizontal: 14, marginBottom: 10, gap: 8 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, alignItems: 'center' },
-  badge: { overflow: 'hidden', backgroundColor: '#ecfeff', color: '#0f766e', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, fontWeight: '800' },
-  toggle: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 },
-  toggleOn: { backgroundColor: '#dcfce7' },
-  toggleOff: { backgroundColor: '#fee2e2' },
-  toggleText: { color: '#0f172a', fontWeight: '800' },
+  keyboard: { flex: 1 },
+  loginContent: { flexGrow: 1, justifyContent: 'center', padding: 18 },
+  loginCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 24, padding: 22 },
+  logoBox: { width: 58, height: 58, borderRadius: 16, backgroundColor: colors.amberDim, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  loginTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 30 },
+  loginSubtitle: { color: colors.secondary, fontFamily: fonts.body, fontSize: 14, marginTop: 6, marginBottom: 20 },
+  stack: { gap: 12 },
+  serverText: { color: colors.muted, fontFamily: fonts.body, fontSize: 12, textAlign: 'center' },
+  appHeader: { minHeight: 76, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bg },
+  headerTitleWrap: { flex: 1, paddingRight: 12 },
+  restaurantName: { color: colors.text, fontFamily: fonts.display, fontSize: 20 },
+  headerMeta: { color: colors.secondary, fontFamily: fonts.body, fontSize: 12, marginTop: 2 },
+  pageContent: { padding: 16, gap: 14, paddingBottom: 112 },
+  listContent: { padding: 16, paddingBottom: 96, gap: 12 },
+  listHeader: { paddingHorizontal: 16, paddingTop: 14, gap: 10 },
+  heroBand: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 18, gap: 12 },
+  heroIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.amberDim, alignItems: 'center', justifyContent: 'center' },
+  heroTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 26 },
+  heroCopy: { color: colors.secondary, fontFamily: fonts.body, fontSize: 14, lineHeight: 21 },
+  menuGrid: { gap: 12 },
+  dashboardTile: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tileIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.elevated, alignItems: 'center', justifyContent: 'center' },
+  tileTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 16 },
+  stepWrap: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: 16, paddingVertical: 12 },
+  stepTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 },
+  stepTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 19 },
+  stepMeta: { color: colors.amber, fontFamily: fonts.semi, fontSize: 12 },
+  steps: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+  stepItem: { flex: 1, alignItems: 'center', gap: 5 },
+  stepDot: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  stepDotActive: { backgroundColor: colors.amber, borderColor: colors.amber },
+  stepNumber: { color: colors.secondary, fontFamily: fonts.bold, fontSize: 11 },
+  stepNumberActive: { color: colors.bg },
+  stepLabel: { color: colors.muted, fontFamily: fonts.medium, fontSize: 11 },
+  stepLabelActive: { color: colors.text },
+  searchBox: { height: 48, borderRadius: 14, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  searchInput: { flex: 1, color: colors.text, fontFamily: fonts.body, fontSize: 14 },
+  chipRow: { gap: 8, paddingVertical: 2 },
+  chipRowCompact: { gap: 8, paddingBottom: 2 },
+  chip: { height: 38, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  chipActive: { backgroundColor: colors.amberDim, borderColor: colors.amber },
+  chipText: { color: colors.secondary, fontFamily: fonts.semi, fontSize: 12 },
+  chipTextActive: { color: colors.amber },
+  groupBlock: { gap: 10 },
+  groupTitle: { color: colors.secondary, fontFamily: fonts.bold, fontSize: 13, textTransform: 'uppercase', letterSpacing: 0.6 },
+  itemCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  itemTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 15 },
+  itemDescription: { color: colors.secondary, fontFamily: fonts.body, fontSize: 12, lineHeight: 18, marginTop: 4 },
+  priceText: { color: colors.amber, fontFamily: fonts.bold, fontSize: 14, marginTop: 5 },
+  addButton: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center' },
+  rowStart: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  variantBadge: { color: colors.blue, backgroundColor: colors.blueDim, overflow: 'hidden', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, fontFamily: fonts.semi, fontSize: 10 },
+  sectionIntro: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, flexDirection: 'row', gap: 12 },
+  sectionIntroIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.amberDim, alignItems: 'center', justifyContent: 'center' },
+  sectionTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 16 },
+  metaText: { color: colors.secondary, fontFamily: fonts.body, fontSize: 12, lineHeight: 18 },
+  noteText: { color: colors.amber, fontFamily: fonts.medium, fontSize: 12, marginTop: 4 },
+  cartNoteCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, gap: 12 },
+  lineNoteInput: { minHeight: 72, textAlignVertical: 'top', color: colors.text, fontFamily: fonts.body, fontSize: 14, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12 },
+  qty: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 12, overflow: 'hidden' },
+  qtyButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.elevated },
+  qtyNumber: { minWidth: 34, textAlign: 'center', color: colors.text, fontFamily: fonts.bold, fontSize: 13 },
+  panel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, gap: 12 },
+  fieldLabel: { color: colors.secondary, fontFamily: fonts.medium, fontSize: 11, marginBottom: 6 },
+  fieldInput: { minHeight: 46, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, color: colors.text, fontFamily: fonts.body, fontSize: 14 },
+  textArea: { minHeight: 84, textAlignVertical: 'top', paddingTop: 12 },
+  segment: { flexDirection: 'row', gap: 8 },
+  segmentButton: { flex: 1, height: 46, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 7 },
+  segmentButtonActive: { backgroundColor: colors.amber, borderColor: colors.amber },
+  segmentText: { color: colors.secondary, fontFamily: fonts.bold, fontSize: 13 },
+  segmentTextActive: { color: colors.bg },
+  twoCol: { flexDirection: 'row', gap: 12 },
+  col: { flex: 1 },
+  reviewRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border },
+  reviewValue: { color: colors.text, fontFamily: fonts.semi, fontSize: 13, flex: 1, textAlign: 'right' },
+  reviewValueStrong: { color: colors.amber, fontFamily: fonts.bold },
+  reviewItem: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, flexDirection: 'row', gap: 12 },
+  bottomBar: { borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface, padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  bottomHint: { color: colors.secondary, fontFamily: fonts.semi, fontSize: 13, flex: 1 },
+  primaryButton: { minHeight: 46, borderRadius: 12, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
+  disabledButton: { opacity: 0.45 },
+  primaryText: { color: colors.bg, fontFamily: fonts.bold, fontSize: 13 },
+  secondaryButton: { minHeight: 44, borderRadius: 12, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  secondaryText: { color: colors.text, fontFamily: fonts.bold, fontSize: 13 },
+  iconButton: { minHeight: 38, borderRadius: 12, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
+  iconButtonText: { color: colors.secondary, fontFamily: fonts.semi, fontSize: 12 },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  modalSheet: { backgroundColor: colors.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 16, borderWidth: 1, borderColor: colors.border },
+  modalTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 20 },
+  variantRow: { backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  orderCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, gap: 10 },
+  orderItems: { gap: 2 },
+  statusPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  statusNeutral: { backgroundColor: colors.amberDim },
+  statusGood: { backgroundColor: colors.greenDim },
+  statusBad: { backgroundColor: colors.redDim },
+  statusText: { color: colors.text, fontFamily: fonts.bold, fontSize: 11 },
+  editCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, gap: 12 },
+  availabilityPill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  available: { backgroundColor: colors.greenDim },
+  hidden: { backgroundColor: colors.redDim },
+  availabilityText: { color: colors.text, fontFamily: fonts.bold, fontSize: 11 },
+  priceEditor: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  emptyState: { alignItems: 'center', justifyContent: 'center', padding: 28, gap: 6 },
+  emptyTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 16 },
 });

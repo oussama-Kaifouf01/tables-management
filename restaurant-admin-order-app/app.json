@@ -1,20 +1,28 @@
 {
   "expo": {
     "name": "Restaurant Admin Orders",
-    "slug": "restaurant-admin-order-app",
+    "slug": "sheanswers-admin",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.tablesmanagement.adminorders"
+      "bundleIdentifier": "com.tablesmanagement.adminorders",
+      "buildNumber": "1"
     },
     "android": {
-      "package": "com.tablesmanagement.adminorders"
+      "package": "com.tablesmanagement.adminorders",
+      "versionCode": 1
     },
     "web": {
       "bundler": "metro"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "92a7352f-a156-4b8e-a9b6-d15b83a1ff15"
+      }
+    },
+    "owner": "oussamakifo"
   }
 }

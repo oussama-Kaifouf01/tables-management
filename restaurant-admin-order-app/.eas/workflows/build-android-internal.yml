@@ -1,0 +1,14 @@
+name: Build Android Internal
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android:
+    name: Build Android Internal
+    type: build
+    params:
+      platform: android
+      profile: internal

@@ -1,6 +1,7 @@
 {
   "cli": {
-    "version": ">= 16.20.0"
+    "version": ">= 16.20.0",
+    "appVersionSource": "local"
   },
   "build": {
     "development": {
@@ -14,6 +15,15 @@
       }
     },
     "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.sheanswers.com"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
+    "internal": {
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_API_URL": "https://api.sheanswers.com"
