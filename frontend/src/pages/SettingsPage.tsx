@@ -87,6 +87,7 @@ const identitySchema = z.object({
   phone: z.string().optional(),
   currency: z.string().trim().min(1, 'Currency is required').max(8, 'Use a short currency code'),
   languageCode: z.string().optional(),
+  timezoneId: z.string().trim().min(1, 'Timezone is required'),
   deliveryChargePerKm: z.string().optional(),
   address1: z.string().optional(),
   address2: z.string().optional(),
@@ -108,6 +109,32 @@ const LANGUAGE_OPTIONS = [
   { value: 'de', label: 'Deutsch' },
 ]
 
+const DEFAULT_TIMEZONE =
+  typeof Intl !== 'undefined'
+    ? Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    : 'UTC'
+
+const BASE_TIMEZONE_OPTIONS = [
+  { value: 'Europe/Rome', label: 'Europe/Rome' },
+  { value: 'Europe/London', label: 'Europe/London' },
+  { value: 'Europe/Paris', label: 'Europe/Paris' },
+  { value: 'Europe/Madrid', label: 'Europe/Madrid' },
+  { value: 'Africa/Casablanca', label: 'Africa/Casablanca' },
+  { value: 'Africa/Algiers', label: 'Africa/Algiers' },
+  { value: 'Africa/Tunis', label: 'Africa/Tunis' },
+  { value: 'UTC', label: 'UTC' },
+]
+
+function timezoneOptionsFor(current?: string | null) {
+  const options = [...BASE_TIMEZONE_OPTIONS]
+  for (const value of [current, DEFAULT_TIMEZONE]) {
+    if (value && !options.some((option) => option.value === value)) {
+      options.unshift({ value, label: value })
+    }
+  }
+  return options
+}
+
 function IdentityTab() {
   const { t } = useTranslation()
   const { data: resp, isLoading } = useMyRestaurant()
@@ -115,6 +142,10 @@ function IdentityTab() {
   const restaurant = Array.isArray((resp as any)?.data) ? (resp as any).data[0] : null
   const { setLanguageCode } = useAppStore()
   const [restaurantTab, setRestaurantTab] = useState<RestaurantSettingsTab>('profile')
+  const timezoneOptions = useMemo(
+    () => timezoneOptionsFor(restaurant?.timezoneId),
+    [restaurant?.timezoneId],
+  )
 
   const restaurantTabs: Array<{ id: RestaurantSettingsTab; label: string; icon: React.ElementType }> = [
     { id: 'profile', label: 'Profile', icon: Building2 },
@@ -128,6 +159,7 @@ function IdentityTab() {
     resolver: zodResolver(identitySchema) as any,
     defaultValues: {
       name: '', email: '', phone: '', currency: 'EUR', languageCode: '',
+      timezoneId: DEFAULT_TIMEZONE,
       deliveryChargePerKm: '',
       address1: '', address2: '', city: '', postalCode: '', country: '', countryCode: '',
       latitude: '', longitude: '',
@@ -148,6 +180,7 @@ function IdentityTab() {
         phone: restaurant.phone ?? '',
         currency: restaurant.currency ?? 'EUR',
         languageCode: restaurant.languageCode ?? '',
+        timezoneId: restaurant.timezoneId ?? DEFAULT_TIMEZONE,
         deliveryChargePerKm:
           restaurant.deliveryChargePerKm != null ? String(restaurant.deliveryChargePerKm) : '',
         address1: restaurant.address?.address1 ?? '',
@@ -171,6 +204,7 @@ function IdentityTab() {
       phone: data.phone || undefined,
       currency: data.currency.trim().toUpperCase(),
       languageCode: data.languageCode || undefined,
+      timezoneId: data.timezoneId || 'UTC',
       deliveryChargePerKm: optionalNumber(data.deliveryChargePerKm) ?? 0,
       address: {
         address1: data.address1 || undefined,
@@ -282,6 +316,20 @@ function IdentityTab() {
                         <option key={opt.value} value={opt.value}>{opt.label}</option>
                       ))}
                     </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">Local timezone</label>
+                    <select
+                      {...form.register('timezoneId')}
+                      className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
+                    >
+                      {timezoneOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                    {form.formState.errors.timezoneId?.message && (
+                      <p className="text-xs text-[var(--color-accent-red)]">{form.formState.errors.timezoneId.message}</p>
+                    )}
                   </div>
                 </>
               )}

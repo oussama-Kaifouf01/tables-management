@@ -15,6 +15,7 @@ export interface Restaurant {
   phone?: string
   currency?: string
   languageCode?: string
+  timezoneId?: string
   onboardingCompleted: boolean
   featureSheAnswers?: boolean
   featureCustomerPage?: boolean

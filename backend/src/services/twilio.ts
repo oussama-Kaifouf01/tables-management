@@ -14,6 +14,12 @@ export interface TwilioIncomingPhoneNumber {
   type?: string;
 }
 
+export interface SendSmsInput {
+  to: string;
+  body: string;
+  messagingServiceSid?: string | null;
+}
+
 function getCredentials() {
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
@@ -23,12 +29,16 @@ function getCredentials() {
   return { accountSid, authToken };
 }
 
+function getAuthorizationHeader(accountSid: string, authToken: string) {
+  return `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`;
+}
+
 async function twilioRequest(url: string): Promise<any> {
   const { accountSid, authToken } = getCredentials();
   const res = await fetch(url, {
     method: 'GET',
     headers: {
-      Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`,
+      Authorization: getAuthorizationHeader(accountSid, authToken),
     },
     signal: AbortSignal.timeout(30_000),
   });
@@ -36,6 +46,46 @@ async function twilioRequest(url: string): Promise<any> {
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`Twilio GET ${url} failed (${res.status}): ${text}`);
+  }
+
+  return res.json();
+}
+
+export async function sendSms(input: SendSmsInput): Promise<any> {
+  const { accountSid, authToken } = getCredentials();
+  const from = process.env.TWILIO_SMS_FROM_NUMBER?.trim() || process.env.TWILIO_FROM_NUMBER?.trim();
+  const messagingServiceSid =
+    !from ? input.messagingServiceSid?.trim() || process.env.TWILIO_MESSAGING_SERVICE_SID?.trim() : undefined;
+
+  if (!from && !messagingServiceSid) {
+    throw new Error('Twilio SMS sender is not configured. Set TWILIO_SMS_FROM_NUMBER, TWILIO_FROM_NUMBER, or TWILIO_MESSAGING_SERVICE_SID.');
+  }
+
+  const body = new URLSearchParams({
+    To: input.to,
+    Body: input.body,
+  });
+
+  if (messagingServiceSid) {
+    body.set('MessagingServiceSid', messagingServiceSid);
+  } else if (from) {
+    body.set('From', from);
+  }
+
+  const url = `${BASE_URL}/Accounts/${accountSid}/Messages.json`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: getAuthorizationHeader(accountSid, authToken),
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body,
+    signal: AbortSignal.timeout(30_000),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Twilio POST ${url} failed (${res.status}): ${text}`);
   }
 
   return res.json();

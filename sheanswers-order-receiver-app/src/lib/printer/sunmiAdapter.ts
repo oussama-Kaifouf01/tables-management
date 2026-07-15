@@ -102,6 +102,7 @@ async function printBase64Image(base64: string, pixelWidth: number, label: strin
 const NativeSunmi = (NativeModules as Record<string, any>).SunmiPrinterLibrary;
 
 const PRINTER_CALL_TIMEOUT_MS = 5000;
+const RECEIPT_BASE_FONT_SIZE = 26;
 
 function formatPrinterError(err: unknown): string {
   if (err instanceof Error) {
@@ -255,6 +256,11 @@ export const sunmiAdapter: PrinterAdapter = {
         PRINTER_CALL_TIMEOUT_MS,
         'setAlignment(left)-before-lines',
       );
+      await withTimeout(
+        SunmiPrinterLibrary.setFontSize(RECEIPT_BASE_FONT_SIZE),
+        PRINTER_CALL_TIMEOUT_MS,
+        `setFontSize(${RECEIPT_BASE_FONT_SIZE})-receipt-base`,
+      );
 
       // Index QRs by the line they should appear after.
       const qrsByLine = new Map<number, NonNullable<Receipt['qrCodes']>[number][]>();
@@ -289,6 +295,11 @@ export const sunmiAdapter: PrinterAdapter = {
             PRINTER_CALL_TIMEOUT_MS,
             'setDefaultFontSize-after-line',
           ).catch(() => undefined);
+          await withTimeout(
+            SunmiPrinterLibrary.setFontSize(RECEIPT_BASE_FONT_SIZE),
+            PRINTER_CALL_TIMEOUT_MS,
+            `setFontSize(${RECEIPT_BASE_FONT_SIZE})-after-line`,
+          ).catch(() => undefined);
         }
         if (style?.bold) {
           await withTimeout(
@@ -307,6 +318,11 @@ export const sunmiAdapter: PrinterAdapter = {
       }
 
       await withTimeout(SunmiPrinterLibrary.lineWrap(1), PRINTER_CALL_TIMEOUT_MS, 'lineWrap');
+      await withTimeout(
+        SunmiPrinterLibrary.setDefaultFontSize(),
+        PRINTER_CALL_TIMEOUT_MS,
+        'setDefaultFontSize-after-receipt',
+      ).catch(() => undefined);
     } catch (err) {
       console.warn(
         `[sunmiAdapter] print failed, falling back to preview: ${formatPrinterError(err)}`,

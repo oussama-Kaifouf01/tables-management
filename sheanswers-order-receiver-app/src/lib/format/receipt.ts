@@ -1,5 +1,5 @@
 import type { Booking } from '../../types/booking';
-import { parseISO, format } from 'date-fns';
+import { format, parse, parseISO } from 'date-fns';
 import i18n from '../i18n';
 import { formatMoney } from './currency';
 import { getFulfillmentMethod, isOrderBooking } from './bookingSemantics';
@@ -60,6 +60,20 @@ const utils = {
   }
 };
 
+function formatRequestedDateTime(booking: Booking) {
+  if (booking.date && booking.time) {
+    const parsed = parse(`${booking.date} ${booking.time}`, 'yyyy-MM-dd HH:mm', new Date());
+    if (!Number.isNaN(parsed.getTime())) {
+      return format(parsed, 'EEE d MMM HH:mm');
+    }
+    return `${booking.date} ${booking.time}`;
+  }
+
+  return booking.dateTime
+    ? format(parseISO(booking.dateTime), 'EEE d MMM HH:mm')
+    : `${booking.date} ${booking.time}`;
+}
+
 export interface Receipt {
   title: string;
   lines: string[];
@@ -112,11 +126,10 @@ export function buildReceipt(
   lines.push(utils.divider('='));
 
   // --- Time & Logistics ---
-  let dateStr = booking.dateTime
-    ? format(parseISO(booking.dateTime), 'EEE d MMM HH:mm')
-    : `${booking.date} ${booking.time}`;
+  const dateStr = formatRequestedDateTime(booking);
 
-  addField(lines, `📅 ${t('receipt.field.when')}`, dateStr);
+  const whenLineIndex = addField(lines, `📅 ${t('receipt.field.when')}`, dateStr);
+  lineStyles[whenLineIndex] = { fontSize: 28, bold: true };
 
   if (!isOrder) {
     addField(lines, `👥 ${t('receipt.field.guests')}`, String(booking.people));
@@ -163,7 +176,7 @@ export function buildReceipt(
         CONFIG.LARGE_PRICE_WIDTH,
         false,
       );
-      lineStyles[lineIndex] = { fontSize: 26 };
+      lineStyles[lineIndex] = { fontSize: 30, bold: true };
       if (item.notes) lines.push(...utils.wrap(`${t('receipt.note')}: ${item.notes}`, 2));
     });
 
@@ -174,13 +187,13 @@ export function buildReceipt(
         ? `${t('receipt.deliveryFee')} (${deliveryDistanceKm.toFixed(2)} km)`
         : t('receipt.deliveryFee');
       const deliveryLineIndex = addPricedLine(lines, label, deliveryFee, currency, CONFIG.LARGE_PRICE_WIDTH);
-      lineStyles[deliveryLineIndex] = { fontSize: 26 };
+      lineStyles[deliveryLineIndex] = { fontSize: 28, bold: true };
       total += deliveryFee;
     }
 
     lines.push(utils.divider());
     const totalLineIndex = addPricedLine(lines, t('receipt.total'), total, currency, CONFIG.LARGE_PRICE_WIDTH);
-    lineStyles[totalLineIndex] = { fontSize: 30 };
+    lineStyles[totalLineIndex] = { fontSize: 34, bold: true };
   }
 
   // --- Footer ---
@@ -207,13 +220,15 @@ export function buildReceipt(
 /** 
  * UI Helpers for the list
  */
-function addField(lines: string[], label: string, value: string) {
+function addField(lines: string[], label: string, value: string): number {
   const line = `${label}: ${value}`;
   if (line.length <= CONFIG.WIDTH) {
     lines.push(line);
+    return lines.length - 1;
   } else {
     lines.push(`${label}:`);
     lines.push(...utils.wrap(value, 2));
+    return lines.length - 1;
   }
 }
 

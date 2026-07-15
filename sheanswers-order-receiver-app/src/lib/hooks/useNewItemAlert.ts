@@ -98,7 +98,7 @@ export function useNewItemAlert(
         nextPhases[booking.documentId] = phase;
         const previousPhase = previousPhases[booking.documentId];
         const becameLive = phase === 'now' && previousPhase === 'future';
-        const isNewLiveOrder = phase === 'now' && previousPhase === undefined && initialized.current;
+        const isNewLiveOrder = phase === 'now' && previousPhase === undefined;
 
         if (!booking.seenByRestaurant && (becameLive || isNewLiveOrder)) {
           void fireAlert(booking, restaurantName, {

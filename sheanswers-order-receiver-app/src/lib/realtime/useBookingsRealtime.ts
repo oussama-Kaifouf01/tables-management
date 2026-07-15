@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
+import { startLoopingOrderAlert } from '../alerts/orderAlert';
 import { getBookingsWsUrl } from '../api/client';
 import { logCrashBreadcrumb } from '../diagnostics/crashReporter';
 import { recordRealtimeProfile } from '../diagnostics/performanceProfiler';
 import { useAuthStore } from '../store/authStore';
 import { useRealtimeStore } from './store';
+import { useSettingsStore } from '../store/settingsStore';
 import { cancelPendingBookingsInvalidation, invalidateBookingsThrottled } from '../queries/invalidateBookings';
 
 interface ReceiverEvent {
@@ -72,7 +75,21 @@ export function useBookingsRealtime() {
 
         if (!payload?.type || payload.type === 'ready') return;
         recordRealtimeProfile('message', payload.type);
-        invalidateBookingsThrottled(qc, getQueryTargetForEvent(payload));
+        const target = getQueryTargetForEvent(payload);
+        invalidateBookingsThrottled(qc, target);
+
+        if (
+          payload.type === 'booking:new' &&
+          target === 'orders' &&
+          payload.bookingDocumentId &&
+          AppState.currentState === 'active' &&
+          useSettingsStore.getState().soundOn
+        ) {
+          void startLoopingOrderAlert(payload.bookingDocumentId).catch((err) => {
+            console.warn('[realtime] immediate order alert failed', err);
+          });
+        }
+
         if (payload.bookingDocumentId) {
           qc.invalidateQueries({
             queryKey: ['booking', payload.bookingDocumentId],

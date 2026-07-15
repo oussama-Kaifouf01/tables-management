@@ -268,6 +268,44 @@ function getLocalDateTimeParts(timezoneId: string | null | undefined) {
   };
 }
 
+function zonedDateTimeToUtc(date: string, time: string, timezoneId: string | null | undefined) {
+  const timeZone = timezoneId || 'UTC';
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  if (![year, month, day, hour, minute].every(Number.isFinite)) return null;
+
+  const targetAsUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
+  let utc = new Date(targetAsUtc);
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  for (let i = 0; i < 3; i += 1) {
+    const parts = formatter.formatToParts(utc);
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+    const zonedAsUtc = Date.UTC(
+      Number(part('year')),
+      Number(part('month')) - 1,
+      Number(part('day')),
+      Number(part('hour') === '24' ? '00' : part('hour')),
+      Number(part('minute')),
+      Number(part('second')),
+    );
+    const diff = targetAsUtc - zonedAsUtc;
+    if (diff === 0) break;
+    utc = new Date(utc.getTime() + diff);
+  }
+
+  return Number.isFinite(utc.getTime()) ? utc : null;
+}
+
 function getScheduleForRequest(
   bookingKind: 'reservation' | 'order',
   fulfillmentMethod?: 'pickup' | 'delivery',
@@ -997,11 +1035,12 @@ export default {
     }
 
     // Build dateTime strings
-    const dateTimeStr = `${date}T${time}:00.000Z`;
-    const startMs = new Date(dateTimeStr).getTime();
+    const startDate = zonedDateTimeToUtc(date, time, restaurant.timezoneId);
+    const startMs = startDate?.getTime() ?? NaN;
     if (!Number.isFinite(startMs)) {
       return ctx.badRequest('Invalid date/time value.');
     }
+    const dateTimeStr = startDate!.toISOString();
     const endMs = startMs + duration * 60 * 1000;
     const endDateTimeStr = new Date(endMs).toISOString();
 

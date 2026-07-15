@@ -104,6 +104,7 @@ export interface RestaurantSummary {
   name: string;
   slug?: string;
   currency?: string;
+  timezoneId?: string;
   onboardingCompleted?: boolean;
   acceptAsapOrders?: boolean;
   ticketLogo?: {

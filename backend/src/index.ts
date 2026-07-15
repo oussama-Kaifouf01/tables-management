@@ -243,6 +243,24 @@ function attachBookingsWs(strapi: Core.Strapi) {
 
   const wss = new WebSocketServer({ noServer: true });
   const clients = new Map<WsClient, { restaurantDocumentId: string }>();
+  const heartbeatInterval = setInterval(() => {
+    for (const client of clients.keys()) {
+      if ((client as any).isAlive === false) {
+        clients.delete(client);
+        client.terminate();
+        continue;
+      }
+
+      (client as any).isAlive = false;
+      try {
+        client.ping();
+      } catch {
+        clients.delete(client);
+        client.terminate();
+      }
+    }
+  }, 30_000);
+  heartbeatInterval.unref?.();
 
   (strapi as any).broadcastReceiverEvent = (
     restaurantDocumentId: string,
@@ -252,7 +270,11 @@ function attachBookingsWs(strapi: Core.Strapi) {
     for (const [client, meta] of clients.entries()) {
       if (meta.restaurantDocumentId !== restaurantDocumentId) continue;
       if (client.readyState !== WsClient.OPEN) continue;
-      client.send(message);
+      client.send(message, (err) => {
+        if (!err) return;
+        clients.delete(client);
+        client.terminate();
+      });
     }
   };
 
@@ -285,6 +307,7 @@ function attachBookingsWs(strapi: Core.Strapi) {
       }
 
       wss.handleUpgrade(req, socket, head, (clientWs) => {
+        (clientWs as any).isAlive = true;
         clients.set(clientWs, { restaurantDocumentId: restaurant.documentId });
 
         clientWs.send(
@@ -296,6 +319,10 @@ function attachBookingsWs(strapi: Core.Strapi) {
 
         clientWs.on('close', () => {
           clients.delete(clientWs);
+        });
+
+        clientWs.on('pong', () => {
+          (clientWs as any).isAlive = true;
         });
 
         clientWs.on('error', () => {
