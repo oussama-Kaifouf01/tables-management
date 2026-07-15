@@ -244,6 +244,68 @@ function normalizeSelectedOptions(input: unknown): any[] {
     .filter(Boolean);
 }
 
+function splitSelectedOptionName(name: string) {
+  const [maybeGroup, ...rest] = name.split(':');
+  const optionName = rest.join(':').trim();
+  return optionName ? { group: maybeGroup.trim(), name: optionName } : { group: null, name: name.trim() };
+}
+
+async function validateGroupedPreOrderOptions(strapiInstance: any, preOrderItems: any[]) {
+  for (const item of preOrderItems) {
+    const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
+      documentId: item.menuItemDocumentId,
+      fields: ['documentId', 'name'],
+      populate: { modifiers: { fields: ['name'] } },
+    });
+
+    const groups = new Map<string, Set<string>>();
+    for (const modifier of menuItem?.modifiers ?? []) {
+      const parsed = splitSelectedOptionName(String(modifier.name ?? ''));
+      if (!parsed.group || !parsed.name) continue;
+      const existing = groups.get(parsed.group) ?? new Set<string>();
+      existing.add(parsed.name);
+      groups.set(parsed.group, existing);
+    }
+
+    if (groups.size === 0) continue;
+
+    const explicitSelections = new Map<string, string[]>();
+    const ungroupedSelections: string[] = [];
+    for (const option of item.selectedOptions ?? []) {
+      const parsed = splitSelectedOptionName(String(option.name ?? ''));
+      const group = typeof option.group === 'string' && option.group.trim() ? option.group.trim() : parsed.group;
+      const name = parsed.name;
+      if (!name) continue;
+      if (group) {
+        explicitSelections.set(group, [...(explicitSelections.get(group) ?? []), name]);
+      } else {
+        ungroupedSelections.push(name);
+      }
+    }
+
+    for (const [group, allowedNames] of groups.entries()) {
+      const explicit = explicitSelections.get(group) ?? [];
+      const matchedUngroupedIndex = explicit.length === 0
+        ? ungroupedSelections.findIndex((name) => allowedNames.has(name))
+        : -1;
+      const selected = explicit.length > 0
+        ? explicit
+        : matchedUngroupedIndex >= 0
+          ? [ungroupedSelections.splice(matchedUngroupedIndex, 1)[0]]
+          : [];
+
+      if (selected.length !== 1) {
+        return `${menuItem?.name ?? 'Menu item'} requires exactly one selection for ${group}.`;
+      }
+      if (!allowedNames.has(selected[0])) {
+        return `${selected[0]} is not a valid selection for ${group}.`;
+      }
+    }
+  }
+
+  return null;
+}
+
 function parsePreOrderItems(input: unknown): any[] {
   let items: unknown = input;
   if (typeof input === 'string' && input.trim()) {
@@ -1176,6 +1238,8 @@ export default {
       if (preOrderItems.length === 0) {
         return ctx.badRequest('At least one menu item is required for an order.');
       }
+      const optionValidationError = await validateGroupedPreOrderOptions(strapiInstance, preOrderItems);
+      if (optionValidationError) return ctx.badRequest(optionValidationError);
 
       const order = await strapiInstance.documents('api::customer-order.customer-order').create({
         data: {
@@ -1316,6 +1380,8 @@ export default {
     // Accept optional array of pre-ordered menu items submitted with the booking.
     // Shape: [{ menuItemDocumentId, variantDocumentId?, quantity?, course?, notes?, selectedOptions? }]
     const preOrderItems = parsePreOrderItems(body.preOrderItems);
+    const optionValidationError = await validateGroupedPreOrderOptions(strapiInstance, preOrderItems);
+    if (optionValidationError) return ctx.badRequest(optionValidationError);
     for (const item of preOrderItems) {
       if (!item.menuItemDocumentId) continue;
       await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').create({

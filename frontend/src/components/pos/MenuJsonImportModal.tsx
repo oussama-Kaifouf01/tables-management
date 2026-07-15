@@ -54,12 +54,17 @@ function parseMenuJson(input: string): ParsedResult {
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/```$/i, '')
     .trim()
+  const jsonText = extractFirstJsonObject(stripped) ?? stripped
 
   let raw: unknown
   try {
-    raw = JSON.parse(stripped)
+    raw = JSON.parse(jsonText)
   } catch (err) {
-    return { ok: false, error: `Invalid JSON: ${(err as Error).message}` }
+    try {
+      raw = JSON.parse(repairUnescapedQuotesInJsonStrings(jsonText))
+    } catch {
+      return { ok: false, error: `Invalid JSON: ${(err as Error).message}` }
+    }
   }
 
   const obj = raw as { categories?: unknown }
@@ -129,6 +134,92 @@ function parseMenuJson(input: string): ParsedResult {
     data: categories,
     preview: { categoryCount: categories.length, itemCount },
   }
+}
+
+function extractFirstJsonObject(input: string) {
+  const start = input.indexOf('{')
+  if (start < 0) return null
+
+  let depth = 0
+  let inString = false
+  let escaped = false
+
+  for (let i = start; i < input.length; i++) {
+    const char = input[i]
+
+    if (inString) {
+      if (escaped) {
+        escaped = false
+      } else if (char === '\\') {
+        escaped = true
+      } else if (char === '"') {
+        const rest = input.slice(i + 1)
+        const nextNonSpace = rest.match(/\S/)?.[0]
+        if (!nextNonSpace || [',', '}', ']', ':'].includes(nextNonSpace)) {
+          inString = false
+        }
+      }
+      continue
+    }
+
+    if (char === '"') {
+      inString = true
+      continue
+    }
+
+    if (char === '{') depth++
+    if (char === '}') {
+      depth--
+      if (depth === 0) return input.slice(start, i + 1)
+    }
+  }
+
+  return null
+}
+
+function repairUnescapedQuotesInJsonStrings(input: string) {
+  let output = ''
+  let inString = false
+  let escaped = false
+
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i]
+
+    if (!inString) {
+      output += char
+      if (char === '"') inString = true
+      continue
+    }
+
+    if (escaped) {
+      output += char
+      escaped = false
+      continue
+    }
+
+    if (char === '\\') {
+      output += char
+      escaped = true
+      continue
+    }
+
+    if (char === '"') {
+      const rest = input.slice(i + 1)
+      const nextNonSpace = rest.match(/\S/)?.[0]
+      if (nextNonSpace && ![',', '}', ']', ':'].includes(nextNonSpace)) {
+        output += '\\"'
+        continue
+      }
+
+      output += char
+      inString = false
+      continue
+    }
+
+    output += char
+  }
+
+  return output
 }
 
 function parseOptionList(input: unknown): ScannedCategory['items'][number]['modifiers'] {
