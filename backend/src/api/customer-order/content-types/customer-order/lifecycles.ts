@@ -415,6 +415,7 @@ export default {
     const prevStatus = event.state?.previousStatus
     if (newStatus && prevStatus && newStatus !== prevStatus) {
       if (prevStatus === 'request' && newStatus === 'approved') {
+        strapi.log.info(`[sms] order approval transition detected for ${event.result?.documentId}`)
         await emitOrderApproved(event.result)
         await sendOrderApprovalSms(event.result)
       } else if (newStatus === 'canceled') {

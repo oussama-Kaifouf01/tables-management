@@ -115,6 +115,7 @@ const DEFAULT_TIMEZONE =
     : 'UTC'
 
 const BASE_TIMEZONE_OPTIONS = [
+  { value: 'Europe/Dublin', label: 'Europe/Dublin' },
   { value: 'Europe/Rome', label: 'Europe/Rome' },
   { value: 'Europe/London', label: 'Europe/London' },
   { value: 'Europe/Paris', label: 'Europe/Paris' },
@@ -125,8 +126,27 @@ const BASE_TIMEZONE_OPTIONS = [
   { value: 'UTC', label: 'UTC' },
 ]
 
+function getSupportedTimezoneOptions() {
+  const supportedValuesOf = (Intl as typeof Intl & {
+    supportedValuesOf?: (key: 'timeZone') => string[]
+  }).supportedValuesOf
+
+  if (typeof supportedValuesOf !== 'function') return BASE_TIMEZONE_OPTIONS
+
+  try {
+    const timezones = supportedValuesOf('timeZone')
+    if (!Array.isArray(timezones) || timezones.length === 0) return BASE_TIMEZONE_OPTIONS
+
+    return timezones
+      .map((value) => ({ value, label: value }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  } catch {
+    return BASE_TIMEZONE_OPTIONS
+  }
+}
+
 function timezoneOptionsFor(current?: string | null) {
-  const options = [...BASE_TIMEZONE_OPTIONS]
+  const options = getSupportedTimezoneOptions()
   for (const value of [current, DEFAULT_TIMEZONE]) {
     if (value && !options.some((option) => option.value === value)) {
       options.unshift({ value, label: value })
