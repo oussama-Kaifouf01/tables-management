@@ -19,11 +19,13 @@ function summarizePreOrderItems(items: any[] | null | undefined) {
   return (items ?? []).map((item) => {
     const basePrice = Number(item.menuItem?.basePrice ?? 0);
     const quantity = Number(item.quantity ?? 1);
+    const selectedOptions = normalizeSelectedOptions(item.selectedOptions);
     return {
       documentId: item.documentId,
       menuItemDocumentId: item.menuItem?.documentId ?? null,
       name: item.menuItem?.name ?? 'Item',
       quantity,
+      selectedOptions,
       price: basePrice,
       total: basePrice * quantity,
     };
@@ -198,6 +200,50 @@ function normalizeOpeningHourMode(mode: string | null | undefined): OpeningHourS
   return null;
 }
 
+function normalizeSelectedOptions(input: unknown): any[] {
+  let options: unknown = input;
+  if (typeof input === 'string' && input.trim()) {
+    try {
+      options = JSON.parse(input);
+    } catch {
+      options = input
+        .split(/\r?\n|,/)
+        .map((name) => name.trim())
+        .filter(Boolean);
+    }
+  }
+
+  if (!Array.isArray(options)) return [];
+
+  return options
+    .slice(0, 50)
+    .map((option: any) => {
+      if (typeof option === 'string') {
+        const name = option.trim();
+        return name ? { name } : null;
+      }
+
+      if (!option || typeof option !== 'object') return null;
+
+      const name = String(option.name ?? option.label ?? option.menuItemName ?? '').trim();
+      if (!name) return null;
+
+      const quantity = Math.max(1, Number(option.quantity) || 1);
+      const priceDelta = Number(option.priceDelta);
+      return {
+        name,
+        ...(quantity !== 1 ? { quantity } : {}),
+        ...(typeof option.group === 'string' && option.group.trim() ? { group: option.group.trim() } : {}),
+        ...(typeof option.menuItemDocumentId === 'string' && option.menuItemDocumentId.trim()
+          ? { menuItemDocumentId: option.menuItemDocumentId.trim() }
+          : {}),
+        ...(Number.isFinite(priceDelta) && priceDelta !== 0 ? { priceDelta } : {}),
+        ...(typeof option.notes === 'string' && option.notes.trim() ? { notes: option.notes.trim() } : {}),
+      };
+    })
+    .filter(Boolean);
+}
+
 function parsePreOrderItems(input: unknown): any[] {
   let items: unknown = input;
   if (typeof input === 'string' && input.trim()) {
@@ -213,6 +259,7 @@ function parsePreOrderItems(input: unknown): any[] {
     .map((item: any) => ({
       ...item,
       quantity: Math.max(1, Number(item.quantity) || 1),
+      selectedOptions: normalizeSelectedOptions(item.selectedOptions ?? item.options),
     }));
 }
 
@@ -1177,6 +1224,7 @@ export default {
             quantity: item.quantity ?? 1,
             course: item.course ?? 'main',
             notes: item.notes ?? '',
+            selectedOptions: item.selectedOptions ?? [],
           },
         });
       }
@@ -1266,7 +1314,7 @@ export default {
 
     // ── Pre-order items ───────────────────────────────────────────────────────
     // Accept optional array of pre-ordered menu items submitted with the booking.
-    // Shape: [{ menuItemDocumentId, variantDocumentId?, quantity?, course?, notes? }]
+    // Shape: [{ menuItemDocumentId, variantDocumentId?, quantity?, course?, notes?, selectedOptions? }]
     const preOrderItems = parsePreOrderItems(body.preOrderItems);
     for (const item of preOrderItems) {
       if (!item.menuItemDocumentId) continue;
@@ -1278,6 +1326,7 @@ export default {
           quantity: item.quantity ?? 1,
           course: item.course ?? 'main',
           notes: item.notes ?? '',
+          selectedOptions: item.selectedOptions ?? [],
         },
       });
     }
@@ -1314,7 +1363,7 @@ export default {
         isAvailable: { $eq: true },
         deleted: { $ne: true },
       },
-      populate: { category: true },
+      populate: { category: true, variants: true, modifiers: true },
       pagination: { pageSize: 200 },
       sort: ['sortOrder:asc', 'name:asc'],
     });

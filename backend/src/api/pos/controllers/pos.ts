@@ -969,6 +969,7 @@ export default {
             quantity: item.quantity ?? 1,
             unitPrice,
             taxRate,
+            modifiers: item.selectedOptions ?? [],
             course: item.course ?? 'main',
             notes: item.notes ?? '',
             status: 'pending',
@@ -1014,6 +1015,8 @@ CRITICAL RULES:
 - Group items under their section/category headings exactly as shown.
 - If no category heading exists for an item, use "Menu" as the default category name.
 - Do not merge or split categories that appear separately on the menu.
+- Use variants for sizes/styles of the same item. Use modifiers/options for add-ons, included choices, or meal-deal choices.
+- If no variants, modifiers, or options are listed for an item, return an empty array or omit that field.
 
 Return ONLY valid JSON in this exact format, nothing else:
 {
@@ -1024,7 +1027,10 @@ Return ONLY valid JSON in this exact format, nothing else:
         {
           "name": "string",
           "description": "string | null",
-          "price": "number | null"
+          "price": "number | null",
+          "variants": [{ "name": "string", "priceDelta": "number | null" }],
+          "modifiers": [{ "name": "string", "priceDelta": "number | null" }],
+          "options": [{ "name": "string", "priceDelta": "number | null" }]
         }
       ]
     }
@@ -1086,7 +1092,14 @@ Return ONLY valid JSON in this exact format, nothing else:
     const { categories } = ctx.request.body as {
       categories: Array<{
         name: string;
-        items: Array<{ name: string; description?: string | null; price?: number | null }>;
+        items: Array<{
+          name: string;
+          description?: string | null;
+          price?: number | null;
+          variants?: Array<{ name: string; priceDelta?: number | null }>;
+          modifiers?: Array<{ name: string; priceDelta?: number | null }>;
+          options?: Array<{ name: string; priceDelta?: number | null }>;
+        }>;
       }>;
     };
 
@@ -1099,6 +1112,24 @@ Return ONLY valid JSON in this exact format, nothing else:
 
     let categoriesCreated = 0;
     let itemsCreated = 0;
+    let variantsCreated = 0;
+    let modifiersCreated = 0;
+
+    const normalizeOptionList = (input: unknown) => {
+      if (!Array.isArray(input)) return [];
+      return input
+        .map((option: any) => {
+          if (typeof option === 'string') {
+            const name = option.trim();
+            return name ? { name, priceDelta: 0 } : null;
+          }
+          const name = typeof option?.name === 'string' ? option.name.trim() : '';
+          if (!name) return null;
+          const priceDelta = Number(option.priceDelta ?? 0);
+          return { name, priceDelta: Number.isFinite(priceDelta) ? priceDelta : 0 };
+        })
+        .filter(Boolean) as Array<{ name: string; priceDelta: number }>;
+    };
 
     for (const cat of categories) {
       if (!cat.name?.trim() || !Array.isArray(cat.items) || cat.items.length === 0) continue;
@@ -1140,7 +1171,7 @@ Return ONLY valid JSON in this exact format, nothing else:
         });
         if (existingItem.length > 0) continue;
 
-        await strapiInstance.documents('api::menu-item.menu-item').create({
+        const createdItem = await strapiInstance.documents('api::menu-item.menu-item').create({
           data: {
             bookosId: bId('mitem'),
             name: item.name.trim(),
@@ -1155,9 +1186,42 @@ Return ONLY valid JSON in this exact format, nothing else:
           },
         });
         itemsCreated++;
+
+        for (const variant of normalizeOptionList(item.variants)) {
+          await strapiInstance.documents('api::menu-item-variant.menu-item-variant').create({
+            data: {
+              bookosId: bId('mvar'),
+              name: variant.name,
+              priceDelta: variant.priceDelta,
+              isAvailable: true,
+              menuItem: createdItem.documentId,
+            },
+          });
+          variantsCreated++;
+        }
+
+        const modifierInputs = [
+          ...normalizeOptionList(item.modifiers),
+          ...normalizeOptionList(item.options),
+        ];
+        const seenModifiers = new Set<string>();
+        for (const modifier of modifierInputs) {
+          const key = modifier.name.toLowerCase();
+          if (seenModifiers.has(key)) continue;
+          seenModifiers.add(key);
+          await strapiInstance.documents('api::menu-modifier.menu-modifier').create({
+            data: {
+              bookosId: bId('mmod'),
+              name: modifier.name,
+              priceDelta: modifier.priceDelta,
+              menuItem: createdItem.documentId,
+            },
+          });
+          modifiersCreated++;
+        }
       }
     }
 
-    return ctx.send({ data: { categoriesCreated, itemsCreated } });
+    return ctx.send({ data: { categoriesCreated, itemsCreated, variantsCreated, modifiersCreated } });
   },
 };

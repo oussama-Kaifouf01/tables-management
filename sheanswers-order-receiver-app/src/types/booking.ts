@@ -42,12 +42,22 @@ export interface MenuItemRef {
   basePrice?: number;
 }
 
+export interface SelectedOrderOption {
+  name: string;
+  quantity?: number;
+  group?: string;
+  priceDelta?: number;
+  menuItemDocumentId?: string;
+  notes?: string;
+}
+
 export interface PreOrderItem {
   id?: number;
   documentId?: string;
   quantity: number;
   course: 'starter' | 'main' | 'dessert' | 'drink' | 'side';
   notes?: string;
+  selectedOptions?: SelectedOrderOption[];
   menuItem?: MenuItemRef;
 }
 

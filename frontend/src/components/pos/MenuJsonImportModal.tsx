@@ -14,7 +14,10 @@ const CHATGPT_PROMPT = `You are a precise menu data extractor. I will give you t
         {
           "name": "string",
           "description": "string or null",
-          "price": number or null
+          "price": number or null,
+          "variants": [{ "name": "string", "priceDelta": number or null }],
+          "modifiers": [{ "name": "string", "priceDelta": number or null }],
+          "options": [{ "name": "string", "priceDelta": number or null }]
         }
       ]
     }
@@ -25,6 +28,8 @@ Rules:
 - Copy item names exactly as written. Do not paraphrase or translate.
 - If a description is not on the menu, use null. Do not invent one.
 - price must be a plain number (e.g. 12.5), not a string with currency. Use null if missing.
+- For meal deals, bundles, sizes, or selectable choices, include variants/modifiers/options when the menu lists them.
+- Use variants for sizes/styles that change the parent item price. Use modifiers/options for included or add-on choices such as pizza choices in a meal deal.
 - Group items under their section/category headings exactly as printed.
 - If an item has no category heading on the menu, put it in a category named "Menu".
 - Do not include any commentary, only the JSON object.
@@ -77,7 +82,14 @@ function parseMenuJson(input: string): ParsedResult {
     }
     const items = []
     for (let j = 0; j < cat.items.length; j++) {
-      const item = cat.items[j] as { name?: unknown; description?: unknown; price?: unknown }
+      const item = cat.items[j] as {
+        name?: unknown;
+        description?: unknown;
+        price?: unknown;
+        variants?: unknown;
+        modifiers?: unknown;
+        options?: unknown;
+      }
       if (!item || typeof item !== 'object') {
         return { ok: false, error: `categories[${i}].items[${j}] is not an object.` }
       }
@@ -95,7 +107,14 @@ function parseMenuJson(input: string): ParsedResult {
         const n = typeof item.price === 'number' ? item.price : parseFloat(String(item.price))
         if (Number.isFinite(n)) price = n
       }
-      items.push({ name: item.name.trim(), description, price })
+      items.push({
+        name: item.name.trim(),
+        description,
+        price,
+        variants: parseOptionList(item.variants),
+        modifiers: parseOptionList(item.modifiers),
+        options: parseOptionList(item.options),
+      })
       itemCount++
     }
     categories.push({ name: cat.name.trim(), items })
@@ -112,6 +131,32 @@ function parseMenuJson(input: string): ParsedResult {
   }
 }
 
+function parseOptionList(input: unknown): ScannedCategory['items'][number]['modifiers'] {
+  if (!Array.isArray(input)) return undefined
+
+  const options = input
+    .map((option) => {
+      if (typeof option === 'string') {
+        const name = option.trim()
+        return name ? { name, priceDelta: 0 } : null
+      }
+
+      const raw = option as { name?: unknown; priceDelta?: unknown }
+      if (!raw || typeof raw !== 'object' || typeof raw.name !== 'string' || !raw.name.trim()) {
+        return null
+      }
+
+      const n = raw.priceDelta == null ? 0 : typeof raw.priceDelta === 'number' ? raw.priceDelta : parseFloat(String(raw.priceDelta))
+      return {
+        name: raw.name.trim(),
+        priceDelta: Number.isFinite(n) ? n : 0,
+      }
+    })
+    .filter(Boolean) as Array<{ name: string; priceDelta: number }>
+
+  return options.length > 0 ? options : undefined
+}
+
 interface Props {
   open: boolean
   onClose: () => void
@@ -121,7 +166,7 @@ export function MenuJsonImportModal({ open, onClose }: Props) {
   const [text, setText] = useState('')
   const [copied, setCopied] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
-  const [importedCount, setImportedCount] = useState<{ cats: number; items: number } | null>(null)
+  const [importedCount, setImportedCount] = useState<{ cats: number; items: number; variants: number; modifiers: number } | null>(null)
   const importMutation = useBulkImportMenu()
 
   const parsed = useMemo(() => parseMenuJson(text), [text])
@@ -170,6 +215,8 @@ export function MenuJsonImportModal({ open, onClose }: Props) {
       setImportedCount({
         cats: Number(data.categoriesCreated ?? 0),
         items: Number(data.itemsCreated ?? 0),
+        variants: Number(data.variantsCreated ?? 0),
+        modifiers: Number(data.modifiersCreated ?? 0),
       })
       setText('')
     } catch (err) {
@@ -249,8 +296,10 @@ export function MenuJsonImportModal({ open, onClose }: Props) {
 
         {importedCount && (
           <div className="rounded-[var(--radius-md)] bg-green-500/10 border border-green-500/20 p-3 text-xs text-green-400">
-            Imported {importedCount.cats} new {importedCount.cats === 1 ? 'category' : 'categories'} and {importedCount.items}{' '}
-            {importedCount.items === 1 ? 'item' : 'items'}. Existing entries were skipped.
+            Imported {importedCount.cats} new {importedCount.cats === 1 ? 'category' : 'categories'}, {importedCount.items}{' '}
+            {importedCount.items === 1 ? 'item' : 'items'}, {importedCount.variants}{' '}
+            {importedCount.variants === 1 ? 'variant' : 'variants'}, and {importedCount.modifiers}{' '}
+            {importedCount.modifiers === 1 ? 'modifier/option' : 'modifiers/options'}. Existing entries were skipped.
           </div>
         )}
 

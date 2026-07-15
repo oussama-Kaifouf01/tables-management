@@ -1123,6 +1123,9 @@ export interface ScannedItem {
   name: string
   description: string | null
   price: number | null
+  variants?: Array<{ name: string; priceDelta?: number | null }>
+  modifiers?: Array<{ name: string; priceDelta?: number | null }>
+  options?: Array<{ name: string; priceDelta?: number | null }>
 }
 
 export interface ScannedCategory {

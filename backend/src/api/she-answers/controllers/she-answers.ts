@@ -330,7 +330,7 @@ function buildServerTools(
           name: 'preOrderItems',
           type: 'string' as const,
           description:
-            'JSON string array of order items. Example: [{"menuItemDocumentId":"abc123","quantity":2}]. Use exact documentId values from get_menu.',
+            'JSON string array of order items. Example: [{"menuItemDocumentId":"abc123","quantity":2,"selectedOptions":[{"name":"Margherita"},{"name":"Diavola"}]}]. Use selectedOptions for meal deals, modifiers, or chosen included items.',
           required: true,
         },
       ],

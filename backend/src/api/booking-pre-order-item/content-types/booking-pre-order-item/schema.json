@@ -22,6 +22,7 @@
       "default": "main"
     },
     "notes": { "type": "text" },
+    "selectedOptions": { "type": "json" },
     "booking": {
       "type": "relation",
       "relation": "manyToOne",

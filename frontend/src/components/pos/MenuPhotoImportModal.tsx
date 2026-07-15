@@ -284,7 +284,12 @@ export function MenuPhotoImportModal({
   const [modalStep, setModalStep] = useState<ModalStep>('upload')
   const [images, setImages] = useState<{ preview: string; base64: string }[]>([])
   const [reviewCategories, setReviewCategories] = useState<ReviewCategory[]>([])
-  const [importResult, setImportResult] = useState<{ categoriesCreated: number; itemsCreated: number } | null>(null)
+  const [importResult, setImportResult] = useState<{
+    categoriesCreated: number;
+    itemsCreated: number;
+    variantsCreated?: number;
+    modifiersCreated?: number;
+  } | null>(null)
 
   const scanMutation = useScanMenuPhotos()
   const importMutation = useBulkImportMenu()
@@ -337,7 +342,14 @@ export function MenuPhotoImportModal({
         name: cat.name,
         items: cat.items
           .filter((i) => i.included && i.name.trim())
-          .map(({ name, description, price }) => ({ name, description, price })),
+          .map(({ name, description, price, variants, modifiers, options }) => ({
+            name,
+            description,
+            price,
+            variants,
+            modifiers,
+            options,
+          })),
       }))
       .filter((cat) => cat.items.length > 0)
 
@@ -464,7 +476,9 @@ export function MenuPhotoImportModal({
             </p>
             <p className="text-sm text-[var(--color-text-secondary)] mt-1">
               {importResult?.categoriesCreated ?? 0} new categor{(importResult?.categoriesCreated ?? 0) !== 1 ? 'ies' : 'y'},{' '}
-              {importResult?.itemsCreated ?? 0} item{(importResult?.itemsCreated ?? 0) !== 1 ? 's' : ''} added
+              {importResult?.itemsCreated ?? 0} item{(importResult?.itemsCreated ?? 0) !== 1 ? 's' : ''},{' '}
+              {importResult?.variantsCreated ?? 0} variant{(importResult?.variantsCreated ?? 0) !== 1 ? 's' : ''}, and{' '}
+              {importResult?.modifiersCreated ?? 0} option{(importResult?.modifiersCreated ?? 0) !== 1 ? 's' : ''} added
             </p>
           </div>
           <Button onClick={handleClose}>Done</Button>

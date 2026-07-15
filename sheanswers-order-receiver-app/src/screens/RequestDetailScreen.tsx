@@ -16,6 +16,7 @@ import { getProfileNoShowCount, guestKey } from '../lib/customers';
 import { formatDate, formatRelative } from '../lib/format/date';
 import { printReceipt } from '../lib/printer';
 import { buildReceipt } from '../lib/format/receipt';
+import { formatSelectedOrderOptions } from '../lib/format/orderOptions';
 import { useAuthStore } from '../lib/store/authStore';
 import type { RootStackParamList } from '../navigation/types';
 
@@ -211,51 +212,69 @@ export function RequestDetailScreen({ route, navigation }: Props) {
         {(booking.preOrderItems?.length ?? 0) > 0 && (
           <Card>
             <SectionTitle>{t('requestDetail.items')}</SectionTitle>
-            {booking.preOrderItems!.map((item, index) => (
-              <View
-                key={item.documentId ?? index}
-                style={{
-                  flexDirection: 'row',
-                  gap: spacing.sm,
-                  paddingVertical: spacing.sm,
-                  borderTopWidth: index === 0 ? 0 : 1,
-                  borderTopColor: colors.border.subtle,
-                }}
-              >
+            {booking.preOrderItems!.map((item, index) => {
+              const selectedOptionLines = formatSelectedOrderOptions(item.selectedOptions);
+
+              return (
                 <View
+                  key={item.documentId ?? index}
                   style={{
-                    minWidth: 34,
-                    height: 28,
-                    borderRadius: 10,
-                    backgroundColor: colors.accent.amberDim,
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    flexDirection: 'row',
+                    gap: spacing.sm,
+                    paddingVertical: spacing.sm,
+                    borderTopWidth: index === 0 ? 0 : 1,
+                    borderTopColor: colors.border.subtle,
                   }}
                 >
-                  <Text style={{ color: colors.accent.amber, fontFamily: fonts.bodyBold, fontSize: fontSize.xs }}>
-                    {item.quantity}x
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text.primary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.sm }}>
-                    {item.menuItem?.name ?? t('requestDetail.unknownItem')}
-                  </Text>
-                  {item.notes ? (
-                    <Text
-                      style={{
-                        color: colors.text.muted,
-                        fontFamily: fonts.body,
-                        fontSize: fontSize.xs,
-                        marginTop: 4,
-                        lineHeight: 18,
-                      }}
-                    >
-                      {item.notes}
+                  <View
+                    style={{
+                      minWidth: 34,
+                      height: 28,
+                      borderRadius: 10,
+                      backgroundColor: colors.accent.amberDim,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text style={{ color: colors.accent.amber, fontFamily: fonts.bodyBold, fontSize: fontSize.xs }}>
+                      {item.quantity}x
                     </Text>
-                  ) : null}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: colors.text.primary, fontFamily: fonts.bodySemiBold, fontSize: fontSize.sm }}>
+                      {item.menuItem?.name ?? t('requestDetail.unknownItem')}
+                    </Text>
+                    {selectedOptionLines.map((optionLine, optionIndex) => (
+                      <Text
+                        key={`${optionLine}-${optionIndex}`}
+                        style={{
+                          color: colors.text.secondary,
+                          fontFamily: fonts.body,
+                          fontSize: fontSize.xs,
+                          marginTop: 4,
+                          lineHeight: 18,
+                        }}
+                      >
+                        - {optionLine}
+                      </Text>
+                    ))}
+                    {item.notes ? (
+                      <Text
+                        style={{
+                          color: colors.text.muted,
+                          fontFamily: fonts.body,
+                          fontSize: fontSize.xs,
+                          marginTop: 4,
+                          lineHeight: 18,
+                        }}
+                      >
+                        {item.notes}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </Card>
         )}
 

@@ -7,6 +7,7 @@ import { Button } from './ui/Button';
 import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
 import { useAuthStore } from '../lib/store/authStore';
 import { formatMoney } from '../lib/format/currency';
+import { formatSelectedOrderOptions } from '../lib/format/orderOptions';
 import type { Booking } from '../types/booking';
 
 const MIN_MINUTES = 1;
@@ -255,6 +256,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                   {items.map((item, index) => {
                     const price = item.menuItem?.basePrice ?? 0;
                     const lineTotal = price * (item.quantity ?? 1);
+                    const selectedOptionLines = formatSelectedOrderOptions(item.selectedOptions);
 
                     return (
                       <View
@@ -288,6 +290,19 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                           >
                             {item.menuItem?.name ?? t('orderModal.unknown')}
                           </Text>
+                          {selectedOptionLines.map((optionLine, optionIndex) => (
+                            <Text
+                              key={`${optionLine}-${optionIndex}`}
+                              style={{
+                                color: colors.text.secondary,
+                                fontFamily: fonts.body,
+                                fontSize: fontSize.sm,
+                                marginTop: 2,
+                              }}
+                            >
+                              - {optionLine}
+                            </Text>
+                          ))}
                           {price > 0 ? (
                             <Text
                               style={{

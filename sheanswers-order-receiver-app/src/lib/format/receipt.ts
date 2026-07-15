@@ -3,6 +3,7 @@ import { format, parse, parseISO } from 'date-fns';
 import i18n from '../i18n';
 import { formatMoney } from './currency';
 import { getFulfillmentMethod, isOrderBooking } from './bookingSemantics';
+import { formatSelectedOrderOptions } from './orderOptions';
 
 /** 
  * Constants & Assets
@@ -177,6 +178,9 @@ export function buildReceipt(
         false,
       );
       lineStyles[lineIndex] = { fontSize: 30, bold: true };
+      formatSelectedOrderOptions(item.selectedOptions).forEach((optionLine) => {
+        lines.push(...utils.wrap(`- ${optionLine}`, 2));
+      });
       if (item.notes) lines.push(...utils.wrap(`${t('receipt.note')}: ${item.notes}`, 2));
     });
 

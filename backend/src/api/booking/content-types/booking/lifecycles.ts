@@ -153,6 +153,7 @@ async function createPOSOrderFromBooking(bookingDocumentId: string) {
           quantity: item.quantity ?? 1,
           unitPrice,
           taxRate,
+          modifiers: item.selectedOptions ?? [],
           course: item.course ?? 'main',
           notes: item.notes ?? '',
           status: 'pending',

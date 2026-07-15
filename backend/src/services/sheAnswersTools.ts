@@ -112,7 +112,7 @@ export function buildSheAnswersServerTools(
         {
           name: 'preOrderItems',
           type: 'string',
-          description: 'JSON string array, e.g. [{"menuItemDocumentId":"abc123","quantity":2}], using exact documentId values from get_menu.',
+          description: 'JSON string array, e.g. [{"menuItemDocumentId":"abc123","quantity":2,"selectedOptions":[{"name":"Margherita"},{"name":"Diavola"}]}]. Use selectedOptions for meal deals, modifiers, or chosen included items.',
           required: true,
         },
       ],
