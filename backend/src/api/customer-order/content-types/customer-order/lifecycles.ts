@@ -153,6 +153,12 @@ function normalizeSmsRecipient(value: unknown) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+function maskSmsRecipient(value: string) {
+  const normalized = value.trim()
+  if (normalized.length <= 4) return '****'
+  return `${'*'.repeat(Math.max(0, normalized.length - 4))}${normalized.slice(-4)}`
+}
+
 function buildApprovalSmsBody(order: any) {
   const restaurantName = order?.restaurant?.name ?? 'the restaurant'
   const minutes = Math.max(0, Math.round(Number(order?.estimatedReadyMinutes ?? 0)))
@@ -201,15 +207,36 @@ async function sendOrderApprovalSms(result: any) {
       },
     })
 
-    if (!order || order.sendNotification === false) return
-    if (!shouldSendApprovalSms(order)) return
-    if (order.estimatedReadyMinutes == null) return
+    if (!order) {
+      strapi.log.warn(`[sms] order approval confirmation skipped for ${result.documentId}: order not found`)
+      return
+    }
+    if (order.sendNotification === false) {
+      strapi.log.info(`[sms] order approval confirmation skipped for ${order.documentId}: notifications disabled`)
+      return
+    }
+    if (!shouldSendApprovalSms(order)) {
+      strapi.log.info(
+        `[sms] order approval confirmation skipped for ${order.documentId}: origin ${getOriginChannel(order) ?? 'unknown'} is not enabled`,
+      )
+      return
+    }
+    if (order.estimatedReadyMinutes == null) {
+      strapi.log.info(`[sms] order approval confirmation skipped for ${order.documentId}: estimated ready time missing`)
+      return
+    }
 
     const metadata = getMetadata(order)
-    if (metadata[SMS_CONFIRMATION_SENT_AT_KEY]) return
+    if (metadata[SMS_CONFIRMATION_SENT_AT_KEY]) {
+      strapi.log.info(`[sms] order approval confirmation skipped for ${order.documentId}: already sent`)
+      return
+    }
 
     const to = normalizeSmsRecipient(order.guest?.phone)
-    if (!to) return
+    if (!to) {
+      strapi.log.info(`[sms] order approval confirmation skipped for ${order.documentId}: guest phone missing`)
+      return
+    }
 
     const smsResult = await sendSms({
       to,
@@ -217,6 +244,9 @@ async function sendOrderApprovalSms(result: any) {
     })
 
     await markApprovalSmsSent(order, smsResult?.sid ?? null)
+    strapi.log.info(
+      `[sms] order approval confirmation sent for ${order.documentId} to ${maskSmsRecipient(to)}${smsResult?.sid ? ` (${smsResult.sid})` : ''}`,
+    )
   } catch (err: any) {
     strapi.log.error(`[sms] order approval confirmation failed for ${result.documentId}: ${err?.message ?? err}`)
   }
