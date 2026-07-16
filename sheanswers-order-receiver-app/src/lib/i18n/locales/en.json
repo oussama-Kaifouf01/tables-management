@@ -434,7 +434,8 @@
       "stay": "Stay",
       "tables": "Tables",
       "name": "Name",
-      "phone": "Phone"
+      "phone": "Phone",
+      "readyIn": "Ready in"
     },
     "scanForNavigation": "Scan for navigation:",
     "note": "Note",

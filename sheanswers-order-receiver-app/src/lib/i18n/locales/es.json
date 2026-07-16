@@ -434,7 +434,8 @@
       "stay": "Duración",
       "tables": "Mesas",
       "name": "Nombre",
-      "phone": "Tel"
+      "phone": "Tel",
+      "readyIn": "Listo en"
     },
     "scanForNavigation": "Escanee para navegar:",
     "note": "Nota",

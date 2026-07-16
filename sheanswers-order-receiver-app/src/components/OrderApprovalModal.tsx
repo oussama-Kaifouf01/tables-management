@@ -320,8 +320,9 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                               style={{
                                 color: colors.text.secondary,
                                 fontFamily: fonts.body,
-                                fontSize: fontSize.sm,
-                                marginTop: 2,
+                                fontSize: fontSize.md,
+                                lineHeight: 24,
+                                marginTop: 6,
                                 fontStyle: 'italic',
                               }}
                             >
@@ -392,8 +393,8 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                   style={{
                     color: colors.text.primary,
                     fontFamily: fonts.body,
-                    fontSize: fontSize.sm,
-                    lineHeight: 20,
+                    fontSize: fontSize.md,
+                    lineHeight: 24,
                   }}
                 >
                   {booking.comment}

@@ -9,8 +9,8 @@ import { formatSelectedOrderOptions } from './orderOptions';
  * Constants & Assets
  */
 const CONFIG = {
-  WIDTH: 32,
-  LARGE_PRICE_WIDTH: 24,
+  WIDTH: 28,
+  LARGE_PRICE_WIDTH: 22,
   ICON_SIZE: 56,
   ICONS: {
     DELIVERY:'iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAC50lEQVR4Ae3BW27rOgIAwW5C+99yj/MRIDdITvyQTNnDKrtgmWawTDVYphosUw2WqQbLVINlqsEy1WCZarBMNVimGixTDZapNt6cyncVZ7HxplR+o/KhYraNN6NyLZUPFbMM3ojKPVRmGSxTDd6EyiNUZhgsUw3egMq/VFRU/IvKsw3eXMVXFWcyWKYaLFMN3pzKVypnYhe8AZVHVTzbYJlq8CYqHlExw2CZarBQMcvGm1C5VcVsG//HVD5VzLDxBlQepfKh4icqv6m4l13wwlT2VvFJ5VoVtxq8MJUjqdxC5VYbL0rlKCrPMngxKipnpXKLjReh8goqbjF4ASrvanByKq+i4lYbJ6Zyr4oPKkeruNfGm1KpqFDZS8WeBiel8iiVDxV7qNjb4KQq9lTxiIojbJyUyh5UHlVxlMEy1eCEVM6i4kiD5VcVRxssP6p4hsHJqMxW8SyD5T8qnmlwIiozVTzbxkLFLBsnofJMFWcwWKbaeAKV31R8qFB5hoqfqPym4gh2wUFUjlDxQeUaFSoVP1G5VsWeNg6gcpSKe1R8p3IrlQ8Ve7ALdqJypIrvVK5R8UllLxWPGOxE5UgVP6m4hcqeVB4xeAEVj1I5o8EOVGaquIbKEVTutfEkFZ9UrlXxTBXfqRzFLniAyr9UfKVyq4prqNyr4i8q/1Jxq40DVXylcg+VI1Vco0JlT4MHqFxL5d2p3GpwkIpPKmdVcYuKPQ2WqQYHU1l+NzhYxfK7wTLV4CAqnyrOSuUWKnsaPKDiWhUV76ziVhsHUqn4quI7lX+peJTKb1Qq/qKyN7vgQSp/qfhO5S8Ve1H5S8V3Kn+puMfGk6i8ApVnGuyg4ggVe6o4QsW9BstUg51U7KniCBV7qniEXbAzlXtVPIvKvSr2YBccROVaFbOoXKtiT3bBwVR+U3EWKr+pOIJdsEwzWKYaLFMNlqkGy1SDZarBMtVgmWqwTDVYphosUw2WqQbLVINlqv8ByMhSv2RpV7YAAAAASUVORK5CYII=',
@@ -131,6 +131,16 @@ export function buildReceipt(
 
   const whenLineIndex = addField(lines, `📅 ${t('receipt.field.when')}`, dateStr);
   lineStyles[whenLineIndex] = { fontSize: 28, bold: true };
+
+  if (isOrder && booking.estimatedReadyMinutes != null) {
+    const minutes = Math.max(0, Math.round(Number(booking.estimatedReadyMinutes)));
+    if (Number.isFinite(minutes)) {
+      const readyLine = `${t('receipt.field.readyIn')}: ${minutes} ${t('receipt.minutes')}`;
+      lines.push(readyLine.length <= CONFIG.WIDTH ? readyLine : `Ready: ${minutes} ${t('receipt.minutes')}`);
+      const readyLineIndex = lines.length - 1;
+      lineStyles[readyLineIndex] = { fontSize: 30, bold: true };
+    }
+  }
 
   if (!isOrder) {
     addField(lines, `👥 ${t('receipt.field.guests')}`, String(booking.people));

@@ -263,9 +263,10 @@ export function RequestDetailScreen({ route, navigation }: Props) {
                         style={{
                           color: colors.text.muted,
                           fontFamily: fonts.body,
-                          fontSize: fontSize.xs,
-                          marginTop: 4,
-                          lineHeight: 18,
+                          fontSize: fontSize.md,
+                          marginTop: 6,
+                          lineHeight: 24,
+                          fontStyle: 'italic',
                         }}
                       >
                         {item.notes}
@@ -285,8 +286,8 @@ export function RequestDetailScreen({ route, navigation }: Props) {
               style={{
                 color: colors.text.secondary,
                 fontFamily: fonts.body,
-                fontSize: fontSize.sm,
-                lineHeight: 22,
+                fontSize: fontSize.md,
+                lineHeight: 24,
               }}
             >
               {booking.comment}
