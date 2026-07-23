@@ -8,7 +8,7 @@ node_modules/
 dist/
 web-build/
 expo-env.d.ts
-
+sheanswers-firebase.json
 # Native
 .kotlin/
 google-services.json

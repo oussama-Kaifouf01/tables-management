@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { strapiDelete, strapiGet, strapiPatch } from '@/lib/strapi'
+import { strapiDelete, strapiGet, strapiPatch, strapiPost } from '@/lib/strapi'
 
 const BASE = '/api/she-answers/admin'
 
@@ -105,6 +105,54 @@ export interface SunmiDiagnosticLog {
   userAgent: string | null
   message: string | null
   details: unknown
+}
+
+export interface TwilioSmsDiagnosticLog {
+  id: string
+  timestamp: string
+  eventType: string
+  ok: boolean | null
+  restaurantDocumentId: string | null
+  restaurantName: string | null
+  restaurantSlug: string | null
+  orderDocumentId: string | null
+  source: string | null
+  originChannel: string | null
+  fulfillmentMethod: string | null
+  recipient: string | null
+  from: string | null
+  messageSid: string | null
+  message: string | null
+  body: string | null
+  details: unknown
+}
+
+export interface TwilioMessagingNumber {
+  twilio_phone_number_sid: string
+  phone_number: string
+  label?: string
+  capabilities?: {
+    voice?: boolean
+    sms?: boolean
+    mms?: boolean
+    fax?: boolean
+  }
+}
+
+export interface ReadyTimeMessagingRestaurant {
+  documentId: string
+  name: string
+  slug: string
+  readyTimeSmsEnabled: boolean
+  readyTimeSmsFromNumber: string
+  readyTimeWhatsappFromNumbers: string[]
+  readyTimeMessageTemplate: string
+}
+
+export interface ReadyTimeMessagingSettings {
+  defaultTemplate: string
+  twilioNumbers: TwilioMessagingNumber[]
+  restaurants: ReadyTimeMessagingRestaurant[]
 }
 
 // ── Queries ────────────────────────────────────────────────────
@@ -272,5 +320,87 @@ export function useAdminClearSunmiDiagnostics() {
       await strapiDelete(`${BASE}/sunmi-diagnostics`)
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-sunmi-diagnostics'] }),
+  })
+}
+
+export function useAdminTwilioSmsDiagnostics() {
+  return useQuery({
+    queryKey: ['admin-twilio-sms-diagnostics'],
+    queryFn: async () => {
+      const res = await strapiGet<TwilioSmsDiagnosticLog[]>(`${BASE}/twilio-sms-diagnostics`, { limit: 300 })
+      return res.data
+    },
+    refetchInterval: 3_000,
+  })
+}
+
+export function useAdminClearTwilioSmsDiagnostics() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      await strapiDelete(`${BASE}/twilio-sms-diagnostics`)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-twilio-sms-diagnostics'] }),
+  })
+}
+
+export function useAdminReadyTimeMessaging() {
+  return useQuery({
+    queryKey: ['admin-ready-time-messaging'],
+    queryFn: async () => {
+      const res = await strapiGet<ReadyTimeMessagingSettings>(`${BASE}/ready-time-messaging`)
+      return res.data
+    },
+    staleTime: 30_000,
+  })
+}
+
+export function useAdminUpdateReadyTimeMessaging() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      restaurantDocumentId,
+      ...data
+    }: {
+      restaurantDocumentId: string
+      readyTimeSmsEnabled?: boolean
+      readyTimeSmsFromNumber?: string
+      readyTimeWhatsappFromNumbers?: string[]
+      readyTimeMessageTemplate?: string
+    }) => {
+      const res = await strapiPatch<ReadyTimeMessagingRestaurant>(
+        `${BASE}/restaurants/${restaurantDocumentId}/ready-time-messaging`,
+        data,
+      )
+      return res.data
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-ready-time-messaging'] })
+      qc.invalidateQueries({ queryKey: ['admin-twilio-sms-diagnostics'] })
+    },
+  })
+}
+
+export function useAdminSendReadyTimeSmsTest() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      restaurantDocumentId,
+      to,
+      estimatedReadyMinutes,
+      fulfillmentMethod,
+    }: {
+      restaurantDocumentId: string
+      to: string
+      estimatedReadyMinutes: number
+      fulfillmentMethod: 'pickup' | 'delivery'
+    }) => {
+      const res = await strapiPost<{ sid: string | null; status: string | null; to: string; from: string | null }>(
+        `${BASE}/restaurants/${restaurantDocumentId}/ready-time-sms-test`,
+        { to, estimatedReadyMinutes, fulfillmentMethod },
+      )
+      return res.data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-twilio-sms-diagnostics'] }),
   })
 }

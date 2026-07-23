@@ -1104,7 +1104,7 @@ const styles = StyleSheet.create({
   reviewItem: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, flexDirection: 'row', gap: 12 },
   bottomBar: { borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface, padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   bottomHint: { color: colors.secondary, fontFamily: fonts.semi, fontSize: 13, flex: 1 },
-  primaryButton: { minHeight: 46, borderRadius: 12, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
+  primaryButton: { minHeight: 46 ,borderRadius: 12, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 18 },
   disabledButton: { opacity: 0.45 },
   primaryText: { color: colors.bg, fontFamily: fonts.bold, fontSize: 13 },
   secondaryButton: { minHeight: 44, borderRadius: 12, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },

@@ -4,6 +4,7 @@ import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
 import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
 import { isFcmConfigured, sendFcmDataMessage } from '../../../../services/fcm'
 import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
+import { sendReadyTimeSmsForApprovedOrder } from '../../../../services/twilioSmsDiagnostics'
 import {
   getBookingKind,
   getFulfillmentMethod,
@@ -628,6 +629,10 @@ export default {
       if (isCollection) {
         if (prevStatus === 'request' && newStatus === 'approved') {
           await emitOrderApproved(bookingSnapshot)
+          await sendReadyTimeSmsForApprovedOrder({
+            orderDocumentId: event.result.documentId,
+            contentTypeUid: 'api::booking.booking',
+          })
         } else if (newStatus === 'canceled') {
           await emitOrderDeclined(bookingSnapshot)
         }

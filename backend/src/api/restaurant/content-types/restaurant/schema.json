@@ -168,6 +168,19 @@
       "type": "boolean",
       "default": false
     },
+    "readyTimeSmsEnabled": {
+      "type": "boolean",
+      "default": true
+    },
+    "readyTimeSmsFromNumber": {
+      "type": "string"
+    },
+    "readyTimeWhatsappFromNumbers": {
+      "type": "json"
+    },
+    "readyTimeMessageTemplate": {
+      "type": "text"
+    },
     "plan": {
       "type": "enumeration",
       "enum": ["free", "pro", "enterprise"],

@@ -15,6 +15,24 @@ export interface SheAnswersAdminPhoneNumber {
   assigned_agent?: { agent_id: string; agent_name: string } | null;
   imported: boolean;
   twilio_phone_number_sid: string;
+  capabilities?: {
+    voice?: boolean;
+    sms?: boolean;
+    mms?: boolean;
+    fax?: boolean;
+  };
+}
+
+export interface TwilioAdminMessagingNumber {
+  twilio_phone_number_sid: string;
+  phone_number: string;
+  label?: string;
+  capabilities?: {
+    voice?: boolean;
+    sms?: boolean;
+    mms?: boolean;
+    fax?: boolean;
+  };
 }
 
 let phoneNumberProvisionLock: Promise<void> = Promise.resolve();
@@ -97,8 +115,22 @@ export async function listTwilioOwnedPhoneNumbersForAdmin(): Promise<SheAnswersA
         assigned_agent: elevenlabsNumber?.assigned_agent ?? null,
         imported: Boolean(elevenlabsNumber),
         twilio_phone_number_sid: number.sid,
+        capabilities: number.capabilities,
       };
     });
+}
+
+export async function listTwilioOwnedMessagingNumbersForAdmin(): Promise<TwilioAdminMessagingNumber[]> {
+  const twilioNumbers = await twilio.listIncomingPhoneNumbers();
+
+  return twilioNumbers
+    .filter((number) => normalizePhoneNumber(number.phone_number).length > 0)
+    .map((number) => ({
+      twilio_phone_number_sid: number.sid,
+      phone_number: normalizePhoneNumber(number.phone_number),
+      label: number.friendly_name,
+      capabilities: number.capabilities,
+    }));
 }
 
 export async function getFirstAvailablePhoneNumber(): Promise<SheAnswersPhoneNumberCandidate | null> {

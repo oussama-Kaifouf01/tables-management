@@ -5,6 +5,7 @@ import {
   Bot, Phone, BookOpen, Wrench, Search, ChevronRight,
   Save, Loader2, Trash2, Plus, X, Check, ChevronDown, ChevronUp,
   Settings, Mic, MicOff, User, Headphones, Activity, Smartphone,
+  MessageSquare, Send,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -24,11 +25,17 @@ import {
   useAdminClearAgentDebugLogs,
   useAdminSunmiDiagnostics,
   useAdminClearSunmiDiagnostics,
+  useAdminTwilioSmsDiagnostics,
+  useAdminClearTwilioSmsDiagnostics,
+  useAdminReadyTimeMessaging,
+  useAdminUpdateReadyTimeMessaging,
+  useAdminSendReadyTimeSmsTest,
   type AdminAgent,
   type AdminAgentTool,
   type AdminAgentKbDoc,
   type AdminAgentDebugLog,
   type SunmiDiagnosticLog,
+  type TwilioSmsDiagnosticLog,
 } from '@/lib/queries/usePlatformAdmin'
 import { storage } from '@/utils/storage'
 import { STRAPI_BASE_URL as STRAPI_URL } from '@/config/api'
@@ -118,8 +125,10 @@ function AgentList({
   onSelect,
   onSelectGlobalConfig,
   onSelectSunmiDiagnosis,
+  onSelectTwilioSms,
   showGlobalConfig,
   showSunmiDiagnosis,
+  showTwilioSms,
   phoneNumbers,
 }: {
   agents: AdminAgent[]
@@ -129,8 +138,10 @@ function AgentList({
   onSelect: (id: string) => void
   onSelectGlobalConfig: () => void
   onSelectSunmiDiagnosis: () => void
+  onSelectTwilioSms: () => void
   showGlobalConfig: boolean
   showSunmiDiagnosis: boolean
+  showTwilioSms: boolean
   phoneNumbers: { agent_id: string; phone_number: string }[]
 }) {
   const [search, setSearch] = useState('')
@@ -190,6 +201,15 @@ function AgentList({
       >
         <Smartphone className="h-3.5 w-3.5 text-purple-400 shrink-0" />
         <span className="text-sm font-medium text-[var(--color-text-primary)]">Sunmi Diagnosis</span>
+      </button>
+      <button
+        onClick={onSelectTwilioSms}
+        className={`w-full text-left px-3 py-2.5 border-b border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-elevated)] transition-colors flex items-center gap-2 ${
+          showTwilioSms ? 'bg-purple-500/8 border-l-2 border-l-purple-500' : ''
+        }`}
+      >
+        <MessageSquare className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+        <span className="text-sm font-medium text-[var(--color-text-primary)]">Twilio SMS</span>
       </button>
 
       {/* Search */}
@@ -716,6 +736,315 @@ function SunmiDiagnosisPanel() {
   )
 }
 
+function TwilioSmsLogCard({ log }: { log: TwilioSmsDiagnosticLog }) {
+  const [expanded, setExpanded] = useState(false)
+
+  return (
+    <div className="border border-[var(--color-border-subtle)] rounded-lg overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-white/[0.03]"
+      >
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`text-xs font-semibold uppercase ${statusClass(log.ok)}`}>{statusLabel(log.ok)}</span>
+            <span className="text-sm font-semibold text-[var(--color-text-primary)]">{log.eventType}</span>
+            {log.orderDocumentId && (
+              <span className="text-xs text-amber-400 font-mono">order {shortId(log.orderDocumentId)}</span>
+            )}
+            {log.recipient && <span className="text-xs text-[var(--color-text-muted)]">{log.recipient}</span>}
+          </div>
+          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+            {new Date(log.timestamp).toLocaleString()} | {log.restaurantName ?? log.restaurantSlug ?? 'unknown restaurant'} | {log.originChannel ?? log.source ?? 'unknown source'}
+          </p>
+          {log.message && <p className="mt-1 text-xs text-[var(--color-text-secondary)] truncate">{log.message}</p>}
+        </div>
+        {expanded ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
+      </button>
+
+      {expanded && (
+        <div className="space-y-3 border-t border-[var(--color-border-subtle)] p-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+            <div className="rounded-md bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] p-2">
+              <p className="text-[var(--color-text-muted)]">Recipient</p>
+              <p className="font-mono text-[var(--color-text-primary)] break-all">{log.recipient ?? 'unknown'}</p>
+              <p className="text-[var(--color-text-secondary)]">From {log.from ?? 'env default'}</p>
+            </div>
+            <div className="rounded-md bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] p-2">
+              <p className="text-[var(--color-text-muted)]">Twilio</p>
+              <p className="font-mono text-[var(--color-text-primary)] break-all">{log.messageSid ?? 'no sid'}</p>
+              <p className="text-[var(--color-text-secondary)]">{log.fulfillmentMethod ?? 'unknown method'}</p>
+            </div>
+            <div className="rounded-md bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] p-2">
+              <p className="text-[var(--color-text-muted)]">Source</p>
+              <p className="text-[var(--color-text-primary)]">{log.originChannel ?? log.source ?? 'unknown'}</p>
+              <p className="font-mono text-[var(--color-text-secondary)]">{shortId(log.restaurantDocumentId)}</p>
+            </div>
+          </div>
+          {log.body && (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Message Body</p>
+              <div className="rounded-md bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] p-3 text-sm text-[var(--color-text-primary)] whitespace-pre-wrap">
+                {log.body}
+              </div>
+            </div>
+          )}
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Details</p>
+            <JsonBlock value={log.details} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TwilioSmsPanel() {
+  const { data: logs = [], isLoading, refetch } = useAdminTwilioSmsDiagnostics()
+  const { data: settings, isLoading: settingsLoading } = useAdminReadyTimeMessaging()
+  const clear = useAdminClearTwilioSmsDiagnostics()
+  const update = useAdminUpdateReadyTimeMessaging()
+  const testSms = useAdminSendReadyTimeSmsTest()
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState('')
+  const [enabled, setEnabled] = useState(true)
+  const [smsFrom, setSmsFrom] = useState('')
+  const [whatsappNumbers, setWhatsappNumbers] = useState('')
+  const [template, setTemplate] = useState('')
+  const [orderFilter, setOrderFilter] = useState('')
+  const [recipientFilter, setRecipientFilter] = useState('')
+  const [testTo, setTestTo] = useState('')
+  const [testMinutes, setTestMinutes] = useState(20)
+  const [testMethod, setTestMethod] = useState<'pickup' | 'delivery'>('pickup')
+
+  const selectedRestaurant = settings?.restaurants.find((restaurant) => restaurant.documentId === selectedRestaurantId)
+
+  useEffect(() => {
+    if (!settings?.restaurants.length) return
+    setSelectedRestaurantId((current) => current || settings.restaurants[0].documentId)
+  }, [settings])
+
+  useEffect(() => {
+    if (!selectedRestaurant) return
+    setEnabled(selectedRestaurant.readyTimeSmsEnabled)
+    setSmsFrom(selectedRestaurant.readyTimeSmsFromNumber ?? '')
+    setWhatsappNumbers((selectedRestaurant.readyTimeWhatsappFromNumbers ?? []).join('\n'))
+    setTemplate(selectedRestaurant.readyTimeMessageTemplate ?? '')
+  }, [selectedRestaurant])
+
+  const smsCapableNumbers = (settings?.twilioNumbers ?? []).filter((number) => number.capabilities?.sms === true)
+
+  const filteredLogs = logs.filter((log) => {
+    const restaurantOk = !selectedRestaurantId || log.restaurantDocumentId === selectedRestaurantId
+    const orderOk = !orderFilter.trim() || (log.orderDocumentId ?? '').toLowerCase().includes(orderFilter.trim().toLowerCase())
+    const recipientOk = !recipientFilter.trim() || (log.recipient ?? '').toLowerCase().includes(recipientFilter.trim().toLowerCase())
+    return restaurantOk && orderOk && recipientOk
+  })
+
+  async function saveSettings() {
+    if (!selectedRestaurantId) return
+    try {
+      await update.mutateAsync({
+        restaurantDocumentId: selectedRestaurantId,
+        readyTimeSmsEnabled: enabled,
+        readyTimeSmsFromNumber: smsFrom,
+        readyTimeWhatsappFromNumbers: whatsappNumbers.split('\n').map((value) => value.trim()).filter(Boolean),
+        readyTimeMessageTemplate: template,
+      })
+      toast.success('Ready-time messaging saved')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to save messaging settings')
+    }
+  }
+
+  async function sendTest() {
+    if (!selectedRestaurantId) return
+    try {
+      const result = await testSms.mutateAsync({
+        restaurantDocumentId: selectedRestaurantId,
+        to: testTo,
+        estimatedReadyMinutes: testMinutes,
+        fulfillmentMethod: testMethod,
+      })
+      toast.success(result.sid ? `Test SMS queued: ${result.sid}` : 'Test SMS sent')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to send test SMS')
+    }
+  }
+
+  async function clearLogs() {
+    try {
+      await clear.mutateAsync()
+      toast.success('Twilio SMS diagnostics cleared')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to clear diagnostics')
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-full p-5 gap-4 overflow-y-auto">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-[var(--color-text-primary)]">Twilio SMS</h2>
+          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+            Tracks ready-time SMS attempts, skips, failures, Twilio SIDs, recipients, senders, and order sources.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" onClick={() => refetch()} disabled={isLoading}>
+            Refresh
+          </Button>
+          <Button variant="secondary" size="sm" onClick={clearLogs} disabled={clear.isPending || logs.length === 0}>
+            Clear
+          </Button>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-4 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          <label className="space-y-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Restaurant</span>
+            <select
+              value={selectedRestaurantId}
+              onChange={(e) => setSelectedRestaurantId(e.target.value)}
+              disabled={settingsLoading}
+              className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none"
+            >
+              {(settings?.restaurants ?? []).map((restaurant) => (
+                <option key={restaurant.documentId} value={restaurant.documentId}>
+                  {restaurant.name} ({restaurant.slug})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="space-y-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">SMS From Number</span>
+            <select
+              value={smsFrom}
+              onChange={(e) => setSmsFrom(e.target.value)}
+              className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none"
+            >
+              <option value="">Use backend env default</option>
+              {smsCapableNumbers.map((number) => (
+                <option key={number.twilio_phone_number_sid} value={number.phone_number}>
+                  {number.phone_number}{number.label ? ` - ${number.label}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 pt-6">
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+              className="h-4 w-4 rounded border-[var(--color-border-subtle)]"
+            />
+            <span className="text-sm text-[var(--color-text-primary)]">Send ready-time SMS on approval</span>
+          </label>
+        </div>
+
+        <label className="space-y-1.5 block">
+          <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Message Template</span>
+          <textarea
+            value={template}
+            onChange={(e) => setTemplate(e.target.value)}
+            placeholder={settings?.defaultTemplate ?? 'Use default ready-time message'}
+            rows={3}
+            className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-purple-500/60 resize-none"
+          />
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Placeholders: {'{restaurant_name}'}, {'{customer_name}'}, {'{ready_time}'}, {'{ready_minutes}'}, {'{fulfillment_method}'}, {'{order_id}'}.
+          </p>
+        </label>
+
+        <label className="space-y-1.5 block">
+          <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Allowed WhatsApp Sender Numbers</span>
+          <textarea
+            value={whatsappNumbers}
+            onChange={(e) => setWhatsappNumbers(e.target.value)}
+            placeholder="+353...\n+44..."
+            rows={2}
+            className="w-full px-3 py-2 text-sm font-mono rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-purple-500/60 resize-none"
+          />
+          <p className="text-xs text-[var(--color-text-muted)]">
+            Store the WhatsApp-enabled Twilio sender numbers that this restaurant is allowed to use for ready-time messages.
+          </p>
+        </label>
+
+        <div className="flex justify-end">
+          <Button onClick={saveSettings} disabled={update.isPending || !selectedRestaurantId} className="bg-purple-600 hover:bg-purple-500 text-white">
+            {update.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+            Save Settings
+          </Button>
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)] mb-3">Send Test SMS</p>
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_120px_140px_auto] gap-2">
+          <input
+            value={testTo}
+            onChange={(e) => setTestTo(e.target.value)}
+            placeholder="Recipient phone number"
+            className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-purple-500/60"
+          />
+          <input
+            type="number"
+            min={0}
+            max={240}
+            value={testMinutes}
+            onChange={(e) => setTestMinutes(Number(e.target.value))}
+            className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-purple-500/60"
+          />
+          <select
+            value={testMethod}
+            onChange={(e) => setTestMethod(e.target.value as 'pickup' | 'delivery')}
+            className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none"
+          >
+            <option value="pickup">Collection</option>
+            <option value="delivery">Delivery</option>
+          </select>
+          <Button onClick={sendTest} disabled={testSms.isPending || !selectedRestaurantId || !testTo.trim()} className="bg-purple-600 hover:bg-purple-500 text-white">
+            {testSms.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+            Send
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <input
+          value={orderFilter}
+          onChange={(e) => setOrderFilter(e.target.value)}
+          placeholder="Filter by order documentId"
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-purple-500/60"
+        />
+        <input
+          value={recipientFilter}
+          onChange={(e) => setRecipientFilter(e.target.value)}
+          placeholder="Filter by recipient phone"
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-purple-500/60"
+        />
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-10">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" />
+        </div>
+      ) : filteredLogs.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-[var(--color-border-subtle)] p-6 text-sm text-[var(--color-text-muted)]">
+          No matching Twilio SMS diagnostic events.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {filteredLogs.map((log) => (
+            <TwilioSmsLogCard key={log.id} log={log} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function KnowledgeBaseTab({ agentId, kbDocs }: { agentId: string; kbDocs: AdminAgentKbDoc[] }) {
   const [localDocs, setLocalDocs] = useState<AdminAgentKbDoc[]>(kbDocs)
   const [showAdd, setShowAdd] = useState(false)
@@ -1118,6 +1447,7 @@ export default function PlatformAdminPage() {
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
   const [showGlobalConfig, setShowGlobalConfig] = useState(false)
   const [showSunmiDiagnosis, setShowSunmiDiagnosis] = useState(false)
+  const [showTwilioSms, setShowTwilioSms] = useState(false)
 
   const saAgentIds = new Set(restaurantAgents.map((r) => r.agentId))
 
@@ -1129,16 +1459,26 @@ export default function PlatformAdminPage() {
     setSelectedAgentId(id)
     setShowGlobalConfig(false)
     setShowSunmiDiagnosis(false)
+    setShowTwilioSms(false)
   }
 
   function selectGlobalConfig() {
     setShowGlobalConfig(true)
     setShowSunmiDiagnosis(false)
+    setShowTwilioSms(false)
     setSelectedAgentId(null)
   }
 
   function selectSunmiDiagnosis() {
     setShowSunmiDiagnosis(true)
+    setShowGlobalConfig(false)
+    setShowTwilioSms(false)
+    setSelectedAgentId(null)
+  }
+
+  function selectTwilioSms() {
+    setShowTwilioSms(true)
+    setShowSunmiDiagnosis(false)
     setShowGlobalConfig(false)
     setSelectedAgentId(null)
   }
@@ -1165,8 +1505,10 @@ export default function PlatformAdminPage() {
               onSelect={selectAgent}
               onSelectGlobalConfig={selectGlobalConfig}
               onSelectSunmiDiagnosis={selectSunmiDiagnosis}
+              onSelectTwilioSms={selectTwilioSms}
               showGlobalConfig={showGlobalConfig}
               showSunmiDiagnosis={showSunmiDiagnosis}
+              showTwilioSms={showTwilioSms}
               phoneNumbers={phoneMap}
             />
           )}
@@ -1178,13 +1520,15 @@ export default function PlatformAdminPage() {
             <GlobalConfigPanel />
           ) : showSunmiDiagnosis ? (
             <SunmiDiagnosisPanel />
+          ) : showTwilioSms ? (
+            <TwilioSmsPanel />
           ) : selectedAgentId ? (
             <AgentDetail key={selectedAgentId} agentId={selectedAgentId} />
           ) : (
             <div className="flex flex-col items-center justify-center h-full gap-3 text-center px-8">
               <Bot className="h-10 w-10 text-[var(--color-text-muted)] opacity-30" />
               <p className="text-sm text-[var(--color-text-muted)]">
-                Select an agent from the list to view and edit its configuration, open Global Config, or inspect Sunmi Diagnosis.
+                Select an agent from the list to view and edit its configuration, open Global Config, inspect Sunmi Diagnosis, or debug Twilio SMS.
               </p>
             </div>
           )}

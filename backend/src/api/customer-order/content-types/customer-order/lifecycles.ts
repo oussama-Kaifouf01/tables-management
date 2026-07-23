@@ -1,14 +1,12 @@
 import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
-import { sendSms } from '../../../../services/twilio'
 import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
 import { isFcmConfigured, sendFcmDataMessage } from '../../../../services/fcm'
 import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
+import { sendReadyTimeSmsForApprovedOrder } from '../../../../services/twilioSmsDiagnostics'
 
 const expoPush = new Expo()
 const ORDERS_NOTIFICATION_CHANNEL_ID = 'orders-alert-v2'
 const ORDER_ALERT_SOUND = 'order_alert.mp3'
-const SMS_CONFIRMATION_SENT_AT_KEY = 'smsOrderConfirmationSentAt'
-const SMS_CONFIRMATION_MESSAGE_SID_KEY = 'smsOrderConfirmationMessageSid'
 
 function computeDateTimes(data: any) {
   const { date, time, duration } = data
@@ -130,129 +128,6 @@ async function emitOrderDeclined(result: any) {
   const order = await getOrderNotificationSnapshot(result.documentId)
   if (!order) return
   io.emit('booking:declined', { documentId: order.documentId })
-}
-
-function getMetadata(order: any): Record<string, unknown> {
-  return order?.metadata && typeof order.metadata === 'object' && !Array.isArray(order.metadata)
-    ? order.metadata
-    : {}
-}
-
-function getOriginChannel(order: any) {
-  const metadata = getMetadata(order)
-  return typeof metadata.originChannel === 'string' && metadata.originChannel.trim()
-    ? metadata.originChannel.trim()
-    : order?.source
-}
-
-function shouldSendApprovalSms(order: any) {
-  if (process.env.ORDER_CONFIRMATION_SMS_ENABLED === 'false') return false
-  if (process.env.ORDER_CONFIRMATION_SMS_ALL_SOURCES === 'true') return true
-
-  return getOriginChannel(order) === 'she_answers'
-}
-
-function normalizeSmsRecipient(value: unknown) {
-  return typeof value === 'string' ? value.trim() : ''
-}
-
-function maskSmsRecipient(value: string) {
-  const normalized = value.trim()
-  if (normalized.length <= 4) return '****'
-  return `${'*'.repeat(Math.max(0, normalized.length - 4))}${normalized.slice(-4)}`
-}
-
-function buildApprovalSmsBody(order: any) {
-  const restaurantName = order?.restaurant?.name ?? 'the restaurant'
-  const minutes = Math.max(0, Math.round(Number(order?.estimatedReadyMinutes ?? 0)))
-  const minutesLabel = minutes === 1 ? '1 minute' : `${minutes} minutes`
-  const fulfillmentLabel = order?.fulfillmentMethod === 'delivery' ? 'delivery' : 'collection'
-
-  return `Your order from ${restaurantName} has been accepted. It will be ready for ${fulfillmentLabel} in ${minutesLabel}.`
-}
-
-async function markApprovalSmsSent(order: any, messageSid?: string | null) {
-  const metadata = getMetadata(order)
-
-  try {
-    await (strapi as any).documents('api::customer-order.customer-order').update({
-      documentId: order.documentId,
-      data: {
-        metadata: {
-          ...metadata,
-          [SMS_CONFIRMATION_SENT_AT_KEY]: new Date().toISOString(),
-          ...(messageSid ? { [SMS_CONFIRMATION_MESSAGE_SID_KEY]: messageSid } : {}),
-        },
-      },
-    })
-  } catch (err: any) {
-    strapi.log.error(`[sms] failed to mark order confirmation sent for ${order.documentId}: ${err?.message ?? err}`)
-  }
-}
-
-async function sendOrderApprovalSms(result: any) {
-  if (!result?.documentId) return
-
-  try {
-    const order = await (strapi as any).documents('api::customer-order.customer-order').findOne({
-      documentId: result.documentId,
-      fields: [
-        'documentId',
-        'source',
-        'fulfillmentMethod',
-        'estimatedReadyMinutes',
-        'metadata',
-        'sendNotification',
-      ],
-      populate: {
-        restaurant: { fields: ['name'] },
-        guest: true,
-      },
-    })
-
-    if (!order) {
-      strapi.log.warn(`[sms] order approval confirmation skipped for ${result.documentId}: order not found`)
-      return
-    }
-    if (order.sendNotification === false) {
-      strapi.log.info(`[sms] order approval confirmation skipped for ${order.documentId}: notifications disabled`)
-      return
-    }
-    if (!shouldSendApprovalSms(order)) {
-      strapi.log.info(
-        `[sms] order approval confirmation skipped for ${order.documentId}: origin ${getOriginChannel(order) ?? 'unknown'} is not enabled`,
-      )
-      return
-    }
-    if (order.estimatedReadyMinutes == null) {
-      strapi.log.info(`[sms] order approval confirmation skipped for ${order.documentId}: estimated ready time missing`)
-      return
-    }
-
-    const metadata = getMetadata(order)
-    if (metadata[SMS_CONFIRMATION_SENT_AT_KEY]) {
-      strapi.log.info(`[sms] order approval confirmation skipped for ${order.documentId}: already sent`)
-      return
-    }
-
-    const to = normalizeSmsRecipient(order.guest?.phone)
-    if (!to) {
-      strapi.log.info(`[sms] order approval confirmation skipped for ${order.documentId}: guest phone missing`)
-      return
-    }
-
-    const smsResult = await sendSms({
-      to,
-      body: buildApprovalSmsBody(order),
-    })
-
-    await markApprovalSmsSent(order, smsResult?.sid ?? null)
-    strapi.log.info(
-      `[sms] order approval confirmation sent for ${order.documentId} to ${maskSmsRecipient(to)}${smsResult?.sid ? ` (${smsResult.sid})` : ''}`,
-    )
-  } catch (err: any) {
-    strapi.log.error(`[sms] order approval confirmation failed for ${result.documentId}: ${err?.message ?? err}`)
-  }
 }
 
 async function getRestaurantDocumentIdForOrder(result: any) {
@@ -561,7 +436,10 @@ export default {
       if (prevStatus === 'request' && newStatus === 'approved') {
         strapi.log.info(`[sms] order approval transition detected for ${event.result?.documentId}`)
         await emitOrderApproved(event.result)
-        await sendOrderApprovalSms(event.result)
+        await sendReadyTimeSmsForApprovedOrder({
+          orderDocumentId: event.result.documentId,
+          contentTypeUid: 'api::customer-order.customer-order',
+        })
       } else if (newStatus === 'canceled') {
         await emitOrderDeclined(event.result)
       }

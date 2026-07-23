@@ -13,9 +13,16 @@ import {
 import { verifySunmiDeliverySecret } from '../../../services/sunmiDelivery';
 import {
   ensureElevenLabsPhoneNumberId,
+  listTwilioOwnedMessagingNumbersForAdmin,
   listTwilioOwnedPhoneNumbersForAdmin,
   withPhoneNumberProvisionLock,
 } from '../../../services/sheAnswersPhoneNumbers';
+import {
+  DEFAULT_READY_TIME_MESSAGE_TEMPLATE,
+  clearTwilioSmsDiagnosticLogs,
+  listTwilioSmsDiagnosticLogs,
+  sendReadyTimeSmsTest,
+} from '../../../services/twilioSmsDiagnostics';
 import { PLAN_LIMITS, type Plan } from '../../../utils/planLimits';
 
 const GLOBAL_CONFIG_PATH = path.join(__dirname, '../../../../config/sheAnswersGlobalConfig.json');
@@ -30,6 +37,26 @@ function loadGlobalConfig(): { promptTemplate: string; tools: any[] } {
 
 function saveGlobalConfig(config: { promptTemplate: string; tools: any[] }): void {
   fs.writeFileSync(GLOBAL_CONFIG_PATH, JSON.stringify(config, null, 2), 'utf8');
+}
+
+function normalizeAdminPhoneNumber(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/[^\d+]/g, '').trim() : '';
+}
+
+function normalizeWhatsappSenderList(value: unknown): string[] {
+  const raw = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? value.split(/[\n,]/)
+      : [];
+
+  return Array.from(
+    new Set(
+      raw
+        .map((entry) => normalizeAdminPhoneNumber(entry))
+        .filter(Boolean),
+    ),
+  );
 }
 
 // ----------------------------------------------------------------
@@ -1090,6 +1117,146 @@ export default {
     if (!await assertPlatformAdmin(ctx)) return;
     clearSunmiDiagnosticLogs();
     return { data: { ok: true } };
+  },
+
+  // GET /api/she-answers/admin/twilio-sms-diagnostics
+  async adminListTwilioSmsDiagnostics(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const { restaurantDocumentId, orderDocumentId, recipient, limit } = ctx.query as Record<string, string | undefined>;
+    return {
+      data: listTwilioSmsDiagnosticLogs({
+        restaurantDocumentId,
+        orderDocumentId,
+        recipient,
+        limit: limit ? Number(limit) : undefined,
+      }),
+    };
+  },
+
+  // DELETE /api/she-answers/admin/twilio-sms-diagnostics
+  async adminClearTwilioSmsDiagnostics(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    clearTwilioSmsDiagnosticLogs();
+    return { data: { ok: true } };
+  },
+
+  // GET /api/she-answers/admin/ready-time-messaging
+  async adminGetReadyTimeMessaging(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const strapiInstance = strapi as any;
+    const [restaurants, twilioNumbers] = await Promise.all([
+      strapiInstance.documents('api::restaurant.restaurant').findMany({
+        fields: [
+          'documentId',
+          'name',
+          'slug',
+          'readyTimeSmsEnabled',
+          'readyTimeSmsFromNumber',
+          'readyTimeWhatsappFromNumbers',
+          'readyTimeMessageTemplate',
+        ],
+        sort: ['name:asc'],
+        pagination: { pageSize: 500 },
+      }),
+      listTwilioOwnedMessagingNumbersForAdmin(),
+    ]);
+
+    return {
+      data: {
+        defaultTemplate: DEFAULT_READY_TIME_MESSAGE_TEMPLATE,
+        twilioNumbers,
+        restaurants: (restaurants ?? []).map((restaurant: any) => ({
+          documentId: restaurant.documentId,
+          name: restaurant.name,
+          slug: restaurant.slug,
+          readyTimeSmsEnabled: restaurant.readyTimeSmsEnabled !== false,
+          readyTimeSmsFromNumber: restaurant.readyTimeSmsFromNumber ?? '',
+          readyTimeWhatsappFromNumbers: Array.isArray(restaurant.readyTimeWhatsappFromNumbers)
+            ? restaurant.readyTimeWhatsappFromNumbers
+            : [],
+          readyTimeMessageTemplate: restaurant.readyTimeMessageTemplate ?? '',
+        })),
+      },
+    };
+  },
+
+  // PATCH /api/she-answers/admin/restaurants/:restaurantDocumentId/ready-time-messaging
+  async adminUpdateReadyTimeMessaging(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const { restaurantDocumentId } = ctx.params;
+    const body = (ctx.request.body ?? {}) as Record<string, unknown>;
+
+    const data: Record<string, unknown> = {};
+    if (body.readyTimeSmsEnabled !== undefined) {
+      data.readyTimeSmsEnabled = body.readyTimeSmsEnabled !== false;
+    }
+    if (body.readyTimeSmsFromNumber !== undefined) {
+      data.readyTimeSmsFromNumber = normalizeAdminPhoneNumber(body.readyTimeSmsFromNumber) || null;
+    }
+    if (body.readyTimeWhatsappFromNumbers !== undefined) {
+      data.readyTimeWhatsappFromNumbers = normalizeWhatsappSenderList(body.readyTimeWhatsappFromNumbers);
+    }
+    if (body.readyTimeMessageTemplate !== undefined) {
+      data.readyTimeMessageTemplate = typeof body.readyTimeMessageTemplate === 'string'
+        ? body.readyTimeMessageTemplate.trim()
+        : '';
+    }
+
+    const updated = await (strapi as any).documents('api::restaurant.restaurant').update({
+      documentId: restaurantDocumentId,
+      data,
+    });
+
+    return {
+      data: {
+        documentId: updated.documentId,
+        name: updated.name,
+        slug: updated.slug,
+        readyTimeSmsEnabled: updated.readyTimeSmsEnabled !== false,
+        readyTimeSmsFromNumber: updated.readyTimeSmsFromNumber ?? '',
+        readyTimeWhatsappFromNumbers: Array.isArray(updated.readyTimeWhatsappFromNumbers)
+          ? updated.readyTimeWhatsappFromNumbers
+          : [],
+        readyTimeMessageTemplate: updated.readyTimeMessageTemplate ?? '',
+      },
+    };
+  },
+
+  // POST /api/she-answers/admin/restaurants/:restaurantDocumentId/ready-time-sms-test
+  async adminSendReadyTimeSmsTest(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const { restaurantDocumentId } = ctx.params;
+    const body = (ctx.request.body ?? {}) as Record<string, unknown>;
+    const to = normalizeAdminPhoneNumber(body.to);
+    if (!to) return ctx.badRequest('to is required');
+
+    const restaurant = await (strapi as any).documents('api::restaurant.restaurant').findOne({
+      documentId: restaurantDocumentId,
+      fields: [
+        'documentId',
+        'name',
+        'slug',
+        'readyTimeSmsFromNumber',
+        'readyTimeMessageTemplate',
+      ],
+    });
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const result = await sendReadyTimeSmsTest({
+      restaurant,
+      to,
+      estimatedReadyMinutes: Number(body.estimatedReadyMinutes ?? 20),
+      fulfillmentMethod: typeof body.fulfillmentMethod === 'string' ? body.fulfillmentMethod : 'pickup',
+    });
+
+    return {
+      data: {
+        sid: (result as any)?.sid ?? null,
+        status: (result as any)?.status ?? null,
+        to: (result as any)?.to ?? to,
+        from: (result as any)?.from ?? null,
+      },
+    };
   },
 
   // GET /api/she-answers/admin/global-config

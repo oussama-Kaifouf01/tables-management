@@ -49,7 +49,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -161,11 +160,9 @@ class OrderAlarmService : Service() {
   private fun ensureChannel() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
 
-    val soundUri = Uri.parse("android.resource://" + packageName + "/" + R.raw.order_alert)
-    val attrs = AudioAttributes.Builder()
-      .setUsage(AudioAttributes.USAGE_ALARM)
-      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-      .build()
+    val notificationManager = getSystemService<NotificationManager>() ?: return
+    notificationManager.deleteNotificationChannel(OLD_CHANNEL_ID)
+
     val channel = NotificationChannel(
       CHANNEL_ID,
       "Urgent order alarms",
@@ -174,10 +171,10 @@ class OrderAlarmService : Service() {
       description = "Full-screen alerts for new restaurant orders"
       enableVibration(true)
       vibrationPattern = longArrayOf(0, 350, 250, 350, 250, 700)
-      setSound(soundUri, attrs)
+      setSound(null, null)
       lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
     }
-    getSystemService<NotificationManager>()?.createNotificationChannel(channel)
+    notificationManager.createNotificationChannel(channel)
   }
 
   private fun acquireWakeLock() {
@@ -267,7 +264,8 @@ class OrderAlarmService : Service() {
     value.replace("\\", "\\\\").replace("\"", "\\\"")
 
   companion object {
-    const val CHANNEL_ID = "sunmi-order-alarm-v1"
+    const val CHANNEL_ID = "sunmi-order-alarm-silent-v2"
+    const val OLD_CHANNEL_ID = "sunmi-order-alarm-v1"
     const val ACTION_START = "com.sheanswers.receiver.ORDER_ALARM_START"
     const val ACTION_STOP = "com.sheanswers.receiver.ORDER_ALARM_STOP"
     const val EXTRA_ORDER_DOCUMENT_ID = "orderDocumentId"
@@ -403,13 +401,14 @@ import expo.modules.notifications.service.ExpoFirebaseMessagingService
 
 class SunmiOrderMessagingService : ExpoFirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
-    super.onMessageReceived(message)
-
     val data = message.data
     val type = data["type"] ?: data["eventType"] ?: ""
     val orderDocumentId = data["orderDocumentId"] ?: data["bookingDocumentId"] ?: ""
     val shouldAlarm = type == "sunmi_order_alarm" || type == "booking:new" || orderDocumentId.isNotBlank()
-    if (!shouldAlarm) return
+    if (!shouldAlarm) {
+      super.onMessageReceived(message)
+      return
+    }
 
     val alarmData = mutableMapOf<String, String>()
     data.forEach { (key, value) -> alarmData[key] = value }

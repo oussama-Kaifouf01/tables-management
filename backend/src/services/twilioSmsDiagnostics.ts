@@ -1,0 +1,466 @@
+import fs from 'fs';
+import path from 'path';
+import { sendSms } from './twilio';
+
+export const DEFAULT_READY_TIME_MESSAGE_TEMPLATE =
+  'Your order from {restaurant_name} has been accepted. It will be ready for {fulfillment_method} in {ready_time}.';
+
+export interface TwilioSmsDiagnosticLogEntry {
+  id: string;
+  timestamp: string;
+  eventType: string;
+  ok: boolean | null;
+  restaurantDocumentId: string | null;
+  restaurantName: string | null;
+  restaurantSlug: string | null;
+  orderDocumentId: string | null;
+  source: string | null;
+  originChannel: string | null;
+  fulfillmentMethod: string | null;
+  recipient: string | null;
+  from: string | null;
+  messageSid: string | null;
+  message: string | null;
+  body: string | null;
+  details: unknown;
+}
+
+interface RecordTwilioSmsDiagnosticArgs {
+  eventType: string;
+  ok?: boolean | null;
+  restaurant?: {
+    documentId?: string | null;
+    name?: string | null;
+    slug?: string | null;
+  } | null;
+  orderDocumentId?: string | null;
+  source?: string | null;
+  originChannel?: string | null;
+  fulfillmentMethod?: string | null;
+  recipient?: string | null;
+  from?: string | null;
+  messageSid?: string | null;
+  message?: string | null;
+  body?: string | null;
+  details?: unknown;
+}
+
+const LOG_PATH = path.join(__dirname, '../../config/twilioSmsDiagnosticsLog.json');
+const MAX_LOGS = 1000;
+const SMS_CONFIRMATION_SENT_AT_KEY = 'smsOrderConfirmationSentAt';
+const SMS_CONFIRMATION_MESSAGE_SID_KEY = 'smsOrderConfirmationMessageSid';
+
+let cache: TwilioSmsDiagnosticLogEntry[] | null = null;
+
+function makeId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function cloneJsonSafe(value: unknown): unknown {
+  if (value === undefined) return null;
+  try {
+    return JSON.parse(JSON.stringify(value));
+  } catch {
+    return String(value);
+  }
+}
+
+function readLogs(): TwilioSmsDiagnosticLogEntry[] {
+  if (cache) return cache;
+
+  try {
+    const raw = fs.readFileSync(LOG_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as unknown;
+    cache = Array.isArray(parsed) ? (parsed as TwilioSmsDiagnosticLogEntry[]) : [];
+  } catch {
+    cache = [];
+  }
+
+  return cache;
+}
+
+function writeLogs(logs: TwilioSmsDiagnosticLogEntry[]): void {
+  cache = logs.slice(0, MAX_LOGS);
+  try {
+    fs.mkdirSync(path.dirname(LOG_PATH), { recursive: true });
+    fs.writeFileSync(LOG_PATH, JSON.stringify(cache, null, 2), 'utf8');
+  } catch {
+    // Diagnostics must never break order approval.
+  }
+}
+
+export function recordTwilioSmsDiagnosticEvent(args: RecordTwilioSmsDiagnosticArgs): TwilioSmsDiagnosticLogEntry {
+  const entry: TwilioSmsDiagnosticLogEntry = {
+    id: makeId(),
+    timestamp: new Date().toISOString(),
+    eventType: args.eventType,
+    ok: args.ok ?? null,
+    restaurantDocumentId: args.restaurant?.documentId ?? null,
+    restaurantName: args.restaurant?.name ?? null,
+    restaurantSlug: args.restaurant?.slug ?? null,
+    orderDocumentId: args.orderDocumentId ?? null,
+    source: args.source ?? null,
+    originChannel: args.originChannel ?? null,
+    fulfillmentMethod: args.fulfillmentMethod ?? null,
+    recipient: args.recipient ?? null,
+    from: args.from ?? null,
+    messageSid: args.messageSid ?? null,
+    message: args.message ?? null,
+    body: args.body ?? null,
+    details: cloneJsonSafe(args.details),
+  };
+
+  const logs = readLogs();
+  writeLogs([entry, ...logs]);
+  return entry;
+}
+
+export function listTwilioSmsDiagnosticLogs(filters: {
+  restaurantDocumentId?: string;
+  orderDocumentId?: string;
+  recipient?: string;
+  limit?: number;
+} = {}): TwilioSmsDiagnosticLogEntry[] {
+  const limit = Math.min(Math.max(Number(filters.limit ?? 300), 1), MAX_LOGS);
+  const recipientFilter = filters.recipient?.trim().toLowerCase();
+  return readLogs()
+    .filter((entry) => !filters.restaurantDocumentId || entry.restaurantDocumentId === filters.restaurantDocumentId)
+    .filter((entry) => !filters.orderDocumentId || entry.orderDocumentId === filters.orderDocumentId)
+    .filter((entry) => !recipientFilter || (entry.recipient ?? '').toLowerCase().includes(recipientFilter))
+    .slice(0, limit);
+}
+
+export function clearTwilioSmsDiagnosticLogs(): void {
+  writeLogs([]);
+}
+
+function getMetadata(order: any): Record<string, unknown> {
+  return order?.metadata && typeof order.metadata === 'object' && !Array.isArray(order.metadata)
+    ? order.metadata
+    : {};
+}
+
+function getOriginChannel(order: any): string | null {
+  const metadata = getMetadata(order);
+  return typeof metadata.originChannel === 'string' && metadata.originChannel.trim()
+    ? metadata.originChannel.trim()
+    : order?.source ?? null;
+}
+
+function normalizeSmsRecipient(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function fulfillmentLabel(value: unknown): string {
+  return value === 'delivery' ? 'delivery' : 'collection';
+}
+
+function readyTimeLabel(minutes: number): string {
+  return minutes === 1 ? '1 minute' : `${minutes} minutes`;
+}
+
+function renderReadyTimeMessage(args: {
+  template?: string | null;
+  restaurantName: string;
+  customerName: string;
+  orderDocumentId: string;
+  fulfillmentMethod: string;
+  estimatedReadyMinutes: number;
+}): string {
+  const readyTime = readyTimeLabel(args.estimatedReadyMinutes);
+  const replacements: Record<string, string> = {
+    restaurant_name: args.restaurantName,
+    customer_name: args.customerName,
+    ready_time: readyTime,
+    ready_minutes: String(args.estimatedReadyMinutes),
+    fulfillment_method: args.fulfillmentMethod,
+    order_id: args.orderDocumentId,
+  };
+
+  return (args.template?.trim() || DEFAULT_READY_TIME_MESSAGE_TEMPLATE)
+    .replace(/\{([a-zA-Z0-9_]+)\}/g, (_match, key) => replacements[key] ?? '');
+}
+
+async function markApprovalSmsSent(order: any, messageSid?: string | null) {
+  const metadata = getMetadata(order);
+
+  try {
+    await (strapi as any).documents(order.__contentTypeUid).update({
+      documentId: order.documentId,
+      data: {
+        metadata: {
+          ...metadata,
+          [SMS_CONFIRMATION_SENT_AT_KEY]: new Date().toISOString(),
+          ...(messageSid ? { [SMS_CONFIRMATION_MESSAGE_SID_KEY]: messageSid } : {}),
+        },
+      },
+    });
+  } catch (err: any) {
+    strapi.log.error(`[sms] failed to mark order confirmation sent for ${order.documentId}: ${err?.message ?? err}`);
+  }
+}
+
+async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
+  const fields = [
+    'documentId',
+    'source',
+    'estimatedReadyMinutes',
+    'metadata',
+    'sendNotification',
+  ];
+  if (contentTypeUid === 'api::customer-order.customer-order') {
+    fields.push('fulfillmentMethod');
+  }
+
+  const order = await (strapi as any).documents(contentTypeUid).findOne({
+    documentId: orderDocumentId,
+    fields,
+    populate: {
+      restaurant: {
+        fields: [
+          'documentId',
+          'name',
+          'slug',
+          'readyTimeSmsEnabled',
+          'readyTimeSmsFromNumber',
+          'readyTimeMessageTemplate',
+        ],
+      },
+      guest: true,
+    },
+  });
+
+  return order ? { ...order, __contentTypeUid: contentTypeUid } : null;
+}
+
+function baseLogArgs(order: any) {
+  return {
+    restaurant: order?.restaurant ?? null,
+    orderDocumentId: order?.documentId ?? null,
+    source: order?.source ?? null,
+    originChannel: getOriginChannel(order),
+    fulfillmentMethod: fulfillmentLabel(order?.fulfillmentMethod),
+  };
+}
+
+export async function sendReadyTimeSmsForApprovedOrder(args: {
+  orderDocumentId: string;
+  contentTypeUid: 'api::customer-order.customer-order' | 'api::booking.booking';
+}): Promise<void> {
+  let orderForFailure: any = null;
+  let recipientForFailure: string | null = null;
+  let fromForFailure: string | null = null;
+  let bodyForFailure: string | null = null;
+  try {
+    const order = await loadOrder(args.contentTypeUid, args.orderDocumentId);
+    orderForFailure = order;
+
+    if (!order) {
+      recordTwilioSmsDiagnosticEvent({
+        eventType: 'sms_order_not_found',
+        ok: false,
+        orderDocumentId: args.orderDocumentId,
+        message: 'Order was approved, but the order record could not be loaded.',
+      });
+      return;
+    }
+
+    if (process.env.ORDER_CONFIRMATION_SMS_ENABLED === 'false') {
+      recordTwilioSmsDiagnosticEvent({
+        ...baseLogArgs(order),
+        eventType: 'sms_skipped_disabled_by_env',
+        ok: false,
+        message: 'ORDER_CONFIRMATION_SMS_ENABLED=false.',
+      });
+      return;
+    }
+
+    if (order.restaurant?.readyTimeSmsEnabled === false) {
+      recordTwilioSmsDiagnosticEvent({
+        ...baseLogArgs(order),
+        eventType: 'sms_skipped_disabled_for_restaurant',
+        ok: false,
+        message: 'Ready-time SMS is disabled for this restaurant.',
+      });
+      return;
+    }
+
+    if (order.sendNotification === false) {
+      recordTwilioSmsDiagnosticEvent({
+        ...baseLogArgs(order),
+        eventType: 'sms_skipped_notification_disabled',
+        ok: false,
+        message: 'Order sendNotification is disabled.',
+      });
+      return;
+    }
+
+    if (order.estimatedReadyMinutes == null) {
+      recordTwilioSmsDiagnosticEvent({
+        ...baseLogArgs(order),
+        eventType: 'sms_skipped_missing_ready_time',
+        ok: false,
+        message: 'Estimated ready time is missing.',
+      });
+      return;
+    }
+
+    const metadata = getMetadata(order);
+    if (metadata[SMS_CONFIRMATION_SENT_AT_KEY]) {
+      recordTwilioSmsDiagnosticEvent({
+        ...baseLogArgs(order),
+        eventType: 'sms_skipped_already_sent',
+        ok: true,
+        messageSid: typeof metadata[SMS_CONFIRMATION_MESSAGE_SID_KEY] === 'string'
+          ? metadata[SMS_CONFIRMATION_MESSAGE_SID_KEY]
+          : null,
+        message: 'Ready-time SMS was already sent for this order.',
+      });
+      return;
+    }
+
+    const to = normalizeSmsRecipient(order.guest?.phone);
+    recipientForFailure = to || null;
+    if (!to) {
+      recordTwilioSmsDiagnosticEvent({
+        ...baseLogArgs(order),
+        eventType: 'sms_skipped_missing_phone',
+        ok: false,
+        message: 'Guest phone number is missing.',
+      });
+      return;
+    }
+
+    const minutes = Math.max(0, Math.round(Number(order.estimatedReadyMinutes)));
+    const from = typeof order.restaurant?.readyTimeSmsFromNumber === 'string'
+      ? order.restaurant.readyTimeSmsFromNumber.trim()
+      : '';
+    fromForFailure = from || null;
+    const body = renderReadyTimeMessage({
+      template: order.restaurant?.readyTimeMessageTemplate,
+      restaurantName: order.restaurant?.name ?? 'the restaurant',
+      customerName: order.guest?.name ?? 'Guest',
+      orderDocumentId: order.documentId,
+      fulfillmentMethod: fulfillmentLabel(order.fulfillmentMethod),
+      estimatedReadyMinutes: minutes,
+    });
+    bodyForFailure = body;
+
+    recordTwilioSmsDiagnosticEvent({
+      ...baseLogArgs(order),
+      eventType: 'sms_send_attempt',
+      ok: null,
+      recipient: to,
+      from: from || null,
+      body,
+      message: 'Sending ready-time SMS through Twilio.',
+      details: { estimatedReadyMinutes: minutes },
+    });
+
+    const smsResult = await sendSms({
+      to,
+      from: from || null,
+      body,
+    });
+
+    await markApprovalSmsSent(order, smsResult?.sid ?? null);
+    recordTwilioSmsDiagnosticEvent({
+      ...baseLogArgs(order),
+      eventType: 'sms_sent',
+      ok: true,
+      recipient: to,
+      from: smsResult?.from ?? (from || null),
+      messageSid: smsResult?.sid ?? null,
+      body,
+      message: 'Twilio accepted ready-time SMS.',
+      details: {
+        sid: smsResult?.sid ?? null,
+        status: smsResult?.status ?? null,
+        errorCode: smsResult?.error_code ?? null,
+        errorMessage: smsResult?.error_message ?? null,
+      },
+    });
+    strapi.log.info(`[sms] order approval confirmation sent for ${order.documentId}${smsResult?.sid ? ` (${smsResult.sid})` : ''}`);
+  } catch (err: any) {
+    recordTwilioSmsDiagnosticEvent({
+      ...(orderForFailure ? baseLogArgs(orderForFailure) : {}),
+      eventType: 'sms_failed',
+      ok: false,
+      orderDocumentId: args.orderDocumentId,
+      recipient: recipientForFailure,
+      from: fromForFailure,
+      body: bodyForFailure,
+      message: err?.message ?? String(err),
+    });
+    strapi.log.error(`[sms] order approval confirmation failed for ${args.orderDocumentId}: ${err?.message ?? err}`);
+  }
+}
+
+export async function sendReadyTimeSmsTest(args: {
+  restaurant: any;
+  to: string;
+  estimatedReadyMinutes: number;
+  fulfillmentMethod?: string | null;
+}): Promise<Record<string, unknown>> {
+  const to = normalizeSmsRecipient(args.to);
+  if (!to) throw new Error('Recipient phone number is required.');
+
+  const minutes = Math.max(0, Math.round(Number(args.estimatedReadyMinutes)));
+  const from = typeof args.restaurant?.readyTimeSmsFromNumber === 'string'
+    ? args.restaurant.readyTimeSmsFromNumber.trim()
+    : '';
+  const body = renderReadyTimeMessage({
+    template: args.restaurant?.readyTimeMessageTemplate,
+    restaurantName: args.restaurant?.name ?? 'the restaurant',
+    customerName: 'Test customer',
+    orderDocumentId: 'TEST',
+    fulfillmentMethod: fulfillmentLabel(args.fulfillmentMethod),
+    estimatedReadyMinutes: minutes,
+  });
+
+  try {
+    recordTwilioSmsDiagnosticEvent({
+      eventType: 'sms_test_attempt',
+      ok: null,
+      restaurant: args.restaurant,
+      recipient: to,
+      from: from || null,
+      fulfillmentMethod: fulfillmentLabel(args.fulfillmentMethod),
+      body,
+      message: 'Sending platform test SMS through Twilio.',
+      details: { estimatedReadyMinutes: minutes },
+    });
+
+    const result = await sendSms({ to, from: from || null, body });
+    recordTwilioSmsDiagnosticEvent({
+      eventType: 'sms_test_sent',
+      ok: true,
+      restaurant: args.restaurant,
+      recipient: to,
+      from: result?.from ?? (from || null),
+      messageSid: result?.sid ?? null,
+      fulfillmentMethod: fulfillmentLabel(args.fulfillmentMethod),
+      body,
+      message: 'Twilio accepted platform test SMS.',
+      details: {
+        sid: result?.sid ?? null,
+        status: result?.status ?? null,
+        errorCode: result?.error_code ?? null,
+        errorMessage: result?.error_message ?? null,
+      },
+    });
+    return result;
+  } catch (err: any) {
+    recordTwilioSmsDiagnosticEvent({
+      eventType: 'sms_test_failed',
+      ok: false,
+      restaurant: args.restaurant,
+      recipient: to,
+      from: from || null,
+      fulfillmentMethod: fulfillmentLabel(args.fulfillmentMethod),
+      body,
+      message: err?.message ?? String(err),
+    });
+    throw err;
+  }
+}

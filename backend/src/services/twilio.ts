@@ -17,6 +17,7 @@ export interface TwilioIncomingPhoneNumber {
 export interface SendSmsInput {
   to: string;
   body: string;
+  from?: string | null;
   messagingServiceSid?: string | null;
 }
 
@@ -53,7 +54,10 @@ async function twilioRequest(url: string): Promise<any> {
 
 export async function sendSms(input: SendSmsInput): Promise<any> {
   const { accountSid, authToken } = getCredentials();
-  const from = process.env.TWILIO_SMS_FROM_NUMBER?.trim() || process.env.TWILIO_FROM_NUMBER?.trim();
+  const from =
+    input.from?.trim() ||
+    process.env.TWILIO_SMS_FROM_NUMBER?.trim() ||
+    process.env.TWILIO_FROM_NUMBER?.trim();
   const messagingServiceSid =
     !from ? input.messagingServiceSid?.trim() || process.env.TWILIO_MESSAGING_SERVICE_SID?.trim() : undefined;
 
