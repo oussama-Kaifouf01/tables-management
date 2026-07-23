@@ -203,6 +203,7 @@ async function markApprovalSmsSent(order: any, messageSid?: string | null) {
 async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
   const fields = [
     'documentId',
+    'status',
     'source',
     'estimatedReadyMinutes',
     'metadata',
@@ -212,23 +213,38 @@ async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
     fields.push('fulfillmentMethod');
   }
 
-  const order = await (strapi as any).documents(contentTypeUid).findOne({
-    documentId: orderDocumentId,
-    fields,
-    populate: {
-      restaurant: {
-        fields: [
-          'documentId',
-          'name',
-          'slug',
-          'readyTimeSmsEnabled',
-          'readyTimeSmsFromNumber',
-          'readyTimeMessageTemplate',
-        ],
+  let order: any;
+  try {
+    order = await (strapi as any).documents(contentTypeUid).findOne({
+      documentId: orderDocumentId,
+      fields,
+      populate: {
+        restaurant: {
+          fields: [
+            'documentId',
+            'name',
+            'slug',
+            'readyTimeSmsEnabled',
+            'readyTimeSmsFromNumber',
+            'readyTimeMessageTemplate',
+          ],
+        },
+        guest: true,
       },
-      guest: true,
-    },
-  });
+    });
+  } catch (err: any) {
+    const message = err?.message ?? String(err);
+    if (!message.includes('ready_time_')) throw err;
+
+    order = await (strapi as any).documents(contentTypeUid).findOne({
+      documentId: orderDocumentId,
+      fields,
+      populate: {
+        restaurant: { fields: ['documentId', 'name', 'slug'] },
+        guest: true,
+      },
+    });
+  }
 
   return order ? { ...order, __contentTypeUid: contentTypeUid } : null;
 }
@@ -393,6 +409,45 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
       message: err?.message ?? String(err),
     });
     strapi.log.error(`[sms] order approval confirmation failed for ${args.orderDocumentId}: ${err?.message ?? err}`);
+  }
+}
+
+export async function recordReadyTimeSmsWaitingForApproval(args: {
+  orderDocumentId: string;
+  contentTypeUid: 'api::customer-order.customer-order' | 'api::booking.booking';
+}): Promise<void> {
+  try {
+    const order = await loadOrder(args.contentTypeUid, args.orderDocumentId);
+    if (!order) {
+      recordTwilioSmsDiagnosticEvent({
+        eventType: 'sms_order_not_found',
+        ok: false,
+        orderDocumentId: args.orderDocumentId,
+        message: 'Order was created, but the order record could not be loaded for SMS diagnostics.',
+      });
+      return;
+    }
+
+    const to = normalizeSmsRecipient(order.guest?.phone);
+    recordTwilioSmsDiagnosticEvent({
+      ...baseLogArgs(order),
+      eventType: 'sms_waiting_for_approval',
+      ok: null,
+      recipient: to || null,
+      message: 'Order created. Ready-time SMS will send after the restaurant approves the order with an estimated ready time.',
+      details: {
+        status: order.status ?? null,
+        hasPhone: Boolean(to),
+        estimatedReadyMinutes: order.estimatedReadyMinutes ?? null,
+      },
+    });
+  } catch (err: any) {
+    recordTwilioSmsDiagnosticEvent({
+      eventType: 'sms_diagnostic_failed',
+      ok: false,
+      orderDocumentId: args.orderDocumentId,
+      message: err?.message ?? String(err),
+    });
   }
 }
 

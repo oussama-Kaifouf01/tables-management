@@ -802,7 +802,7 @@ function TwilioSmsLogCard({ log }: { log: TwilioSmsDiagnosticLog }) {
 
 function TwilioSmsPanel() {
   const { data: logs = [], isLoading, refetch } = useAdminTwilioSmsDiagnostics()
-  const { data: settings, isLoading: settingsLoading } = useAdminReadyTimeMessaging()
+  const { data: settings, isLoading: settingsLoading, error: settingsError } = useAdminReadyTimeMessaging()
   const clear = useAdminClearTwilioSmsDiagnostics()
   const update = useAdminUpdateReadyTimeMessaging()
   const testSms = useAdminSendReadyTimeSmsTest()
@@ -901,6 +901,11 @@ function TwilioSmsPanel() {
       </div>
 
       <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-4 space-y-3">
+        {settingsError && (
+          <div className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+            {(settingsError as any)?.message ?? 'Failed to load ready-time messaging settings.'}
+          </div>
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
           <label className="space-y-1.5">
             <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Restaurant</span>
@@ -916,6 +921,9 @@ function TwilioSmsPanel() {
                 </option>
               ))}
             </select>
+            {!settingsLoading && !settingsError && (settings?.restaurants ?? []).length === 0 && (
+              <span className="text-xs text-red-300">No restaurants returned by the platform settings endpoint.</span>
+            )}
           </label>
           <label className="space-y-1.5">
             <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">SMS From Number</span>

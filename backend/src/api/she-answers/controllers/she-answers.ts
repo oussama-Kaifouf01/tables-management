@@ -1144,8 +1144,9 @@ export default {
   async adminGetReadyTimeMessaging(ctx: any) {
     if (!await assertPlatformAdmin(ctx)) return;
     const strapiInstance = strapi as any;
-    const [restaurants, twilioNumbers] = await Promise.all([
-      strapiInstance.documents('api::restaurant.restaurant').findMany({
+    let restaurants: any[];
+    try {
+      restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
         fields: [
           'documentId',
           'name',
@@ -1157,9 +1158,19 @@ export default {
         ],
         sort: ['name:asc'],
         pagination: { pageSize: 500 },
-      }),
-      listTwilioOwnedMessagingNumbersForAdmin(),
-    ]);
+      });
+    } catch (err: any) {
+      const message = err?.message ?? String(err);
+      if (!message.includes('ready_time_')) throw err;
+
+      restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+        fields: ['documentId', 'name', 'slug'],
+        sort: ['name:asc'],
+        pagination: { pageSize: 500 },
+      });
+    }
+
+    const twilioNumbers = await listTwilioOwnedMessagingNumbersForAdmin();
 
     return {
       data: {
@@ -1230,16 +1241,27 @@ export default {
     const to = normalizeAdminPhoneNumber(body.to);
     if (!to) return ctx.badRequest('to is required');
 
-    const restaurant = await (strapi as any).documents('api::restaurant.restaurant').findOne({
-      documentId: restaurantDocumentId,
-      fields: [
-        'documentId',
-        'name',
-        'slug',
-        'readyTimeSmsFromNumber',
-        'readyTimeMessageTemplate',
-      ],
-    });
+    let restaurant: any;
+    try {
+      restaurant = await (strapi as any).documents('api::restaurant.restaurant').findOne({
+        documentId: restaurantDocumentId,
+        fields: [
+          'documentId',
+          'name',
+          'slug',
+          'readyTimeSmsFromNumber',
+          'readyTimeMessageTemplate',
+        ],
+      });
+    } catch (err: any) {
+      const message = err?.message ?? String(err);
+      if (!message.includes('ready_time_')) throw err;
+
+      restaurant = await (strapi as any).documents('api::restaurant.restaurant').findOne({
+        documentId: restaurantDocumentId,
+        fields: ['documentId', 'name', 'slug'],
+      });
+    }
     if (!restaurant) return ctx.notFound('Restaurant not found.');
 
     const result = await sendReadyTimeSmsTest({

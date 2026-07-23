@@ -4,7 +4,10 @@ import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
 import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
 import { isFcmConfigured, sendFcmDataMessage } from '../../../../services/fcm'
 import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
-import { sendReadyTimeSmsForApprovedOrder } from '../../../../services/twilioSmsDiagnostics'
+import {
+  recordReadyTimeSmsWaitingForApproval,
+  sendReadyTimeSmsForApprovedOrder,
+} from '../../../../services/twilioSmsDiagnostics'
 import {
   getBookingKind,
   getFulfillmentMethod,
@@ -658,6 +661,12 @@ export default {
     // Notify mobile receiver devices via Expo Push
     if (event.result?.documentId) {
       await dispatchPushForNewBooking(event.result.documentId)
+      if (isOrderBooking(event.result)) {
+        await recordReadyTimeSmsWaitingForApproval({
+          orderDocumentId: event.result.documentId,
+          contentTypeUid: 'api::booking.booking',
+        })
+      }
     }
 
     // Auto-create POS order for walk-in bookings created directly with arrived/seated status

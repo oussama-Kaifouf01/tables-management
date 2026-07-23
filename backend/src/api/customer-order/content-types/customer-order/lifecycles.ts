@@ -2,7 +2,10 @@ import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
 import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
 import { isFcmConfigured, sendFcmDataMessage } from '../../../../services/fcm'
 import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
-import { sendReadyTimeSmsForApprovedOrder } from '../../../../services/twilioSmsDiagnostics'
+import {
+  recordReadyTimeSmsWaitingForApproval,
+  sendReadyTimeSmsForApprovedOrder,
+} from '../../../../services/twilioSmsDiagnostics'
 
 const expoPush = new Expo()
 const ORDERS_NOTIFICATION_CHANNEL_ID = 'orders-alert-v2'
@@ -488,6 +491,10 @@ export default {
 
     if (event.result?.documentId) {
       await dispatchPushForNewOrder(event.result.documentId)
+      await recordReadyTimeSmsWaitingForApproval({
+        orderDocumentId: event.result.documentId,
+        contentTypeUid: 'api::customer-order.customer-order',
+      })
     }
   },
 
