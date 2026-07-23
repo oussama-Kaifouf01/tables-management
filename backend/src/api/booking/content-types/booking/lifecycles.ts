@@ -2,6 +2,8 @@ import { rebuildDayLayouts } from '../../../../utils/rebuildDayLayouts'
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../../utils/planLimits'
 import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
 import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
+import { isFcmConfigured, sendFcmDataMessage } from '../../../../services/fcm'
+import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
 import {
   getBookingKind,
   getFulfillmentMethod,
@@ -32,7 +34,7 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
       .documents('api::device-push-token.device-push-token')
       .findMany({
         filters: { restaurant: { documentId: { $eq: booking.restaurant.documentId } } },
-        fields: ['documentId', 'token', 'deviceId', 'deviceName', 'platform', 'appVersion', 'lastSeenAt'],
+        fields: ['documentId', 'token', 'nativeToken', 'nativeTokenType', 'deviceId', 'deviceName', 'platform', 'appVersion', 'lastSeenAt'],
       })
 
     if (tokens.length === 0) {
@@ -66,6 +68,76 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
           : originChannel ?? ''
 
     const body = [booking.comment, sourceLabel].filter(Boolean).join(' · ')
+
+    const nativeTargets = tokens.filter((t) => t.platform === 'android' && typeof t.nativeToken === 'string' && t.nativeToken.trim())
+    if (nativeTargets.length > 0 && isFcmConfigured()) {
+      const strapiPublicBase = (process.env.STRAPI_PUBLIC_URL || 'http://localhost:1337').replace(/\/+$/, '')
+      for (const target of nativeTargets) {
+        const deliveryId = createSunmiDeliveryId()
+        const deliverySecret = createSunmiDeliverySecret({
+          deliveryId,
+          orderDocumentId: booking.documentId,
+          deviceId: target.deviceId ?? null,
+        })
+
+        try {
+          const result = await sendFcmDataMessage({
+            token: target.nativeToken,
+            data: {
+              type: 'sunmi_order_alarm',
+              bookingDocumentId: booking.documentId,
+              orderDocumentId: booking.documentId,
+              restaurantDocumentId: booking.restaurant.documentId,
+              title,
+              body,
+              source: booking.source,
+              isCollection,
+              fulfillmentMethod: getFulfillmentMethod(booking),
+              deviceId: target.deviceId ?? '',
+              deliveryId,
+              deliverySecret,
+              ackUrl: `${strapiPublicBase}/api/public/sunmi-delivery-ack`,
+            },
+          })
+          recordSunmiDiagnosticEvent({
+            eventType: 'server_native_fcm_sent',
+            ok: true,
+            restaurant: booking.restaurant,
+            deviceId: target.deviceId ?? null,
+            deviceName: target.deviceName ?? null,
+            platform: target.platform ?? null,
+            appVersion: target.appVersion ?? null,
+            pushTokenDocumentId: target.documentId ?? null,
+            orderDocumentId: booking.documentId,
+            message: 'Native FCM alarm sent to Sunmi device.',
+            details: { deliveryId, nativeTokenType: target.nativeTokenType ?? null, result },
+          })
+        } catch (err: any) {
+          recordSunmiDiagnosticEvent({
+            eventType: 'server_native_fcm_failed',
+            ok: false,
+            restaurant: booking.restaurant,
+            deviceId: target.deviceId ?? null,
+            deviceName: target.deviceName ?? null,
+            platform: target.platform ?? null,
+            appVersion: target.appVersion ?? null,
+            pushTokenDocumentId: target.documentId ?? null,
+            orderDocumentId: booking.documentId,
+            message: err?.message ?? String(err),
+            details: { deliveryId, nativeTokenType: target.nativeTokenType ?? null },
+          })
+        }
+      }
+    } else if (nativeTargets.length > 0) {
+      recordSunmiDiagnosticEvent({
+        eventType: 'server_native_fcm_skipped',
+        ok: false,
+        restaurant: booking.restaurant,
+        orderDocumentId: booking.documentId,
+        message: 'Native FCM tokens exist, but Firebase service account is not configured.',
+        details: { nativeTargetCount: nativeTargets.length },
+      })
+    }
 
     const pushTargets = tokens
       .filter((t) => {

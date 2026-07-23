@@ -13,6 +13,7 @@ import {
 } from '../alerts/orderAlert';
 import { getCollectionAlertPhase, getScheduledOrderLeadMinutes } from '../orders/queue';
 import { reportSunmiDiagnostic } from '../diagnostics/sunmiDiagnostics';
+import { stopNativeOrderAlarm } from '../native/sunmiAlarm';
 import type { Booking } from '../../types/booking';
 
 interface AlertContext {
@@ -21,6 +22,8 @@ interface AlertContext {
 }
 
 async function fireAlert(booking: Booking, restaurantName: string, ctx: AlertContext) {
+  stopNativeOrderAlarm(booking.documentId);
+
   const settings = useSettingsStore.getState();
   void reportSunmiDiagnostic({
     eventType: 'client_alert_started',
@@ -77,7 +80,9 @@ async function fireAlert(booking: Booking, restaurantName: string, ctx: AlertCon
     try {
       const ticketLogoUrl = useAuthStore.getState().ticketLogoUrl;
       const currency = useAuthStore.getState().restaurantCurrency ?? 'EUR';
-      await printReceipt(buildReceipt(booking, restaurantName, ticketLogoUrl, currency));
+      await printReceipt(buildReceipt(booking, restaurantName, ticketLogoUrl, currency, {
+        printEstimatedReadyTime: settings.printEstimatedReadyTime,
+      }));
       void reportSunmiDiagnostic({
         eventType: 'client_auto_print_succeeded',
         ok: true,

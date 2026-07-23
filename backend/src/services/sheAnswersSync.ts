@@ -1,7 +1,20 @@
+import fs from 'fs';
+import path from 'path';
 import * as el from './elevenlabs';
 import { generateKnowledgeBaseText } from './sheAnswersKnowledge';
 import { buildAgentSystemPrompt } from './sheAnswersPrompt';
 import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from './sheAnswersTools';
+
+const GLOBAL_CONFIG_PATH = path.join(__dirname, '../../config/sheAnswersGlobalConfig.json');
+
+function loadGlobalPromptTemplate(): string {
+  try {
+    const config = JSON.parse(fs.readFileSync(GLOBAL_CONFIG_PATH, 'utf8')) as { promptTemplate?: unknown };
+    return typeof config.promptTemplate === 'string' ? config.promptTemplate : '';
+  } catch {
+    return '';
+  }
+}
 
 /**
  * Re-syncs the ElevenLabs agent's knowledge base and system prompt for a restaurant.
@@ -84,6 +97,7 @@ export async function triggerSheAnswersSync(
     mood: restaurant.sheAnswersMood ?? 'professional',
     allowBookings: restaurant.sheAnswersAllowBookings === true,
     allowOrders: restaurant.sheAnswersAllowOrders === true,
+    promptTemplate: loadGlobalPromptTemplate(),
   });
   await el.updateAgentSystemPrompt(restaurant.elevenlabsAgentId, systemPrompt);
 }

@@ -14,6 +14,8 @@ export default factories.createCoreController(
       const deviceName = (body.deviceName as string | undefined) ?? '';
       const deviceId = (body.deviceId as string | undefined) ?? null;
       const appVersion = (body.appVersion as string | undefined) ?? null;
+      const nativeToken = (body.nativeToken as string | undefined) ?? null;
+      const nativeTokenType = (body.nativeTokenType as string | undefined) ?? null;
 
       if (!token || !platform) {
         return ctx.badRequest('token and platform are required');
@@ -37,6 +39,8 @@ export default factories.createCoreController(
         deviceName,
         deviceId,
         appVersion,
+        nativeToken,
+        nativeTokenType,
         lastSeenAt: new Date().toISOString(),
         restaurant: restaurant.documentId,
         user: user.id,
@@ -64,7 +68,10 @@ export default factories.createCoreController(
         pushTokenDocumentId: saved.documentId,
         ipAddress: ctx.ip ?? null,
         userAgent: ctx.get?.('user-agent') ?? null,
-        message: 'Sunmi device registered an Expo push token.',
+        message: nativeToken
+          ? 'Sunmi device registered Expo and native push tokens.'
+          : 'Sunmi device registered an Expo push token.',
+        details: { nativeTokenType, hasNativeToken: Boolean(nativeToken) },
       });
 
       ctx.status = 201;

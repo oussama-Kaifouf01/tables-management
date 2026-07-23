@@ -264,10 +264,29 @@ function attachBookingsWs(strapi: Core.Strapi) {
     appVersion: string | null;
     ipAddress: string | null;
     userAgent: string | null;
+    connectedAt: string;
+    lastPongAt: string;
   }>();
   const heartbeatInterval = setInterval(() => {
-    for (const client of clients.keys()) {
+    for (const [client, meta] of clients.entries()) {
       if ((client as any).isAlive === false) {
+        recordSunmiDiagnosticEvent({
+          eventType: 'server_ws_heartbeat_timeout',
+          ok: false,
+          restaurant: {
+            documentId: meta.restaurantDocumentId,
+            name: meta.restaurantName,
+            slug: meta.restaurantSlug,
+          },
+          deviceId: meta.deviceId,
+          deviceName: meta.deviceName,
+          platform: meta.platform,
+          appVersion: meta.appVersion,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+          message: 'Sunmi WebSocket heartbeat timed out; connection terminated.',
+          details: { connectedAt: meta.connectedAt, lastPongAt: meta.lastPongAt },
+        });
         clients.delete(client);
         client.terminate();
         continue;
@@ -384,6 +403,31 @@ function attachBookingsWs(strapi: Core.Strapi) {
       }
 
       wss.handleUpgrade(req, socket, head, (clientWs) => {
+        for (const [existingClient, existingMeta] of clients.entries()) {
+          const isSameDevice =
+            deviceId &&
+            existingMeta.deviceId === deviceId &&
+            existingMeta.restaurantDocumentId === restaurant.documentId;
+          if (!isSameDevice) continue;
+
+          recordSunmiDiagnosticEvent({
+            eventType: 'server_ws_replaced_duplicate_device_connection',
+            ok: null,
+            restaurant,
+            deviceId: existingMeta.deviceId,
+            deviceName: existingMeta.deviceName,
+            platform: existingMeta.platform,
+            appVersion: existingMeta.appVersion,
+            ipAddress: existingMeta.ipAddress,
+            userAgent: existingMeta.userAgent,
+            message: 'Older Sunmi WebSocket connection replaced by a newer connection for the same device.',
+            details: { connectedAt: existingMeta.connectedAt, lastPongAt: existingMeta.lastPongAt },
+          });
+          clients.delete(existingClient);
+          existingClient.terminate();
+        }
+
+        const nowIso = new Date().toISOString();
         (clientWs as any).isAlive = true;
         clients.set(clientWs, {
           restaurantDocumentId: restaurant.documentId,
@@ -395,6 +439,8 @@ function attachBookingsWs(strapi: Core.Strapi) {
           appVersion,
           ipAddress,
           userAgent,
+          connectedAt: nowIso,
+          lastPongAt: nowIso,
         });
 
         recordSunmiDiagnosticEvent({
@@ -442,6 +488,8 @@ function attachBookingsWs(strapi: Core.Strapi) {
 
         clientWs.on('pong', () => {
           (clientWs as any).isAlive = true;
+          const meta = clients.get(clientWs);
+          if (meta) meta.lastPongAt = new Date().toISOString();
         });
 
         clientWs.on('error', () => {

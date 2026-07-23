@@ -1,6 +1,8 @@
 import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
 import { sendSms } from '../../../../services/twilio'
 import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
+import { isFcmConfigured, sendFcmDataMessage } from '../../../../services/fcm'
+import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
 
 const expoPush = new Expo()
 const ORDERS_NOTIFICATION_CHANNEL_ID = 'orders-alert-v2'
@@ -314,7 +316,7 @@ async function dispatchPushForNewOrder(orderDocumentId: string) {
       .documents('api::device-push-token.device-push-token')
       .findMany({
         filters: { restaurant: { documentId: { $eq: order.restaurant.documentId } } },
-        fields: ['documentId', 'token', 'deviceId', 'deviceName', 'platform', 'appVersion', 'lastSeenAt'],
+        fields: ['documentId', 'token', 'nativeToken', 'nativeTokenType', 'deviceId', 'deviceName', 'platform', 'appVersion', 'lastSeenAt'],
       })
 
     if (tokens.length === 0) {
@@ -346,6 +348,78 @@ async function dispatchPushForNewOrder(orderDocumentId: string) {
         : originChannel === 'website'
           ? 'via Booking page'
           : originChannel ?? ''
+    const title = `New ${fulfillmentLabel} order - ${guestName}${itemCount > 0 ? ` (${itemCount} items)` : ''}`
+    const body = [order.comment, sourceLabel].filter(Boolean).join(' - ')
+
+    const nativeTargets = tokens.filter((t) => t.platform === 'android' && typeof t.nativeToken === 'string' && t.nativeToken.trim())
+    if (nativeTargets.length > 0 && isFcmConfigured()) {
+      const strapiPublicBase = (process.env.STRAPI_PUBLIC_URL || 'http://localhost:1337').replace(/\/+$/, '')
+      for (const target of nativeTargets) {
+        const deliveryId = createSunmiDeliveryId()
+        const deliverySecret = createSunmiDeliverySecret({
+          deliveryId,
+          orderDocumentId: order.documentId,
+          deviceId: target.deviceId ?? null,
+        })
+
+        try {
+          const result = await sendFcmDataMessage({
+            token: target.nativeToken,
+            data: {
+              type: 'sunmi_order_alarm',
+              bookingDocumentId: order.documentId,
+              orderDocumentId: order.documentId,
+              restaurantDocumentId: order.restaurant.documentId,
+              title,
+              body,
+              source: order.source,
+              isCollection: true,
+              fulfillmentMethod: order.fulfillmentMethod ?? 'pickup',
+              deviceId: target.deviceId ?? '',
+              deliveryId,
+              deliverySecret,
+              ackUrl: `${strapiPublicBase}/api/public/sunmi-delivery-ack`,
+            },
+          })
+          recordSunmiDiagnosticEvent({
+            eventType: 'server_native_fcm_sent',
+            ok: true,
+            restaurant: order.restaurant,
+            deviceId: target.deviceId ?? null,
+            deviceName: target.deviceName ?? null,
+            platform: target.platform ?? null,
+            appVersion: target.appVersion ?? null,
+            pushTokenDocumentId: target.documentId ?? null,
+            orderDocumentId: order.documentId,
+            message: 'Native FCM order alarm sent to Sunmi device.',
+            details: { deliveryId, nativeTokenType: target.nativeTokenType ?? null, result },
+          })
+        } catch (err: any) {
+          recordSunmiDiagnosticEvent({
+            eventType: 'server_native_fcm_failed',
+            ok: false,
+            restaurant: order.restaurant,
+            deviceId: target.deviceId ?? null,
+            deviceName: target.deviceName ?? null,
+            platform: target.platform ?? null,
+            appVersion: target.appVersion ?? null,
+            pushTokenDocumentId: target.documentId ?? null,
+            orderDocumentId: order.documentId,
+            message: err?.message ?? String(err),
+            details: { deliveryId, nativeTokenType: target.nativeTokenType ?? null },
+          })
+        }
+      }
+    } else if (nativeTargets.length > 0) {
+      recordSunmiDiagnosticEvent({
+        eventType: 'server_native_fcm_skipped',
+        ok: false,
+        restaurant: order.restaurant,
+        orderDocumentId: order.documentId,
+        message: 'Native FCM tokens exist, but Firebase service account is not configured.',
+        details: { nativeTargetCount: nativeTargets.length },
+      })
+    }
 
     const pushTargets = tokens
       .filter((t) => {
@@ -371,8 +445,8 @@ async function dispatchPushForNewOrder(orderDocumentId: string) {
         message: {
           to: t.token,
           sound: ORDER_ALERT_SOUND,
-          title: `New ${fulfillmentLabel} order - ${guestName}${itemCount > 0 ? ` (${itemCount} items)` : ''}`,
-          body: [order.comment, sourceLabel].filter(Boolean).join(' - '),
+          title,
+          body,
           data: {
             bookingDocumentId: order.documentId,
             source: order.source,

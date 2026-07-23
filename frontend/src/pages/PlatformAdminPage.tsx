@@ -64,7 +64,10 @@ function GlobalConfigPanel() {
           <code className="text-purple-400">{'{restaurant_name}'}</code>,{' '}
           <code className="text-purple-400">{'{restaurant_slug}'}</code>,{' '}
           <code className="text-purple-400">{'{phone}'}</code>,{' '}
-          <code className="text-purple-400">{'{timezone}'}</code>.{' '}
+          <code className="text-purple-400">{'{timezone}'}</code>,{' '}
+          <code className="text-purple-400">{'{current_date}'}</code>, and{' '}
+          <code className="text-purple-400">{'{current_time}'}</code>.{' '}
+          Use <code className="text-purple-400">{'{default_prompt}'}</code> to include the built-in example prompt.{' '}
           Leave empty to use the built-in default.
         </p>
       </div>

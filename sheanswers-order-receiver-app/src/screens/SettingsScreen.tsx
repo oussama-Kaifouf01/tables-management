@@ -244,6 +244,12 @@ export function SettingsScreen() {
             value={settings.autoPrintOrders}
             onChange={(v) => settings.set('autoPrintOrders', v)}
           />
+          <ToggleRow
+            label={t('settings.autoPrint.estimatedTimeLabel')}
+            description={t('settings.autoPrint.estimatedTimeDesc')}
+            value={settings.printEstimatedReadyTime}
+            onChange={(v) => settings.set('printEstimatedReadyTime', v)}
+          />
         </Card>
 
         <Card>

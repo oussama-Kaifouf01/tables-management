@@ -169,6 +169,7 @@ export function useUpdateStatus() {
         useSettingsStore.getState().autoPrintOrders
       ) {
         try {
+          const settings = useSettingsStore.getState();
           logCrashBreadcrumb('printer', 'auto_print_on_accept_started', { documentId });
           await printReceipt(
             buildReceipt(
@@ -176,6 +177,7 @@ export function useUpdateStatus() {
               restaurantName,
               ticketLogoUrl,
               restaurantCurrency,
+              { printEstimatedReadyTime: settings.printEstimatedReadyTime },
             ),
           );
           logCrashBreadcrumb('printer', 'auto_print_on_accept_succeeded', { documentId });

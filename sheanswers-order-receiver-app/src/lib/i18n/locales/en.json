@@ -175,7 +175,9 @@
       "bookingsLabel": "Print bookings",
       "bookingsDesc": "Auto-print short thermal slips for new reservations",
       "ordersLabel": "Print orders",
-      "ordersDesc": "Print one compact prep slip when an order is accepted"
+      "ordersDesc": "Print one compact prep slip when an order is accepted",
+      "estimatedTimeLabel": "Print estimated ready time",
+      "estimatedTimeDesc": "Include the approved ready time on order tickets"
     },
     "alerts": {
       "title": "Alerts",

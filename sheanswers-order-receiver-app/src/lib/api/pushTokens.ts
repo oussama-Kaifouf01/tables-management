@@ -6,6 +6,8 @@ export interface RegisterTokenPayload {
   deviceName?: string;
   deviceId?: string;
   appVersion?: string | null;
+  nativeToken?: string | null;
+  nativeTokenType?: string | null;
 }
 
 interface RegisterResponse {

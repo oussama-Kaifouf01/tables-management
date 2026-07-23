@@ -1,4 +1,5 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { stopNativeOrderAlarm } from '../native/sunmiAlarm';
 
 const ORDER_ALERT_SOURCE = require('../../../assets/order_alert.mp3');
 
@@ -84,6 +85,8 @@ export async function startLoopingOrderAlert(documentId: string) {
 }
 
 export async function stopLoopingOrderAlert(documentId?: string) {
+  stopNativeOrderAlarm(documentId ?? null);
+
   if (documentId) {
     activeAlertIds.delete(documentId);
   } else {

@@ -18,6 +18,7 @@ import { printReceipt } from '../lib/printer';
 import { buildReceipt } from '../lib/format/receipt';
 import { formatSelectedOrderOptions } from '../lib/format/orderOptions';
 import { useAuthStore } from '../lib/store/authStore';
+import { useSettingsStore } from '../lib/store/settingsStore';
 import type { RootStackParamList } from '../navigation/types';
 
 interface Props {
@@ -53,6 +54,7 @@ export function RequestDetailScreen({ route, navigation }: Props) {
   const restaurantName = useAuthStore((s) => s.restaurantName) ?? t('common.restaurant');
   const restaurantCurrency = useAuthStore((s) => s.restaurantCurrency) ?? 'EUR';
   const ticketLogoUrl = useAuthStore((s) => s.ticketLogoUrl);
+  const printEstimatedReadyTime = useSettingsStore((s) => s.printEstimatedReadyTime);
 
   if (isLoading || !booking) {
     return (
@@ -73,7 +75,9 @@ export function RequestDetailScreen({ route, navigation }: Props) {
   const noShowCount = getProfileNoShowCount(customerData?.profileMap.get(guestKey(booking)), booking.documentId);
 
   const handleReprint = async () => {
-    await printReceipt(buildReceipt(booking, restaurantName, ticketLogoUrl, restaurantCurrency));
+    await printReceipt(buildReceipt(booking, restaurantName, ticketLogoUrl, restaurantCurrency, {
+      printEstimatedReadyTime,
+    }));
   };
 
   return (

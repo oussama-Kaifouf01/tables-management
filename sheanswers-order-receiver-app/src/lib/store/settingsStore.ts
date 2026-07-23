@@ -9,6 +9,7 @@ export type ThemeMode = 'dark' | 'light';
 interface SettingsState {
   autoPrintBookings: boolean;
   autoPrintOrders: boolean;
+  printEstimatedReadyTime: boolean;
   soundOn: boolean;
   vibrateOn: boolean;
   pollIntervalSec: PollInterval;
@@ -24,6 +25,7 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       autoPrintBookings: true,
       autoPrintOrders: true,
+      printEstimatedReadyTime: true,
       soundOn: true,
       vibrateOn: true,
       pollIntervalSec: 30,

@@ -70,10 +70,26 @@ export async function registerForPushNotifications(): Promise<string | null> {
     (Constants as any)?.easConfig?.projectId;
 
   let tokenResp;
+  let nativeToken: string | null = null;
+  let nativeTokenType: string | null = null;
   try {
     tokenResp = await Notifications.getExpoPushTokenAsync(
       projectId ? { projectId } : undefined,
     );
+    if (Platform.OS === 'android') {
+      try {
+        const nativeResp = await Notifications.getDevicePushTokenAsync();
+        nativeToken = typeof nativeResp.data === 'string' ? nativeResp.data : String(nativeResp.data);
+        nativeTokenType = nativeResp.type;
+      } catch (nativeErr) {
+        console.warn('[push] getDevicePushTokenAsync failed', nativeErr);
+        void reportSunmiDiagnostic({
+          eventType: 'client_native_push_token_failed',
+          ok: false,
+          message: nativeErr instanceof Error ? nativeErr.message : String(nativeErr),
+        });
+      }
+    }
   } catch (err) {
     console.warn('[push] getExpoPushTokenAsync failed', err);
     void reportSunmiDiagnostic({
@@ -96,6 +112,8 @@ export async function registerForPushNotifications(): Promise<string | null> {
       deviceId,
       deviceName: getSunmiDeviceName(),
       appVersion: getSunmiAppVersion(),
+      nativeToken,
+      nativeTokenType,
     });
     useAuthStore.getState().setPushTokenDocumentId(documentId);
     void reportSunmiDiagnostic({

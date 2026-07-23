@@ -31,6 +31,12 @@
     "appVersion": {
       "type": "string"
     },
+    "nativeToken": {
+      "type": "text"
+    },
+    "nativeTokenType": {
+      "type": "string"
+    },
     "lastSeenAt": {
       "type": "datetime"
     },

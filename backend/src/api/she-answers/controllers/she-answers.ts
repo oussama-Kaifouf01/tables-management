@@ -10,6 +10,7 @@ import {
   listSunmiDiagnosticLogs,
   recordSunmiDiagnosticEvent,
 } from '../../../services/sunmiDiagnostics';
+import { verifySunmiDeliverySecret } from '../../../services/sunmiDelivery';
 import {
   ensureElevenLabsPhoneNumberId,
   listTwilioOwnedPhoneNumbersForAdmin,
@@ -343,7 +344,7 @@ function buildServerTools(
           name: 'preOrderItems',
           type: 'string' as const,
           description:
-            'JSON string array of order items. Example: [{"menuItemDocumentId":"abc123","quantity":2,"selectedOptions":[{"name":"Margherita"},{"name":"Diavola"}]}]. Use selectedOptions for meal deals, modifiers, or chosen included items.',
+            'JSON string array of order items. Example: [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}] or [{"menuItemDocumentId":"deal123","quantity":1,"selectedOptions":[{"name":"Margherita"},{"name":"Diavola"}]}]. Use selectedOptions for meal deals, modifiers, or chosen included items. Use notes for item-specific notes.',
           required: true,
         },
       ],
@@ -401,6 +402,7 @@ export default {
       timezoneId: (restaurant as any).timezoneId ?? 'UTC',
       allowBookings: restaurant.sheAnswersAllowBookings === true,
       allowOrders: restaurant.sheAnswersAllowOrders === true,
+      promptTemplate: loadGlobalConfig().promptTemplate,
     });
 
     // Create ElevenLabs agent
@@ -520,6 +522,7 @@ export default {
       mood: (restaurant as any).sheAnswersMood ?? 'professional',
       allowBookings: restaurant.sheAnswersAllowBookings === true,
       allowOrders: restaurant.sheAnswersAllowOrders === true,
+      promptTemplate: loadGlobalConfig().promptTemplate,
     });
 
     // 1. Update tools
@@ -740,6 +743,7 @@ export default {
           mood: newMood,
           allowBookings: nextAllowBookings,
           allowOrders: nextAllowOrders,
+          promptTemplate: loadGlobalConfig().promptTemplate,
         })
       : undefined;
 
@@ -828,6 +832,40 @@ export default {
       userAgent: ctx.get?.('user-agent') ?? null,
       message: typeof body.message === 'string' ? body.message : null,
       details: body.details ?? null,
+    });
+
+    return { data: { id: entry.id } };
+  },
+
+  // POST /api/public/sunmi-delivery-ack  (auth: false)
+  async recordSunmiDeliveryAck(ctx: any) {
+    const body = (ctx.request.body ?? {}) as Record<string, any>;
+    const deliveryId = typeof body.deliveryId === 'string' ? body.deliveryId : '';
+    const deliverySecret = typeof body.deliverySecret === 'string' ? body.deliverySecret : '';
+    const orderDocumentId = typeof body.orderDocumentId === 'string' ? body.orderDocumentId : '';
+    const deviceId = typeof body.deviceId === 'string' ? body.deviceId : null;
+
+    if (!deliveryId || !deliverySecret || !orderDocumentId) {
+      return ctx.badRequest('deliveryId, deliverySecret and orderDocumentId are required');
+    }
+
+    if (!verifySunmiDeliverySecret({ deliveryId, deliverySecret, orderDocumentId, deviceId })) {
+      return ctx.forbidden('Invalid delivery acknowledgement.');
+    }
+
+    const entry = recordSunmiDiagnosticEvent({
+      eventType: 'client_native_alarm_ack',
+      ok: true,
+      restaurant: null,
+      deviceId,
+      orderDocumentId,
+      ipAddress: getRequestIp(ctx),
+      userAgent: ctx.get?.('user-agent') ?? null,
+      message: 'Native Sunmi alarm service acknowledged order delivery.',
+      details: {
+        deliveryId,
+        source: typeof body.source === 'string' ? body.source : null,
+      },
     });
 
     return { data: { id: entry.id } };
@@ -963,6 +1001,11 @@ export default {
       month: 'long',
       day: 'numeric',
     });
+    const currentTime = now.toLocaleTimeString('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+    });
 
     const freshPrompt = buildAgentSystemPrompt({
       name: restaurant.name,
@@ -972,8 +1015,10 @@ export default {
       mood: restaurant.sheAnswersMood ?? 'professional',
       timezoneId: tz,
       currentDate,
+      currentTime,
       allowBookings: restaurant.sheAnswersAllowBookings === true,
       allowOrders: restaurant.sheAnswersAllowOrders === true,
+      promptTemplate: loadGlobalConfig().promptTemplate,
     });
 
     ctx.body = {

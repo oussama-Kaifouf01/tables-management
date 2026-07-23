@@ -97,6 +97,10 @@ export interface Receipt {
   }>;
 }
 
+export interface ReceiptOptions {
+  printEstimatedReadyTime?: boolean;
+}
+
 /**
  * Core Logic
  */
@@ -105,6 +109,7 @@ export function buildReceipt(
   restaurantName: string,
   logoUrl?: string | null,
   currency: string = 'EUR',
+  options: ReceiptOptions = {},
 ): Receipt {
   const isOrder = isOrderBooking(booking);
   const method = getFulfillmentMethod(booking);
@@ -132,7 +137,7 @@ export function buildReceipt(
   const whenLineIndex = addField(lines, `📅 ${t('receipt.field.when')}`, dateStr);
   lineStyles[whenLineIndex] = { fontSize: 28, bold: true };
 
-  if (isOrder && booking.estimatedReadyMinutes != null) {
+  if (isOrder && options.printEstimatedReadyTime !== false && booking.estimatedReadyMinutes != null) {
     const minutes = Math.max(0, Math.round(Number(booking.estimatedReadyMinutes)));
     if (Number.isFinite(minutes)) {
       const readyLine = `${t('receipt.field.readyIn')}: ${minutes} ${t('receipt.minutes')}`;

@@ -68,6 +68,7 @@ export default {
     },
     // ── Public (no auth) ────────────────────────────────────────
     { method: 'POST', path: '/public/she-answers-pre-call', handler: 'she-answers.preCallHook', config: { auth: false, policies: [] } },
+    { method: 'POST', path: '/public/sunmi-delivery-ack', handler: 'she-answers.recordSunmiDeliveryAck', config: { auth: false, policies: [] } },
     // ── Platform Admin ──────────────────────────────────────────
     { method: 'GET',   path: '/she-answers/admin/agents',                              handler: 'she-answers.adminListAgents',          config: { policies: [] } },
     { method: 'GET',   path: '/she-answers/admin/agents/:agentId',                     handler: 'she-answers.adminGetAgent',            config: { policies: [] } },

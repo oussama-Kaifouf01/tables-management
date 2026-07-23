@@ -175,7 +175,9 @@
       "bookingsLabel": "Imprimer les réservations",
       "bookingsDesc": "Imprime automatiquement de courts tickets thermiques pour les nouvelles réservations",
       "ordersLabel": "Imprimer les commandes",
-      "ordersDesc": "Imprime un ticket de préparation compact à l'acceptation d'une commande"
+      "ordersDesc": "Imprime un ticket de préparation compact à l'acceptation d'une commande",
+      "estimatedTimeLabel": "Imprimer le temps estimé",
+      "estimatedTimeDesc": "Inclut le délai prêt estimé sur les tickets de commande"
     },
     "alerts": {
       "title": "Alertes",
