@@ -53,6 +53,7 @@
     "live": "en direct",
     "polling": "synchronisation",
     "tabs": {
+      "all": "Tous",
       "now": "Maintenant",
       "scheduled": "Programmées"
     },
@@ -74,6 +75,8 @@
     "empty": {
       "scheduledTitle": "Aucune commande programmée",
       "scheduledDesc": "Les commandes futures restent ici jusqu'à ce qu'elles atteignent la fenêtre de préparation.",
+      "allTitle": "Aucune commande",
+      "allDesc": "Les commandes immédiates et programmées s'afficheront ici ensemble.",
       "nowTitle": "Aucune commande en cours",
       "nowDesc": "Les commandes ASAP et programmées arrivant à échéance s'afficheront ici."
     },
@@ -169,6 +172,10 @@
       "fr": "Français",
       "ar": "العربية",
       "es": "Español"
+    },
+    "openingTab": {
+      "title": "Onglet d'ouverture",
+      "hint": "Choisissez l'onglet principal qui s'ouvre en premier sur cet appareil."
     },
     "autoPrint": {
       "title": "Impression auto",
@@ -305,11 +312,14 @@
     "summaryGuestsWithDuration_other": "{{count}} invités pendant {{minutes}} min",
     "scheduleDelivery": "Livraison {{time}}",
     "schedulePickup": "Retrait {{time}}",
+    "scheduledReadyAt": "Prêt {{date}} à {{time}}",
     "nextStep": "Étape suivante"
   },
   "orderModal": {
     "summary": "{{time}} | {{itemsLabel}}",
     "readyIn": "Prêt dans",
+    "readyAt": "Prêt à",
+    "customerRequested": "Demandé par le client",
     "order": "Commande",
     "unknown": "Inconnu",
     "pricePer": "{{price}} l'unité",
@@ -317,7 +327,8 @@
     "deliveryFee": "Frais de livraison",
     "total": "Total",
     "customerNote": "Note du client",
-    "acceptWithMinutes": "Accepter ({{minutes}} min)"
+    "acceptWithMinutes": "Accepter ({{minutes}} min)",
+    "acceptForTime": "Accepter pour {{time}}"
   },
   "receiptPreview": {
     "title": "Aperçu du ticket"

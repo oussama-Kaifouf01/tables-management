@@ -563,6 +563,7 @@
       },
       "liveCountdown": "Live countdown",
       "estimatedReady": "Estimated ready time: {{minutes}} min",
+      "estimatedReadyAt": "Estimated ready at {{time}}",
       "untilNextStage": "until next stage",
       "date": "Date",
       "deliveryTime": "Delivery time",

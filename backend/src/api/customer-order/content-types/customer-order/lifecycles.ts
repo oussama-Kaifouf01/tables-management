@@ -41,6 +41,66 @@ function getPreviousStatusMetadata(existing: any, nextStatus: string | undefined
   return currentMetadata
 }
 
+function zonedDateTimeToUtc(date: string, time: string, timezoneId: string | null | undefined) {
+  const timeZone = timezoneId || 'UTC'
+  const [year, month, day] = date.split('-').map(Number)
+  const [hour, minute] = time.split(':').map(Number)
+  if (![year, month, day, hour, minute].every(Number.isFinite)) return null
+
+  const targetAsUtc = Date.UTC(year, month - 1, day, hour, minute, 0)
+  let utc = new Date(targetAsUtc)
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  })
+
+  for (let i = 0; i < 3; i += 1) {
+    const parts = formatter.formatToParts(utc)
+    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+    const zonedAsUtc = Date.UTC(
+      Number(part('year')),
+      Number(part('month')) - 1,
+      Number(part('day')),
+      Number(part('hour') === '24' ? '00' : part('hour')),
+      Number(part('minute')),
+      Number(part('second')),
+    )
+    const diff = targetAsUtc - zonedAsUtc
+    if (diff === 0) break
+    utc = new Date(utc.getTime() + diff)
+  }
+
+  return Number.isFinite(utc.getTime()) ? utc : null
+}
+
+function getEstimatedReadyAt(order: any) {
+  if (order.estimatedReadyMinutes != null && order.updatedAt) {
+    const acceptedAt = new Date(order.updatedAt).getTime()
+    const minutes = Number(order.estimatedReadyMinutes)
+    if (Number.isFinite(acceptedAt) && Number.isFinite(minutes)) {
+      return new Date(acceptedAt + minutes * 60_000).toISOString()
+    }
+  }
+
+  if (order.status === 'approved' && order.date && order.time) {
+    const readyAt = zonedDateTimeToUtc(order.date, order.time, order.restaurant?.timezoneId)
+    if (readyAt) return readyAt.toISOString()
+  }
+
+  if (order.status === 'approved' && order.dateTime) {
+    const readyAt = new Date(order.dateTime)
+    if (Number.isFinite(readyAt.getTime())) return readyAt.toISOString()
+  }
+
+  return null
+}
+
 async function resolveOpeningHour(data: any) {
   if (data.openingHour || data.openingHour === null) return
 
@@ -98,11 +158,15 @@ async function getOrderNotificationSnapshot(documentId: string) {
         'status',
         'source',
         'fulfillmentMethod',
+        'date',
+        'time',
+        'dateTime',
         'estimatedReadyMinutes',
+        'updatedAt',
         'metadata',
       ],
       populate: {
-        restaurant: { fields: ['name'] },
+        restaurant: { fields: ['name', 'timezoneId'] },
       },
     })
   } catch {
@@ -118,6 +182,7 @@ async function emitOrderApproved(result: any) {
   io.emit('booking:approved', {
     documentId: order.documentId,
     estimatedReadyMinutes: order.estimatedReadyMinutes ?? null,
+    estimatedReadyAt: getEstimatedReadyAt(order),
     restaurantName: order.restaurant?.name ?? null,
   })
 }

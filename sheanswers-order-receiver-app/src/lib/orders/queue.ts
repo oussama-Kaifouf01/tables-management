@@ -16,6 +16,14 @@ export function getScheduledOrderLeadMinutes(value: unknown): number {
 }
 
 export function getPickupDate(order: Pick<Booking, 'date' | 'time' | 'dateTime'>): Date | null {
+  if (order.date && order.time) {
+    try {
+      return parseISO(`${order.date}T${order.time}:00`);
+    } catch {
+      return null;
+    }
+  }
+
   if (order.dateTime) {
     try {
       return parseISO(order.dateTime);
@@ -24,11 +32,7 @@ export function getPickupDate(order: Pick<Booking, 'date' | 'time' | 'dateTime'>
     }
   }
 
-  try {
-    return parseISO(`${order.date}T${order.time}:00`);
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 export function hasExplicitAsapFlag(order: Pick<Booking, 'metadata' | 'asap'>): boolean | null {
@@ -68,6 +72,24 @@ export function isFutureScheduledOrder(
   }
 
   return isAfter(pickupAt, addMinutes(now, leadMinutes));
+}
+
+export function isScheduledCollectionOrder(
+  order: Pick<Booking, 'source' | 'metadata' | 'asap' | 'date' | 'time' | 'dateTime' | 'fulfillmentMethod'>,
+): boolean {
+  if (!isOrderBooking(order)) {
+    return false;
+  }
+
+  if (isDeliveryOrder(order)) {
+    return false;
+  }
+
+  if (hasExplicitAsapFlag(order) === true) {
+    return false;
+  }
+
+  return !!getPickupDate(order);
 }
 
 export function isNowOrder(

@@ -53,6 +53,7 @@
     "live": "مباشر",
     "polling": "مزامنة",
     "tabs": {
+      "all": "الكل",
       "now": "الآن",
       "scheduled": "المجدولة"
     },
@@ -74,6 +75,8 @@
     "empty": {
       "scheduledTitle": "لا توجد طلبات مجدولة",
       "scheduledDesc": "تبقى الطلبات المستقبلية هنا حتى تدخل نافذة التحضير المباشرة.",
+      "allTitle": "لا توجد طلبات",
+      "allDesc": "ستظهر الطلبات الفورية والمجدولة هنا معاً.",
       "nowTitle": "لا توجد طلبات حالية",
       "nowDesc": "ستظهر هنا طلبات ASAP والطلبات المجدولة المستحقة."
     },
@@ -169,6 +172,10 @@
       "fr": "Français",
       "ar": "العربية",
       "es": "Español"
+    },
+    "openingTab": {
+      "title": "تبويب البدء",
+      "hint": "اختر التبويب الرئيسي الذي يفتح أولاً على هذا الجهاز."
     },
     "autoPrint": {
       "title": "الطباعة التلقائية",
@@ -305,11 +312,14 @@
     "summaryGuestsWithDuration_other": "{{count}} ضيف لمدة {{minutes}} دقيقة",
     "scheduleDelivery": "توصيل {{time}}",
     "schedulePickup": "استلام {{time}}",
+    "scheduledReadyAt": "جاهز {{date}} في {{time}}",
     "nextStep": "الخطوة التالية"
   },
   "orderModal": {
     "summary": "{{time}} | {{itemsLabel}}",
     "readyIn": "جاهز خلال",
+    "readyAt": "جاهز في",
+    "customerRequested": "طلب العميل",
     "order": "الطلب",
     "unknown": "غير معروف",
     "pricePer": "{{price}} للوحدة",
@@ -317,7 +327,8 @@
     "deliveryFee": "رسوم التوصيل",
     "total": "الإجمالي",
     "customerNote": "ملاحظة العميل",
-    "acceptWithMinutes": "قبول ({{minutes}} د)"
+    "acceptWithMinutes": "قبول ({{minutes}} د)",
+    "acceptForTime": "قبول لـ {{time}}"
   },
   "receiptPreview": {
     "title": "معاينة الفاتورة"

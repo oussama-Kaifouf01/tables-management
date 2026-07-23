@@ -130,25 +130,37 @@ export function useUpdateStatus() {
       status,
       booking,
       estimatedReadyMinutes,
+      readyDate,
+      readyTime,
     }: {
       documentId: string;
       status: string;
       booking?: Booking;
       skipOrderPrint?: boolean;
       estimatedReadyMinutes?: number;
+      readyDate?: string;
+      readyTime?: string;
     }) =>
       updateStatus(
         documentId,
         status,
-        estimatedReadyMinutes != null ? { estimatedReadyMinutes } : undefined,
+        estimatedReadyMinutes != null || readyDate || readyTime
+          ? { estimatedReadyMinutes, date: readyDate, time: readyTime }
+          : undefined,
         booking && isOrderBooking(booking) ? 'order' : 'booking',
       ),
-    onSuccess: async (_, { documentId, status, booking, skipOrderPrint, estimatedReadyMinutes }) => {
+    onSuccess: async (_, { documentId, status, booking, skipOrderPrint, estimatedReadyMinutes, readyDate, readyTime }) => {
       const patch: Partial<Booking> = {
         status: status as Booking['status'],
       };
       if (estimatedReadyMinutes != null) {
         patch.estimatedReadyMinutes = estimatedReadyMinutes;
+      }
+      if (readyDate) {
+        patch.date = readyDate;
+      }
+      if (readyTime) {
+        patch.time = readyTime;
       }
 
       qc.setQueryData<Booking[]>(['bookings', 'orders', useAuthStore.getState().restaurantId], (current) =>
@@ -170,10 +182,17 @@ export function useUpdateStatus() {
       ) {
         try {
           const settings = useSettingsStore.getState();
+          const acceptedBooking = {
+            ...booking,
+            status: 'approved' as const,
+            estimatedReadyMinutes: estimatedReadyMinutes ?? booking.estimatedReadyMinutes,
+            date: readyDate ?? booking.date,
+            time: readyTime ?? booking.time,
+          };
           logCrashBreadcrumb('printer', 'auto_print_on_accept_started', { documentId });
           await printReceipt(
             buildReceipt(
-              { ...booking, status: 'approved', estimatedReadyMinutes: estimatedReadyMinutes ?? booking.estimatedReadyMinutes },
+              acceptedBooking,
               restaurantName,
               ticketLogoUrl,
               restaurantCurrency,

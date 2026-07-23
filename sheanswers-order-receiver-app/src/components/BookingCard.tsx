@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { AlertTriangle, Bike, Clock3, PackageCheck, MapPin, Phone, Users } from 'lucide-react-native';
+import { AlertTriangle, Bike, CalendarClock, Clock3, PackageCheck, MapPin, Phone, Users } from 'lucide-react-native';
 import type { Booking } from '../types/booking';
 import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
 import { Badge } from './ui/Badge';
@@ -10,6 +10,7 @@ import { Button, type ButtonVariant } from './ui/Button';
 import { getStatusVisuals, getSourceColor, getSourceLabel, isDeliveryOrder } from '../lib/format/booking';
 import { isOrderBooking } from '../lib/format/bookingSemantics';
 import { formatDate, formatRelative } from '../lib/format/date';
+import { isScheduledCollectionOrder } from '../lib/orders/queue';
 
 interface CardAction {
   label: string;
@@ -157,6 +158,7 @@ function BookingCardInner({
   const urgency = getUrgencyStyle(booking, t);
   const isCollection = isOrderBooking(booking);
   const isDelivery = isDeliveryOrder(booking);
+  const isScheduledOrder = isScheduledCollectionOrder(booking);
   const cardSurface = isCollection ? urgency.surface : colors.bg.surface;
   const softenedChrome = hideStatusTags && isCollection;
   const note = booking.comment ?? booking.note;
@@ -169,7 +171,9 @@ function BookingCardInner({
       ? t('bookingCard.summaryGuestsWithDuration', { count: booking.people, minutes: booking.duration })
       : t('bookingCard.summaryGuests', { count: booking.people });
   const scheduleLabel = isCollection
-    ? (isDelivery ? t('bookingCard.scheduleDelivery', { time: booking.time }) : t('bookingCard.schedulePickup', { time: booking.time }))
+    ? isScheduledOrder
+      ? t('bookingCard.scheduledReadyAt', { date: formatDate(booking.date), time: booking.time })
+      : (isDelivery ? t('bookingCard.scheduleDelivery', { time: booking.time }) : t('bookingCard.schedulePickup', { time: booking.time }))
     : booking.time;
   const detailsPress = onDetailsPress ?? onPress;
 
@@ -282,6 +286,7 @@ function BookingCardInner({
               {noShowCount > 0 ? <AlertTriangle color={colors.accent.red} size={16} /> : null}
               {!hideStatusTags ? <Badge label={status.label} bg={status.bg} fg={status.fg} /> : null}
               {!hideStatusTags ? <Badge label={getSourceLabel(booking.source)} bg={sourceColor.bg} fg={sourceColor.fg} /> : null}
+              {isScheduledOrder ? <Badge label={t('bookingCard.urgency.scheduled')} bg={colors.accent.violetDim} fg={colors.accent.violet} /> : null}
               {noShowCount > 0 ? (
                 <Badge
                   label={t('common.noShowCount', { count: noShowCount })}
@@ -313,6 +318,8 @@ function BookingCardInner({
               >
                 {isDelivery ? (
                   <Bike color={colors.accent.blue} size={19} />
+                ) : isScheduledOrder ? (
+                  <CalendarClock color={colors.accent.violet} size={19} />
                 ) : isCollection ? (
                   <PackageCheck color={colors.accent.amber} size={19} />
                 ) : (

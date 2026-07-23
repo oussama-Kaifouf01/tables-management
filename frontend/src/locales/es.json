@@ -558,6 +558,7 @@
       },
       "liveCountdown": "Cuenta atrás en directo",
       "estimatedReady": "Listo en aprox.: {{minutes}} min",
+      "estimatedReadyAt": "Listo a las {{time}}",
       "untilNextStage": "hasta la siguiente etapa",
       "date": "Fecha",
       "deliveryTime": "Hora de entrega",

@@ -558,6 +558,7 @@
       },
       "liveCountdown": "Compte à rebours en direct",
       "estimatedReady": "Prête dans environ : {{minutes}} min",
+      "estimatedReadyAt": "Prête à {{time}}",
       "untilNextStage": "avant la prochaine étape",
       "date": "Date",
       "deliveryTime": "Heure de livraison",

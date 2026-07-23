@@ -558,6 +558,7 @@
       },
       "liveCountdown": "Conto alla rovescia in diretta",
       "estimatedReady": "Pronto in circa: {{minutes}} min",
+      "estimatedReadyAt": "Pronto alle {{time}}",
       "untilNextStage": "alla prossima fase",
       "date": "Data",
       "deliveryTime": "Orario di consegna",

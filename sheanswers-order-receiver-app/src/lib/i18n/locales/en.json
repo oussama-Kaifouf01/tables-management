@@ -53,6 +53,7 @@
     "live": "live",
     "polling": "polling",
     "tabs": {
+      "all": "All",
       "now": "Now",
       "scheduled": "Scheduled"
     },
@@ -74,6 +75,8 @@
     "empty": {
       "scheduledTitle": "No scheduled orders",
       "scheduledDesc": "Future scheduled orders stay here until they reach the live prep window.",
+      "allTitle": "No orders",
+      "allDesc": "ASAP and scheduled orders will appear here together.",
       "nowTitle": "No current orders",
       "nowDesc": "ASAP orders and due scheduled orders will appear here."
     },
@@ -169,6 +172,10 @@
       "fr": "Français",
       "ar": "العربية",
       "es": "Español"
+    },
+    "openingTab": {
+      "title": "Opening tab",
+      "hint": "Choose which main tab opens first on this device."
     },
     "autoPrint": {
       "title": "Auto-print",
@@ -305,11 +312,14 @@
     "summaryGuestsWithDuration_other": "{{count}} guests for {{minutes}} min",
     "scheduleDelivery": "Delivery {{time}}",
     "schedulePickup": "Pickup {{time}}",
+    "scheduledReadyAt": "Ready {{date}} at {{time}}",
     "nextStep": "Next step"
   },
   "orderModal": {
     "summary": "{{time}} | {{itemsLabel}}",
     "readyIn": "Ready in",
+    "readyAt": "Ready at",
+    "customerRequested": "Customer requested",
     "order": "Order",
     "unknown": "Unknown",
     "pricePer": "{{price}} each",
@@ -317,7 +327,8 @@
     "deliveryFee": "Delivery fee",
     "total": "Total",
     "customerNote": "Customer note",
-    "acceptWithMinutes": "Accept ({{minutes}} min)"
+    "acceptWithMinutes": "Accept ({{minutes}} min)",
+    "acceptForTime": "Accept for {{time}}"
   },
   "receiptPreview": {
     "title": "Receipt preview"

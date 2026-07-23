@@ -389,9 +389,13 @@ export default function PublicBookingPage() {
       })
     }
 
-    const onApproved = (payload: { documentId: string; estimatedReadyMinutes: number | null }) => {
+    const onApproved = (payload: {
+      documentId: string
+      estimatedReadyMinutes: number | null
+      estimatedReadyAt?: string | null
+    }) => {
       if (payload?.documentId !== bookingDocumentId) return
-      applyStatus('approved', payload.estimatedReadyMinutes, null)
+      applyStatus('approved', payload.estimatedReadyMinutes, payload.estimatedReadyAt ?? null)
     }
     const onDeclined = (payload: { documentId: string }) => {
       if (payload?.documentId !== bookingDocumentId) return
@@ -1899,6 +1903,17 @@ export default function PublicBookingPage() {
     collectionOrderStatus === 'approved' && estimatedReadyAt
       ? Math.max(0, new Date(estimatedReadyAt).getTime() - countdownNow)
       : null
+  const estimatedReadyDate = estimatedReadyAt ? new Date(estimatedReadyAt) : null
+  const estimatedReadyAtLabel =
+    estimatedReadyDate && Number.isFinite(estimatedReadyDate.getTime())
+      ? format(estimatedReadyDate, 'EEE, MMM d HH:mm')
+      : null
+  const estimatedReadyText =
+    estimatedReadyMinutes != null
+      ? t('publicBooking.collectionConfirmation.estimatedReady', { minutes: estimatedReadyMinutes })
+      : estimatedReadyAtLabel
+        ? t('publicBooking.collectionConfirmation.estimatedReadyAt', { time: estimatedReadyAtLabel })
+        : null
   const countdownComplete = countdownRemainingMs != null && countdownRemainingMs <= 0
   const postCountdownStatus =
     countdownComplete && collectionFulfillment === 'delivery'
@@ -2045,7 +2060,7 @@ export default function PublicBookingPage() {
                           {t('publicBooking.collectionConfirmation.liveCountdown')}
                         </p>
                         <p className="text-sm text-amber-800 mt-1">
-                          {t('publicBooking.collectionConfirmation.estimatedReady', { minutes: estimatedReadyMinutes ?? 0 })}
+                          {estimatedReadyText}
                         </p>
                       </div>
                       <div className="text-right">

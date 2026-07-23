@@ -3,22 +3,30 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { Minus, Plus, X } from 'lucide-react-native';
+import { addMinutes, format } from 'date-fns';
 import { Button } from './ui/Button';
 import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
 import { useAuthStore } from '../lib/store/authStore';
 import { formatMoney } from '../lib/format/currency';
 import { formatSelectedOrderOptions } from '../lib/format/orderOptions';
+import { getPickupDate, isScheduledCollectionOrder } from '../lib/orders/queue';
 import type { Booking } from '../types/booking';
 
 const MIN_MINUTES = 1;
 const MAX_MINUTES = 240;
 const DEFAULT_MINUTES = 20;
 
+export interface OrderApprovalPayload {
+  estimatedReadyMinutes?: number;
+  readyDate?: string;
+  readyTime?: string;
+}
+
 interface Props {
   visible: boolean;
   booking: Booking | null;
   loading?: boolean;
-  onAccept: (estimatedReadyMinutes: number) => void;
+  onAccept: (payload: OrderApprovalPayload) => void;
   onDecline: () => void;
   onClose: () => void;
 }
@@ -48,20 +56,52 @@ function PriceRow({ label, value, emphasized = false }: { label: string; value: 
   );
 }
 
+function TimeAdjustButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        minHeight: 48,
+        borderRadius: radius.lg,
+        backgroundColor: pressed ? colors.bg.overlay : colors.bg.surface,
+        borderWidth: 1,
+        borderColor: colors.border.subtle,
+        alignItems: 'center',
+        justifyContent: 'center',
+      })}
+    >
+      <Text
+        style={{
+          color: colors.text.primary,
+          fontFamily: fonts.bodyBold,
+          fontSize: fontSize.md,
+        }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecline, onClose }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [minutes, setMinutes] = useState(DEFAULT_MINUTES);
+  const [scheduledReadyAt, setScheduledReadyAt] = useState(() => new Date());
   const currency = useAuthStore((s) => s.restaurantCurrency) ?? 'EUR';
 
   useEffect(() => {
     if (visible) {
       setMinutes(booking?.estimatedReadyMinutes ?? DEFAULT_MINUTES);
+      setScheduledReadyAt(booking ? getPickupDate(booking) ?? new Date() : new Date());
     }
   }, [visible, booking?.documentId, booking?.estimatedReadyMinutes]);
 
   if (!booking) return null;
 
+  const isScheduledOrder = isScheduledCollectionOrder(booking);
+  const requestedReadyAt = getPickupDate(booking);
   const items = booking.preOrderItems ?? [];
   const subtotal = items.reduce((acc, item) => {
     const price = item.menuItem?.basePrice ?? 0;
@@ -73,6 +113,15 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
 
   const decrement = () => setMinutes((current) => Math.max(MIN_MINUTES, current - 1));
   const increment = () => setMinutes((current) => Math.min(MAX_MINUTES, current + 1));
+  const adjustScheduledReadyAt = (deltaMinutes: number) => {
+    setScheduledReadyAt((current) => addMinutes(current, deltaMinutes));
+  };
+  const scheduledReadyDate = format(scheduledReadyAt, 'yyyy-MM-dd');
+  const scheduledReadyTime = format(scheduledReadyAt, 'HH:mm');
+  const scheduledReadyLabel = format(scheduledReadyAt, 'EEE d MMM HH:mm');
+  const requestedReadyLabel = requestedReadyAt
+    ? format(requestedReadyAt, 'EEE d MMM HH:mm')
+    : `${booking.date} ${booking.time}`;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -140,95 +189,171 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false}>
-            <Text
-              style={{
-                color: colors.text.muted,
-                fontFamily: fonts.bodySemiBold,
-                fontSize: fontSize.xs,
-                textTransform: 'uppercase',
-                letterSpacing: 0.6,
-                marginBottom: spacing.sm,
-              }}
-            >
-              {t('orderModal.readyIn')}
-            </Text>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                backgroundColor: colors.bg.elevated,
-                borderRadius: radius.lg,
-                paddingVertical: spacing.md,
-                paddingHorizontal: spacing.lg,
-                marginBottom: spacing.lg,
-              }}
-            >
-              <Pressable
-                onPress={decrement}
-                disabled={minutes <= MIN_MINUTES}
-                style={({ pressed }) => ({
-                  width: 56,
-                  height: 56,
-                  borderRadius: 999,
-                  backgroundColor:
-                    minutes <= MIN_MINUTES
-                      ? colors.bg.base
-                      : pressed
-                        ? colors.bg.overlay
-                        : colors.bg.surface,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: minutes <= MIN_MINUTES ? 0.4 : 1,
-                })}
-              >
-                <Minus color={colors.text.primary} size={24} />
-              </Pressable>
-
-              <View style={{ alignItems: 'center' }}>
-                <Text
-                  style={{
-                    color: colors.text.primary,
-                    fontFamily: fonts.bodyBold,
-                    fontSize: 48,
-                    lineHeight: 52,
-                  }}
-                >
-                  {minutes}
-                </Text>
+            {isScheduledOrder ? (
+              <>
                 <Text
                   style={{
                     color: colors.text.muted,
                     fontFamily: fonts.bodySemiBold,
-                    fontSize: fontSize.sm,
-                    marginTop: 2,
+                    fontSize: fontSize.xs,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.6,
+                    marginBottom: spacing.sm,
                   }}
                 >
-                  {t('common.minutesShort')}
+                  {t('orderModal.readyAt')}
                 </Text>
-              </View>
+                <View
+                  style={{
+                    backgroundColor: colors.bg.elevated,
+                    borderRadius: radius.lg,
+                    padding: spacing.md,
+                    marginBottom: spacing.lg,
+                    gap: spacing.md,
+                  }}
+                >
+                  <View>
+                    <Text
+                      style={{
+                        color: colors.text.muted,
+                        fontFamily: fonts.bodySemiBold,
+                        fontSize: fontSize.xs,
+                        textTransform: 'uppercase',
+                        letterSpacing: 0.6,
+                        marginBottom: 4,
+                      }}
+                    >
+                      {t('orderModal.customerRequested')}
+                    </Text>
+                    <Text
+                      style={{
+                        color: colors.text.secondary,
+                        fontFamily: fonts.bodySemiBold,
+                        fontSize: fontSize.md,
+                      }}
+                    >
+                      {requestedReadyLabel}
+                    </Text>
+                  </View>
 
-              <Pressable
-                onPress={increment}
-                disabled={minutes >= MAX_MINUTES}
-                style={({ pressed }) => ({
-                  width: 56,
-                  height: 56,
-                  borderRadius: 999,
-                  backgroundColor:
-                    minutes >= MAX_MINUTES
-                      ? colors.bg.base
-                      : pressed
-                        ? colors.bg.overlay
-                        : colors.bg.surface,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: minutes >= MAX_MINUTES ? 0.4 : 1,
-                })}
-              >
-                <Plus color={colors.text.primary} size={24} />
-              </Pressable>
-            </View>
+                  <View style={{ alignItems: 'center' }}>
+                    <Text
+                      style={{
+                        color: colors.text.primary,
+                        fontFamily: fonts.bodyBold,
+                        fontSize: fontSize['2xl'],
+                        textAlign: 'center',
+                      }}
+                    >
+                      {scheduledReadyLabel}
+                    </Text>
+                  </View>
+
+                  <View style={{ gap: spacing.sm }}>
+                    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                      <TimeAdjustButton label="-1h" onPress={() => adjustScheduledReadyAt(-60)} />
+                      <TimeAdjustButton label="+1h" onPress={() => adjustScheduledReadyAt(60)} />
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                      <TimeAdjustButton label="-5m" onPress={() => adjustScheduledReadyAt(-5)} />
+                      <TimeAdjustButton label="+5m" onPress={() => adjustScheduledReadyAt(5)} />
+                    </View>
+                  </View>
+                </View>
+              </>
+            ) : (
+              <>
+                <Text
+                  style={{
+                    color: colors.text.muted,
+                    fontFamily: fonts.bodySemiBold,
+                    fontSize: fontSize.xs,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.6,
+                    marginBottom: spacing.sm,
+                  }}
+                >
+                  {t('orderModal.readyIn')}
+                </Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: colors.bg.elevated,
+                    borderRadius: radius.lg,
+                    paddingVertical: spacing.md,
+                    paddingHorizontal: spacing.lg,
+                    marginBottom: spacing.lg,
+                  }}
+                >
+                  <Pressable
+                    onPress={decrement}
+                    disabled={minutes <= MIN_MINUTES}
+                    style={({ pressed }) => ({
+                      width: 56,
+                      height: 56,
+                      borderRadius: 999,
+                      backgroundColor:
+                        minutes <= MIN_MINUTES
+                          ? colors.bg.base
+                          : pressed
+                            ? colors.bg.overlay
+                            : colors.bg.surface,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: minutes <= MIN_MINUTES ? 0.4 : 1,
+                    })}
+                  >
+                    <Minus color={colors.text.primary} size={24} />
+                  </Pressable>
+
+                  <View style={{ alignItems: 'center' }}>
+                    <Text
+                      style={{
+                        color: colors.text.primary,
+                        fontFamily: fonts.bodyBold,
+                        fontSize: 48,
+                        lineHeight: 52,
+                      }}
+                    >
+                      {minutes}
+                    </Text>
+                    <Text
+                      style={{
+                        color: colors.text.muted,
+                        fontFamily: fonts.bodySemiBold,
+                        fontSize: fontSize.sm,
+                        marginTop: 2,
+                      }}
+                    >
+                      {t('common.minutesShort')}
+                    </Text>
+                  </View>
+
+                  <Pressable
+                    onPress={increment}
+                    disabled={minutes >= MAX_MINUTES}
+                    style={({ pressed }) => ({
+                      width: 56,
+                      height: 56,
+                      borderRadius: 999,
+                      backgroundColor:
+                        minutes >= MAX_MINUTES
+                          ? colors.bg.base
+                          : pressed
+                            ? colors.bg.overlay
+                            : colors.bg.surface,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: minutes >= MAX_MINUTES ? 0.4 : 1,
+                    })}
+                  >
+                    <Plus color={colors.text.primary} size={24} />
+                  </Pressable>
+                </View>
+              </>
+            )}
 
             {items.length > 0 ? (
               <>
@@ -416,8 +541,22 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
               </Button>
             </View>
             <View style={{ flex: 2 }}>
-              <Button size="lg" variant="success" fullWidth loading={loading} onPress={() => onAccept(minutes)}>
-                {t('orderModal.acceptWithMinutes', { minutes })}
+              <Button
+                size="lg"
+                variant="success"
+                fullWidth
+                loading={loading}
+                onPress={() =>
+                  onAccept(
+                    isScheduledOrder
+                      ? { readyDate: scheduledReadyDate, readyTime: scheduledReadyTime }
+                      : { estimatedReadyMinutes: minutes },
+                  )
+                }
+              >
+                {isScheduledOrder
+                  ? t('orderModal.acceptForTime', { time: scheduledReadyTime })
+                  : t('orderModal.acceptWithMinutes', { minutes })}
               </Button>
             </View>
           </View>

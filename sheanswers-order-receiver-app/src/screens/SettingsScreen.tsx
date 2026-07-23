@@ -9,7 +9,7 @@ import { Card } from '../components/ui/Card';
 import { Switch } from '../components/ui/Switch';
 import { Button } from '../components/ui/Button';
 import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
-import { useSettingsStore, type PollInterval } from '../lib/store/settingsStore';
+import { useSettingsStore, type MainOpeningTab, type PollInterval } from '../lib/store/settingsStore';
 import { useAuthStore } from '../lib/store/authStore';
 import { useLogout } from '../lib/hooks/useAuth';
 import { getApiUrl } from '../lib/api/client';
@@ -37,6 +37,7 @@ import {
 } from '../lib/printer';
 
 const POLL_OPTIONS: PollInterval[] = [15, 30, 60];
+const MAIN_OPENING_TABS: MainOpeningTab[] = ['Bookings', 'Orders', 'Customers', 'Settings'];
 
 export function SettingsScreen() {
   const { t, i18n } = useTranslation();
@@ -223,6 +224,51 @@ export function SettingsScreen() {
                     }}
                   >
                     {t(`settings.language.${lng}`)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+
+        <Card>
+          <SectionTitle>{t('settings.openingTab.title')}</SectionTitle>
+          <Text
+            style={{
+              color: colors.text.muted,
+              fontFamily: fonts.body,
+              fontSize: fontSize.xs,
+              marginBottom: spacing.sm,
+            }}
+          >
+            {t('settings.openingTab.hint')}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {MAIN_OPENING_TABS.map((tab) => {
+              const active = settings.mainOpeningTab === tab;
+              return (
+                <Pressable
+                  key={tab}
+                  onPress={() => settings.set('mainOpeningTab', tab)}
+                  style={{
+                    flexGrow: 1,
+                    flexBasis: '45%',
+                    paddingVertical: 10,
+                    borderRadius: radius.md,
+                    backgroundColor: active ? colors.accent.amberDim : colors.bg.elevated,
+                    borderWidth: 1,
+                    borderColor: active ? colors.accent.amber : colors.border.default,
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: active ? colors.accent.amber : colors.text.secondary,
+                      fontFamily: fonts.bodySemiBold,
+                      fontSize: fontSize.sm,
+                    }}
+                  >
+                    {t(`tabs.${tab.toLowerCase()}`)}
                   </Text>
                 </Pressable>
               );

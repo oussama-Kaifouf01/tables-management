@@ -7,7 +7,7 @@ import { ChevronDown, ChevronRight, ShoppingBag, Store } from 'lucide-react-nati
 import { useIsFocused } from '@react-navigation/native';
 import { Screen } from '../components/ui/Screen';
 import { BookingCard } from '../components/BookingCard';
-import { OrderApprovalModal } from '../components/OrderApprovalModal';
+import { OrderApprovalModal, type OrderApprovalPayload } from '../components/OrderApprovalModal';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Switch } from '../components/ui/Switch';
 import { colors, fonts, fontSize, radius, spacing } from '../theme/tokens';
@@ -16,6 +16,7 @@ import { useCustomerProfiles } from '../lib/hooks/useCustomers';
 import { useMyRestaurant, useUpdateRestaurant as useUpdateRestaurantSettings } from '../lib/hooks/useRestaurant';
 import { useNewItemAlert } from '../lib/hooks/useNewItemAlert';
 import { useRealtimeStore } from '../lib/realtime/store';
+import { useSettingsStore, type OrderQueueFilter } from '../lib/store/settingsStore';
 import { getProfileNoShowCount, guestKey } from '../lib/customers';
 import { isDeliveryOrder } from '../lib/format/booking';
 import { isOrderBooking } from '../lib/format/bookingSemantics';
@@ -32,7 +33,7 @@ interface Props {
   navigation: NavigationProp<RootStackParamList>;
 }
 
-type OrdersTab = 'now' | 'scheduled';
+type OrdersTab = OrderQueueFilter;
 
 interface GroupConfig {
   key: 'request' | 'approved' | 'arrived' | 'in_delivery' | 'left';
@@ -127,6 +128,24 @@ function buildNowSections(
   });
 }
 
+function buildAllSections(
+  orders: Booking[],
+  collapsed: Record<string, boolean>,
+  t: (k: string) => string,
+): GroupSection[] {
+  return GROUPS.map((group) => {
+    const sectionOrders = orders.filter((order) => order.status === group.status);
+    const isCollapsed = collapsed[`all:${group.key}`] ?? false;
+
+    return {
+      ...group,
+      title: t(`orders.groups.${group.key}`),
+      totalCount: sectionOrders.length,
+      data: isCollapsed ? [] : sectionOrders,
+    };
+  });
+}
+
 function buildScheduledSections(
   orders: Booking[],
   collapsed: Record<string, boolean>,
@@ -163,6 +182,8 @@ export function OrdersScreen({ navigation }: Props) {
   const updateStatus = useUpdateStatus();
   const updateRestaurant = useUpdateRestaurantSettings();
   const socketConnected = useRealtimeStore((s) => s.socketConnected);
+  const activeTab = useSettingsStore((s) => s.orderQueueFilter ?? 'now');
+  const setOrderQueueFilter = useSettingsStore((s) => s.set);
   const scheduledOrderLeadMinutes = getScheduledOrderLeadMinutes(
     restaurant?.bookingPageConfig?.scheduledOrderLeadMinutes,
   );
@@ -170,7 +191,6 @@ export function OrdersScreen({ navigation }: Props) {
   const bottomContentInset = useBottomTabBarHeight() + spacing.xl;
   const insets = useSafeAreaInsets();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<OrdersTab>('now');
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [storeSheetOpen, setStoreSheetOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Booking | null>(null);
@@ -186,6 +206,10 @@ export function OrdersScreen({ navigation }: Props) {
     const now = new Date();
     return orders.filter((order) => isFutureScheduledOrder(order, now, scheduledOrderLeadMinutes));
   }, [orders, scheduledOrderLeadMinutes]);
+  const allSections = useMemo(
+    () => buildAllSections(orders, collapsedSections, t),
+    [collapsedSections, orders, t],
+  );
   const nowSections = useMemo(
     () => buildNowSections(orders, collapsedSections, scheduledOrderLeadMinutes, t),
     [collapsedSections, orders, scheduledOrderLeadMinutes, t],
@@ -194,9 +218,10 @@ export function OrdersScreen({ navigation }: Props) {
     () => buildScheduledSections(orders, collapsedSections, scheduledOrderLeadMinutes, t),
     [collapsedSections, orders, scheduledOrderLeadMinutes, t],
   );
-  const sections = activeTab === 'scheduled' ? scheduledSections : nowSections;
+  const sections = activeTab === 'all' ? allSections : activeTab === 'scheduled' ? scheduledSections : nowSections;
   const nowCount = nowOrders.filter((order) => order.status !== 'canceled' && order.status !== 'no_show').length;
   const scheduledCount = scheduledOrders.length;
+  const allCount = orders.filter((order) => order.status !== 'canceled' && order.status !== 'no_show').length;
   const acceptAsapOrders = restaurant?.acceptAsapOrders ?? false;
   const modalLoading = selectedOrder ? pendingAction?.startsWith(`${selectedOrder.documentId}:`) ?? false : false;
 
@@ -231,7 +256,7 @@ export function OrdersScreen({ navigation }: Props) {
     setSelectedOrder(null);
   }
 
-  function handleApproveOrder(order: Booking, estimatedReadyMinutes: number, skipOrderPrint: boolean) {
+  function handleApproveOrder(order: Booking, payload: OrderApprovalPayload) {
     const actionKey = `${order.documentId}:approved`;
     setPendingAction(actionKey);
     updateStatus.mutate(
@@ -239,24 +264,12 @@ export function OrdersScreen({ navigation }: Props) {
         documentId: order.documentId,
         status: 'approved',
         booking: order,
-        estimatedReadyMinutes,
-        skipOrderPrint,
+        estimatedReadyMinutes: payload.estimatedReadyMinutes,
+        readyDate: payload.readyDate,
+        readyTime: payload.readyTime,
       },
       {
         onSuccess: () => {
-          const nextOrder: Booking = {
-            ...order,
-            status: 'approved',
-            estimatedReadyMinutes,
-          };
-
-          const willBeScheduled = isFutureScheduledOrder(
-            nextOrder,
-            new Date(),
-            scheduledOrderLeadMinutes,
-          );
-          setActiveTab(willBeScheduled ? 'scheduled' : 'now');
-
           setSelectedOrder(null);
         },
         onSettled: () => setPendingAction(null),
@@ -286,6 +299,10 @@ export function OrdersScreen({ navigation }: Props) {
       ...current,
       [key]: !current[key],
     }));
+  }
+
+  function selectOrderFilter(filter: OrdersTab) {
+    setOrderQueueFilter('orderQueueFilter', filter);
   }
 
   function toggleAcceptAsapOrders(value: boolean) {
@@ -318,6 +335,24 @@ export function OrdersScreen({ navigation }: Props) {
           const primaryAction = actions[0];
           const secondaryAction = actions[1];
           const noShowCount = getProfileNoShowCount(customerData?.profileMap.get(guestKey(item)), item.documentId);
+          const requestAcceptAction =
+            item.status === 'request'
+              ? {
+                  label: t('actions.accept'),
+                  variant: 'success' as const,
+                  loading: pendingAction === `${item.documentId}:approved`,
+                  onPress: () => setSelectedOrder(item),
+                }
+              : undefined;
+          const requestDeclineAction =
+            item.status === 'request'
+              ? {
+                  label: t('actions.decline'),
+                  variant: 'danger' as const,
+                  loading: pendingAction === `${item.documentId}:canceled`,
+                  onPress: () => handleDeclineOrder(item),
+                }
+              : undefined;
 
           return (
             <BookingCard
@@ -341,7 +376,8 @@ export function OrdersScreen({ navigation }: Props) {
                   : undefined
               }
               primaryAction={
-                item.status !== 'request' && primaryAction
+                requestAcceptAction ??
+                (item.status !== 'request' && primaryAction
                   ? {
                       label: primaryAction.label,
                       variant: actionVariant(primaryAction.targetStatus),
@@ -358,10 +394,11 @@ export function OrdersScreen({ navigation }: Props) {
                         );
                       },
                     }
-                  : undefined
+                  : undefined)
               }
               secondaryAction={
-                item.status !== 'request' && secondaryAction
+                requestDeclineAction ??
+                (item.status !== 'request' && secondaryAction
                   ? {
                       label: secondaryAction.label,
                       variant: actionVariant(secondaryAction.targetStatus),
@@ -374,7 +411,7 @@ export function OrdersScreen({ navigation }: Props) {
                         );
                       },
                     }
-                  : undefined
+                  : undefined)
               }
             />
           );
@@ -533,13 +570,13 @@ export function OrdersScreen({ navigation }: Props) {
                 marginBottom: spacing.sm,
               }}
             >
-              {(['now', 'scheduled'] as const).map((tab) => {
+              {(['all', 'now', 'scheduled'] as const).map((tab) => {
                 const active = tab === activeTab;
-                const count = tab === 'now' ? nowCount : scheduledCount;
+                const count = tab === 'all' ? allCount : tab === 'now' ? nowCount : scheduledCount;
                 return (
                   <Pressable
                     key={tab}
-                    onPress={() => setActiveTab(tab)}
+                    onPress={() => selectOrderFilter(tab)}
                     style={{
                       flex: 1,
                       flexDirection: 'row',
@@ -593,10 +630,18 @@ export function OrdersScreen({ navigation }: Props) {
           <View style={{ flex: 1, justifyContent: 'center', paddingBottom: spacing['2xl'] }}>
             <EmptyState
               icon={<ShoppingBag color={colors.text.muted} size={36} />}
-              title={activeTab === 'scheduled' ? t('orders.empty.scheduledTitle') : t('orders.empty.nowTitle')}
+              title={
+                activeTab === 'scheduled'
+                  ? t('orders.empty.scheduledTitle')
+                  : activeTab === 'all'
+                    ? t('orders.empty.allTitle')
+                    : t('orders.empty.nowTitle')
+              }
               description={
                 activeTab === 'scheduled'
                   ? t('orders.empty.scheduledDesc')
+                  : activeTab === 'all'
+                    ? t('orders.empty.allDesc')
                   : t('orders.empty.nowDesc')
               }
             />
@@ -623,14 +668,9 @@ export function OrdersScreen({ navigation }: Props) {
         booking={selectedOrder}
         loading={modalLoading}
         onClose={closeApprovalModal}
-        onAccept={(estimatedReadyMinutes) => {
+        onAccept={(payload) => {
           if (!selectedOrder) return;
-          handleApproveOrder(
-            selectedOrder,
-            estimatedReadyMinutes,
-            activeTab === 'scheduled' &&
-              isFutureScheduledOrder(selectedOrder, new Date(), scheduledOrderLeadMinutes),
-          );
+          handleApproveOrder(selectedOrder, payload);
         }}
         onDecline={() => {
           if (!selectedOrder) return;

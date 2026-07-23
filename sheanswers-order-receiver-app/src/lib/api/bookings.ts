@@ -135,12 +135,18 @@ export async function markSeen(documentId: string): Promise<void> {
 export async function updateStatus(
   documentId: string,
   status: string,
-  extra?: { estimatedReadyMinutes?: number },
+  extra?: { estimatedReadyMinutes?: number; date?: string; time?: string },
   resource: 'booking' | 'order' = 'booking',
 ): Promise<void> {
   const data: Record<string, unknown> = { status };
   if (extra?.estimatedReadyMinutes != null) {
     data.estimatedReadyMinutes = extra.estimatedReadyMinutes;
+  }
+  if (extra?.date) {
+    data.date = extra.date;
+  }
+  if (extra?.time) {
+    data.time = extra.time;
   }
   await apiFetch(resource === 'order' ? `/api/customer-orders/${documentId}` : `/api/bookings/${documentId}`, {
     method: 'PUT',

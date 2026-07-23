@@ -558,6 +558,7 @@
       },
       "liveCountdown": "العد التنازلي المباشر",
       "estimatedReady": "الوقت المتوقع للجاهزية: {{minutes}} دقيقة",
+      "estimatedReadyAt": "الوقت المتوقع للجاهزية: {{time}}",
       "untilNextStage": "حتى المرحلة التالية",
       "date": "التاريخ",
       "deliveryTime": "وقت التوصيل",

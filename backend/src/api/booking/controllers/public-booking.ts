@@ -15,6 +15,28 @@ function getPublicOrderStatusUrl(slug: string | null | undefined, documentId: st
   return frontendUrl ? `${frontendUrl}${path}` : path;
 }
 
+function getEstimatedReadyAt(order: any) {
+  if (order.estimatedReadyMinutes != null && order.updatedAt) {
+    const acceptedAt = new Date(order.updatedAt).getTime();
+    const minutes = Number(order.estimatedReadyMinutes);
+    if (Number.isFinite(acceptedAt) && Number.isFinite(minutes)) {
+      return new Date(acceptedAt + minutes * 60_000).toISOString();
+    }
+  }
+
+  if (order.status === 'approved' && order.date && order.time) {
+    const readyAt = zonedDateTimeToUtc(order.date, order.time, order.restaurant?.timezoneId);
+    if (readyAt) return readyAt.toISOString();
+  }
+
+  if (order.status === 'approved' && order.dateTime) {
+    const readyAt = new Date(order.dateTime);
+    if (Number.isFinite(readyAt.getTime())) return readyAt.toISOString();
+  }
+
+  return null;
+}
+
 function summarizePreOrderItems(items: any[] | null | undefined) {
   return (items ?? []).map((item) => {
     const basePrice = Number(item.menuItem?.basePrice ?? 0);
@@ -46,12 +68,7 @@ function orderStatusPayload(order: any) {
     fulfillmentMethod: order.fulfillmentMethod ?? order.metadata?.fulfillmentMethod ?? 'pickup',
     asap: order.asap ?? order.metadata?.asap === true,
     estimatedReadyMinutes: order.estimatedReadyMinutes ?? null,
-    estimatedReadyAt:
-      order.estimatedReadyMinutes != null && order.updatedAt
-        ? new Date(
-            new Date(order.updatedAt).getTime() + order.estimatedReadyMinutes * 60_000,
-          ).toISOString()
-        : null,
+    estimatedReadyAt: getEstimatedReadyAt(order),
     restaurantName: order.restaurant?.name ?? null,
     restaurantSlug: order.restaurant?.slug ?? null,
     items,
@@ -442,6 +459,7 @@ export default {
         'status',
         'date',
         'time',
+        'dateTime',
         'fulfillmentMethod',
         'asap',
         'estimatedReadyMinutes',
@@ -451,7 +469,7 @@ export default {
         'updatedAt',
       ],
       populate: {
-        restaurant: { fields: ['name', 'slug'] },
+        restaurant: { fields: ['name', 'slug', 'timezoneId'] },
         preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
       },
     });
@@ -471,12 +489,13 @@ export default {
         'source',
         'date',
         'time',
+        'dateTime',
         'estimatedReadyMinutes',
         'updatedAt',
         'metadata',
       ],
       populate: {
-        restaurant: { fields: ['name', 'slug'] },
+        restaurant: { fields: ['name', 'slug', 'timezoneId'] },
         preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
       },
     });
