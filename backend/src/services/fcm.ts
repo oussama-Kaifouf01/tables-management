@@ -21,32 +21,59 @@ function base64Url(input: string | Buffer): string {
     .replace(/\//g, '_');
 }
 
-function loadServiceAccount(): FirebaseServiceAccount | null {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (raw?.trim()) {
+function stripWrappingQuotes(value: string): string {
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed;
+}
+
+function normalizePrivateKey(value: string): string {
+  return stripWrappingQuotes(value)
+    .replace(/\\n/g, '\n')
+    .replace(/\r\n/g, '\n')
+    .trim();
+}
+
+function parseServiceAccountJson(rawValue: string): Partial<FirebaseServiceAccount> | null {
+  const raw = stripWrappingQuotes(rawValue);
+  try {
+    return JSON.parse(raw) as Partial<FirebaseServiceAccount>;
+  } catch {
     try {
-      const parsed = JSON.parse(raw) as Partial<FirebaseServiceAccount>;
-      if (parsed.project_id && parsed.client_email && parsed.private_key) {
-        return {
-          project_id: parsed.project_id,
-          client_email: parsed.client_email,
-          private_key: parsed.private_key.replace(/\\n/g, '\n'),
-        };
-      }
+      return JSON.parse(Buffer.from(raw, 'base64').toString('utf8')) as Partial<FirebaseServiceAccount>;
     } catch {
       return null;
     }
   }
+}
 
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+function loadServiceAccount(): FirebaseServiceAccount | null {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (raw?.trim()) {
+    const parsed = parseServiceAccountJson(raw);
+    if (parsed?.project_id && parsed.client_email && parsed.private_key) {
+      return {
+        project_id: parsed.project_id,
+        client_email: parsed.client_email,
+        private_key: normalizePrivateKey(parsed.private_key),
+      };
+    }
+  }
+
+  const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
   const privateKey = process.env.FIREBASE_PRIVATE_KEY;
   if (!projectId || !clientEmail || !privateKey) return null;
 
   return {
     project_id: projectId,
     client_email: clientEmail,
-    private_key: privateKey.replace(/\\n/g, '\n'),
+    private_key: normalizePrivateKey(privateKey),
   };
 }
 
@@ -69,10 +96,18 @@ async function getAccessToken(serviceAccount: FirebaseServiceAccount): Promise<s
     exp: nowSeconds + 3600,
   }));
   const unsignedJwt = `${header}.${payload}`;
-  const signature = crypto
-    .createSign('RSA-SHA256')
-    .update(unsignedJwt)
-    .sign(serviceAccount.private_key);
+  let signature: Buffer;
+  try {
+    const key = crypto.createPrivateKey(serviceAccount.private_key);
+    signature = crypto
+      .createSign('RSA-SHA256')
+      .update(unsignedJwt)
+      .sign(key);
+  } catch (err: any) {
+    throw new Error(
+      `Firebase private key is invalid or malformed. Use the service account JSON private_key, not google-services.json. Original error: ${err?.message ?? String(err)}`,
+    );
+  }
   const assertion = `${unsignedJwt}.${base64Url(signature)}`;
 
   const res = await fetch('https://oauth2.googleapis.com/token', {
