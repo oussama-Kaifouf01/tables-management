@@ -474,7 +474,8 @@
     },
     "menu": {
       "all": "Tout",
-      "add": "Ajouter"
+      "add": "Ajouter",
+      "itemNotePlaceholder": "Note pour cet article, ex. sans oignons"
     },
     "buttons": {
       "back": "Retour",

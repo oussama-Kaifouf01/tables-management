@@ -4,6 +4,8 @@ export interface RegisterTokenPayload {
   token: string;
   platform: 'ios' | 'android';
   deviceName?: string;
+  deviceId?: string;
+  appVersion?: string | null;
 }
 
 interface RegisterResponse {

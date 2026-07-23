@@ -35,12 +35,19 @@ export function buildTicketLogoUrl(restaurantDocumentId: string | null | undefin
   }
 }
 
-export function getBookingsWsUrl(token: string): string {
+export function getBookingsWsUrl(
+  token: string,
+  device?: { deviceId?: string; deviceName?: string; platform?: string; appVersion?: string | null },
+): string {
   const url = new URL(getApiUrl());
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.pathname = '/api/bookings/ws';
   url.search = '';
   url.searchParams.set('token', token);
+  if (device?.deviceId) url.searchParams.set('deviceId', device.deviceId);
+  if (device?.deviceName) url.searchParams.set('deviceName', device.deviceName);
+  if (device?.platform) url.searchParams.set('platform', device.platform);
+  if (device?.appVersion) url.searchParams.set('appVersion', device.appVersion);
   return url.toString();
 }
 

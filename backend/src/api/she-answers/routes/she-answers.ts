@@ -60,6 +60,12 @@ export default {
       handler: 'she-answers.signedUrl',
       config: { policies: [] },
     },
+    {
+      method: 'POST',
+      path: '/she-answers/sunmi-diagnostics/events',
+      handler: 'she-answers.recordSunmiDiagnostic',
+      config: { policies: [] },
+    },
     // ── Public (no auth) ────────────────────────────────────────
     { method: 'POST', path: '/public/she-answers-pre-call', handler: 'she-answers.preCallHook', config: { auth: false, policies: [] } },
     // ── Platform Admin ──────────────────────────────────────────
@@ -74,6 +80,8 @@ export default {
     { method: 'GET',   path: '/she-answers/admin/phone-numbers',                       handler: 'she-answers.adminListPhoneNumbers',    config: { policies: [] } },
     { method: 'PATCH', path: '/she-answers/admin/phone-numbers/:phoneNumberId',        handler: 'she-answers.adminAssignPhone',         config: { policies: [] } },
     { method: 'GET',   path: '/she-answers/admin/restaurant-agents',                   handler: 'she-answers.adminListRestaurantAgents', config: { policies: [] } },
+    { method: 'GET',   path: '/she-answers/admin/sunmi-diagnostics',                   handler: 'she-answers.adminListSunmiDiagnostics', config: { policies: [] } },
+    { method: 'DELETE', path: '/she-answers/admin/sunmi-diagnostics',                  handler: 'she-answers.adminClearSunmiDiagnostics', config: { policies: [] } },
     { method: 'GET',   path: '/she-answers/admin/global-config',                       handler: 'she-answers.adminGetGlobalConfig',     config: { policies: [] } },
     { method: 'PATCH', path: '/she-answers/admin/global-config',                       handler: 'she-answers.adminUpdateGlobalConfig',  config: { policies: [] } },
   ],

@@ -11,6 +11,7 @@ import { logCrashBreadcrumb } from '../diagnostics/crashReporter';
 import { invalidateBookingsThrottled } from '../queries/invalidateBookings';
 import { buildReceipt } from '../format/receipt';
 import { printReceipt } from '../printer';
+import { reportSunmiDiagnostic } from '../diagnostics/sunmiDiagnostics';
 import type { Booking } from '../../types/booking';
 
 function patchBookingInList(
@@ -63,13 +64,37 @@ export function useOrders(enabled = true) {
 
   return useQuery({
     queryKey: ['bookings', 'orders', restaurantId],
-    queryFn: () =>
-      listOrders({
-        restaurantId: restaurantId!,
-        fromDate: todayDateString(),
-        includeCanceled: true,
-        includeNoShow: true,
-      }),
+    queryFn: async () => {
+      try {
+        const orders = await listOrders({
+          restaurantId: restaurantId!,
+          fromDate: todayDateString(),
+          includeCanceled: true,
+          includeNoShow: true,
+        });
+        void reportSunmiDiagnostic({
+          eventType: 'client_orders_fetch_succeeded',
+          ok: true,
+          message: `Fetched ${orders.length} order(s).`,
+          details: {
+            count: orders.length,
+            socketConnected,
+            latestOrderDocumentId: orders[0]?.documentId ?? null,
+            latestOrderStatus: orders[0]?.status ?? null,
+            latestOrderSeenByRestaurant: orders[0]?.seenByRestaurant ?? null,
+          },
+        });
+        return orders;
+      } catch (err) {
+        void reportSunmiDiagnostic({
+          eventType: 'client_orders_fetch_failed',
+          ok: false,
+          message: err instanceof Error ? err.message : String(err),
+          details: { socketConnected },
+        });
+        throw err;
+      }
+    },
     enabled: !!restaurantId && enabled,
     refetchInterval: enabled && !socketConnected ? pollIntervalSec * 1000 : false,
     refetchIntervalInBackground: false,

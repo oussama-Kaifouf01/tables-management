@@ -1,4 +1,5 @@
 import { factories } from '@strapi/strapi';
+import { recordSunmiDiagnosticEvent } from '../../../services/sunmiDiagnostics';
 
 export default factories.createCoreController(
   'api::device-push-token.device-push-token' as any,
@@ -11,6 +12,8 @@ export default factories.createCoreController(
       const token = body.token as string | undefined;
       const platform = body.platform as 'ios' | 'android' | undefined;
       const deviceName = (body.deviceName as string | undefined) ?? '';
+      const deviceId = (body.deviceId as string | undefined) ?? null;
+      const appVersion = (body.appVersion as string | undefined) ?? null;
 
       if (!token || !platform) {
         return ctx.badRequest('token and platform are required');
@@ -19,7 +22,7 @@ export default factories.createCoreController(
       // Resolve the user's restaurant
       const restaurants = await (strapi as any)
         .documents('api::restaurant.restaurant')
-        .findMany({ filters: { user: { id: { $eq: user.id } } }, fields: ['documentId'] });
+        .findMany({ filters: { user: { id: { $eq: user.id } } }, fields: ['documentId', 'name', 'slug'] });
       const restaurant = restaurants?.[0];
       if (!restaurant) return ctx.badRequest('User has no restaurant');
 
@@ -32,6 +35,8 @@ export default factories.createCoreController(
         token,
         platform,
         deviceName,
+        deviceId,
+        appVersion,
         lastSeenAt: new Date().toISOString(),
         restaurant: restaurant.documentId,
         user: user.id,
@@ -47,6 +52,20 @@ export default factories.createCoreController(
           .documents('api::device-push-token.device-push-token')
           .create({ data });
       }
+
+      recordSunmiDiagnosticEvent({
+        eventType: 'client_push_token_registered',
+        ok: true,
+        restaurant,
+        deviceId,
+        deviceName,
+        platform,
+        appVersion,
+        pushTokenDocumentId: saved.documentId,
+        ipAddress: ctx.ip ?? null,
+        userAgent: ctx.get?.('user-agent') ?? null,
+        message: 'Sunmi device registered an Expo push token.',
+      });
 
       ctx.status = 201;
       return { data: { documentId: saved.documentId, token: saved.token } };

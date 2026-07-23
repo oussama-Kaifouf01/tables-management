@@ -25,6 +25,12 @@
     "deviceName": {
       "type": "string"
     },
+    "deviceId": {
+      "type": "string"
+    },
+    "appVersion": {
+      "type": "string"
+    },
     "lastSeenAt": {
       "type": "datetime"
     },

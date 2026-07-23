@@ -4,6 +4,7 @@ import { createMcpServer } from './mcp/server';
 import { Server as SocketIOServer } from 'socket.io';
 import { WebSocket as WsClient, WebSocketServer } from 'ws';
 import * as el from './services/elevenlabs';
+import { recordSunmiDiagnosticEvent } from './services/sunmiDiagnostics';
 
 const CONTENT_TYPES = [
   'restaurant',
@@ -62,6 +63,7 @@ const SHE_ANSWERS_ACTIONS = [
   'signedUrl',
   'getAgentConfig',
   'updateAgentConfig',
+  'recordSunmiDiagnostic',
 ];
 
 const API_KEY_ACTIONS = ['list', 'generate', 'revoke'];
@@ -106,6 +108,8 @@ const PLATFORM_ADMIN_ACTIONS = [
   'adminClearAgentDebugLogs',
   'adminGetGlobalConfig',
   'adminUpdateGlobalConfig',
+  'adminListSunmiDiagnostics',
+  'adminClearSunmiDiagnostics',
 ];
 
 const PUBLIC_READ_TYPES = [
@@ -234,6 +238,14 @@ function attachSocketIO(strapi: Core.Strapi) {
   strapi.log.info('Socket.IO attached');
 }
 
+function clientIpFromRequest(req: any): string | null {
+  const forwardedFor = req.headers?.['x-forwarded-for'];
+  if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
+    return forwardedFor.split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress ?? null;
+}
+
 function attachBookingsWs(strapi: Core.Strapi) {
   const httpServer = (strapi as any).server?.httpServer;
   if (!httpServer) {
@@ -242,7 +254,17 @@ function attachBookingsWs(strapi: Core.Strapi) {
   }
 
   const wss = new WebSocketServer({ noServer: true });
-  const clients = new Map<WsClient, { restaurantDocumentId: string }>();
+  const clients = new Map<WsClient, {
+    restaurantDocumentId: string;
+    restaurantName: string | null;
+    restaurantSlug: string | null;
+    deviceId: string | null;
+    deviceName: string | null;
+    platform: string | null;
+    appVersion: string | null;
+    ipAddress: string | null;
+    userAgent: string | null;
+  }>();
   const heartbeatInterval = setInterval(() => {
     for (const client of clients.keys()) {
       if ((client as any).isAlive === false) {
@@ -267,13 +289,62 @@ function attachBookingsWs(strapi: Core.Strapi) {
     payload: Record<string, unknown>,
   ) => {
     const message = JSON.stringify(payload);
+    let sentCount = 0;
     for (const [client, meta] of clients.entries()) {
       if (meta.restaurantDocumentId !== restaurantDocumentId) continue;
       if (client.readyState !== WsClient.OPEN) continue;
+      sentCount += 1;
+      recordSunmiDiagnosticEvent({
+        eventType: 'server_ws_dispatch',
+        ok: true,
+        restaurant: {
+          documentId: meta.restaurantDocumentId,
+          name: meta.restaurantName,
+          slug: meta.restaurantSlug,
+        },
+        deviceId: meta.deviceId,
+        deviceName: meta.deviceName,
+        platform: meta.platform,
+        appVersion: meta.appVersion,
+        orderDocumentId: typeof payload.bookingDocumentId === 'string' ? payload.bookingDocumentId : null,
+        ipAddress: meta.ipAddress,
+        userAgent: meta.userAgent,
+        message: `WebSocket event sent to ${meta.deviceName ?? meta.deviceId ?? 'unknown device'}.`,
+        details: { payloadType: payload.type, sentAt: new Date().toISOString() },
+      });
       client.send(message, (err) => {
         if (!err) return;
+        recordSunmiDiagnosticEvent({
+          eventType: 'server_ws_dispatch_failed',
+          ok: false,
+          restaurant: {
+            documentId: meta.restaurantDocumentId,
+            name: meta.restaurantName,
+            slug: meta.restaurantSlug,
+          },
+          deviceId: meta.deviceId,
+          deviceName: meta.deviceName,
+          platform: meta.platform,
+          appVersion: meta.appVersion,
+          orderDocumentId: typeof payload.bookingDocumentId === 'string' ? payload.bookingDocumentId : null,
+          ipAddress: meta.ipAddress,
+          userAgent: meta.userAgent,
+          message: err.message,
+          details: { payloadType: payload.type },
+        });
         clients.delete(client);
         client.terminate();
+      });
+    }
+
+    if (sentCount === 0) {
+      recordSunmiDiagnosticEvent({
+        eventType: 'server_ws_no_connected_device',
+        ok: false,
+        restaurant: { documentId: restaurantDocumentId },
+        orderDocumentId: typeof payload.bookingDocumentId === 'string' ? payload.bookingDocumentId : null,
+        message: 'No connected Sunmi WebSocket clients for this restaurant.',
+        details: { payloadType: payload.type },
       });
     }
   };
@@ -282,11 +353,17 @@ function attachBookingsWs(strapi: Core.Strapi) {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname !== '/api/bookings/ws') return;
 
-    const token = url.searchParams.get('token');
-    if (!token) {
-      socket.destroy();
-      return;
-    }
+      const token = url.searchParams.get('token');
+      const deviceId = url.searchParams.get('deviceId');
+      const deviceName = url.searchParams.get('deviceName');
+      const platform = url.searchParams.get('platform');
+      const appVersion = url.searchParams.get('appVersion');
+      const ipAddress = clientIpFromRequest(req);
+      const userAgent = typeof req.headers?.['user-agent'] === 'string' ? req.headers['user-agent'] : null;
+      if (!token) {
+        socket.destroy();
+        return;
+      }
 
     try {
       const jwtService = (strapi as any).plugin('users-permissions').service('jwt');
@@ -294,10 +371,10 @@ function attachBookingsWs(strapi: Core.Strapi) {
       const userId = payload.id;
 
       const restaurants = await (strapi as any)
-        .documents('api::restaurant.restaurant')
-        .findMany({
+          .documents('api::restaurant.restaurant')
+          .findMany({
           filters: { user: { id: { $eq: userId } } },
-          fields: ['documentId'],
+          fields: ['documentId', 'name', 'slug'],
           limit: 1,
         });
       const restaurant = restaurants?.[0];
@@ -308,7 +385,30 @@ function attachBookingsWs(strapi: Core.Strapi) {
 
       wss.handleUpgrade(req, socket, head, (clientWs) => {
         (clientWs as any).isAlive = true;
-        clients.set(clientWs, { restaurantDocumentId: restaurant.documentId });
+        clients.set(clientWs, {
+          restaurantDocumentId: restaurant.documentId,
+          restaurantName: restaurant.name ?? null,
+          restaurantSlug: restaurant.slug ?? null,
+          deviceId,
+          deviceName,
+          platform,
+          appVersion,
+          ipAddress,
+          userAgent,
+        });
+
+        recordSunmiDiagnosticEvent({
+          eventType: 'server_ws_connected',
+          ok: true,
+          restaurant,
+          deviceId,
+          deviceName,
+          platform,
+          appVersion,
+          ipAddress,
+          userAgent,
+          message: 'Sunmi WebSocket connected.',
+        });
 
         clientWs.send(
           JSON.stringify({
@@ -318,6 +418,25 @@ function attachBookingsWs(strapi: Core.Strapi) {
         );
 
         clientWs.on('close', () => {
+          const meta = clients.get(clientWs);
+          recordSunmiDiagnosticEvent({
+            eventType: 'server_ws_disconnected',
+            ok: null,
+            restaurant: meta
+              ? {
+                  documentId: meta.restaurantDocumentId,
+                  name: meta.restaurantName,
+                  slug: meta.restaurantSlug,
+                }
+              : restaurant,
+            deviceId: meta?.deviceId ?? deviceId,
+            deviceName: meta?.deviceName ?? deviceName,
+            platform: meta?.platform ?? platform,
+            appVersion: meta?.appVersion ?? appVersion,
+            ipAddress: meta?.ipAddress ?? ipAddress,
+            userAgent: meta?.userAgent ?? userAgent,
+            message: 'Sunmi WebSocket disconnected.',
+          });
           clients.delete(clientWs);
         });
 
@@ -326,6 +445,25 @@ function attachBookingsWs(strapi: Core.Strapi) {
         });
 
         clientWs.on('error', () => {
+          const meta = clients.get(clientWs);
+          recordSunmiDiagnosticEvent({
+            eventType: 'server_ws_error',
+            ok: false,
+            restaurant: meta
+              ? {
+                  documentId: meta.restaurantDocumentId,
+                  name: meta.restaurantName,
+                  slug: meta.restaurantSlug,
+                }
+              : restaurant,
+            deviceId: meta?.deviceId ?? deviceId,
+            deviceName: meta?.deviceName ?? deviceName,
+            platform: meta?.platform ?? platform,
+            appVersion: meta?.appVersion ?? appVersion,
+            ipAddress: meta?.ipAddress ?? ipAddress,
+            userAgent: meta?.userAgent ?? userAgent,
+            message: 'Sunmi WebSocket error.',
+          });
           clients.delete(clientWs);
           clientWs.close();
         });
@@ -466,7 +604,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v34' });
+  const marker = await pluginStore.get({ key: 'permissions_v35' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -613,7 +751,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v34', value: true });
+  await pluginStore.set({ key: 'permissions_v35', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

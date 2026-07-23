@@ -474,7 +474,8 @@
     },
     "menu": {
       "all": "Todo",
-      "add": "Añadir"
+      "add": "Añadir",
+      "itemNotePlaceholder": "Nota del artículo, p. ej. sin cebolla"
     },
     "buttons": {
       "back": "Atrás",

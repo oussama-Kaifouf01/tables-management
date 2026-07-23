@@ -1,6 +1,7 @@
 import { rebuildDayLayouts } from '../../../../utils/rebuildDayLayouts'
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../../utils/planLimits'
 import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
+import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
 import {
   getBookingKind,
   getFulfillmentMethod,
@@ -19,7 +20,7 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
       .findOne({
         documentId: bookingDocumentId,
         populate: {
-          restaurant: { fields: ['documentId', 'name'] },
+          restaurant: { fields: ['documentId', 'name', 'slug'] },
           guest: true,
           preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
         },
@@ -31,10 +32,19 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
       .documents('api::device-push-token.device-push-token')
       .findMany({
         filters: { restaurant: { documentId: { $eq: booking.restaurant.documentId } } },
-        fields: ['token'],
+        fields: ['documentId', 'token', 'deviceId', 'deviceName', 'platform', 'appVersion', 'lastSeenAt'],
       })
 
-    if (tokens.length === 0) return
+    if (tokens.length === 0) {
+      recordSunmiDiagnosticEvent({
+        eventType: 'server_push_no_registered_device',
+        ok: false,
+        restaurant: booking.restaurant,
+        orderDocumentId: booking.documentId,
+        message: 'No registered Sunmi push tokens for this restaurant.',
+      })
+      return
+    }
 
     const guestName = booking.guest?.name ?? 'Guest'
     const isCollection = isOrderBooking(booking)
@@ -57,31 +67,86 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
 
     const body = [booking.comment, sourceLabel].filter(Boolean).join(' · ')
 
-    const messages: ExpoPushMessage[] = tokens
-      .filter((t) => t.token && Expo.isExpoPushToken(t.token))
+    const pushTargets = tokens
+      .filter((t) => {
+        const valid = t.token && Expo.isExpoPushToken(t.token)
+        if (!valid) {
+          recordSunmiDiagnosticEvent({
+            eventType: 'server_push_invalid_token',
+            ok: false,
+            restaurant: booking.restaurant,
+            deviceId: t.deviceId ?? null,
+            deviceName: t.deviceName ?? null,
+            platform: t.platform ?? null,
+            appVersion: t.appVersion ?? null,
+            pushTokenDocumentId: t.documentId ?? null,
+            orderDocumentId: booking.documentId,
+            message: 'Registered push token is not a valid Expo push token.',
+          })
+        }
+        return valid
+      })
       .map((t) => ({
-        to: t.token,
-        sound: ORDER_ALERT_SOUND,
-        title,
-        body,
-        data: {
-          bookingDocumentId: booking.documentId,
-          source: booking.source,
-          isCollection,
-        },
-        priority: 'high',
-        ttl: 0,
-        channelId: ORDERS_NOTIFICATION_CHANNEL_ID,
+        tokenInfo: t,
+        message: {
+          to: t.token,
+          sound: ORDER_ALERT_SOUND,
+          title,
+          body,
+          data: {
+            bookingDocumentId: booking.documentId,
+            source: booking.source,
+            isCollection,
+          },
+          priority: 'high',
+          ttl: 0,
+          channelId: ORDERS_NOTIFICATION_CHANNEL_ID,
+        } as ExpoPushMessage,
       }))
 
-    if (messages.length === 0) return
+    if (pushTargets.length === 0) return
 
+    const messages = pushTargets.map((target) => target.message)
     const chunks = expoPush.chunkPushNotifications(messages)
+    let offset = 0
     for (const chunk of chunks) {
+      const chunkTargets = pushTargets.slice(offset, offset + chunk.length)
+      offset += chunk.length
       try {
-        await expoPush.sendPushNotificationsAsync(chunk)
+        const tickets = await expoPush.sendPushNotificationsAsync(chunk)
+        tickets.forEach((ticket: any, index: number) => {
+          const target = chunkTargets[index]?.tokenInfo
+          recordSunmiDiagnosticEvent({
+            eventType: ticket?.status === 'ok' ? 'server_push_sent' : 'server_push_failed',
+            ok: ticket?.status === 'ok',
+            restaurant: booking.restaurant,
+            deviceId: target?.deviceId ?? null,
+            deviceName: target?.deviceName ?? null,
+            platform: target?.platform ?? null,
+            appVersion: target?.appVersion ?? null,
+            pushTokenDocumentId: target?.documentId ?? null,
+            orderDocumentId: booking.documentId,
+            message: ticket?.status === 'ok' ? 'Expo accepted push notification.' : (ticket?.message ?? 'Expo rejected push notification.'),
+            details: { ticket, ttl: 0, lastSeenAt: target?.lastSeenAt ?? null },
+          })
+        })
       } catch (err: any) {
         strapi.log.error(`[push] Expo send failed: ${err?.message ?? err}`)
+        for (const target of chunkTargets) {
+          recordSunmiDiagnosticEvent({
+            eventType: 'server_push_failed',
+            ok: false,
+            restaurant: booking.restaurant,
+            deviceId: target.tokenInfo?.deviceId ?? null,
+            deviceName: target.tokenInfo?.deviceName ?? null,
+            platform: target.tokenInfo?.platform ?? null,
+            appVersion: target.tokenInfo?.appVersion ?? null,
+            pushTokenDocumentId: target.tokenInfo?.documentId ?? null,
+            orderDocumentId: booking.documentId,
+            message: err?.message ?? String(err),
+            details: { ttl: 0, lastSeenAt: target.tokenInfo?.lastSeenAt ?? null },
+          })
+        }
       }
     }
   } catch (err: any) {

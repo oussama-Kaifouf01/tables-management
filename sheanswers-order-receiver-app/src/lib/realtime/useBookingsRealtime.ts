@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { startLoopingOrderAlert } from '../alerts/orderAlert';
 import { getBookingsWsUrl } from '../api/client';
@@ -9,6 +9,12 @@ import { useAuthStore } from '../store/authStore';
 import { useRealtimeStore } from './store';
 import { useSettingsStore } from '../store/settingsStore';
 import { cancelPendingBookingsInvalidation, invalidateBookingsThrottled } from '../queries/invalidateBookings';
+import {
+  getSunmiAppVersion,
+  getSunmiDeviceId,
+  getSunmiDeviceName,
+  reportSunmiDiagnostic,
+} from '../diagnostics/sunmiDiagnostics';
 
 interface ReceiverEvent {
   type?: 'ready' | 'booking:new' | 'bookings:changed';
@@ -52,16 +58,35 @@ export function useBookingsRealtime() {
     let closed = false;
     let reconnectDelayMs = 3_000;
 
-    const connect = () => {
+    const connect = async () => {
       if (closed) return;
 
-      ws = new WebSocket(getBookingsWsUrl(token));
+      const deviceId = await getSunmiDeviceId();
+      if (closed) return;
+
+      void reportSunmiDiagnostic({
+        eventType: 'client_ws_connecting',
+        ok: null,
+        message: 'Opening bookings WebSocket.',
+      });
+
+      ws = new WebSocket(getBookingsWsUrl(token, {
+        deviceId,
+        deviceName: getSunmiDeviceName(),
+        platform: Platform.OS,
+        appVersion: getSunmiAppVersion(),
+      }));
 
       ws.onopen = () => {
         reconnectDelayMs = 3_000;
         setSocketConnected(true);
         logCrashBreadcrumb('realtime', 'socket_open');
         recordRealtimeProfile('open');
+        void reportSunmiDiagnostic({
+          eventType: 'client_ws_open',
+          ok: true,
+          message: 'Bookings WebSocket opened.',
+        });
         invalidateBookingsThrottled(qc, 'all');
       };
 
@@ -75,6 +100,22 @@ export function useBookingsRealtime() {
 
         if (!payload?.type || payload.type === 'ready') return;
         recordRealtimeProfile('message', payload.type);
+        void reportSunmiDiagnostic({
+          eventType: 'client_ws_message',
+          ok: true,
+          orderDocumentId: payload.bookingDocumentId ?? null,
+          message: `Received WebSocket event ${payload.type}.`,
+          details: payload as Record<string, unknown>,
+        });
+        if (payload.type === 'booking:new') {
+          void reportSunmiDiagnostic({
+            eventType: 'client_order_event_received',
+            ok: true,
+            orderDocumentId: payload.bookingDocumentId ?? null,
+            message: 'New order event received on this Sunmi device.',
+            details: payload as Record<string, unknown>,
+          });
+        }
         const target = getQueryTargetForEvent(payload);
         invalidateBookingsThrottled(qc, target);
 
@@ -101,6 +142,11 @@ export function useBookingsRealtime() {
       ws.onerror = () => {
         logCrashBreadcrumb('realtime', 'socket_error');
         recordRealtimeProfile('error');
+        void reportSunmiDiagnostic({
+          eventType: 'client_ws_error',
+          ok: false,
+          message: 'Bookings WebSocket error.',
+        });
         ws?.close();
       };
 
@@ -108,16 +154,22 @@ export function useBookingsRealtime() {
         setSocketConnected(false);
         logCrashBreadcrumb('realtime', 'socket_closed');
         recordRealtimeProfile('close');
+        void reportSunmiDiagnostic({
+          eventType: 'client_ws_closed',
+          ok: null,
+          message: 'Bookings WebSocket closed.',
+          details: { reconnectDelayMs },
+        });
         if (closed) return;
 
         reconnectTimer = setTimeout(() => {
-          connect();
+          void connect();
         }, reconnectDelayMs);
         reconnectDelayMs = Math.min(reconnectDelayMs * 2, 15_000);
       };
     };
 
-    connect();
+    void connect();
 
     return () => {
       closed = true;

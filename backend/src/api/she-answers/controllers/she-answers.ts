@@ -6,6 +6,11 @@ import { buildAgentSystemPrompt } from '../../../services/sheAnswersPrompt';
 import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from '../../../services/sheAnswersTools';
 import { clearSheAnswersDebugLogs, listSheAnswersDebugLogs } from '../../../services/sheAnswersDebugLog';
 import {
+  clearSunmiDiagnosticLogs,
+  listSunmiDiagnosticLogs,
+  recordSunmiDiagnosticEvent,
+} from '../../../services/sunmiDiagnostics';
+import {
   ensureElevenLabsPhoneNumberId,
   listTwilioOwnedPhoneNumbersForAdmin,
   withPhoneNumberProvisionLock,
@@ -38,6 +43,14 @@ async function assertPlatformAdmin(ctx: any): Promise<boolean> {
     return false;
   }
   return true;
+}
+
+function getRequestIp(ctx: any): string | null {
+  const forwardedFor = ctx.get?.('x-forwarded-for');
+  if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
+    return forwardedFor.split(',')[0].trim();
+  }
+  return ctx.ip ?? null;
 }
 
 async function getCallerRestaurant(ctx: any, strapiInstance: any) {
@@ -789,6 +802,37 @@ export default {
     return { data: { signed_url } };
   },
 
+  // POST /api/she-answers/sunmi-diagnostics/events
+  async recordSunmiDiagnostic(ctx: any) {
+    const strapiInstance = strapi as any;
+    const restaurant = await getCallerRestaurant(ctx, strapiInstance);
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const body = (ctx.request.body ?? {}) as Record<string, any>;
+    const eventType = typeof body.eventType === 'string' && body.eventType.trim()
+      ? body.eventType.trim()
+      : null;
+    if (!eventType) return ctx.badRequest('eventType is required');
+
+    const entry = recordSunmiDiagnosticEvent({
+      eventType,
+      ok: typeof body.ok === 'boolean' ? body.ok : null,
+      restaurant,
+      deviceId: typeof body.deviceId === 'string' ? body.deviceId : null,
+      deviceName: typeof body.deviceName === 'string' ? body.deviceName : null,
+      platform: typeof body.platform === 'string' ? body.platform : null,
+      appVersion: typeof body.appVersion === 'string' ? body.appVersion : null,
+      pushTokenDocumentId: typeof body.pushTokenDocumentId === 'string' ? body.pushTokenDocumentId : null,
+      orderDocumentId: typeof body.orderDocumentId === 'string' ? body.orderDocumentId : null,
+      ipAddress: getRequestIp(ctx),
+      userAgent: ctx.get?.('user-agent') ?? null,
+      message: typeof body.message === 'string' ? body.message : null,
+      details: body.details ?? null,
+    });
+
+    return { data: { id: entry.id } };
+  },
+
   // GET /api/she-answers/available-number
   async availableNumber(ctx: any) {
     const strapiInstance = strapi as any;
@@ -979,6 +1023,27 @@ export default {
     if (!await assertPlatformAdmin(ctx)) return;
     const { agentId } = ctx.params;
     clearSheAnswersDebugLogs(agentId);
+    return { data: { ok: true } };
+  },
+
+  // GET /api/she-answers/admin/sunmi-diagnostics
+  async adminListSunmiDiagnostics(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const { restaurantDocumentId, orderDocumentId, deviceId, limit } = ctx.query as Record<string, string | undefined>;
+    return {
+      data: listSunmiDiagnosticLogs({
+        restaurantDocumentId,
+        orderDocumentId,
+        deviceId,
+        limit: limit ? Number(limit) : undefined,
+      }),
+    };
+  },
+
+  // DELETE /api/she-answers/admin/sunmi-diagnostics
+  async adminClearSunmiDiagnostics(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    clearSunmiDiagnosticLogs();
     return { data: { ok: true } };
   },
 

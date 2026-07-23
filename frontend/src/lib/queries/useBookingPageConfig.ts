@@ -175,7 +175,13 @@ interface PublicBookingPayload {
   deliveryLatitude?: number
   deliveryLongitude?: number
   tableDocumentIds?: string
-  preOrderItems?: { menuItemDocumentId: string; quantity: number; course?: string }[]
+  preOrderItems?: {
+    menuItemDocumentId: string
+    quantity: number
+    course?: string
+    notes?: string
+    selectedOptions?: unknown[]
+  }[]
 }
 
 interface PublicBookingResult {

@@ -4,6 +4,12 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { registerDeviceToken, unregisterDeviceToken } from '../api/pushTokens';
 import { useAuthStore } from '../store/authStore';
+import {
+  getSunmiAppVersion,
+  getSunmiDeviceId,
+  getSunmiDeviceName,
+  reportSunmiDiagnostic,
+} from '../diagnostics/sunmiDiagnostics';
 
 const ORDERS_NOTIFICATION_CHANNEL_ID = 'orders-alert-v2';
 const ORDER_ALERT_SOUND = 'order_alert.mp3';
@@ -20,6 +26,11 @@ Notifications.setNotificationHandler({
 export async function registerForPushNotifications(): Promise<string | null> {
   if (!Device.isDevice) {
     console.warn('[push] Skipping registration on simulator');
+    void reportSunmiDiagnostic({
+      eventType: 'client_push_registration_skipped',
+      ok: false,
+      message: 'Push registration skipped because this is not a physical device.',
+    });
     return null;
   }
 
@@ -41,6 +52,14 @@ export async function registerForPushNotifications(): Promise<string | null> {
     const req = await Notifications.requestPermissionsAsync();
     status = req.status;
   }
+
+  void reportSunmiDiagnostic({
+    eventType: 'client_push_permission',
+    ok: status === 'granted',
+    message: `Notification permission status: ${status}.`,
+    details: { status },
+  });
+
   if (status !== 'granted') {
     console.warn('[push] Permission denied');
     return null;
@@ -57,6 +76,12 @@ export async function registerForPushNotifications(): Promise<string | null> {
     );
   } catch (err) {
     console.warn('[push] getExpoPushTokenAsync failed', err);
+    void reportSunmiDiagnostic({
+      eventType: 'client_push_token_failed',
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+      details: { projectId: projectId ?? null },
+    });
     return null;
   }
 
@@ -64,14 +89,28 @@ export async function registerForPushNotifications(): Promise<string | null> {
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
 
   try {
+    const deviceId = await getSunmiDeviceId();
     const { documentId } = await registerDeviceToken({
       token,
       platform,
-      deviceName: Device.deviceName ?? `${Device.brand ?? ''} ${Device.modelName ?? ''}`.trim(),
+      deviceId,
+      deviceName: getSunmiDeviceName(),
+      appVersion: getSunmiAppVersion(),
     });
     useAuthStore.getState().setPushTokenDocumentId(documentId);
+    void reportSunmiDiagnostic({
+      eventType: 'client_push_token_registered',
+      ok: true,
+      pushTokenDocumentId: documentId,
+      message: 'Expo push token registered with backend.',
+    });
   } catch (err) {
     console.warn('[push] backend registration failed', err);
+    void reportSunmiDiagnostic({
+      eventType: 'client_push_backend_registration_failed',
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+    });
   }
 
   return token;

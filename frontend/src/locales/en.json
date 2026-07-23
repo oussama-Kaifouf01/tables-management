@@ -477,7 +477,8 @@
     },
     "menu": {
       "all": "All",
-      "add": "Add"
+      "add": "Add",
+      "itemNotePlaceholder": "Item note, e.g. no onions"
     },
     "buttons": {
       "back": "Back",

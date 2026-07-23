@@ -70,6 +70,7 @@ type PublicOrderCartItem = {
   quantity: number
   name: string
   price: number
+  notes?: string
   selectedOptions?: SelectedMenuOption[]
 }
 
@@ -1125,6 +1126,16 @@ export default function PublicBookingPage() {
     })
   }
 
+  const updateCartLineNote = (cartItemKey: string, notes: string) => {
+    setPreOrderItems((prev) =>
+      prev.map((line) =>
+        (line.cartItemKey ?? line.menuItemDocumentId) === cartItemKey
+          ? { ...line, notes }
+          : line,
+      ),
+    )
+  }
+
   const addCartItem = (item: any, selectedOptions: SelectedMenuOption[] = []) => {
     const menuItemDocumentId = item.documentId
     const optionTotal = selectedOptions.reduce((sum, option) => sum + (Number(option.priceDelta ?? 0) || 0), 0)
@@ -1305,6 +1316,7 @@ export default function PublicBookingPage() {
           preOrderItems: preOrderItems.map((i) => ({
             menuItemDocumentId: i.menuItemDocumentId,
             quantity: i.quantity,
+            notes: i.notes?.trim() || undefined,
             selectedOptions: i.selectedOptions?.length ? i.selectedOptions : undefined,
           })),
         })
@@ -1359,6 +1371,7 @@ export default function PublicBookingPage() {
               ? preOrderItems.map((i) => ({
                   menuItemDocumentId: i.menuItemDocumentId,
                   quantity: i.quantity,
+                  notes: i.notes?.trim() || undefined,
                   selectedOptions: i.selectedOptions?.length ? i.selectedOptions : undefined,
                 }))
               : undefined,
@@ -1479,7 +1492,8 @@ export default function PublicBookingPage() {
       {preOrderItems.length > 0 && (
         <div className="bg-gray-50 rounded-xl p-3 mb-4 text-sm text-gray-600">
           {preOrderItems.map((i) => (
-            <div key={i.cartItemKey ?? i.menuItemDocumentId} className="flex justify-between gap-3 py-1">
+            <div key={i.cartItemKey ?? i.menuItemDocumentId} className="flex flex-col gap-2 border-b border-gray-200/70 py-2 last:border-b-0">
+              <div className="flex justify-between gap-3">
               <span>
                 {i.quantity}× {i.name}
               </span>
@@ -1489,6 +1503,14 @@ export default function PublicBookingPage() {
                   {i.selectedOptions!.map((option) => `${option.group ? `${option.group}: ` : ''}${option.name}`).join(', ')}
                 </span>
               )}
+              </div>
+              <textarea
+                value={i.notes ?? ''}
+                onChange={(event) => updateCartLineNote(i.cartItemKey ?? i.menuItemDocumentId, event.target.value)}
+                rows={2}
+                placeholder={t('publicBooking.menu.itemNotePlaceholder')}
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
+              />
             </div>
           ))}
         </div>
@@ -2099,6 +2121,9 @@ export default function PublicBookingPage() {
                               <p className="text-sm text-gray-500 mt-1">
                                 {item.selectedOptions!.map((option) => `${option.group ? `${option.group}: ` : ''}${option.name}`).join(', ')}
                               </p>
+                            )}
+                            {item.notes?.trim() && (
+                              <p className="text-sm text-amber-700 mt-1">{item.notes.trim()}</p>
                             )}
                             <p className="text-sm text-gray-500 mt-1">{formatMoney(item.price)} {t('publicBooking.collectionConfirmation.each')}</p>
                           </div>

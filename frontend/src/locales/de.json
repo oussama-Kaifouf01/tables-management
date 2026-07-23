@@ -474,7 +474,8 @@
     },
     "menu": {
       "all": "Alle",
-      "add": "Hinzufügen"
+      "add": "Hinzufügen",
+      "itemNotePlaceholder": "Artikelnotiz, z. B. ohne Zwiebeln"
     },
     "buttons": {
       "back": "Zurück",

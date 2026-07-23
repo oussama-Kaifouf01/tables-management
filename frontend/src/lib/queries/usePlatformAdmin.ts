@@ -87,6 +87,26 @@ export interface AdminAgentDebugLog {
   error?: string
 }
 
+export interface SunmiDiagnosticLog {
+  id: string
+  timestamp: string
+  eventType: string
+  ok: boolean | null
+  restaurantDocumentId: string | null
+  restaurantName: string | null
+  restaurantSlug: string | null
+  deviceId: string | null
+  deviceName: string | null
+  platform: string | null
+  appVersion: string | null
+  pushTokenDocumentId: string | null
+  orderDocumentId: string | null
+  ipAddress: string | null
+  userAgent: string | null
+  message: string | null
+  details: unknown
+}
+
 // ── Queries ────────────────────────────────────────────────────
 
 export function usePlatformAdminAgents() {
@@ -231,5 +251,26 @@ export function useAdminClearAgentDebugLogs(agentId: string) {
       await strapiDelete(`${BASE}/agents/${agentId}/debug-logs`)
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-agent-debug-logs', agentId] }),
+  })
+}
+
+export function useAdminSunmiDiagnostics() {
+  return useQuery({
+    queryKey: ['admin-sunmi-diagnostics'],
+    queryFn: async () => {
+      const res = await strapiGet<SunmiDiagnosticLog[]>(`${BASE}/sunmi-diagnostics`, { limit: 300 })
+      return res.data
+    },
+    refetchInterval: 3_000,
+  })
+}
+
+export function useAdminClearSunmiDiagnostics() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      await strapiDelete(`${BASE}/sunmi-diagnostics`)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-sunmi-diagnostics'] }),
   })
 }

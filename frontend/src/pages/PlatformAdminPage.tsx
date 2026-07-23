@@ -4,7 +4,7 @@ import { Conversation } from '@11labs/client'
 import {
   Bot, Phone, BookOpen, Wrench, Search, ChevronRight,
   Save, Loader2, Trash2, Plus, X, Check, ChevronDown, ChevronUp,
-  Settings, Mic, MicOff, User, Headphones, Activity,
+  Settings, Mic, MicOff, User, Headphones, Activity, Smartphone,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -22,10 +22,13 @@ import {
   useAdminUpdateGlobalConfig,
   useAdminAgentDebugLogs,
   useAdminClearAgentDebugLogs,
+  useAdminSunmiDiagnostics,
+  useAdminClearSunmiDiagnostics,
   type AdminAgent,
   type AdminAgentTool,
   type AdminAgentKbDoc,
   type AdminAgentDebugLog,
+  type SunmiDiagnosticLog,
 } from '@/lib/queries/usePlatformAdmin'
 import { storage } from '@/utils/storage'
 import { STRAPI_BASE_URL as STRAPI_URL } from '@/config/api'
@@ -111,7 +114,9 @@ function AgentList({
   selectedId,
   onSelect,
   onSelectGlobalConfig,
+  onSelectSunmiDiagnosis,
   showGlobalConfig,
+  showSunmiDiagnosis,
   phoneNumbers,
 }: {
   agents: AdminAgent[]
@@ -120,7 +125,9 @@ function AgentList({
   selectedId: string | null
   onSelect: (id: string) => void
   onSelectGlobalConfig: () => void
+  onSelectSunmiDiagnosis: () => void
   showGlobalConfig: boolean
+  showSunmiDiagnosis: boolean
   phoneNumbers: { agent_id: string; phone_number: string }[]
 }) {
   const [search, setSearch] = useState('')
@@ -171,6 +178,15 @@ function AgentList({
       >
         <Settings className="h-3.5 w-3.5 text-purple-400 shrink-0" />
         <span className="text-sm font-medium text-[var(--color-text-primary)]">Global Config</span>
+      </button>
+      <button
+        onClick={onSelectSunmiDiagnosis}
+        className={`w-full text-left px-3 py-2.5 border-b border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-elevated)] transition-colors flex items-center gap-2 ${
+          showSunmiDiagnosis ? 'bg-purple-500/8 border-l-2 border-l-purple-500' : ''
+        }`}
+      >
+        <Smartphone className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+        <span className="text-sm font-medium text-[var(--color-text-primary)]">Sunmi Diagnosis</span>
       </button>
 
       {/* Search */}
@@ -488,6 +504,208 @@ function DebugLogsTab({ agentId }: { agentId: string }) {
         <div className="space-y-2">
           {logs.map((log) => (
             <DebugLogCard key={log.id} log={log} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function statusClass(ok: boolean | null) {
+  if (ok === true) return 'text-emerald-400'
+  if (ok === false) return 'text-red-400'
+  return 'text-[var(--color-text-muted)]'
+}
+
+function statusLabel(ok: boolean | null) {
+  if (ok === true) return 'ok'
+  if (ok === false) return 'fail'
+  return 'info'
+}
+
+function shortId(value: string | null | undefined) {
+  if (!value) return 'unknown'
+  return value.length > 18 ? `${value.slice(0, 10)}...${value.slice(-6)}` : value
+}
+
+function SunmiLogCard({ log }: { log: SunmiDiagnosticLog }) {
+  const [expanded, setExpanded] = useState(false)
+
+  return (
+    <div className="border border-[var(--color-border-subtle)] rounded-lg overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-white/[0.03]"
+      >
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`text-xs font-semibold uppercase ${statusClass(log.ok)}`}>{statusLabel(log.ok)}</span>
+            <span className="text-sm font-semibold text-[var(--color-text-primary)]">{log.eventType}</span>
+            {log.orderDocumentId && (
+              <span className="text-xs text-amber-400 font-mono">order {shortId(log.orderDocumentId)}</span>
+            )}
+            <span className="text-xs text-[var(--color-text-muted)]">{log.ipAddress ?? 'no ip'}</span>
+          </div>
+          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+            {new Date(log.timestamp).toLocaleString()} | {log.restaurantName ?? log.restaurantSlug ?? 'unknown restaurant'} | {log.deviceName ?? 'unknown device'} | {shortId(log.deviceId)}
+          </p>
+          {log.message && <p className="mt-1 text-xs text-[var(--color-text-secondary)] truncate">{log.message}</p>}
+        </div>
+        {expanded ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
+      </button>
+
+      {expanded && (
+        <div className="space-y-3 border-t border-[var(--color-border-subtle)] p-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+            <div className="rounded-md bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] p-2">
+              <p className="text-[var(--color-text-muted)]">Device</p>
+              <p className="font-mono text-[var(--color-text-primary)] break-all">{log.deviceId ?? 'unknown'}</p>
+              <p className="text-[var(--color-text-secondary)]">{log.deviceName ?? 'Unknown device'} | {log.platform ?? 'unknown'} | app {log.appVersion ?? 'unknown'}</p>
+            </div>
+            <div className="rounded-md bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] p-2">
+              <p className="text-[var(--color-text-muted)]">Network</p>
+              <p className="font-mono text-[var(--color-text-primary)]">{log.ipAddress ?? 'unknown ip'}</p>
+              <p className="text-[var(--color-text-secondary)] truncate">{log.userAgent ?? 'unknown user agent'}</p>
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Details</p>
+            <JsonBlock value={log.details} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SunmiDiagnosisPanel() {
+  const { data: logs = [], isLoading, refetch } = useAdminSunmiDiagnostics()
+  const clear = useAdminClearSunmiDiagnostics()
+  const [orderFilter, setOrderFilter] = useState('')
+  const [deviceFilter, setDeviceFilter] = useState('')
+
+  const filteredLogs = logs.filter((log) => {
+    const orderOk = !orderFilter.trim() || (log.orderDocumentId ?? '').toLowerCase().includes(orderFilter.trim().toLowerCase())
+    const deviceHaystack = `${log.deviceId ?? ''} ${log.deviceName ?? ''} ${log.ipAddress ?? ''}`.toLowerCase()
+    const deviceOk = !deviceFilter.trim() || deviceHaystack.includes(deviceFilter.trim().toLowerCase())
+    return orderOk && deviceOk
+  })
+
+  const devices = Array.from(
+    logs.reduce((map, log) => {
+      const key = log.deviceId ?? `unknown:${log.deviceName ?? log.ipAddress ?? 'device'}`
+      const current = map.get(key) ?? {
+        key,
+        deviceId: log.deviceId,
+        deviceName: log.deviceName,
+        restaurantName: log.restaurantName,
+        ipAddress: log.ipAddress,
+        lastSeen: log.timestamp,
+        events: 0,
+        failures: 0,
+      }
+      current.events += 1
+      if (log.ok === false) current.failures += 1
+      if (new Date(log.timestamp).getTime() > new Date(current.lastSeen).getTime()) {
+        current.lastSeen = log.timestamp
+        current.deviceName = log.deviceName
+        current.restaurantName = log.restaurantName
+        current.ipAddress = log.ipAddress
+      }
+      map.set(key, current)
+      return map
+    }, new Map<string, {
+      key: string
+      deviceId: string | null
+      deviceName: string | null
+      restaurantName: string | null
+      ipAddress: string | null
+      lastSeen: string
+      events: number
+      failures: number
+    }>())
+    .values(),
+  ).sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime())
+
+  async function clearLogs() {
+    try {
+      await clear.mutateAsync()
+      toast.success('Sunmi diagnostics cleared')
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Failed to clear diagnostics')
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-full p-5 gap-4 overflow-y-auto">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-[var(--color-text-primary)]">Sunmi Diagnosis</h2>
+          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+            Tracks backend dispatch, push token registration, WebSocket status, order fetches, device IPs, and alert attempts per Sunmi device.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" size="sm" onClick={() => refetch()} disabled={isLoading}>
+            Refresh
+          </Button>
+          <Button variant="secondary" size="sm" onClick={clearLogs} disabled={clear.isPending || logs.length === 0}>
+            Clear
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        {devices.length === 0 ? (
+          <div className="lg:col-span-3 rounded-lg border border-dashed border-[var(--color-border-subtle)] p-4 text-sm text-[var(--color-text-muted)]">
+            No Sunmi devices have reported yet. Open the receiver app on a Sunmi device and create a test order.
+          </div>
+        ) : (
+          devices.slice(0, 6).map((device) => (
+            <div key={device.key} className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-[var(--color-text-primary)] truncate">{device.deviceName ?? 'Unknown device'}</p>
+                <span className={`text-xs font-semibold ${device.failures > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+                  {device.failures} fail
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)] truncate">{device.restaurantName ?? 'Unknown restaurant'}</p>
+              <p className="mt-1 text-xs font-mono text-[var(--color-text-secondary)]">{shortId(device.deviceId)}</p>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">IP {device.ipAddress ?? 'unknown'} | {device.events} events</p>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">Last seen {new Date(device.lastSeen).toLocaleString()}</p>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <input
+          value={orderFilter}
+          onChange={(e) => setOrderFilter(e.target.value)}
+          placeholder="Filter by order documentId"
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-purple-500/60"
+        />
+        <input
+          value={deviceFilter}
+          onChange={(e) => setDeviceFilter(e.target.value)}
+          placeholder="Filter by device name, device id, or IP"
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-purple-500/60"
+        />
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-10">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" />
+        </div>
+      ) : filteredLogs.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-[var(--color-border-subtle)] p-6 text-sm text-[var(--color-text-muted)]">
+          No matching Sunmi diagnostic events.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {filteredLogs.map((log) => (
+            <SunmiLogCard key={log.id} log={log} />
           ))}
         </div>
       )}
@@ -896,6 +1114,7 @@ export default function PlatformAdminPage() {
   const { data: phoneNumbers = [] } = usePlatformAdminPhoneNumbers()
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
   const [showGlobalConfig, setShowGlobalConfig] = useState(false)
+  const [showSunmiDiagnosis, setShowSunmiDiagnosis] = useState(false)
 
   const saAgentIds = new Set(restaurantAgents.map((r) => r.agentId))
 
@@ -906,10 +1125,18 @@ export default function PlatformAdminPage() {
   function selectAgent(id: string) {
     setSelectedAgentId(id)
     setShowGlobalConfig(false)
+    setShowSunmiDiagnosis(false)
   }
 
   function selectGlobalConfig() {
     setShowGlobalConfig(true)
+    setShowSunmiDiagnosis(false)
+    setSelectedAgentId(null)
+  }
+
+  function selectSunmiDiagnosis() {
+    setShowSunmiDiagnosis(true)
+    setShowGlobalConfig(false)
     setSelectedAgentId(null)
   }
 
@@ -934,7 +1161,9 @@ export default function PlatformAdminPage() {
               selectedId={selectedAgentId}
               onSelect={selectAgent}
               onSelectGlobalConfig={selectGlobalConfig}
+              onSelectSunmiDiagnosis={selectSunmiDiagnosis}
               showGlobalConfig={showGlobalConfig}
+              showSunmiDiagnosis={showSunmiDiagnosis}
               phoneNumbers={phoneMap}
             />
           )}
@@ -944,13 +1173,15 @@ export default function PlatformAdminPage() {
         <div className="flex-1 overflow-hidden">
           {showGlobalConfig ? (
             <GlobalConfigPanel />
+          ) : showSunmiDiagnosis ? (
+            <SunmiDiagnosisPanel />
           ) : selectedAgentId ? (
             <AgentDetail key={selectedAgentId} agentId={selectedAgentId} />
           ) : (
             <div className="flex flex-col items-center justify-center h-full gap-3 text-center px-8">
               <Bot className="h-10 w-10 text-[var(--color-text-muted)] opacity-30" />
               <p className="text-sm text-[var(--color-text-muted)]">
-                Select an agent from the list to view and edit its configuration, or open Global Config.
+                Select an agent from the list to view and edit its configuration, open Global Config, or inspect Sunmi Diagnosis.
               </p>
             </div>
           )}
