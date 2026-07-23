@@ -69,6 +69,7 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
 
     const body = [booking.comment, sourceLabel].filter(Boolean).join(' · ')
 
+    const nativeSucceededPushTokenIds = new Set<string>()
     const nativeTargets = tokens.filter((t) => t.platform === 'android' && typeof t.nativeToken === 'string' && t.nativeToken.trim())
     if (nativeTargets.length > 0 && isFcmConfigured()) {
       const strapiPublicBase = (process.env.STRAPI_PUBLIC_URL || 'http://localhost:1337').replace(/\/+$/, '')
@@ -112,6 +113,7 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
             message: 'Native FCM alarm sent to Sunmi device.',
             details: { deliveryId, nativeTokenType: target.nativeTokenType ?? null, result },
           })
+          if (target.documentId) nativeSucceededPushTokenIds.add(target.documentId)
         } catch (err: any) {
           recordSunmiDiagnosticEvent({
             eventType: 'server_native_fcm_failed',
@@ -140,6 +142,7 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
     }
 
     const pushTargets = tokens
+      .filter((t) => !nativeSucceededPushTokenIds.has(t.documentId))
       .filter((t) => {
         const valid = t.token && Expo.isExpoPushToken(t.token)
         if (!valid) {

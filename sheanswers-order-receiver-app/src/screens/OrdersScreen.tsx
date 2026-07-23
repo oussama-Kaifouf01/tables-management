@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, SectionList, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
@@ -174,6 +174,8 @@ export function OrdersScreen({ navigation }: Props) {
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const [storeSheetOpen, setStoreSheetOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Booking | null>(null);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const orders = data ?? [];
   const nowOrders = useMemo(() => {
@@ -197,6 +199,23 @@ export function OrdersScreen({ navigation }: Props) {
   const scheduledCount = scheduledOrders.length;
   const acceptAsapOrders = restaurant?.acceptAsapOrders ?? false;
   const modalLoading = selectedOrder ? pendingAction?.startsWith(`${selectedOrder.documentId}:`) ?? false : false;
+
+  useEffect(() => () => {
+    if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+  }, []);
+
+  const handleRefresh = useCallback(() => {
+    if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+    setManualRefreshing(true);
+    refreshTimeoutRef.current = setTimeout(() => setManualRefreshing(false), 25_000);
+    void refetch().finally(() => {
+      if (refreshTimeoutRef.current) {
+        clearTimeout(refreshTimeoutRef.current);
+        refreshTimeoutRef.current = null;
+      }
+      setManualRefreshing(false);
+    });
+  }, [refetch]);
 
   function openOrder(order: Booking) {
     if (isOrderBooking(order) && order.status === 'request') {
@@ -585,8 +604,8 @@ export function OrdersScreen({ navigation }: Props) {
         }
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={refetch}
+            refreshing={manualRefreshing || isRefetching}
+            onRefresh={handleRefresh}
             tintColor={colors.accent.amber}
           />
         }

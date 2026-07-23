@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, RefreshControl, Text, View } from 'react-native';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +53,8 @@ export function BookingsScreen({ navigation }: Props) {
   const bottomContentInset = useBottomTabBarHeight() + spacing.xl;
   const [filter, setFilter] = useState<QueueFilterKey>('new');
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const bookings = data ?? [];
   const counts = useMemo(
@@ -79,6 +81,23 @@ export function BookingsScreen({ navigation }: Props) {
     { key: 'no_show', label: t('bookings.filters.noShow'), count: counts.no_show },
     { key: 'canceled', label: t('bookings.filters.canceled'), count: counts.canceled },
   ] as const;
+
+  useEffect(() => () => {
+    if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+  }, []);
+
+  const handleRefresh = useCallback(() => {
+    if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+    setManualRefreshing(true);
+    refreshTimeoutRef.current = setTimeout(() => setManualRefreshing(false), 25_000);
+    void refetch().finally(() => {
+      if (refreshTimeoutRef.current) {
+        clearTimeout(refreshTimeoutRef.current);
+        refreshTimeoutRef.current = null;
+      }
+      setManualRefreshing(false);
+    });
+  }, [refetch]);
 
   if (isLoading && !data) {
     return (
@@ -206,8 +225,8 @@ export function BookingsScreen({ navigation }: Props) {
         }
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={refetch}
+            refreshing={manualRefreshing || isRefetching}
+            onRefresh={handleRefresh}
             tintColor={colors.accent.amber}
           />
         }

@@ -3,6 +3,7 @@ import { recordFetchProfile } from '../diagnostics/performanceProfiler';
 
 const DEFAULT_API_URL = 'https://api.sheanswers.com';
 const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API_URL).trim().replace(/\/+$/, '');
+const REQUEST_TIMEOUT_MS = 20_000;
 
 export function getApiUrl(): string {
   return API_URL;
@@ -84,12 +85,15 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
   const startedAt = Date.now();
   const method = opts.method ?? 'GET';
   let statusCode: number | null = null;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   try {
     const res = await fetch(url, {
       method,
       headers,
       body: opts.body ? JSON.stringify(opts.body) : undefined,
+      signal: controller.signal,
     });
     statusCode = res.status;
 
@@ -134,6 +138,11 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
         ok: false,
       });
     }
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('Request timed out. Please check the connection and try again.');
+    }
     throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
