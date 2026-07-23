@@ -110,6 +110,11 @@ const PLATFORM_ADMIN_ACTIONS = [
   'adminUpdateGlobalConfig',
   'adminListSunmiDiagnostics',
   'adminClearSunmiDiagnostics',
+  'adminListTwilioSmsDiagnostics',
+  'adminClearTwilioSmsDiagnostics',
+  'adminGetReadyTimeMessaging',
+  'adminUpdateReadyTimeMessaging',
+  'adminSendReadyTimeSmsTest',
 ];
 
 const PUBLIC_READ_TYPES = [
@@ -228,14 +233,34 @@ function attachSocketIO(strapi: Core.Strapi) {
     strapi.log.warn('Socket.IO: no httpServer found, skipping');
     return;
   }
+  const allowedOrigins = getAllowedFrontendOrigins();
   const io = new SocketIOServer(httpServer, {
     cors: {
-      origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+      origin: allowedOrigins,
       methods: ['GET', 'POST'],
     },
   });
   (strapi as any).io = io;
-  strapi.log.info('Socket.IO attached');
+  strapi.log.info(`Socket.IO attached for origins: ${allowedOrigins.join(', ')}`);
+}
+
+function getAllowedFrontendOrigins(): string[] {
+  const configured = [
+    process.env.FRONTEND_URL,
+    process.env.FRONTEND_URLS,
+    process.env.CORS_ORIGINS,
+  ]
+    .filter(Boolean)
+    .flatMap((value) => String(value).split(','))
+    .map((value) => value.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  return Array.from(new Set([
+    ...configured,
+    'http://localhost:5173',
+    'https://sheanswers.com',
+    'https://www.sheanswers.com',
+  ]));
 }
 
 function clientIpFromRequest(req: any): string | null {
@@ -652,7 +677,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v35' });
+  const marker = await pluginStore.get({ key: 'permissions_v36' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -799,7 +824,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v35', value: true });
+  await pluginStore.set({ key: 'permissions_v36', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

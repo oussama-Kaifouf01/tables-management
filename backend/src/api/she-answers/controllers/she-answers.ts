@@ -64,9 +64,14 @@ function normalizeWhatsappSenderList(value: unknown): string[] {
 // ----------------------------------------------------------------
 
 async function assertPlatformAdmin(ctx: any): Promise<boolean> {
-  const email = ctx.state.user?.email;
-  const allowed = process.env.PLATFORM_ADMIN_EMAIL;
-  if (!allowed || email !== allowed) {
+  const email = typeof ctx.state.user?.email === 'string'
+    ? ctx.state.user.email.trim().toLowerCase()
+    : '';
+  const allowed = (process.env.PLATFORM_ADMIN_EMAILS || process.env.PLATFORM_ADMIN_EMAIL || '')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  if (!email || allowed.length === 0 || !allowed.includes(email)) {
     ctx.forbidden('Platform admin only.');
     return false;
   }
