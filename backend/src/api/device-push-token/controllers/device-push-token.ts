@@ -57,6 +57,56 @@ export default factories.createCoreController(
           .create({ data });
       }
 
+      if (deviceId && saved?.documentId) {
+        const staleDeviceRows = await (strapi as any)
+          .documents('api::device-push-token.device-push-token')
+          .findMany({
+            filters: {
+              restaurant: { documentId: { $eq: restaurant.documentId } },
+              deviceId: { $eq: deviceId },
+              documentId: { $ne: saved.documentId },
+            },
+            fields: ['documentId'],
+          });
+
+        for (const staleRow of staleDeviceRows ?? []) {
+          try {
+            await (strapi as any)
+              .documents('api::device-push-token.device-push-token')
+              .delete({ documentId: staleRow.documentId });
+            recordSunmiDiagnosticEvent({
+              eventType: 'server_push_token_deleted',
+              ok: null,
+              restaurant,
+              deviceId,
+              deviceName,
+              platform,
+              appVersion,
+              pushTokenDocumentId: staleRow.documentId,
+              ipAddress: ctx.ip ?? null,
+              userAgent: ctx.get?.('user-agent') ?? null,
+              message: 'Deleted older push token row for this Sunmi device after fresh registration.',
+              details: { reason: 'DUPLICATE_DEVICE_REGISTRATION', replacementPushTokenDocumentId: saved.documentId },
+            });
+          } catch (deleteErr: any) {
+            recordSunmiDiagnosticEvent({
+              eventType: 'server_push_token_delete_failed',
+              ok: false,
+              restaurant,
+              deviceId,
+              deviceName,
+              platform,
+              appVersion,
+              pushTokenDocumentId: staleRow.documentId,
+              ipAddress: ctx.ip ?? null,
+              userAgent: ctx.get?.('user-agent') ?? null,
+              message: deleteErr?.message ?? String(deleteErr),
+              details: { reason: 'DUPLICATE_DEVICE_REGISTRATION', replacementPushTokenDocumentId: saved.documentId },
+            });
+          }
+        }
+      }
+
       recordSunmiDiagnosticEvent({
         eventType: 'client_push_token_registered',
         ok: true,

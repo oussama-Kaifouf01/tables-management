@@ -3,7 +3,7 @@ import path from 'path';
 import { sendSms } from './twilio';
 
 export const DEFAULT_READY_TIME_MESSAGE_TEMPLATE =
-  'Your order from {restaurant_name} has been accepted. It will be ready for {fulfillment_method} in {ready_time}.';
+  'Your order from {restaurant_name} has been accepted. It will be ready for {fulfillment_method} {ready_time_phrase}.';
 
 export interface TwilioSmsDiagnosticLogEntry {
   id: string;
@@ -159,25 +159,104 @@ function readyTimeLabel(minutes: number): string {
   return minutes === 1 ? '1 minute' : `${minutes} minutes`;
 }
 
+function formatScheduledReadyTime(date: unknown, time: unknown, dateTime: unknown, timezoneId: unknown): string | null {
+  if (typeof date === 'string' && date.trim() && typeof time === 'string' && time.trim()) {
+    const dateAtNoon = new Date(`${date.trim()}T12:00:00.000Z`);
+    if (Number.isFinite(dateAtNoon.getTime())) {
+      const dateLabel = new Intl.DateTimeFormat('en-IE', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(dateAtNoon);
+      return `${dateLabel} at ${time.trim()}`;
+    }
+
+    return `${date.trim()} at ${time.trim()}`;
+  }
+
+  if (typeof dateTime === 'string' && dateTime.trim()) {
+    const parsed = new Date(dateTime);
+    if (Number.isFinite(parsed.getTime())) {
+      return new Intl.DateTimeFormat('en-IE', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        timeZone: typeof timezoneId === 'string' && timezoneId.trim() ? timezoneId.trim() : 'UTC',
+      }).format(parsed);
+    }
+  }
+
+  return null;
+}
+
+function resolveReadyTime(order: any): {
+  kind: 'relative_minutes' | 'scheduled_time';
+  label: string;
+  phrase: string;
+  estimatedReadyMinutes: number | null;
+} | null {
+  if (order?.estimatedReadyMinutes != null) {
+    const minutes = Math.max(0, Math.round(Number(order.estimatedReadyMinutes)));
+    if (Number.isFinite(minutes)) {
+      const label = readyTimeLabel(minutes);
+      return {
+        kind: 'relative_minutes',
+        label,
+        phrase: `in ${label}`,
+        estimatedReadyMinutes: minutes,
+      };
+    }
+  }
+
+  const scheduledLabel = formatScheduledReadyTime(
+    order?.date,
+    order?.time,
+    order?.dateTime,
+    order?.restaurant?.timezoneId,
+  );
+  if (!scheduledLabel) return null;
+
+  return {
+    kind: 'scheduled_time',
+    label: scheduledLabel,
+    phrase: `on ${scheduledLabel}`,
+    estimatedReadyMinutes: null,
+  };
+}
+
 function renderReadyTimeMessage(args: {
   template?: string | null;
   restaurantName: string;
   customerName: string;
   orderDocumentId: string;
   fulfillmentMethod: string;
-  estimatedReadyMinutes: number;
+  readyTimeLabel: string;
+  readyTimePhrase: string;
+  estimatedReadyMinutes?: number | null;
 }): string {
-  const readyTime = readyTimeLabel(args.estimatedReadyMinutes);
   const replacements: Record<string, string> = {
     restaurant_name: args.restaurantName,
     customer_name: args.customerName,
-    ready_time: readyTime,
-    ready_minutes: String(args.estimatedReadyMinutes),
+    ready_time: args.readyTimeLabel,
+    ready_time_phrase: args.readyTimePhrase,
+    ready_minutes: args.estimatedReadyMinutes == null ? '' : String(args.estimatedReadyMinutes),
     fulfillment_method: args.fulfillmentMethod,
     order_id: args.orderDocumentId,
   };
 
-  return (args.template?.trim() || DEFAULT_READY_TIME_MESSAGE_TEMPLATE)
+  const template = (args.template?.trim() || DEFAULT_READY_TIME_MESSAGE_TEMPLATE);
+  const normalizedTemplate =
+    args.estimatedReadyMinutes == null
+      ? template.replace(/\bin\s+\{ready_time\}/gi, '{ready_time_phrase}')
+      : template;
+
+  return normalizedTemplate
     .replace(/\{([a-zA-Z0-9_]+)\}/g, (_match, key) => replacements[key] ?? '');
 }
 
@@ -206,6 +285,9 @@ async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
     'status',
     'source',
     'estimatedReadyMinutes',
+    'date',
+    'time',
+    'dateTime',
     'metadata',
     'sendNotification',
   ];
@@ -227,6 +309,7 @@ async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
             'readyTimeSmsEnabled',
             'readyTimeSmsFromNumber',
             'readyTimeMessageTemplate',
+            'timezoneId',
           ],
         },
         guest: true,
@@ -311,12 +394,19 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
       return;
     }
 
-    if (order.estimatedReadyMinutes == null) {
+    const readyTime = resolveReadyTime(order);
+    if (!readyTime) {
       recordTwilioSmsDiagnosticEvent({
         ...baseLogArgs(order),
         eventType: 'sms_skipped_missing_ready_time',
         ok: false,
         message: 'Estimated ready time is missing.',
+        details: {
+          estimatedReadyMinutes: order.estimatedReadyMinutes ?? null,
+          date: order.date ?? null,
+          time: order.time ?? null,
+          dateTime: order.dateTime ?? null,
+        },
       });
       return;
     }
@@ -347,7 +437,6 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
       return;
     }
 
-    const minutes = Math.max(0, Math.round(Number(order.estimatedReadyMinutes)));
     const from = typeof order.restaurant?.readyTimeSmsFromNumber === 'string'
       ? order.restaurant.readyTimeSmsFromNumber.trim()
       : '';
@@ -358,7 +447,9 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
       customerName: order.guest?.name ?? 'Guest',
       orderDocumentId: order.documentId,
       fulfillmentMethod: fulfillmentLabel(order.fulfillmentMethod),
-      estimatedReadyMinutes: minutes,
+      readyTimeLabel: readyTime.label,
+      readyTimePhrase: readyTime.phrase,
+      estimatedReadyMinutes: readyTime.estimatedReadyMinutes,
     });
     bodyForFailure = body;
 
@@ -370,7 +461,15 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
       from: from || null,
       body,
       message: 'Sending ready-time SMS through Twilio.',
-      details: { estimatedReadyMinutes: minutes },
+      details: {
+        readyTimeKind: readyTime.kind,
+        readyTimeLabel: readyTime.label,
+        readyTimePhrase: readyTime.phrase,
+        estimatedReadyMinutes: readyTime.estimatedReadyMinutes,
+        date: order.date ?? null,
+        time: order.time ?? null,
+        dateTime: order.dateTime ?? null,
+      },
     });
 
     const smsResult = await sendSms({
@@ -394,6 +493,9 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
         status: smsResult?.status ?? null,
         errorCode: smsResult?.error_code ?? null,
         errorMessage: smsResult?.error_message ?? null,
+        readyTimeKind: readyTime.kind,
+        readyTimeLabel: readyTime.label,
+        readyTimePhrase: readyTime.phrase,
       },
     });
     strapi.log.info(`[sms] order approval confirmation sent for ${order.documentId}${smsResult?.sid ? ` (${smsResult.sid})` : ''}`);
@@ -439,6 +541,9 @@ export async function recordReadyTimeSmsWaitingForApproval(args: {
         status: order.status ?? null,
         hasPhone: Boolean(to),
         estimatedReadyMinutes: order.estimatedReadyMinutes ?? null,
+        date: order.date ?? null,
+        time: order.time ?? null,
+        dateTime: order.dateTime ?? null,
       },
     });
   } catch (err: any) {
@@ -470,6 +575,8 @@ export async function sendReadyTimeSmsTest(args: {
     customerName: 'Test customer',
     orderDocumentId: 'TEST',
     fulfillmentMethod: fulfillmentLabel(args.fulfillmentMethod),
+    readyTimeLabel: readyTimeLabel(minutes),
+    readyTimePhrase: `in ${readyTimeLabel(minutes)}`,
     estimatedReadyMinutes: minutes,
   });
 
