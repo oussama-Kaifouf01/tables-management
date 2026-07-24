@@ -699,13 +699,19 @@ export default {
       if (isCollection) {
         if (prevStatus === 'request' && newStatus === 'approved') {
           await emitOrderApproved(bookingSnapshot)
-          await sendReadyTimeSmsForApprovedOrder({
-            orderDocumentId: event.result.documentId,
-            contentTypeUid: 'api::booking.booking',
-          })
         } else if (newStatus === 'canceled') {
           await emitOrderDeclined(bookingSnapshot)
         }
+      }
+    }
+
+    if (event.result?.documentId && newStatus === 'approved') {
+      const bookingSnapshot = await getBookingNotificationSnapshot(event.result.documentId)
+      if (isOrderBooking(bookingSnapshot)) {
+        await sendReadyTimeSmsForApprovedOrder({
+          orderDocumentId: event.result.documentId,
+          contentTypeUid: 'api::booking.booking',
+        })
       }
     }
   },

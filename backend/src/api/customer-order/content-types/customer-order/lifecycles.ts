@@ -508,13 +508,16 @@ export default {
       if (prevStatus === 'request' && newStatus === 'approved') {
         strapi.log.info(`[sms] order approval transition detected for ${event.result?.documentId}`)
         await emitOrderApproved(event.result)
-        await sendReadyTimeSmsForApprovedOrder({
-          orderDocumentId: event.result.documentId,
-          contentTypeUid: 'api::customer-order.customer-order',
-        })
       } else if (newStatus === 'canceled') {
         await emitOrderDeclined(event.result)
       }
+    }
+
+    if (event.result?.documentId && newStatus === 'approved') {
+      await sendReadyTimeSmsForApprovedOrder({
+        orderDocumentId: event.result.documentId,
+        contentTypeUid: 'api::customer-order.customer-order',
+      })
     }
   },
 
