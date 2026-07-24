@@ -13,6 +13,36 @@ interface CachedAccessToken {
 
 let cachedAccessToken: CachedAccessToken | null = null;
 
+export class FcmSendError extends Error {
+  status: number;
+  responseBody: unknown;
+  fcmErrorCode: string | null;
+
+  constructor(status: number, responseText: string, responseBody: unknown) {
+    super(`FCM send failed (${status}): ${responseText}`);
+    this.name = 'FcmSendError';
+    this.status = status;
+    this.responseBody = responseBody;
+    this.fcmErrorCode = extractFcmErrorCode(responseBody);
+  }
+}
+
+function extractFcmErrorCode(value: unknown): string | null {
+  const details = (value as any)?.error?.details;
+  if (!Array.isArray(details)) return null;
+  const fcmDetail = details.find((detail) => typeof detail?.errorCode === 'string');
+  return fcmDetail?.errorCode ?? null;
+}
+
+export function isFcmUnregisteredError(err: unknown): boolean {
+  if (err instanceof FcmSendError) {
+    return err.status === 404 && err.fcmErrorCode === 'UNREGISTERED';
+  }
+
+  const message = err instanceof Error ? err.message : String(err);
+  return message.includes('"errorCode": "UNREGISTERED"') || message.includes('"errorCode":"UNREGISTERED"');
+}
+
 function base64Url(input: string | Buffer): string {
   return Buffer.from(input)
     .toString('base64')
@@ -173,7 +203,7 @@ export async function sendFcmDataMessage(args: {
   const text = await res.text();
   const body = text ? JSON.parse(text) : {};
   if (!res.ok) {
-    throw new Error(`FCM send failed (${res.status}): ${text}`);
+    throw new FcmSendError(res.status, text, body);
   }
   return body;
 }

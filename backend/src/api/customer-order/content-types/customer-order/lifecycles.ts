@@ -1,6 +1,6 @@
 import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
 import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
-import { isFcmConfigured, sendFcmDataMessage } from '../../../../services/fcm'
+import { isFcmConfigured, isFcmUnregisteredError, sendFcmDataMessage } from '../../../../services/fcm'
 import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
 import {
   recordReadyTimeSmsWaitingForApproval,
@@ -353,6 +353,40 @@ async function dispatchPushForNewOrder(orderDocumentId: string) {
             message: err?.message ?? String(err),
             details: { deliveryId, nativeTokenType: target.nativeTokenType ?? null },
           })
+          if (target.documentId && isFcmUnregisteredError(err)) {
+            try {
+              await (strapi as any).documents('api::device-push-token.device-push-token').delete({
+                documentId: target.documentId,
+              })
+              recordSunmiDiagnosticEvent({
+                eventType: 'server_push_token_deleted',
+                ok: null,
+                restaurant: order.restaurant,
+                deviceId: target.deviceId ?? null,
+                deviceName: target.deviceName ?? null,
+                platform: target.platform ?? null,
+                appVersion: target.appVersion ?? null,
+                pushTokenDocumentId: target.documentId,
+                orderDocumentId: order.documentId,
+                message: 'Deleted unregistered Firebase token. Open the Sunmi app once to register a fresh token.',
+                details: { reason: 'FCM_UNREGISTERED' },
+              })
+            } catch (deleteErr: any) {
+              recordSunmiDiagnosticEvent({
+                eventType: 'server_push_token_delete_failed',
+                ok: false,
+                restaurant: order.restaurant,
+                deviceId: target.deviceId ?? null,
+                deviceName: target.deviceName ?? null,
+                platform: target.platform ?? null,
+                appVersion: target.appVersion ?? null,
+                pushTokenDocumentId: target.documentId,
+                orderDocumentId: order.documentId,
+                message: deleteErr?.message ?? String(deleteErr),
+                details: { reason: 'FCM_UNREGISTERED' },
+              })
+            }
+          }
         }
       }
     } else if (nativeTargets.length > 0) {
