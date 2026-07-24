@@ -3,7 +3,6 @@ import { format, parse, parseISO } from 'date-fns';
 import i18n from '../i18n';
 import { formatMoney } from './currency';
 import { getFulfillmentMethod, isOrderBooking } from './bookingSemantics';
-import { formatSelectedOrderOptions } from './orderOptions';
 
 /** 
  * Constants & Assets
@@ -73,6 +72,38 @@ function formatRequestedDateTime(booking: Booking) {
   return booking.dateTime
     ? format(parseISO(booking.dateTime), 'EEE d MMM HH:mm')
     : `${booking.date} ${booking.time}`;
+}
+
+function selectedOptionTotal(selectedOptions: unknown): number {
+  if (!Array.isArray(selectedOptions)) return 0;
+  return selectedOptions.reduce((sum, option: any) => {
+    const quantity = Math.max(1, Number(option?.quantity) || 1);
+    const priceDelta = Number(option?.priceDelta ?? 0);
+    return sum + (Number.isFinite(priceDelta) ? priceDelta * quantity : 0);
+  }, 0);
+}
+
+function formatReceiptOptionLines(selectedOptions: unknown, currency: string): string[] {
+  if (!Array.isArray(selectedOptions)) return [];
+
+  return selectedOptions.flatMap((option: any) => {
+    const name = String(option?.name ?? option?.label ?? option?.menuItemName ?? '').trim();
+    if (!name) return [];
+
+    const quantity = Math.max(1, Number(option?.quantity) || 1);
+    const group = typeof option?.group === 'string' ? option.group.trim() : '';
+    const priceDelta = Number(option?.priceDelta ?? 0);
+    const priceLabel = Number.isFinite(priceDelta) && priceDelta !== 0
+      ? ` ${priceDelta > 0 ? '+' : ''}${formatMoney(priceDelta * quantity, currency)}`
+      : '';
+    const prefix = group ? `+ ${group}: ` : '+ ';
+    const quantityLabel = quantity > 1 ? `${quantity}x ` : '';
+    const lines = utils.wrap(`${prefix}${quantityLabel}${name}${priceLabel}`, 2);
+
+    const notes = typeof option?.notes === 'string' ? option.notes.trim() : '';
+    if (notes) lines.push(...utils.wrap(`  note: ${notes}`, 4));
+    return lines;
+  });
 }
 
 export interface Receipt {
@@ -182,21 +213,21 @@ export function buildReceipt(
     let total = 0;
 
     items.forEach(item => {
-      const price = (item.menuItem?.basePrice ?? 0) * (item.quantity ?? 1);
+      const quantity = item.quantity ?? 1;
+      const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
+      const price = ((item.menuItem?.basePrice ?? 0) + optionUnitTotal) * quantity;
       total += price;
       const lineIndex = addPricedLine(
         lines,
-        `${item.quantity}x ${item.menuItem?.name}`,
+        `${quantity}x ${item.menuItem?.name}`,
         price,
         currency,
         CONFIG.LARGE_PRICE_WIDTH,
         false,
       );
       lineStyles[lineIndex] = { fontSize: 30, bold: true };
-      formatSelectedOrderOptions(item.selectedOptions).forEach((optionLine) => {
-        lines.push(...utils.wrap(`- ${optionLine}`, 2));
-      });
-      if (item.notes) lines.push(...utils.wrap(`${t('receipt.note')}: ${item.notes}`, 2));
+      lines.push(...formatReceiptOptionLines(item.selectedOptions, currency));
+      if (item.notes) lines.push(...utils.wrap(`- ${t('receipt.note')}: ${item.notes}`, 2));
     });
 
     const deliveryFee = Math.max(0, Number(booking.deliveryFee ?? 0) || 0);

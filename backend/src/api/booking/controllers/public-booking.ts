@@ -267,13 +267,158 @@ function splitSelectedOptionName(name: string) {
   return optionName ? { group: maybeGroup.trim(), name: optionName } : { group: null, name: name.trim() };
 }
 
-async function validateGroupedPreOrderOptions(strapiInstance: any, preOrderItems: any[]) {
+const CHILD_ONLY_CATEGORY_NAMES = new Set(['TOPPINGS']);
+const CHILD_OPTION_PARENT_CATEGORY_NAMES = new Set(['PIZZA']);
+
+function normalizedCategoryName(item: any): string {
+  return String(item?.category?.name ?? '').trim().toUpperCase();
+}
+
+function normalizedKey(value: unknown): string {
+  return String(value ?? '').trim().toLowerCase();
+}
+
+function jsonStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((entry) => String(entry ?? '').trim())
+    .filter(Boolean);
+}
+
+function isChildOnlyMenuItem(item: any): boolean {
+  return item?.orderRole === 'child_only' || CHILD_ONLY_CATEGORY_NAMES.has(normalizedCategoryName(item));
+}
+
+function isLegacyChildOnlyMenuItem(item: any): boolean {
+  return item?.orderRole !== 'child_only' && CHILD_ONLY_CATEGORY_NAMES.has(normalizedCategoryName(item));
+}
+
+function acceptsChildOnlyOption(parent: any, child: any): boolean {
+  if (isChildOnlyMenuItem(parent)) return false;
+
+  const categoryTargets = jsonStringArray(child?.extraAppliesToCategories).map(normalizedKey);
+  const itemTargets = jsonStringArray(child?.extraAppliesToItems).map(normalizedKey);
+  if (categoryTargets.length > 0 || itemTargets.length > 0) {
+    const parentCategoryKeys = [
+      parent?.category?.documentId,
+      parent?.category?.name,
+    ].map(normalizedKey).filter(Boolean);
+    const parentItemKeys = [
+      parent?.documentId,
+      parent?.name,
+    ].map(normalizedKey).filter(Boolean);
+
+    return (
+      categoryTargets.some((target) => parentCategoryKeys.includes(target)) ||
+      itemTargets.some((target) => parentItemKeys.includes(target))
+    );
+  }
+
+  if (!isLegacyChildOnlyMenuItem(child)) return false;
+  if (CHILD_OPTION_PARENT_CATEGORY_NAMES.has(normalizedCategoryName(parent))) return true;
+  return /\bspaghetti\b/i.test(String(parent?.name ?? ''));
+}
+
+function toChildOnlyModifier(item: any) {
+  return {
+    id: item.id,
+    documentId: item.documentId,
+    bookosId: item.bookosId,
+    name: item.name,
+    priceDelta: Number(item.basePrice ?? 0) || 0,
+    menuItemDocumentId: item.documentId,
+  };
+}
+
+function attachChildOnlyOptions(items: any[]): any[] {
+  const childOnlyItems = items.filter(isChildOnlyMenuItem);
+
+  if (childOnlyItems.length === 0) {
+    return items;
+  }
+
+  return items
+    .filter((item) => !isChildOnlyMenuItem(item))
+    .map((item) => {
+      const childOnlyModifiers = childOnlyItems
+        .filter((child) => acceptsChildOnlyOption(item, child))
+        .map(toChildOnlyModifier);
+      if (childOnlyModifiers.length === 0) return item;
+      const seen = new Set<string>();
+      const modifiers = [
+        ...(Array.isArray(item.modifiers) ? item.modifiers : []),
+        ...childOnlyModifiers,
+      ].filter((modifier) => {
+        const key = normalizedKey(modifier?.name);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+
+      return {
+        ...item,
+        modifiers,
+      };
+    });
+}
+
+async function loadApplicableChildOnlyOptions(strapiInstance: any, parentItem: any) {
+  const restaurantDocumentId = parentItem?.restaurant?.documentId;
+  if (!restaurantDocumentId) return [];
+
+  const allItems = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+    filters: {
+      restaurant: { documentId: { $eq: restaurantDocumentId } },
+      isAvailable: { $eq: true },
+      deleted: { $ne: true },
+    },
+    fields: ['documentId', 'bookosId', 'name', 'basePrice', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
+    populate: { category: { fields: ['documentId', 'name'] } },
+    pagination: { pageSize: 500 },
+  });
+
+  return (allItems ?? [])
+    .filter(isChildOnlyMenuItem)
+    .filter((child: any) => acceptsChildOnlyOption(parentItem, child))
+    .map(toChildOnlyModifier);
+}
+
+async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrderItems: any[]) {
   for (const item of preOrderItems) {
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: item.menuItemDocumentId,
-      fields: ['documentId', 'name'],
-      populate: { modifiers: { fields: ['name'] } },
+      fields: ['documentId', 'name', 'orderRole'],
+      populate: {
+        category: { fields: ['documentId', 'name'] },
+        restaurant: { fields: ['documentId'] },
+        modifiers: { fields: ['name', 'priceDelta'] },
+      },
     });
+
+    if (!menuItem) {
+      return `Menu item ${item.menuItemDocumentId} was not found.`;
+    }
+
+    if (isChildOnlyMenuItem(menuItem)) {
+      return `${menuItem?.name ?? 'This item'} must be added as an option under a pizza or spaghetti item, not ordered alone.`;
+    }
+
+    const applicableChildOnlyOptions = await loadApplicableChildOnlyOptions(strapiInstance, menuItem);
+    const allowedOptions = new Map<string, { name: string; group?: string; priceDelta: number; menuItemDocumentId?: string }>();
+    for (const modifier of [
+      ...(menuItem?.modifiers ?? []),
+      ...applicableChildOnlyOptions,
+    ]) {
+      const parsed = splitSelectedOptionName(String(modifier.name ?? ''));
+      const key = normalizedKey(parsed.name);
+      if (!key) continue;
+      allowedOptions.set(key, {
+        name: parsed.name,
+        ...(parsed.group ? { group: parsed.group } : {}),
+        priceDelta: Number(modifier.priceDelta ?? 0) || 0,
+        ...(typeof modifier.menuItemDocumentId === 'string' ? { menuItemDocumentId: modifier.menuItemDocumentId } : {}),
+      });
+    }
 
     const groups = new Map<string, Set<string>>();
     for (const modifier of menuItem?.modifiers ?? []) {
@@ -283,8 +428,6 @@ async function validateGroupedPreOrderOptions(strapiInstance: any, preOrderItems
       existing.add(parsed.name);
       groups.set(parsed.group, existing);
     }
-
-    if (groups.size === 0) continue;
 
     const explicitSelections = new Map<string, string[]>();
     const ungroupedSelections: string[] = [];
@@ -298,6 +441,29 @@ async function validateGroupedPreOrderOptions(strapiInstance: any, preOrderItems
       } else {
         ungroupedSelections.push(name);
       }
+    }
+
+    if ((item.selectedOptions ?? []).length > 0 && allowedOptions.size === 0) {
+      return `${menuItem.name} does not accept selectable extras. Use item notes for removals or special instructions.`;
+    }
+
+    const normalizedSelectedOptions = [];
+    for (const option of item.selectedOptions ?? []) {
+      const parsed = splitSelectedOptionName(String(option.name ?? ''));
+      const group = typeof option.group === 'string' && option.group.trim() ? option.group.trim() : parsed.group;
+      const name = parsed.name;
+      if (!name) continue;
+      const allowed = allowedOptions.get(normalizedKey(name));
+      if (!allowed) {
+        return `${name} is not a valid option for ${menuItem.name}.`;
+      }
+      normalizedSelectedOptions.push({
+        name: allowed.name,
+        ...(group || allowed.group ? { group: group || allowed.group } : {}),
+        priceDelta: allowed.priceDelta,
+        ...(allowed.menuItemDocumentId ? { menuItemDocumentId: allowed.menuItemDocumentId } : {}),
+        ...(typeof option.notes === 'string' && option.notes.trim() ? { notes: option.notes.trim() } : {}),
+      });
     }
 
     for (const [group, allowedNames] of groups.entries()) {
@@ -318,6 +484,8 @@ async function validateGroupedPreOrderOptions(strapiInstance: any, preOrderItems
         return `${selected[0]} is not a valid selection for ${group}.`;
       }
     }
+
+    item.selectedOptions = normalizedSelectedOptions;
   }
 
   return null;
@@ -1257,7 +1425,7 @@ export default {
       if (preOrderItems.length === 0) {
         return ctx.badRequest('At least one menu item is required for an order.');
       }
-      const optionValidationError = await validateGroupedPreOrderOptions(strapiInstance, preOrderItems);
+      const optionValidationError = await validateAndNormalizePreOrderOptions(strapiInstance, preOrderItems);
       if (optionValidationError) return ctx.badRequest(optionValidationError);
 
       const order = await strapiInstance.documents('api::customer-order.customer-order').create({
@@ -1399,7 +1567,7 @@ export default {
     // Accept optional array of pre-ordered menu items submitted with the booking.
     // Shape: [{ menuItemDocumentId, variantDocumentId?, quantity?, course?, notes?, selectedOptions? }]
     const preOrderItems = parsePreOrderItems(body.preOrderItems);
-    const optionValidationError = await validateGroupedPreOrderOptions(strapiInstance, preOrderItems);
+    const optionValidationError = await validateAndNormalizePreOrderOptions(strapiInstance, preOrderItems);
     if (optionValidationError) return ctx.badRequest(optionValidationError);
     for (const item of preOrderItems) {
       if (!item.menuItemDocumentId) continue;
@@ -1453,6 +1621,6 @@ export default {
       sort: ['sortOrder:asc', 'name:asc'],
     });
 
-    ctx.body = { data: items };
+    ctx.body = { data: attachChildOnlyOptions(items) };
   },
 };

@@ -30,6 +30,15 @@ export const TAX_CLASS_RATE: Record<string, number> = {
   zero: 0.0,
 }
 
+function selectedOptionTotal(selectedOptions: unknown): number {
+  if (!Array.isArray(selectedOptions)) return 0
+  return selectedOptions.reduce((sum, option: any) => {
+    const quantity = Math.max(1, Number(option?.quantity) || 1)
+    const priceDelta = Number(option?.priceDelta ?? 0)
+    return sum + (Number.isFinite(priceDelta) ? priceDelta * quantity : 0)
+  }, 0)
+}
+
 // ── Menu Categories ────────────────────────────────────────────────────────────
 
 export function useMenuCategories() {
@@ -1021,7 +1030,7 @@ export function useEnsurePOSOrderForBooking() {
         .filter((i) => i.bookingDocumentId === bookingDocumentId)
         .toArray()
       const preOrderAsItems: POSOrderItem[] = preOrders.map((poi, idx) => {
-        const unitPrice = (poi.menuItem?.basePrice ?? 0) + (poi.variant?.priceDelta ?? 0)
+        const unitPrice = (poi.menuItem?.basePrice ?? 0) + (poi.variant?.priceDelta ?? 0) + selectedOptionTotal(poi.selectedOptions)
         const taxRate   = TAX_CLASS_RATE[poi.menuItem?.taxClass ?? 'standard'] ?? 0
         return {
           id:               -(idx + 1),
@@ -1029,7 +1038,7 @@ export function useEnsurePOSOrderForBooking() {
           quantity:         poi.quantity,
           unitPrice,
           taxRate,
-          modifiers:        null,
+          modifiers:        poi.selectedOptions ?? null,
           course:           poi.course,
           seatNumber:       null,
           notes:            poi.notes ?? '',
@@ -1080,6 +1089,7 @@ export function useEnsurePOSOrderForBooking() {
               quantity: item.quantity,
               unitPrice: item.unitPrice,
               taxRate:  item.taxRate,
+              modifiers: item.modifiers ?? null,
               course:   item.course,
               notes:    item.notes,
             },
@@ -1123,6 +1133,9 @@ export interface ScannedItem {
   name: string
   description: string | null
   price: number | null
+  orderRole?: 'standalone' | 'child_only'
+  extraAppliesToCategories?: string[]
+  extraAppliesToItems?: string[]
   variants?: Array<{ name: string; priceDelta?: number | null }>
   modifiers?: Array<{ name: string; priceDelta?: number | null }>
   options?: Array<{ name: string; priceDelta?: number | null }>

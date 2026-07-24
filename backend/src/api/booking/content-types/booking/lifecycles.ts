@@ -271,6 +271,15 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
 
 const TAX_RATES: Record<string, number> = { standard: 0.20, reduced: 0.10, zero: 0.00 }
 
+function selectedOptionTotal(selectedOptions: unknown): number {
+  if (!Array.isArray(selectedOptions)) return 0
+  return selectedOptions.reduce((sum, option: any) => {
+    const quantity = Math.max(1, Number(option?.quantity) || 1)
+    const priceDelta = Number(option?.priceDelta ?? 0)
+    return sum + (Number.isFinite(priceDelta) ? priceDelta * quantity : 0)
+  }, 0)
+}
+
 function makeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
@@ -319,7 +328,7 @@ async function createPOSOrderFromBooking(bookingDocumentId: string) {
     for (const item of booking.preOrderItems ?? []) {
       if (!item.menuItem) continue
       const priceDelta = item.variant?.priceDelta ?? 0
-      const unitPrice = (item.menuItem.basePrice ?? 0) + priceDelta
+      const unitPrice = (item.menuItem.basePrice ?? 0) + priceDelta + selectedOptionTotal(item.selectedOptions)
       const taxRate = TAX_RATES[item.menuItem.taxClass ?? 'standard'] ?? 0.20
 
       await (strapi as any).documents('api::pos-order-item.pos-order-item').create({

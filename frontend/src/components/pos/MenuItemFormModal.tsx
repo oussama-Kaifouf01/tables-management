@@ -10,6 +10,7 @@ import { Select } from '@/components/ui/Select'
 import { POSVisualKeyboardField, POSVisualNumpadField } from './POSVisualInput'
 import {
   useMenuCategories,
+  useMenuItems,
   useCreateMenuItem,
   useUpdateMenuItem,
   useCreateMenuItemVariant,
@@ -32,6 +33,7 @@ const schema = z.object({
   stockCount: z.coerce.number().int().min(0).optional().nullable(),
   imageUrl: z.string().optional(),
   sortOrder: z.coerce.number().int().default(0),
+  orderRole: z.enum(['standalone', 'child_only']),
 })
 
 type FormInput = z.input<typeof schema>
@@ -50,6 +52,8 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
 
   const { data: catsResp } = useMenuCategories()
   const categories = (catsResp as any)?.data ?? []
+  const { data: allItemsResp } = useMenuItems()
+  const allItems: MenuItem[] = (allItemsResp as any)?.data ?? []
 
   const createItem = useCreateMenuItem()
   const updateItem = useUpdateMenuItem()
@@ -63,6 +67,8 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
   const [newVariantDelta, setNewVariantDelta] = useState('')
   const [newModifierName, setNewModifierName] = useState('')
   const [newModifierDelta, setNewModifierDelta] = useState('')
+  const [extraCategoryIds, setExtraCategoryIds] = useState<string[]>([])
+  const [extraItemIds, setExtraItemIds] = useState<string[]>([])
 
   const {
     register,
@@ -85,6 +91,7 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
       stockCount: null,
       imageUrl: '',
       sortOrder: 0,
+      orderRole: 'standalone',
     },
   })
 
@@ -94,6 +101,7 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
   const basePrice = watch('basePrice')
   const sortOrder = watch('sortOrder')
   const stockCount = watch('stockCount')
+  const orderRole = watch('orderRole')
 
   useEffect(() => {
     if (open && item) {
@@ -109,7 +117,10 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
         stockCount: item.stockCount ?? null,
         imageUrl: item.imageUrl ?? '',
         sortOrder: item.sortOrder,
+        orderRole: item.orderRole === 'child_only' ? 'child_only' : 'standalone',
       })
+      setExtraCategoryIds(item.extraAppliesToCategories ?? [])
+      setExtraItemIds(item.extraAppliesToItems ?? [])
     } else if (open && !item) {
       reset({
         name: '',
@@ -123,11 +134,15 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
         stockCount: null,
         imageUrl: '',
         sortOrder: 0,
+        orderRole: 'standalone',
       })
+      setExtraCategoryIds([])
+      setExtraItemIds([])
     }
   }, [open, item, reset])
 
   const onSubmit = async (data: FormData) => {
+    const isChildOnly = data.orderRole === 'child_only'
     if (isEdit) {
       await updateItem.mutateAsync({
         documentId: item!.documentId,
@@ -141,6 +156,9 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
         stockCount: data.stockTracking ? (data.stockCount ?? null) : null,
         imageUrl: data.imageUrl || null,
         sortOrder: data.sortOrder,
+        orderRole: data.orderRole,
+        extraAppliesToCategories: isChildOnly ? extraCategoryIds : [],
+        extraAppliesToItems: isChildOnly ? extraItemIds : [],
         categoryDocumentId: data.categoryDocumentId || null,
       })
     } else {
@@ -155,6 +173,9 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
         stockCount: data.stockTracking ? (data.stockCount ?? null) : null,
         imageUrl: data.imageUrl || null,
         sortOrder: data.sortOrder,
+        orderRole: data.orderRole,
+        extraAppliesToCategories: isChildOnly ? extraCategoryIds : [],
+        extraAppliesToItems: isChildOnly ? extraItemIds : [],
         categoryDocumentId: data.categoryDocumentId || undefined,
       })
     }
@@ -189,6 +210,13 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
     { value: '', label: '— No category —' },
     ...categories.map((c: any) => ({ value: c.documentId, label: c.name })),
   ]
+  const parentItemOptions = allItems
+    .filter((candidate) => candidate.documentId !== item?.documentId)
+    .filter((candidate) => candidate.orderRole !== 'child_only')
+
+  const toggleArrayValue = (value: string, current: string[], setNext: (next: string[]) => void) => {
+    setNext(current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value])
+  }
 
   return (
     <Modal
@@ -280,6 +308,63 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
                 onChange={(value) => setValue('stockCount', value === '' ? null : value as any, { shouldDirty: true, shouldValidate: true })}
                 mode="integer"
               />
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={orderRole === 'child_only'}
+              onChange={(event) => {
+                setValue('orderRole', event.target.checked ? 'child_only' : 'standalone', {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }}
+              className="mt-1 rounded"
+            />
+            <span>
+              <span className="block text-sm font-medium text-[var(--color-text-primary)]">Extra only</span>
+              <span className="block text-xs text-[var(--color-text-muted)]">
+                This item can only be added under allowed parent items. Removals should be written as item notes.
+              </span>
+            </span>
+          </label>
+
+          {orderRole === 'child_only' && (
+            <div className="grid gap-3 md:grid-cols-2">
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-text-muted)]">Applies to categories</p>
+                <div className="max-h-36 space-y-1 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] p-2">
+                  {categories.map((category: any) => (
+                    <label key={category.documentId} className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={extraCategoryIds.includes(category.documentId)}
+                        onChange={() => toggleArrayValue(category.documentId, extraCategoryIds, setExtraCategoryIds)}
+                      />
+                      <span>{category.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-text-muted)]">Applies to items</p>
+                <div className="max-h-36 space-y-1 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] p-2">
+                  {parentItemOptions.map((parentItem) => (
+                    <label key={parentItem.documentId} className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
+                      <input
+                        type="checkbox"
+                        checked={extraItemIds.includes(parentItem.documentId)}
+                        onChange={() => toggleArrayValue(parentItem.documentId, extraItemIds, setExtraItemIds)}
+                      />
+                      <span>{parentItem.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
         </div>

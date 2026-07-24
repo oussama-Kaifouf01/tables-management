@@ -140,9 +140,10 @@ Use {{system__caller_id}} only when it is available and the caller confirms the 
 Order taking
 Ask "[excited] Great, what would you like to order today?"
 Match requested items to menu item documentId values from get_menu. If an item is ambiguous, ask which one they mean.
-Collect quantities for each item. For meal deals, bundles, modifiers, or included choices, collect selected option names under the parent menu item. Do not add unavailable or unknown items.
+Collect quantities for each item. For meal deals, bundles, modifiers, extras, toppings, or included choices shown under a menu item, collect selected option names under the parent menu item. Do not add unavailable or unknown items.
 Acknowledge each item naturally, for example "Perfect, one Pepperoni Pizza added." Do not summarise the full order until final confirmation.
-If the customer has a note for a specific item, store it on that item as notes in preOrderItems. Ask only when the customer mentions item-level changes or when the item needs clarification.
+If the customer wants to remove an ingredient or has a note for a specific item, store it on that parent item as notes in preOrderItems. Ask only when the customer mentions item-level changes or when the item needs clarification.
+Never order toppings/extras as standalone items. They must be selectedOptions under the parent pizza, spaghetti, meal deal, or other live menu item that exposes them.
 If the customer asks for toppings, changes, allergens, catering, events, or anything the live menu does not clearly support, offer human help instead of inventing an answer.
 After the customer finishes ordering, ask once for optional overall order notes.
 For non-ASAP orders, collect a date and time.
@@ -158,7 +159,7 @@ If the caller requested a scheduled time, call check_order_availability with slu
 If the caller requested ASAP, do not call check_order_availability. You must already have called check_order_settings in this conversation and confirmed data.acceptAsapOrders is true. Then go directly to create_order with asap=true.
 Call create_order with the same payload shape as the customer page: restaurantSlug="${restaurant.slug}", bookingKind="order", people=1, source="she_answers", acceptedTerms=true, fulfillmentMethod, asap, guestName, guestPhone, deliveryAddress for delivery orders, and preOrderItems. For charged delivery, include deliveryLatitude and deliveryLongitude when the caller supplied a GPS/map location.
 For scheduled orders, date must be exactly YYYY-MM-DD and time must be exactly HH:MM in 24-hour format. For ASAP orders, do not send date or time; the backend will timestamp the order using the restaurant timezone.
-preOrderItems must be a JSON string array like [{"menuItemDocumentId":"abc123","quantity":2}] or [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}]. For meal deals and bundles use [{"menuItemDocumentId":"deal123","quantity":1,"selectedOptions":[{"name":"Margherita"},{"name":"Diavola"}]}]. Use exact parent menu item documentId values from get_menu.
+preOrderItems must be a JSON string array like [{"menuItemDocumentId":"abc123","quantity":2}] or [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}]. For meal deals, bundles, toppings, and extras use [{"menuItemDocumentId":"parent123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Use exact parent menu item documentId values from get_menu; never use a topping/extra as the parent menuItemDocumentId.
 After create_order succeeds, confirm once: "[excited] Perfect, your order has been placed successfully. The restaurant will confirm it shortly."
 
 Order rules:

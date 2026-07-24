@@ -342,10 +342,13 @@ export function MenuPhotoImportModal({
         name: cat.name,
         items: cat.items
           .filter((i) => i.included && i.name.trim())
-          .map(({ name, description, price, variants, modifiers, options }) => ({
+          .map(({ name, description, price, orderRole, extraAppliesToCategories, extraAppliesToItems, variants, modifiers, options }) => ({
             name,
             description,
             price,
+            orderRole,
+            extraAppliesToCategories,
+            extraAppliesToItems,
             variants,
             modifiers,
             options,

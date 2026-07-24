@@ -284,6 +284,9 @@ export function POSMenuView() {
                     {item.category && (
                       <Badge>{item.category.name}</Badge>
                     )}
+                    {item.orderRole === 'child_only' && (
+                      <Badge variant="amber">Extra only</Badge>
+                    )}
                     <span className={`text-xs px-1.5 py-0.5 rounded-full ${STATION_COLOR[item.prepStation]}`}>
                       {item.prepStation}
                     </span>

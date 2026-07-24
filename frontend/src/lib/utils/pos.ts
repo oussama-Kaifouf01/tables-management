@@ -21,6 +21,12 @@ function asArray<T>(value: unknown): T[] {
   return Array.isArray(value) ? value : []
 }
 
+function asStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.map((entry) => String(entry ?? '').trim()).filter(Boolean)
+    : []
+}
+
 export function normalizeMenuItemVariant(value: unknown): MenuItemVariant {
   const variant = (value ?? {}) as Partial<MenuItemVariant>
   return {
@@ -60,6 +66,9 @@ export function normalizeMenuItem(value: unknown): MenuItem {
     prepStation: isPrepStation(item.prepStation) ? item.prepStation : 'none',
     imageUrl: item.imageUrl ?? null,
     sortOrder: Number(item.sortOrder ?? 0),
+    orderRole: item.orderRole === 'child_only' ? 'child_only' : 'standalone',
+    extraAppliesToCategories: asStringArray(item.extraAppliesToCategories),
+    extraAppliesToItems: asStringArray(item.extraAppliesToItems),
     category: item.category ?? null,
     variants: asArray<MenuItemVariant>(item.variants).map(normalizeMenuItemVariant),
     modifiers: asArray<MenuModifier>(item.modifiers).map(normalizeMenuModifier),

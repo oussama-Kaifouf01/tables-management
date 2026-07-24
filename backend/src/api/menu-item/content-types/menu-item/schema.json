@@ -30,6 +30,17 @@
     "imageUrl": { "type": "text" },
     "sortOrder": { "type": "integer", "default": 0 },
     "deleted": { "type": "boolean", "default": false },
+    "orderRole": {
+      "type": "enumeration",
+      "enum": ["standalone", "child_only"],
+      "default": "standalone"
+    },
+    "extraAppliesToCategories": {
+      "type": "json"
+    },
+    "extraAppliesToItems": {
+      "type": "json"
+    },
     "restaurant": {
       "type": "relation",
       "relation": "manyToOne",

@@ -1559,7 +1559,14 @@ export default function PublicBookingPage() {
                             checked ? 'border-gray-900 bg-gray-50 text-gray-900' : 'border-gray-200 text-gray-700'
                           }`}
                         >
-                          <span>{option.name}</span>
+                          <span className="min-w-0">
+                            <span>{option.name}</span>
+                            {(Number(option.priceDelta ?? 0) || 0) !== 0 && (
+                              <span className="ml-2 text-xs text-gray-500">
+                                {Number(option.priceDelta ?? 0) > 0 ? '+' : ''}{formatMoney(Number(option.priceDelta ?? 0))}
+                              </span>
+                            )}
+                          </span>
                           <input
                             type={group.required ? 'radio' : 'checkbox'}
                             name={`choice-${group.id}`}

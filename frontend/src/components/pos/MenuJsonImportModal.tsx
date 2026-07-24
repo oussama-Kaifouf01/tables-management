@@ -15,6 +15,9 @@ const CHATGPT_PROMPT = `You are a precise menu data extractor. I will give you t
           "name": "string",
           "description": "string or null",
           "price": number or null,
+          "orderRole": "standalone" or "child_only",
+          "extraAppliesToCategories": ["category name"],
+          "extraAppliesToItems": ["item name"],
           "variants": [{ "name": "string", "priceDelta": number or null }],
           "modifiers": [{ "name": "string", "priceDelta": number or null }],
           "options": [{ "name": "string", "priceDelta": number or null }]
@@ -30,6 +33,9 @@ Rules:
 - price must be a plain number (e.g. 12.5), not a string with currency. Use null if missing.
 - For meal deals, bundles, sizes, or selectable choices, include variants/modifiers/options when the menu lists them.
 - Use variants for sizes/styles that change the parent item price. Use modifiers/options for included or add-on choices such as pizza choices in a meal deal.
+- If an item is an add-on/extra/topping that cannot be ordered alone, set orderRole to "child_only".
+- For child_only items, set extraAppliesToCategories when it applies to a whole category, for example ["Pizza"], and set extraAppliesToItems for exact parent item names, for example ["Spaghetti Carbonara"].
+- For normal orderable items, set orderRole to "standalone" and omit the applies arrays.
 - Group items under their section/category headings exactly as printed.
 - If an item has no category heading on the menu, put it in a category named "Menu".
 - Do not include any commentary, only the JSON object.
@@ -85,12 +91,15 @@ function parseMenuJson(input: string): ParsedResult {
     if (!Array.isArray(cat.items)) {
       return { ok: false, error: `categories[${i}].items must be an array.` }
     }
-    const items = []
+    const items: ScannedCategory['items'] = []
     for (let j = 0; j < cat.items.length; j++) {
       const item = cat.items[j] as {
         name?: unknown;
         description?: unknown;
         price?: unknown;
+        orderRole?: unknown;
+        extraAppliesToCategories?: unknown;
+        extraAppliesToItems?: unknown;
         variants?: unknown;
         modifiers?: unknown;
         options?: unknown;
@@ -116,6 +125,9 @@ function parseMenuJson(input: string): ParsedResult {
         name: item.name.trim(),
         description,
         price,
+        orderRole: item.orderRole === 'child_only' ? 'child_only' : 'standalone',
+        extraAppliesToCategories: parseStringList(item.extraAppliesToCategories),
+        extraAppliesToItems: parseStringList(item.extraAppliesToItems),
         variants: parseOptionList(item.variants),
         modifiers: parseOptionList(item.modifiers),
         options: parseOptionList(item.options),
@@ -134,6 +146,12 @@ function parseMenuJson(input: string): ParsedResult {
     data: categories,
     preview: { categoryCount: categories.length, itemCount },
   }
+}
+
+function parseStringList(input: unknown): string[] | undefined {
+  if (!Array.isArray(input)) return undefined
+  const values = input.map((value) => String(value ?? '').trim()).filter(Boolean)
+  return values.length > 0 ? values : undefined
 }
 
 function extractFirstJsonObject(input: string) {

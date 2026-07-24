@@ -16,6 +16,15 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+function selectedOptionTotal(selectedOptions: unknown): number {
+  if (!Array.isArray(selectedOptions)) return 0;
+  return selectedOptions.reduce((sum, option: any) => {
+    const quantity = Math.max(1, Number(option?.quantity) || 1);
+    const priceDelta = Number(option?.priceDelta ?? 0);
+    return sum + (Number.isFinite(priceDelta) ? priceDelta * quantity : 0);
+  }, 0);
+}
+
 async function assertPosEnabled(ctx: any, strapiInstance: any) {
   const restaurants = await strapiInstance
     .documents('api::restaurant.restaurant')
@@ -957,7 +966,7 @@ export default {
       for (const item of booking.preOrderItems ?? []) {
         if (!item.menuItem) continue;
         const priceDelta = item.variant?.priceDelta ?? 0;
-        const unitPrice = (item.menuItem.basePrice ?? 0) + priceDelta;
+        const unitPrice = (item.menuItem.basePrice ?? 0) + priceDelta + selectedOptionTotal(item.selectedOptions);
         const taxRate = TAX_RATES[item.menuItem.taxClass ?? 'standard'] ?? 0.20;
 
         await (strapi as any).documents('api::pos-order-item.pos-order-item').create({
@@ -1016,6 +1025,9 @@ CRITICAL RULES:
 - If no category heading exists for an item, use "Menu" as the default category name.
 - Do not merge or split categories that appear separately on the menu.
 - Use variants for sizes/styles of the same item. Use modifiers/options for add-ons, included choices, or meal-deal choices.
+- If an item is an add-on, extra, or topping that cannot be ordered alone, set orderRole to "child_only".
+- For child_only items, set extraAppliesToCategories to parent category names when it applies to a whole category, and extraAppliesToItems to exact parent item names when it only applies to specific items.
+- For normal orderable items, set orderRole to "standalone" and omit the applies arrays.
 - If no variants, modifiers, or options are listed for an item, return an empty array or omit that field.
 
 Return ONLY valid JSON in this exact format, nothing else:
@@ -1028,6 +1040,9 @@ Return ONLY valid JSON in this exact format, nothing else:
           "name": "string",
           "description": "string | null",
           "price": "number | null",
+          "orderRole": "standalone | child_only",
+          "extraAppliesToCategories": ["string"],
+          "extraAppliesToItems": ["string"],
           "variants": [{ "name": "string", "priceDelta": "number | null" }],
           "modifiers": [{ "name": "string", "priceDelta": "number | null" }],
           "options": [{ "name": "string", "priceDelta": "number | null" }]
@@ -1096,6 +1111,9 @@ Return ONLY valid JSON in this exact format, nothing else:
           name: string;
           description?: string | null;
           price?: number | null;
+          orderRole?: 'standalone' | 'child_only';
+          extraAppliesToCategories?: string[];
+          extraAppliesToItems?: string[];
           variants?: Array<{ name: string; priceDelta?: number | null }>;
           modifiers?: Array<{ name: string; priceDelta?: number | null }>;
           options?: Array<{ name: string; priceDelta?: number | null }>;
@@ -1129,6 +1147,11 @@ Return ONLY valid JSON in this exact format, nothing else:
           return { name, priceDelta: Number.isFinite(priceDelta) ? priceDelta : 0 };
         })
         .filter(Boolean) as Array<{ name: string; priceDelta: number }>;
+    };
+
+    const normalizeStringList = (input: unknown) => {
+      if (!Array.isArray(input)) return [];
+      return input.map((value) => String(value ?? '').trim()).filter(Boolean);
     };
 
     for (const cat of categories) {
@@ -1177,6 +1200,9 @@ Return ONLY valid JSON in this exact format, nothing else:
             name: item.name.trim(),
             description: item.description?.trim() || null,
             basePrice: item.price ?? 0,
+            orderRole: item.orderRole === 'child_only' ? 'child_only' : 'standalone',
+            extraAppliesToCategories: normalizeStringList(item.extraAppliesToCategories),
+            extraAppliesToItems: normalizeStringList(item.extraAppliesToItems),
             taxClass: 'standard',
             prepStation: 'none',
             isAvailable: true,

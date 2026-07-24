@@ -376,7 +376,7 @@ function buildServerTools(
           name: 'preOrderItems',
           type: 'string' as const,
           description:
-            'JSON string array of order items. Example: [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}] or [{"menuItemDocumentId":"deal123","quantity":1,"selectedOptions":[{"name":"Margherita"},{"name":"Diavola"}]}]. Use selectedOptions for meal deals, modifiers, or chosen included items. Use notes for item-specific notes.',
+            'JSON string array of order items. Example: [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}] or [{"menuItemDocumentId":"parent123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Use selectedOptions for meal deals, modifiers, toppings, extras, or chosen included items under the parent item. Never send toppings/extras as standalone parent items. Use notes for removals or item-specific notes.',
           required: true,
         },
       ],

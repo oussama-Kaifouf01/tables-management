@@ -47,6 +47,9 @@ export interface MenuItem {
   imageUrl: string | null
   sortOrder: number
   deleted?: boolean
+  orderRole?: 'standalone' | 'child_only'
+  extraAppliesToCategories?: string[] | null
+  extraAppliesToItems?: string[] | null
   category: MenuCategory | null
   variants: MenuItemVariant[]
   modifiers: MenuModifier[]
@@ -58,7 +61,7 @@ export interface POSOrderItem {
   quantity: number
   unitPrice: number
   taxRate: number
-  modifiers: Record<string, unknown> | null
+  modifiers: Record<string, unknown> | unknown[] | null
   course: ItemCourse
   seatNumber: number | null
   notes: string
@@ -131,6 +134,7 @@ export interface BookingPreOrderItem {
   quantity: number
   course: ItemCourse
   notes: string
+  selectedOptions?: unknown[]
   menuItem: MenuItem
   variant: MenuItemVariant | null
   /** Local-only field used as Dexie index — populated from the booking relation */
