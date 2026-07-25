@@ -313,6 +313,12 @@
     "scheduleDelivery": "Delivery {{time}}",
     "schedulePickup": "Pickup {{time}}",
     "scheduledReadyAt": "Ready {{date}} at {{time}}",
+    "timer": {
+      "waiting": "Waiting {{time}}",
+      "dueIn": "Due in {{time}}",
+      "dueNow": "Due now",
+      "overdue": "Overdue {{time}}"
+    },
     "nextStep": "Next step"
   },
   "orderModal": {

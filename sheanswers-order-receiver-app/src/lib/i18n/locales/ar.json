@@ -313,6 +313,12 @@
     "scheduleDelivery": "توصيل {{time}}",
     "schedulePickup": "استلام {{time}}",
     "scheduledReadyAt": "جاهز {{date}} في {{time}}",
+    "timer": {
+      "waiting": "في الانتظار {{time}}",
+      "dueIn": "خلال {{time}}",
+      "dueNow": "الآن",
+      "overdue": "متأخر {{time}}"
+    },
     "nextStep": "الخطوة التالية"
   },
   "orderModal": {

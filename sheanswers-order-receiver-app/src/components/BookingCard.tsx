@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -10,7 +10,7 @@ import { Button, type ButtonVariant } from './ui/Button';
 import { getStatusVisuals, getSourceColor, getSourceLabel, isDeliveryOrder } from '../lib/format/booking';
 import { isOrderBooking } from '../lib/format/bookingSemantics';
 import { formatDate, formatRelative } from '../lib/format/date';
-import { isScheduledCollectionOrder } from '../lib/orders/queue';
+import { getPickupDate, isScheduledCollectionOrder } from '../lib/orders/queue';
 
 interface CardAction {
   label: string;
@@ -29,6 +29,84 @@ interface Props {
   noShowCount?: number;
   onHistoryPress?: () => void;
   hideStatusTags?: boolean;
+}
+
+const TIMER_INTERVAL_MS = 10_000;
+const DUE_NOW_WINDOW_MS = 30_000;
+
+function isValidTime(value: number): boolean {
+  return Number.isFinite(value) && value > 0;
+}
+
+function formatTimerDuration(ms: number): string {
+  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (hours > 0) {
+    return `${hours}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s`;
+  }
+
+  if (minutes > 0) {
+    return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
+  }
+
+  return `${seconds}s`;
+}
+
+function normalizeNote(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  const normalized = trimmed.toLowerCase();
+  const emptyValues = new Set(['none', 'no note', 'no notes', 'null', 'undefined', 'n/a', 'na', '-', '--']);
+  return emptyValues.has(normalized) ? null : trimmed;
+}
+
+function getApprovedOrderReadyTime(booking: Booking): number | null {
+  const estimatedReadyMinutes = Number(booking.estimatedReadyMinutes);
+  const updatedAt = new Date(booking.updatedAt).getTime();
+  if (Number.isFinite(estimatedReadyMinutes) && isValidTime(updatedAt)) {
+    return updatedAt + Math.max(0, estimatedReadyMinutes) * 60_000;
+  }
+
+  const pickupAt = getPickupDate(booking)?.getTime();
+  return pickupAt && isValidTime(pickupAt) ? pickupAt : null;
+}
+
+function getTimerLabel(booking: Booking, nowMs: number, t: TFunction, isScheduledOrder: boolean): string | null {
+  const createdAt = new Date(booking.createdAt).getTime();
+
+  if (isOrderBooking(booking) && booking.status === 'request' && !isScheduledOrder) {
+    return isValidTime(createdAt)
+      ? t('bookingCard.timer.waiting', { time: formatTimerDuration(nowMs - createdAt) })
+      : null;
+  }
+
+  let targetTime: number | null = null;
+  if (isOrderBooking(booking) && booking.status === 'approved') {
+    targetTime = getApprovedOrderReadyTime(booking);
+  } else {
+    targetTime = getPickupDate(booking)?.getTime() ?? null;
+  }
+
+  if (targetTime && isValidTime(targetTime)) {
+    const diff = targetTime - nowMs;
+    if (Math.abs(diff) <= DUE_NOW_WINDOW_MS) {
+      return t('bookingCard.timer.dueNow');
+    }
+
+    return diff > 0
+      ? t('bookingCard.timer.dueIn', { time: formatTimerDuration(diff) })
+      : t('bookingCard.timer.overdue', { time: formatTimerDuration(Math.abs(diff)) });
+  }
+
+  return isValidTime(createdAt)
+    ? t('bookingCard.timer.waiting', { time: formatTimerDuration(nowMs - createdAt) })
+    : null;
 }
 
 function getPrimaryActionLabel(booking: Booking, action: CardAction | undefined, t: TFunction) {
@@ -153,6 +231,7 @@ function BookingCardInner({
   hideStatusTags = false,
 }: Props) {
   const { t } = useTranslation();
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const status = getStatusVisuals(booking.status, booking.source, booking.metadata, booking.fulfillmentMethod);
   const sourceColor = getSourceColor(booking.source);
   const urgency = getUrgencyStyle(booking, t);
@@ -161,10 +240,11 @@ function BookingCardInner({
   const isScheduledOrder = isScheduledCollectionOrder(booking);
   const cardSurface = isCollection ? urgency.surface : colors.bg.surface;
   const softenedChrome = hideStatusTags && isCollection;
-  const note = booking.comment ?? booking.note;
+  const note = normalizeNote(booking.comment ?? booking.note);
   const itemCount = (booking.preOrderItems ?? []).reduce((sum, item) => sum + (item.quantity ?? 1), 0);
   const tableNames = (booking.bookingTables ?? []).map((tbl) => tbl.name).join(', ');
   const primaryActionLabel = getPrimaryActionLabel(booking, primaryAction, t);
+  const timerLabel = getTimerLabel(booking, nowMs, t, isScheduledOrder);
   const summaryLabel = isCollection
     ? t('bookingCard.summaryItems', { count: itemCount || 0 })
     : booking.duration > 0
@@ -176,6 +256,11 @@ function BookingCardInner({
       : (isDelivery ? t('bookingCard.scheduleDelivery', { time: booking.time }) : t('bookingCard.schedulePickup', { time: booking.time }))
     : booking.time;
   const detailsPress = onDetailsPress ?? onPress;
+
+  useEffect(() => {
+    const intervalId = setInterval(() => setNowMs(Date.now()), TIMER_INTERVAL_MS);
+    return () => clearInterval(intervalId);
+  }, []);
 
   return (
     <View
@@ -224,19 +309,36 @@ function BookingCardInner({
             }}
           >
             <Badge label={urgency.label} bg={urgency.chipBg} fg={urgency.chipFg} />
-            <Text
-              style={{
-                color: colors.text.muted,
-                fontFamily: fonts.bodySemiBold,
-                fontSize: fontSize.sm,
-              }}
-            >
-              {formatRelative(booking.createdAt)}
-            </Text>
+            <View style={{ alignItems: 'flex-end', flexShrink: 1, marginLeft: spacing.sm }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: colors.text.muted,
+                  fontFamily: fonts.bodySemiBold,
+                  fontSize: fontSize.sm,
+                }}
+              >
+                {formatRelative(booking.createdAt)}
+              </Text>
+              {timerLabel ? (
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: colors.text.primary,
+                    fontFamily: fonts.bodyBold,
+                    fontSize: fontSize.sm,
+                    marginTop: 2,
+                  }}
+                >
+                  {timerLabel}
+                </Text>
+              ) : null}
+            </View>
           </View>
         ) : (
           <View style={{ alignItems: 'flex-end', marginBottom: spacing.sm }}>
             <Text
+              numberOfLines={1}
               style={{
                 color: colors.text.muted,
                 fontFamily: fonts.bodySemiBold,
@@ -245,31 +347,23 @@ function BookingCardInner({
             >
               {formatRelative(booking.createdAt)}
             </Text>
+            {timerLabel ? (
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: colors.text.primary,
+                  fontFamily: fonts.bodyBold,
+                  fontSize: fontSize.sm,
+                  marginTop: 2,
+                }}
+              >
+                {timerLabel}
+              </Text>
+            ) : null}
           </View>
         )}
 
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
-          <View
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: 18,
-              backgroundColor: colors.bg.elevated,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Text
-              style={{
-                color: colors.text.primary,
-                fontFamily: fonts.bodyBold,
-                fontSize: fontSize.lg,
-              }}
-            >
-              {(booking.guest?.name ?? t('common.walkIn')).charAt(0).toUpperCase()}
-            </Text>
-          </View>
-
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
               <Text
@@ -418,18 +512,6 @@ function BookingCardInner({
               marginBottom: spacing.sm,
             }}
           >
-            <Text
-              style={{
-                color: colors.text.muted,
-                fontFamily: fonts.bodySemiBold,
-                fontSize: fontSize.xs,
-                textTransform: 'uppercase',
-                letterSpacing: 0.6,
-                marginBottom: spacing.sm,
-              }}
-            >
-              {t('bookingCard.nextStep')}
-            </Text>
             <Button
               size="lg"
               variant={primaryAction.variant ?? 'primary'}
