@@ -215,12 +215,13 @@ export function buildReceipt(
     items.forEach(item => {
       const quantity = item.quantity ?? 1;
       const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
-      const price = ((item.menuItem?.basePrice ?? 0) + optionUnitTotal) * quantity;
-      total += price;
+      const baseLinePrice = (item.menuItem?.basePrice ?? 0) * quantity;
+      const lineTotal = baseLinePrice + optionUnitTotal * quantity;
+      total += lineTotal;
       const lineIndex = addPricedLine(
         lines,
         `${quantity}x ${item.menuItem?.name}`,
-        price,
+        baseLinePrice,
         currency,
         CONFIG.LARGE_PRICE_WIDTH,
         false,

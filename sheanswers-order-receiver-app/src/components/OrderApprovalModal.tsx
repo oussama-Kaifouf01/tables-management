@@ -29,6 +29,19 @@ function preOrderItemUnitPrice(item: { menuItem?: { basePrice?: number }; select
   return Number(item.menuItem?.basePrice ?? 0) + selectedOptionTotal(item.selectedOptions);
 }
 
+function formatSelectedOptionLinesWithPrices(selectedOptions: unknown, currency: string): string[] {
+  const lines = formatSelectedOrderOptions(selectedOptions);
+  if (!Array.isArray(selectedOptions)) return lines;
+
+  return lines.map((line, index) => {
+    const option: any = selectedOptions[index];
+    const quantity = Math.max(1, Number(option?.quantity) || 1);
+    const priceDelta = Number(option?.priceDelta ?? 0);
+    if (!Number.isFinite(priceDelta) || priceDelta === 0) return line;
+    return `${line} ${priceDelta > 0 ? '+' : ''}${formatMoney(priceDelta * quantity, currency)}`;
+  });
+}
+
 export interface OrderApprovalPayload {
   estimatedReadyMinutes?: number;
   readyDate?: string;
@@ -391,9 +404,10 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                   }}
                 >
                   {items.map((item, index) => {
-                    const price = preOrderItemUnitPrice(item);
-                    const lineTotal = price * (item.quantity ?? 1);
-                    const selectedOptionLines = formatSelectedOrderOptions(item.selectedOptions);
+                    const quantity = item.quantity ?? 1;
+                    const basePrice = Number(item.menuItem?.basePrice ?? 0);
+                    const baseLineTotal = basePrice * quantity;
+                    const selectedOptionLines = formatSelectedOptionLinesWithPrices(item.selectedOptions, currency);
 
                     return (
                       <View
@@ -440,7 +454,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                               - {optionLine}
                             </Text>
                           ))}
-                          {price > 0 ? (
+                          {basePrice > 0 ? (
                             <Text
                               style={{
                                 color: colors.text.muted,
@@ -449,7 +463,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                                 marginTop: 2,
                               }}
                             >
-                              {t('orderModal.pricePer', { price: formatMoney(price, currency) })}
+                              {t('orderModal.pricePer', { price: formatMoney(basePrice, currency) })}
                             </Text>
                           ) : null}
                           {item.notes ? (
@@ -467,7 +481,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                             </Text>
                           ) : null}
                         </View>
-                        {price > 0 ? (
+                        {baseLineTotal > 0 ? (
                           <Text
                             style={{
                               color: colors.text.primary,
@@ -475,7 +489,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                               fontSize: fontSize.md,
                             }}
                           >
-                            {formatMoney(lineTotal, currency)}
+                            {formatMoney(baseLineTotal, currency)}
                           </Text>
                         ) : null}
                       </View>

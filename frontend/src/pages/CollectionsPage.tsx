@@ -133,6 +133,23 @@ function preOrderItemUnitPrice(item: BookingPreOrderItem) {
   return Number(item.menuItem?.basePrice ?? 0) + selectedOptionTotal(item.selectedOptions)
 }
 
+function selectedOptionLines(selectedOptions: unknown, currency: string) {
+  if (!Array.isArray(selectedOptions)) return []
+  return selectedOptions
+    .map((option: any) => {
+      const name = String(option?.name ?? option?.label ?? option?.menuItemName ?? '').trim()
+      if (!name) return null
+      const quantity = Math.max(1, Number(option?.quantity) || 1)
+      const group = typeof option?.group === 'string' && option.group.trim() ? `${option.group.trim()}: ` : ''
+      const priceDelta = Number(option?.priceDelta ?? 0)
+      const price = Number.isFinite(priceDelta) && priceDelta !== 0
+        ? ` ${priceDelta > 0 ? '+' : ''}${formatMoney(priceDelta * quantity, currency)}`
+        : ''
+      return `${group}${quantity > 1 ? `${quantity}x ` : ''}${name}${price}`
+    })
+    .filter(Boolean) as string[]
+}
+
 function OrderCard({
   order,
   items,
@@ -210,21 +227,28 @@ function OrderCard({
                 <p className="text-xs text-[var(--color-text-muted)]">No items recorded.</p>
               ) : (
                 items.map((item) => (
-                  <div key={item.documentId} className="flex items-center justify-between text-sm">
-                    <span className="text-[var(--color-text-primary)]">
-                      <span className="mr-1.5 font-medium text-[var(--color-text-muted)]">
-                        {item.quantity}x
-                      </span>
-                      {item.menuItem?.name ?? '-'}
-                      {item.variant?.name ? (
-                        <span className="ml-1 text-xs text-[var(--color-text-muted)]">
-                          ({item.variant.name})
+                  <div key={item.documentId} className="text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[var(--color-text-primary)]">
+                        <span className="mr-1.5 font-medium text-[var(--color-text-muted)]">
+                          {item.quantity}x
                         </span>
-                      ) : null}
-                    </span>
-                    <span className="text-xs text-[var(--color-text-muted)]">
-                      {formatMoney(preOrderItemUnitPrice(item) * item.quantity, currency)}
-                    </span>
+                        {item.menuItem?.name ?? '-'}
+                        {item.variant?.name ? (
+                          <span className="ml-1 text-xs text-[var(--color-text-muted)]">
+                            ({item.variant.name})
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="text-xs text-[var(--color-text-muted)]">
+                        {formatMoney(Number(item.menuItem?.basePrice ?? 0) * item.quantity, currency)}
+                      </span>
+                    </div>
+                    {selectedOptionLines(item.selectedOptions, currency).map((optionLine, optionIndex) => (
+                      <div key={`${item.documentId}-option-${optionIndex}`} className="mt-0.5 flex items-center justify-between gap-3 pl-5 text-xs text-[var(--color-text-muted)]">
+                        <span>+ {optionLine}</span>
+                      </div>
+                    ))}
                   </div>
                 ))
               )}

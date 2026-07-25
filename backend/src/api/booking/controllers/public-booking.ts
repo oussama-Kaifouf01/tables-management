@@ -59,9 +59,10 @@ function summarizePreOrderItems(items: any[] | null | undefined) {
       name: item.menuItem?.name ?? 'Item',
       quantity,
       selectedOptions,
-      price: unitPrice,
+      price: basePrice,
       basePrice,
       optionTotal: optionUnitTotal,
+      unitTotal: unitPrice,
       total: unitPrice * quantity,
     };
   });

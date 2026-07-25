@@ -70,6 +70,8 @@ type PublicOrderCartItem = {
   quantity: number
   name: string
   price: number
+  basePrice?: number
+  optionTotal?: number
   notes?: string
   selectedOptions?: SelectedMenuOption[]
 }
@@ -610,6 +612,27 @@ export default function PublicBookingPage() {
     return optionsKey ? `${item.menuItemDocumentId}::${optionsKey}` : item.menuItemDocumentId
   }
 
+  const selectedOptionTotal = (selectedOptions: SelectedMenuOption[] | undefined) =>
+    (selectedOptions ?? []).reduce((sum, option) => {
+      const quantity = Math.max(1, Number(option.quantity) || 1)
+      const priceDelta = Number(option.priceDelta ?? 0)
+      return sum + (Number.isFinite(priceDelta) ? priceDelta * quantity : 0)
+    }, 0)
+
+  const getDisplayBasePrice = (item: PublicOrderCartItem) => {
+    if (item.basePrice != null && Number.isFinite(Number(item.basePrice))) return Number(item.basePrice)
+    return Math.max(0, Number(item.price ?? 0) - selectedOptionTotal(item.selectedOptions))
+  }
+
+  const formatSelectedOptionLabel = (option: SelectedMenuOption) => {
+    const quantity = Math.max(1, Number(option.quantity) || 1)
+    const priceDelta = Number(option.priceDelta ?? 0)
+    const priceLabel = Number.isFinite(priceDelta) && priceDelta !== 0
+      ? ` ${priceDelta > 0 ? '+' : ''}${formatMoney(priceDelta * quantity)}`
+      : ''
+    return `${option.group ? `${option.group}: ` : ''}${quantity > 1 ? `${quantity}x ` : ''}${option.name}${priceLabel}`
+  }
+
   const splitOptionName = (name: string) => {
     const [maybeGroup, ...rest] = name.split(':')
     const optionName = rest.join(':').trim()
@@ -779,7 +802,9 @@ export default function PublicBookingPage() {
               menuItemDocumentId: item.menuItemDocumentId ?? item.documentId ?? '',
               quantity: Number(item.quantity ?? 1),
               name: item.name ?? 'Item',
-              price: Number(item.price ?? 0),
+              price: Number(item.unitTotal ?? item.price ?? 0),
+              basePrice: item.basePrice == null && item.price == null ? undefined : Number(item.basePrice ?? item.price),
+              optionTotal: item.optionTotal == null ? undefined : Number(item.optionTotal),
               selectedOptions: Array.isArray(item.selectedOptions) ? item.selectedOptions : [],
             }))
           : []
@@ -1143,12 +1168,15 @@ export default function PublicBookingPage() {
   const addCartItem = (item: any, selectedOptions: SelectedMenuOption[] = []) => {
     const menuItemDocumentId = item.documentId
     const optionTotal = selectedOptions.reduce((sum, option) => sum + (Number(option.priceDelta ?? 0) || 0), 0)
-    const price = Number(item.basePrice ?? 0) + optionTotal
+    const basePrice = Number(item.basePrice ?? 0)
+    const price = basePrice + optionTotal
     const nextItem: PublicOrderCartItem = {
       menuItemDocumentId,
       quantity: 1,
       name: item.name,
       price,
+      basePrice,
+      optionTotal,
       selectedOptions,
     }
     nextItem.cartItemKey = getCartItemKey(nextItem)
@@ -1501,10 +1529,10 @@ export default function PublicBookingPage() {
               <span>
                 {i.quantity}× {i.name}
               </span>
-              <span className="text-gray-400 whitespace-nowrap">{formatMoney(i.price * i.quantity)}</span>
+              <span className="text-gray-400 whitespace-nowrap">{formatMoney(getDisplayBasePrice(i) * i.quantity)}</span>
               {(i.selectedOptions?.length ?? 0) > 0 && (
                 <span className="text-xs text-gray-400">
-                  {i.selectedOptions!.map((option) => `${option.group ? `${option.group}: ` : ''}${option.name}`).join(', ')}
+                  {i.selectedOptions!.map(formatSelectedOptionLabel).join(', ')}
                 </span>
               )}
               </div>
@@ -2141,20 +2169,20 @@ export default function PublicBookingPage() {
                             <p className="text-lg font-semibold text-gray-900">{item.name}</p>
                             {(item.selectedOptions?.length ?? 0) > 0 && (
                               <p className="text-sm text-gray-500 mt-1">
-                                {item.selectedOptions!.map((option) => `${option.group ? `${option.group}: ` : ''}${option.name}`).join(', ')}
+                                {item.selectedOptions!.map(formatSelectedOptionLabel).join(', ')}
                               </p>
                             )}
                             {item.notes?.trim() && (
                               <p className="text-sm text-amber-700 mt-1">{item.notes.trim()}</p>
                             )}
-                            <p className="text-sm text-gray-500 mt-1">{formatMoney(item.price)} {t('publicBooking.collectionConfirmation.each')}</p>
+                            <p className="text-sm text-gray-500 mt-1">{formatMoney(getDisplayBasePrice(item))} {t('publicBooking.collectionConfirmation.each')}</p>
                           </div>
                           <div className="text-right">
                             <p className="text-2xl font-semibold text-gray-900">
-                              {formatMoney(item.price * item.quantity)}
+                              {formatMoney(getDisplayBasePrice(item) * item.quantity)}
                             </p>
                             <p className="text-xs text-gray-500 mt-1">
-                              {item.quantity} x {formatMoney(item.price)}
+                              {item.quantity} x {formatMoney(getDisplayBasePrice(item))}
                             </p>
                           </div>
                         </div>
@@ -2307,10 +2335,10 @@ export default function PublicBookingPage() {
                         <span>
                           {i.quantity}× {i.name}
                         </span>
-                        <span className="text-gray-400 whitespace-nowrap">{formatMoney(i.price * i.quantity)}</span>
+                        <span className="text-gray-400 whitespace-nowrap">{formatMoney(getDisplayBasePrice(i) * i.quantity)}</span>
                         {(i.selectedOptions?.length ?? 0) > 0 && (
                           <span className="text-xs text-gray-400">
-                            {i.selectedOptions!.map((option) => `${option.group ? `${option.group}: ` : ''}${option.name}`).join(', ')}
+                            {i.selectedOptions!.map(formatSelectedOptionLabel).join(', ')}
                           </span>
                         )}
                       </div>
