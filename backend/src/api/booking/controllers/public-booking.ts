@@ -37,19 +37,32 @@ function getEstimatedReadyAt(order: any) {
   return null;
 }
 
+function selectedOptionTotal(selectedOptions: unknown): number {
+  if (!Array.isArray(selectedOptions)) return 0;
+  return selectedOptions.reduce((sum, option: any) => {
+    const quantity = Math.max(1, Number(option?.quantity) || 1);
+    const priceDelta = Number(option?.priceDelta ?? 0);
+    return sum + (Number.isFinite(priceDelta) ? priceDelta * quantity : 0);
+  }, 0);
+}
+
 function summarizePreOrderItems(items: any[] | null | undefined) {
   return (items ?? []).map((item) => {
     const basePrice = Number(item.menuItem?.basePrice ?? 0);
     const quantity = Number(item.quantity ?? 1);
     const selectedOptions = normalizeSelectedOptions(item.selectedOptions);
+    const optionUnitTotal = selectedOptionTotal(selectedOptions);
+    const unitPrice = basePrice + optionUnitTotal;
     return {
       documentId: item.documentId,
       menuItemDocumentId: item.menuItem?.documentId ?? null,
       name: item.menuItem?.name ?? 'Item',
       quantity,
       selectedOptions,
-      price: basePrice,
-      total: basePrice * quantity,
+      price: unitPrice,
+      basePrice,
+      optionTotal: optionUnitTotal,
+      total: unitPrice * quantity,
     };
   });
 }

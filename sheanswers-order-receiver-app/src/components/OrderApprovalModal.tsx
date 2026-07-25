@@ -16,6 +16,19 @@ const MIN_MINUTES = 1;
 const MAX_MINUTES = 240;
 const DEFAULT_MINUTES = 20;
 
+function selectedOptionTotal(selectedOptions: unknown): number {
+  if (!Array.isArray(selectedOptions)) return 0;
+  return selectedOptions.reduce((sum, option: any) => {
+    const quantity = Math.max(1, Number(option?.quantity) || 1);
+    const priceDelta = Number(option?.priceDelta ?? 0);
+    return sum + (Number.isFinite(priceDelta) ? priceDelta * quantity : 0);
+  }, 0);
+}
+
+function preOrderItemUnitPrice(item: { menuItem?: { basePrice?: number }; selectedOptions?: unknown }) {
+  return Number(item.menuItem?.basePrice ?? 0) + selectedOptionTotal(item.selectedOptions);
+}
+
 export interface OrderApprovalPayload {
   estimatedReadyMinutes?: number;
   readyDate?: string;
@@ -104,8 +117,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
   const requestedReadyAt = getPickupDate(booking);
   const items = booking.preOrderItems ?? [];
   const subtotal = items.reduce((acc, item) => {
-    const price = item.menuItem?.basePrice ?? 0;
-    return acc + price * (item.quantity ?? 1);
+    return acc + preOrderItemUnitPrice(item) * (item.quantity ?? 1);
   }, 0);
   const deliveryFee = Math.max(0, Number(booking.deliveryFee ?? 0) || 0);
   const deliveryDistanceKm = Math.max(0, Number(booking.deliveryDistanceKm ?? 0) || 0);
@@ -379,7 +391,7 @@ export function OrderApprovalModal({ visible, booking, loading, onAccept, onDecl
                   }}
                 >
                   {items.map((item, index) => {
-                    const price = item.menuItem?.basePrice ?? 0;
+                    const price = preOrderItemUnitPrice(item);
                     const lineTotal = price * (item.quantity ?? 1);
                     const selectedOptionLines = formatSelectedOrderOptions(item.selectedOptions);
 

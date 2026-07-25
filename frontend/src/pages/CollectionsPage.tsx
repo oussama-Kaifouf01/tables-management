@@ -120,6 +120,19 @@ function dateLabel(dateStr: string) {
   return format(d, 'EEE d MMM')
 }
 
+function selectedOptionTotal(selectedOptions: unknown) {
+  if (!Array.isArray(selectedOptions)) return 0
+  return selectedOptions.reduce((sum, option: any) => {
+    const quantity = Math.max(1, Number(option?.quantity) || 1)
+    const priceDelta = Number(option?.priceDelta ?? 0)
+    return sum + (Number.isFinite(priceDelta) ? priceDelta * quantity : 0)
+  }, 0)
+}
+
+function preOrderItemUnitPrice(item: BookingPreOrderItem) {
+  return Number(item.menuItem?.basePrice ?? 0) + selectedOptionTotal(item.selectedOptions)
+}
+
 function OrderCard({
   order,
   items,
@@ -134,7 +147,7 @@ function OrderCard({
   advancing: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
-  const total = items.reduce((s, i) => s + (i.menuItem?.basePrice ?? 0) * i.quantity, 0)
+  const total = items.reduce((s, i) => s + preOrderItemUnitPrice(i) * i.quantity, 0)
   const itemCount = items.reduce((s, i) => s + i.quantity, 0)
   const actions = getCollectionActions(order.status as CollectionStatus)
 
@@ -210,7 +223,7 @@ function OrderCard({
                       ) : null}
                     </span>
                     <span className="text-xs text-[var(--color-text-muted)]">
-                      {formatMoney((item.menuItem?.basePrice ?? 0) * item.quantity, currency)}
+                      {formatMoney(preOrderItemUnitPrice(item) * item.quantity, currency)}
                     </span>
                   </div>
                 ))
