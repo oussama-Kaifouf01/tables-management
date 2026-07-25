@@ -1,0 +1,866 @@
+﻿{
+    "restaurant":  "wallace-asti",
+    "categories":  [
+                       {
+                           "sortOrder":  0,
+                           "name":  "Beers",
+                           "id":  102,
+                           "documentId":  "uql4fynunz22c58a8whvbyzo"
+                       },
+                       {
+                           "sortOrder":  0,
+                           "name":  "Desserts",
+                           "id":  100,
+                           "documentId":  "a8au5beibqiokzcyju93szmd"
+                       },
+                       {
+                           "sortOrder":  0,
+                           "name":  "Pasta \u0026 Mains",
+                           "id":  98,
+                           "documentId":  "u4swgimh04coj8ovniv7q2xl"
+                       },
+                       {
+                           "sortOrder":  0,
+                           "name":  "Pizzas",
+                           "id":  97,
+                           "documentId":  "ugrlr2o8kae7vp8k5dne9u7m"
+                       },
+                       {
+                           "sortOrder":  0,
+                           "name":  "Sides",
+                           "id":  99,
+                           "documentId":  "lvl5ntrh4fta3vndb3ds0wsw"
+                       },
+                       {
+                           "sortOrder":  0,
+                           "name":  "Soft Drinks",
+                           "id":  101,
+                           "documentId":  "az9mwycncaru1bitrll7196b"
+                       },
+                       {
+                           "sortOrder":  0,
+                           "name":  "Starters",
+                           "id":  96,
+                           "documentId":  "zx7d3d4852ofwpsjgyj3eb1x"
+                       }
+                   ],
+    "items":  [
+                  {
+                      "id":  785,
+                      "documentId":  "wh2odxkd22bqqmtbq64de7pc",
+                      "name":  "Ichnusa (Italian lager)",
+                      "basePrice":  5,
+                      "description":  "Italian lager beer.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  102,
+                                       "documentId":  "uql4fynunz22c58a8whvbyzo",
+                                       "name":  "Beers"
+                                   }
+                  },
+                  {
+                      "id":  786,
+                      "documentId":  "hw46nt7zaq2ko9ijb09y53ap",
+                      "name":  "Ichnusa Non Filtrata (Unfiltered Italian lager)",
+                      "basePrice":  5,
+                      "description":  "Unfiltered Italian lager beer.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  102,
+                                       "documentId":  "uql4fynunz22c58a8whvbyzo",
+                                       "name":  "Beers"
+                                   }
+                  },
+                  {
+                      "id":  787,
+                      "documentId":  "zmbtf6et3koirbzizs2qppyr",
+                      "name":  "Weihenstephaner (Alcohol-free beer, 50cl)",
+                      "basePrice":  5,
+                      "description":  "Alcohol-free beer, 50cl.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  102,
+                                       "documentId":  "uql4fynunz22c58a8whvbyzo",
+                                       "name":  "Beers"
+                                   }
+                  },
+                  {
+                      "id":  778,
+                      "documentId":  "ge2anbrvh3j3pdopfaq58sl5",
+                      "name":  "Biscotti",
+                      "basePrice":  6,
+                      "description":  "Traditional Italian biscuits.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  100,
+                                       "documentId":  "a8au5beibqiokzcyju93szmd",
+                                       "name":  "Desserts"
+                                   }
+                  },
+                  {
+                      "id":  779,
+                      "documentId":  "rgu5pjpvg6qyh1piftrmv77a",
+                      "name":  "Cantucci e Vinsanto",
+                      "basePrice":  8,
+                      "description":  "Tuscan almond biscuits served with Vinsanto dessert wine.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  100,
+                                       "documentId":  "a8au5beibqiokzcyju93szmd",
+                                       "name":  "Desserts"
+                                   }
+                  },
+                  {
+                      "id":  780,
+                      "documentId":  "v9to7ry5mdbuh9nvm7a6svpp",
+                      "name":  "Tiramisu",
+                      "basePrice":  7,
+                      "description":  "Classic Italian tiramisu with coffee, mascarpone, and cocoa.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  100,
+                                       "documentId":  "a8au5beibqiokzcyju93szmd",
+                                       "name":  "Desserts"
+                                   }
+                  },
+                  {
+                      "id":  768,
+                      "documentId":  "mlivn53a1p3kjzh5diopb7wa",
+                      "name":  "Lasagne",
+                      "basePrice":  14,
+                      "description":  "Classic baked lasagne with rich meat sauce and cheese.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  98,
+                                       "documentId":  "u4swgimh04coj8ovniv7q2xl",
+                                       "name":  "Pasta \u0026 Mains"
+                                   }
+                  },
+                  {
+                      "id":  769,
+                      "documentId":  "qmvtfrxezmwdgwdhra6uzqg5",
+                      "name":  "Malloreddus alla Campidanese",
+                      "basePrice":  17,
+                      "description":  "Sardinian pasta with sausage and tomato sauce.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  98,
+                                       "documentId":  "u4swgimh04coj8ovniv7q2xl",
+                                       "name":  "Pasta \u0026 Mains"
+                                   }
+                  },
+                  {
+                      "id":  770,
+                      "documentId":  "pv9e0u5e761fahfimssqwehw",
+                      "name":  "Penne Arrabbiata",
+                      "basePrice":  14,
+                      "description":  "Penne pasta in a spicy tomato and garlic sauce.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  98,
+                                       "documentId":  "u4swgimh04coj8ovniv7q2xl",
+                                       "name":  "Pasta \u0026 Mains"
+                                   }
+                  },
+                  {
+                      "id":  771,
+                      "documentId":  "g7sszebmbk3o16z09a9g3zyq",
+                      "name":  "Ravioli Burro e Salvia",
+                      "basePrice":  14,
+                      "description":  "Ravioli served with butter and sage.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  98,
+                                       "documentId":  "u4swgimh04coj8ovniv7q2xl",
+                                       "name":  "Pasta \u0026 Mains"
+                                   }
+                  },
+                  {
+                      "id":  772,
+                      "documentId":  "qgcf2ohmezr7sssab97zo6dn",
+                      "name":  "Spaghetti Bolognese",
+                      "basePrice":  15,
+                      "description":  "Spaghetti with traditional meat ragù.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  98,
+                                       "documentId":  "u4swgimh04coj8ovniv7q2xl",
+                                       "name":  "Pasta \u0026 Mains"
+                                   }
+                  },
+                  {
+                      "id":  773,
+                      "documentId":  "mjyeu8z1f12ax7v133jjosm4",
+                      "name":  "Spaghetti ai Frutti di Mare",
+                      "basePrice":  20,
+                      "description":  "Spaghetti with mixed seafood.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  98,
+                                       "documentId":  "u4swgimh04coj8ovniv7q2xl",
+                                       "name":  "Pasta \u0026 Mains"
+                                   }
+                  },
+                  {
+                      "id":  774,
+                      "documentId":  "y3fo9djhtq5fi44p5poxcjmp",
+                      "name":  "Zuppa di Pesce",
+                      "basePrice":  21,
+                      "description":  "Italian seafood soup.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  98,
+                                       "documentId":  "u4swgimh04coj8ovniv7q2xl",
+                                       "name":  "Pasta \u0026 Mains"
+                                   }
+                  },
+                  {
+                      "id":  760,
+                      "documentId":  "cbjue38x5qgajrcg4demig41",
+                      "name":  "Asti",
+                      "basePrice":  16,
+                      "description":  "Wallace Asti house pizza.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  761,
+                      "documentId":  "uu4rlezwcaoxp5ipsbx89sg8",
+                      "name":  "Bruto",
+                      "basePrice":  14,
+                      "description":  "Italian pizza from the Wallace selection.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  759,
+                      "documentId":  "xh4mnb0f7bernckpdtqes9rd",
+                      "name":  "Calabrese",
+                      "basePrice":  15,
+                      "description":  "Pizza with Calabrian-style spicy flavours.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  758,
+                      "documentId":  "nm1nklywiz79w7e4vcvlpp3w",
+                      "name":  "Calzone",
+                      "basePrice":  14,
+                      "description":  "Folded pizza filled with classic Italian ingredients.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  762,
+                      "documentId":  "gt8cahnw3u0ukjbufnxh8o7v",
+                      "name":  "Dario Fo\u0027",
+                      "basePrice":  15,
+                      "description":  "Italian pizza from the Wallace selection.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  754,
+                      "documentId":  "pkvptg1zwzgkbbs5q69wdfm3",
+                      "name":  "Diavola",
+                      "basePrice":  14,
+                      "description":  "Tomato sauce, mozzarella, and spicy salami.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  752,
+                      "documentId":  "fukt661fcbw7x6vz8a9ty8z5",
+                      "name":  "Margherita",
+                      "basePrice":  13,
+                      "description":  "Tomato sauce, mozzarella, and basil.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  763,
+                      "documentId":  "nsdy5izfsc03t89v39e7lqew",
+                      "name":  "Norma",
+                      "basePrice":  13,
+                      "description":  "Sicilian-inspired pizza with classic Norma-style flavours.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  764,
+                      "documentId":  "vcqj71clkfpjt0t73egunih0",
+                      "name":  "Olivia",
+                      "basePrice":  14,
+                      "description":  "Italian pizza from the Wallace selection.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  765,
+                      "documentId":  "sfpt6vh7mscf4joux8emc3s4",
+                      "name":  "Pepericcia",
+                      "basePrice":  15,
+                      "description":  "Italian pizza with pepper-led flavours.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  755,
+                      "documentId":  "wcji2lqdzpcoy69x56jpl1y8",
+                      "name":  "Prosciutto e Funghi",
+                      "basePrice":  14,
+                      "description":  "Tomato sauce, mozzarella, ham, and mushrooms.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  753,
+                      "documentId":  "eatc5jv6yq2qapbsr1l2sf91",
+                      "name":  "Regina Margherita",
+                      "basePrice":  17,
+                      "description":  "Premium Margherita pizza with high quality mozzarella and tomato sauce.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  757,
+                      "documentId":  "pt6vcvds2pghafooenkigbm5",
+                      "name":  "Salsiccia e Friarielli",
+                      "basePrice":  14,
+                      "description":  "Mozzarella, Italian sausage, and friarielli.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  756,
+                      "documentId":  "bvyijjsc0rvjn0juougn9zyr",
+                      "name":  "Tonno e Cipolla",
+                      "basePrice":  15,
+                      "description":  "Tomato sauce, mozzarella, tuna, and onion.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  766,
+                      "documentId":  "z4uuln83eydi431mtn14f7qg",
+                      "name":  "Torino",
+                      "basePrice":  14,
+                      "description":  "Italian pizza from the Wallace selection.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  767,
+                      "documentId":  "n36mzocydpemvx8tw3gc4zqq",
+                      "name":  "Vulcano",
+                      "basePrice":  14,
+                      "description":  "Bold Italian pizza with spicy flavours.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  97,
+                                       "documentId":  "ugrlr2o8kae7vp8k5dne9u7m",
+                                       "name":  "Pizzas"
+                                   }
+                  },
+                  {
+                      "id":  775,
+                      "documentId":  "r2zto465yyhw9odg1sr6sjtt",
+                      "name":  "Insalata Mista",
+                      "basePrice":  4.5,
+                      "description":  "Mixed salad.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  99,
+                                       "documentId":  "lvl5ntrh4fta3vndb3ds0wsw",
+                                       "name":  "Sides"
+                                   }
+                  },
+                  {
+                      "id":  776,
+                      "documentId":  "e3dcunhncnk31wfx9y9491xi",
+                      "name":  "Patate al Forno",
+                      "basePrice":  4.5,
+                      "description":  "Oven-roasted potatoes.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  99,
+                                       "documentId":  "lvl5ntrh4fta3vndb3ds0wsw",
+                                       "name":  "Sides"
+                                   }
+                  },
+                  {
+                      "id":  777,
+                      "documentId":  "hel4ap2tlhc9z1xc3qht2dzr",
+                      "name":  "Patatine Fritte",
+                      "basePrice":  4.5,
+                      "description":  "French fries.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  99,
+                                       "documentId":  "lvl5ntrh4fta3vndb3ds0wsw",
+                                       "name":  "Sides"
+                                   }
+                  },
+                  {
+                      "id":  781,
+                      "documentId":  "cl96m3sq2wqdp9slr8nbgcmb",
+                      "name":  "Chinotto",
+                      "basePrice":  3,
+                      "description":  "Italian sparkling soft drink with bitter citrus notes.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  101,
+                                       "documentId":  "az9mwycncaru1bitrll7196b",
+                                       "name":  "Soft Drinks"
+                                   }
+                  },
+                  {
+                      "id":  782,
+                      "documentId":  "ak2yfpzs9ferh85yqv3sg2nz",
+                      "name":  "Mole Cola (Italian version of Coca Cola)",
+                      "basePrice":  3,
+                      "description":  "Italian cola soft drink.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  101,
+                                       "documentId":  "az9mwycncaru1bitrll7196b",
+                                       "name":  "Soft Drinks"
+                                   }
+                  },
+                  {
+                      "id":  783,
+                      "documentId":  "gghfp95xdn7uy4arp6qp9zl5",
+                      "name":  "Sparkling Lemon",
+                      "basePrice":  3,
+                      "description":  "Sparkling lemon soft drink.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  101,
+                                       "documentId":  "az9mwycncaru1bitrll7196b",
+                                       "name":  "Soft Drinks"
+                                   }
+                  },
+                  {
+                      "id":  784,
+                      "documentId":  "bkjq8zx87l7okppmsupguzmt",
+                      "name":  "Sparkling Orange",
+                      "basePrice":  3,
+                      "description":  "Sparkling orange soft drink.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  101,
+                                       "documentId":  "az9mwycncaru1bitrll7196b",
+                                       "name":  "Soft Drinks"
+                                   }
+                  },
+                  {
+                      "id":  745,
+                      "documentId":  "hicktaa6q2crya54bzp8n6i4",
+                      "name":  "Bruschetta al Pomodoro",
+                      "basePrice":  8.5,
+                      "description":  "Toasted bread topped with fresh tomato, garlic, basil, and extra virgin olive oil.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  96,
+                                       "documentId":  "zx7d3d4852ofwpsjgyj3eb1x",
+                                       "name":  "Starters"
+                                   }
+                  },
+                  {
+                      "id":  746,
+                      "documentId":  "crdj30mj4mxyy2gipklc2u9m",
+                      "name":  "Calamari Fritti",
+                      "basePrice":  11,
+                      "description":  "Crispy fried calamari served as a classic Italian starter.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  96,
+                                       "documentId":  "zx7d3d4852ofwpsjgyj3eb1x",
+                                       "name":  "Starters"
+                                   }
+                  },
+                  {
+                      "id":  747,
+                      "documentId":  "q3u1ammm1kckvp1eililqph0",
+                      "name":  "Caprese",
+                      "basePrice":  9,
+                      "description":  "Fresh mozzarella, tomato, basil, and olive oil.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  96,
+                                       "documentId":  "zx7d3d4852ofwpsjgyj3eb1x",
+                                       "name":  "Starters"
+                                   }
+                  },
+                  {
+                      "id":  748,
+                      "documentId":  "itpd7kve219ba3u2i5zyvw5x",
+                      "name":  "Fagottino",
+                      "basePrice":  10,
+                      "description":  "Italian filled pastry starter.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  96,
+                                       "documentId":  "zx7d3d4852ofwpsjgyj3eb1x",
+                                       "name":  "Starters"
+                                   }
+                  },
+                  {
+                      "id":  749,
+                      "documentId":  "gdhylldyupllw8t1zb7rqn04",
+                      "name":  "Garlic Focaccia",
+                      "basePrice":  8.5,
+                      "description":  "Warm focaccia with garlic and olive oil.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  96,
+                                       "documentId":  "zx7d3d4852ofwpsjgyj3eb1x",
+                                       "name":  "Starters"
+                                   }
+                  },
+                  {
+                      "id":  750,
+                      "documentId":  "dziv33xxcavy7kqwaib1xn9u",
+                      "name":  "Tagliere Sardegna (For 2 people)",
+                      "basePrice":  20,
+                      "description":  "Sardinian sharing board for two people.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  96,
+                                       "documentId":  "zx7d3d4852ofwpsjgyj3eb1x",
+                                       "name":  "Starters"
+                                   }
+                  },
+                  {
+                      "id":  751,
+                      "documentId":  "l56ifebuo7tobn2es7dujvmq",
+                      "name":  "Zuppetta di Cozze",
+                      "basePrice":  8,
+                      "description":  "Mussels served in a light Italian broth.",
+                      "orderRole":  "standalone",
+                      "extraAppliesToCategories":  [
+
+                                                   ],
+                      "extraAppliesToItems":  [
+
+                                              ],
+                      "category":  {
+                                       "id":  96,
+                                       "documentId":  "zx7d3d4852ofwpsjgyj3eb1x",
+                                       "name":  "Starters"
+                                   }
+                  }
+              ]
+}
