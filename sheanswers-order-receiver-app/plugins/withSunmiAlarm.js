@@ -8,8 +8,20 @@ const {
   withProjectBuildGradle,
 } = require('@expo/config-plugins');
 
-const PACKAGE_PATH = ['app', 'src', 'main', 'java', 'com', 'sheanswers', 'receiver'];
+const BASE_PACKAGE = 'com.sheanswers.receiver';
 const FIREBASE_MESSAGING_DEP = 'implementation("com.google.firebase:firebase-messaging:24.1.1")';
+
+function getAndroidPackage(config) {
+  return config.android?.package ?? BASE_PACKAGE;
+}
+
+function getPackagePath(androidPackage) {
+  return ['app', 'src', 'main', 'java', ...androidPackage.split('.')];
+}
+
+function forAndroidPackage(contents, androidPackage) {
+  return contents.split(BASE_PACKAGE).join(androidPackage);
+}
 
 function ensureUsesPermission(manifest, permission) {
   const usesPermissions = manifest.manifest['uses-permission'] ?? [];
@@ -526,12 +538,28 @@ function withSunmiAlarm(config) {
     'android',
     async (config) => {
       const projectRoot = config.modRequest.platformProjectRoot;
-      const sourceDir = path.join(projectRoot, ...PACKAGE_PATH);
-      writeFileIfChanged(path.join(sourceDir, 'OrderAlarmService.kt'), orderAlarmServiceKt);
-      writeFileIfChanged(path.join(sourceDir, 'OrderAlarmActivity.kt'), orderAlarmActivityKt);
-      writeFileIfChanged(path.join(sourceDir, 'SunmiOrderMessagingService.kt'), messagingServiceKt);
-      writeFileIfChanged(path.join(sourceDir, 'SunmiAlarmModule.kt'), alarmModuleKt);
-      writeFileIfChanged(path.join(sourceDir, 'SunmiAlarmPackage.kt'), alarmPackageKt);
+      const androidPackage = getAndroidPackage(config);
+      const sourceDir = path.join(projectRoot, ...getPackagePath(androidPackage));
+      writeFileIfChanged(
+        path.join(sourceDir, 'OrderAlarmService.kt'),
+        forAndroidPackage(orderAlarmServiceKt, androidPackage),
+      );
+      writeFileIfChanged(
+        path.join(sourceDir, 'OrderAlarmActivity.kt'),
+        forAndroidPackage(orderAlarmActivityKt, androidPackage),
+      );
+      writeFileIfChanged(
+        path.join(sourceDir, 'SunmiOrderMessagingService.kt'),
+        forAndroidPackage(messagingServiceKt, androidPackage),
+      );
+      writeFileIfChanged(
+        path.join(sourceDir, 'SunmiAlarmModule.kt'),
+        forAndroidPackage(alarmModuleKt, androidPackage),
+      );
+      writeFileIfChanged(
+        path.join(sourceDir, 'SunmiAlarmPackage.kt'),
+        forAndroidPackage(alarmPackageKt, androidPackage),
+      );
 
       const mainApplicationPath = path.join(sourceDir, 'MainApplication.kt');
       if (fs.existsSync(mainApplicationPath)) {
