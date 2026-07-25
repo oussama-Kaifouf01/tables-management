@@ -448,7 +448,8 @@
       "tables": "Mesas",
       "name": "Nombre",
       "phone": "Tel",
-      "readyIn": "Listo en"
+      "readyIn": "Listo en",
+      "readyAt": "Listo a las"
     },
     "scanForNavigation": "Escanee para navegar:",
     "note": "Nota",

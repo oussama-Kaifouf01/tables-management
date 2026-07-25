@@ -448,7 +448,8 @@
       "tables": "الطاولات",
       "name": "الاسم",
       "phone": "الهاتف",
-      "readyIn": "جاهز خلال"
+      "readyIn": "جاهز خلال",
+      "readyAt": "جاهز في"
     },
     "scanForNavigation": "امسح للتوجيه:",
     "note": "ملاحظة",

@@ -448,7 +448,8 @@
       "tables": "Tables",
       "name": "Name",
       "phone": "Phone",
-      "readyIn": "Ready in"
+      "readyIn": "Ready in",
+      "readyAt": "Ready at"
     },
     "scanForNavigation": "Scan for navigation:",
     "note": "Note",

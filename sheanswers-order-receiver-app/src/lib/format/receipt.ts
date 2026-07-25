@@ -74,6 +74,16 @@ function formatRequestedDateTime(booking: Booking) {
     : `${booking.date} ${booking.time}`;
 }
 
+function formatCreatedDateTime(booking: Booking) {
+  if (!booking.createdAt) return formatRequestedDateTime(booking);
+  const parsed = parseISO(booking.createdAt);
+  return Number.isNaN(parsed.getTime()) ? formatRequestedDateTime(booking) : format(parsed, 'EEE d MMM HH:mm');
+}
+
+function formatReadyAtDateTime(booking: Booking) {
+  return formatRequestedDateTime(booking);
+}
+
 function selectedOptionTotal(selectedOptions: unknown): number {
   if (!Array.isArray(selectedOptions)) return 0;
   return selectedOptions.reduce((sum, option: any) => {
@@ -163,17 +173,22 @@ export function buildReceipt(
   lines.push(utils.divider('='));
 
   // --- Time & Logistics ---
-  const dateStr = formatRequestedDateTime(booking);
+  const dateStr = isOrder ? formatCreatedDateTime(booking) : formatRequestedDateTime(booking);
 
   const whenLineIndex = addField(lines, `📅 ${t('receipt.field.when')}`, dateStr);
   lineStyles[whenLineIndex] = { fontSize: 28, bold: true };
 
-  if (isOrder && options.printEstimatedReadyTime !== false && booking.estimatedReadyMinutes != null) {
-    const minutes = Math.max(0, Math.round(Number(booking.estimatedReadyMinutes)));
-    if (Number.isFinite(minutes)) {
-      const readyLine = `${t('receipt.field.readyIn')}: ${minutes} ${t('receipt.minutes')}`;
-      lines.push(readyLine.length <= CONFIG.WIDTH ? readyLine : `Ready: ${minutes} ${t('receipt.minutes')}`);
-      const readyLineIndex = lines.length - 1;
+  if (isOrder && options.printEstimatedReadyTime !== false) {
+    if (booking.estimatedReadyMinutes != null) {
+      const minutes = Math.max(0, Math.round(Number(booking.estimatedReadyMinutes)));
+      if (Number.isFinite(minutes)) {
+        const readyLine = `${t('receipt.field.readyIn')}: ${minutes} ${t('receipt.minutes')}`;
+        lines.push(readyLine.length <= CONFIG.WIDTH ? readyLine : `Ready: ${minutes} ${t('receipt.minutes')}`);
+        const readyLineIndex = lines.length - 1;
+        lineStyles[readyLineIndex] = { fontSize: 30, bold: true };
+      }
+    } else if (booking.date || booking.dateTime) {
+      const readyLineIndex = addField(lines, `⏱ ${t('receipt.field.readyAt')}`, formatReadyAtDateTime(booking));
       lineStyles[readyLineIndex] = { fontSize: 30, bold: true };
     }
   }
