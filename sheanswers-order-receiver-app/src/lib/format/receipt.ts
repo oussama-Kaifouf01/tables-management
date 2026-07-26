@@ -142,6 +142,19 @@ export interface ReceiptOptions {
   printEstimatedReadyTime?: boolean;
 }
 
+type ReceiptLineStyle = NonNullable<Receipt['lineStyles']>[number];
+
+function styleLineRange(
+  lineStyles: NonNullable<Receipt['lineStyles']>,
+  startIndex: number,
+  endIndex: number,
+  style: ReceiptLineStyle,
+) {
+  for (let index = startIndex; index <= endIndex; index += 1) {
+    lineStyles[index] = { ...lineStyles[index], ...style };
+  }
+}
+
 /**
  * Core Logic
  */
@@ -202,8 +215,10 @@ export function buildReceipt(
 
   // --- Customer Info ---
   lines.push(utils.divider());
+  const customerInfoStart = lines.length;
   addField(lines, `👤 ${t('receipt.field.name')}`, guestName);
   if (booking.guest?.phone) addField(lines, `📞 ${t('receipt.field.phone')}`, booking.guest.phone);
+  styleLineRange(lineStyles, customerInfoStart, lines.length - 1, { fontSize: 30, bold: true });
 
   if (isOrder && isDelivery) {
     const addr = booking.deliveryAddress || booking.metadata?.deliveryAddress;
@@ -242,8 +257,19 @@ export function buildReceipt(
         false,
       );
       lineStyles[lineIndex] = { fontSize: 30, bold: true };
-      lines.push(...formatReceiptOptionLines(item.selectedOptions, currency));
-      if (item.notes) lines.push(...utils.wrap(`- ${t('receipt.note')}: ${item.notes}`, 2));
+
+      const optionLines = formatReceiptOptionLines(item.selectedOptions, currency);
+      if (optionLines.length > 0) {
+        const optionStart = lines.length;
+        lines.push(...optionLines);
+        styleLineRange(lineStyles, optionStart, lines.length - 1, { fontSize: 28, bold: true });
+      }
+
+      if (item.notes) {
+        const noteStart = lines.length;
+        lines.push(...utils.wrap(`- ${t('receipt.note')}: ${item.notes}`, 2));
+        styleLineRange(lineStyles, noteStart, lines.length - 1, { fontSize: 30, bold: true });
+      }
     });
 
     const deliveryFee = Math.max(0, Number(booking.deliveryFee ?? 0) || 0);
@@ -265,7 +291,9 @@ export function buildReceipt(
   // --- Footer ---
   if (booking.comment) {
     lines.push(utils.divider());
+    const commentStart = lines.length;
     lines.push(...utils.wrap(`💬 ${booking.comment}`));
+    styleLineRange(lineStyles, commentStart, lines.length - 1, { fontSize: 30, bold: true });
   }
   lines.push(utils.divider('='));
 
