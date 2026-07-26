@@ -16,6 +16,7 @@
       }
     },
     "preview": {
+      "channel": "preview",
       "environment": "preview",
       "distribution": "internal",
       "env": {
