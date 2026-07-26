@@ -78,16 +78,20 @@ function getApprovedOrderReadyTime(booking: Booking): number | null {
 }
 
 function getTimerLabel(booking: Booking, nowMs: number, t: TFunction, isScheduledOrder: boolean): string | null {
+  if (!isOrderBooking(booking) || (booking.status !== 'request' && booking.status !== 'approved')) {
+    return null;
+  }
+
   const createdAt = new Date(booking.createdAt).getTime();
 
-  if (isOrderBooking(booking) && booking.status === 'request' && !isScheduledOrder) {
+  if (booking.status === 'request' && !isScheduledOrder) {
     return isValidTime(createdAt)
       ? t('bookingCard.timer.waiting', { time: formatTimerDuration(nowMs - createdAt) })
       : null;
   }
 
   let targetTime: number | null = null;
-  if (isOrderBooking(booking) && booking.status === 'approved') {
+  if (booking.status === 'approved') {
     targetTime = getApprovedOrderReadyTime(booking);
   } else {
     targetTime = getPickupDate(booking)?.getTime() ?? null;
