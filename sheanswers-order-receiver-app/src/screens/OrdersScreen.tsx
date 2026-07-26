@@ -218,7 +218,8 @@ export function OrdersScreen({ navigation }: Props) {
     () => buildScheduledSections(orders, collapsedSections, scheduledOrderLeadMinutes, t),
     [collapsedSections, orders, scheduledOrderLeadMinutes, t],
   );
-  const sections = activeTab === 'all' ? allSections : activeTab === 'scheduled' ? scheduledSections : nowSections;
+  const rawSections = activeTab === 'all' ? allSections : activeTab === 'scheduled' ? scheduledSections : nowSections;
+  const sections = rawSections.filter((section) => section.totalCount > 0);
   const nowCount = nowOrders.filter((order) => order.status !== 'canceled' && order.status !== 'no_show').length;
   const scheduledCount = scheduledOrders.length;
   const allCount = orders.filter((order) => order.status !== 'canceled' && order.status !== 'no_show').length;
@@ -358,6 +359,7 @@ export function OrdersScreen({ navigation }: Props) {
             <BookingCard
               booking={item}
               hideStatusTags
+              compactOrder
               onPress={() => openOrder(item)}
               onDetailsPress={
                 item.status === 'request'
@@ -499,12 +501,12 @@ export function OrdersScreen({ navigation }: Props) {
             <View
               style={{
                 flexDirection: 'row',
-                alignItems: 'center',
+                alignItems: 'flex-start',
                 justifyContent: 'space-between',
-                marginBottom: spacing.sm,
+                marginBottom: spacing.md,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <View style={{ flex: 1, minWidth: 0, paddingRight: spacing.md }}>
                 <Text
                   style={{
                     color: colors.text.primary,
@@ -514,23 +516,26 @@ export function OrdersScreen({ navigation }: Props) {
                 >
                   {t('orders.title')}
                 </Text>
-                <View
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: 99,
-                    backgroundColor: socketConnected ? colors.accent.green : colors.text.muted,
-                  }}
-                />
-                <Text
-                  style={{
-                    color: colors.text.muted,
-                    fontFamily: fonts.body,
-                    fontSize: fontSize.xs,
-                  }}
-                >
-                  {socketConnected ? t('orders.live') : t('orders.polling')}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 4 }}>
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 99,
+                      backgroundColor: socketConnected ? colors.accent.green : colors.text.muted,
+                    }}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: colors.text.muted,
+                      fontFamily: fonts.body,
+                      fontSize: fontSize.xs,
+                    }}
+                  >
+                    {socketConnected ? t('orders.live') : t('orders.polling')}
+                  </Text>
+                </View>
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
@@ -570,7 +575,7 @@ export function OrdersScreen({ navigation }: Props) {
                 marginBottom: spacing.sm,
               }}
             >
-              {(['all', 'now', 'scheduled'] as const).map((tab) => {
+              {(['now', 'scheduled', 'all'] as const).map((tab) => {
                 const active = tab === activeTab;
                 const count = tab === 'all' ? allCount : tab === 'now' ? nowCount : scheduledCount;
                 return (

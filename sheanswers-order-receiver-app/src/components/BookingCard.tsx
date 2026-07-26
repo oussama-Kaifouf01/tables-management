@@ -29,6 +29,7 @@ interface Props {
   noShowCount?: number;
   onHistoryPress?: () => void;
   hideStatusTags?: boolean;
+  compactOrder?: boolean;
 }
 
 const TIMER_INTERVAL_MS = 10_000;
@@ -111,6 +112,29 @@ function getTimerLabel(booking: Booking, nowMs: number, t: TFunction, isSchedule
   return isValidTime(createdAt)
     ? t('bookingCard.timer.waiting', { time: formatTimerDuration(nowMs - createdAt) })
     : null;
+}
+
+function getTimerTone(booking: Booking, nowMs: number, isScheduledOrder: boolean): string {
+  if (!isOrderBooking(booking) || (booking.status !== 'request' && booking.status !== 'approved')) {
+    return colors.text.primary;
+  }
+
+  if (booking.status === 'request' && !isScheduledOrder) {
+    return colors.accent.green;
+  }
+
+  const targetTime = booking.status === 'approved'
+    ? getApprovedOrderReadyTime(booking)
+    : getPickupDate(booking)?.getTime() ?? null;
+
+  if (!targetTime || !isValidTime(targetTime)) {
+    return colors.accent.green;
+  }
+
+  const diff = targetTime - nowMs;
+  if (diff < -DUE_NOW_WINDOW_MS) return colors.accent.red;
+  if (Math.abs(diff) <= DUE_NOW_WINDOW_MS) return colors.accent.amber;
+  return colors.text.primary;
 }
 
 function getPrimaryActionLabel(booking: Booking, action: CardAction | undefined, t: TFunction) {
@@ -233,6 +257,7 @@ function BookingCardInner({
   noShowCount = 0,
   onHistoryPress,
   hideStatusTags = false,
+  compactOrder = false,
 }: Props) {
   const { t } = useTranslation();
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -249,6 +274,8 @@ function BookingCardInner({
   const tableNames = (booking.bookingTables ?? []).map((tbl) => tbl.name).join(', ');
   const primaryActionLabel = getPrimaryActionLabel(booking, primaryAction, t);
   const timerLabel = getTimerLabel(booking, nowMs, t, isScheduledOrder);
+  const timerColor = getTimerTone(booking, nowMs, isScheduledOrder);
+  const useCompactLayout = compactOrder && isCollection;
   const summaryLabel = isCollection
     ? t('bookingCard.summaryItems', { count: itemCount || 0 })
     : booking.duration > 0
@@ -297,8 +324,8 @@ function BookingCardInner({
         onPress={onPress}
         style={({ pressed }) => ({
           paddingHorizontal: spacing.lg,
-          paddingTop: spacing.lg,
-          paddingBottom: spacing.md,
+          paddingTop: useCompactLayout ? spacing.md : spacing.lg,
+          paddingBottom: useCompactLayout ? spacing.sm : spacing.md,
           marginLeft: 5,
           backgroundColor: pressed ? colors.bg.elevated : cardSurface,
         })}
@@ -340,42 +367,44 @@ function BookingCardInner({
             </View>
           </View>
         ) : (
-          <View style={{ alignItems: 'flex-end', marginBottom: spacing.sm }}>
-            <Text
-              numberOfLines={1}
-              style={{
-                color: colors.text.muted,
-                fontFamily: fonts.bodySemiBold,
-                fontSize: fontSize.sm,
-              }}
-            >
-              {formatRelative(booking.createdAt)}
-            </Text>
-            {timerLabel ? (
+          useCompactLayout ? null : (
+            <View style={{ alignItems: 'flex-end', marginBottom: spacing.sm }}>
               <Text
                 numberOfLines={1}
                 style={{
-                  color: colors.text.primary,
-                  fontFamily: fonts.bodyBold,
+                  color: colors.text.muted,
+                  fontFamily: fonts.bodySemiBold,
                   fontSize: fontSize.sm,
-                  marginTop: 2,
                 }}
               >
-                {timerLabel}
+                {formatRelative(booking.createdAt)}
               </Text>
-            ) : null}
-          </View>
+              {timerLabel ? (
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: timerColor,
+                    fontFamily: fonts.bodyBold,
+                    fontSize: fontSize.sm,
+                    marginTop: 2,
+                  }}
+                >
+                  {timerLabel}
+                </Text>
+              ) : null}
+            </View>
+          )
         )}
 
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: useCompactLayout ? 4 : 6 }}>
               <Text
                 numberOfLines={1}
                 style={{
                   color: colors.text.primary,
                   fontFamily: fonts.bodyBold,
-                  fontSize: fontSize.xl,
+                  fontSize: useCompactLayout ? fontSize.lg : fontSize.xl,
                   flexShrink: 1,
                 }}
               >
@@ -394,18 +423,32 @@ function BookingCardInner({
               ) : null}
             </View>
 
-            <Text
-              style={{
-                color: colors.text.primary,
-                fontFamily: fonts.bodyBold,
-                fontSize: fontSize.md,
-                marginBottom: spacing.sm,
-              }}
-            >
-              {summaryLabel}
-            </Text>
+            {useCompactLayout ? null : (
+              <Text
+                style={{
+                  color: colors.text.primary,
+                  fontFamily: fonts.bodyBold,
+                  fontSize: fontSize.md,
+                  marginBottom: spacing.sm,
+                }}
+              >
+                {summaryLabel}
+              </Text>
+            )}
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              {useCompactLayout ? (
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: colors.text.secondary,
+                    fontFamily: fonts.bodyBold,
+                    fontSize: fontSize.sm,
+                  }}
+                >
+                  {summaryLabel}
+                </Text>
+              ) : null}
               <View
                 style={{
                   flexDirection: 'row',
@@ -459,7 +502,21 @@ function BookingCardInner({
               )}
             </View>
 
-            {isCollection && booking.guest?.phone ? (
+            {useCompactLayout && timerLabel ? (
+              <Text
+                numberOfLines={1}
+                style={{
+                  marginTop: spacing.sm,
+                  color: timerColor,
+                  fontFamily: fonts.bodyBold,
+                  fontSize: fontSize.base,
+                }}
+              >
+                {timerLabel}
+              </Text>
+            ) : null}
+
+            {isCollection && booking.guest?.phone && !useCompactLayout ? (
               <Text
                 style={{
                   marginTop: spacing.sm,
@@ -483,7 +540,7 @@ function BookingCardInner({
                 }}
               >
                 <Text
-                  numberOfLines={2}
+                  numberOfLines={useCompactLayout ? 1 : 2}
                   style={{
                     color: colors.text.secondary,
                     fontFamily: fonts.bodyMedium,
@@ -502,7 +559,7 @@ function BookingCardInner({
       <View
         style={{
           paddingHorizontal: spacing.lg,
-          paddingBottom: spacing.lg,
+          paddingBottom: useCompactLayout ? spacing.md : spacing.lg,
           paddingTop: 2,
           marginLeft: 5,
         }}
@@ -510,14 +567,14 @@ function BookingCardInner({
         {primaryAction && primaryActionLabel ? (
           <View
             style={{
-              borderRadius: radius.lg,
-              backgroundColor: colors.bg.elevated,
-              padding: spacing.sm,
+              borderRadius: radius.md,
+              backgroundColor: useCompactLayout ? 'transparent' : colors.bg.elevated,
+              padding: useCompactLayout ? 0 : spacing.sm,
               marginBottom: spacing.sm,
             }}
           >
             <Button
-              size="lg"
+              size={useCompactLayout ? 'md' : 'lg'}
               variant={primaryAction.variant ?? 'primary'}
               fullWidth
               loading={primaryAction.loading}
@@ -565,9 +622,11 @@ function BookingCardInner({
             </Button>
           ) : null}
 
-          <Button size="md" variant="ghost" onPress={detailsPress} style={{ borderRadius: radius.lg }}>
-            {t('common.details')}
-          </Button>
+          {!useCompactLayout || onDetailsPress ? (
+            <Button size="md" variant="ghost" onPress={detailsPress} style={{ borderRadius: radius.lg }}>
+              {t('common.details')}
+            </Button>
+          ) : null}
         </View>
       </View>
     </View>
@@ -588,6 +647,7 @@ export const BookingCard = memo(BookingCardInner, (prev, next) => {
     prev.booking === next.booking &&
     prev.noShowCount === next.noShowCount &&
     prev.hideStatusTags === next.hideStatusTags &&
+    prev.compactOrder === next.compactOrder &&
     sameAction(prev.primaryAction, next.primaryAction) &&
     sameAction(prev.secondaryAction, next.secondaryAction) &&
     (!!prev.onCallPress === !!next.onCallPress) &&
