@@ -3,6 +3,17 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { setCrashReporterRoute } from '../lib/diagnostics/crashReporter';
 import { LoginScreen } from '../screens/LoginScreen';
 import { RequestDetailScreen } from '../screens/RequestDetailScreen';
+import {
+  SettingsAlertsScreen,
+  SettingsDiagnosticsScreen,
+  SettingsLanguageAppearanceScreen,
+  SettingsOpeningTabScreen,
+  SettingsPerformanceScreen,
+  SettingsPollingScreen,
+  SettingsPrinterScreen,
+  SettingsPrintingScreen,
+  SettingsServerScreen,
+} from '../screens/SettingsScreen';
 import { TabNavigator } from './TabNavigator';
 import { useSettingsStore } from '../lib/store/settingsStore';
 import { getThemeColors } from '../theme/tokens';
@@ -43,6 +54,51 @@ export function RootNavigator() {
           <Stack.Screen
             name="BookingDetail"
             component={RequestDetailScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="SettingsLanguageAppearance"
+            component={SettingsLanguageAppearanceScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="SettingsOpeningTab"
+            component={SettingsOpeningTabScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="SettingsPrinting"
+            component={SettingsPrintingScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="SettingsAlerts"
+            component={SettingsAlertsScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="SettingsPolling"
+            component={SettingsPollingScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="SettingsPerformance"
+            component={SettingsPerformanceScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="SettingsDiagnostics"
+            component={SettingsDiagnosticsScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="SettingsServer"
+            component={SettingsServerScreen}
+            options={{ animation: 'slide_from_right' }}
+          />
+          <Stack.Screen
+            name="SettingsPrinter"
+            component={SettingsPrinterScreen}
             options={{ animation: 'slide_from_right' }}
           />
         </Stack.Navigator>
