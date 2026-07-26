@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, SectionLi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ChevronRight, ShoppingBag, Store } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, Circle, ShoppingBag, Store } from 'lucide-react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { Screen } from '../components/ui/Screen';
 import { BookingCard } from '../components/BookingCard';
@@ -458,19 +458,17 @@ export function OrdersScreen({ navigation }: Props) {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginTop: spacing.md,
+                marginTop: spacing.lg,
                 marginBottom: spacing.sm,
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.sm,
-                borderRadius: radius.lg,
-                backgroundColor: section.bg,
+                paddingHorizontal: 2,
+                paddingVertical: spacing.xs,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                {isCollapsed ? <ChevronRight color={section.fg} size={18} /> : <ChevronDown color={section.fg} size={18} />}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <Circle color={section.fg} fill={section.fg} size={8} />
                 <Text
                   style={{
-                    color: section.fg,
+                    color: colors.text.primary,
                     fontFamily: fonts.bodyBold,
                     fontSize: fontSize.md,
                   }}
@@ -478,15 +476,30 @@ export function OrdersScreen({ navigation }: Props) {
                   {section.title}
                 </Text>
               </View>
-              <Text
-                style={{
-                  color: section.fg,
-                  fontFamily: fonts.bodyBold,
-                  fontSize: fontSize.sm,
-                }}
-              >
-                {section.totalCount}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <View
+                  style={{
+                    minWidth: 24,
+                    height: 24,
+                    borderRadius: 12,
+                    paddingHorizontal: 8,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: section.bg,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: section.fg,
+                      fontFamily: fonts.bodyBold,
+                      fontSize: fontSize.xs,
+                    }}
+                  >
+                    {section.totalCount}
+                  </Text>
+                </View>
+                {isCollapsed ? <ChevronRight color={colors.text.muted} size={18} /> : <ChevronDown color={colors.text.muted} size={18} />}
+              </View>
             </Pressable>
           );
         }}
@@ -538,41 +551,44 @@ export function OrdersScreen({ navigation }: Props) {
                 </View>
               </View>
 
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-                <Pressable
-                  onPress={() => setStoreSheetOpen(true)}
+              <Pressable
+                onPress={() => setStoreSheetOpen(true)}
+                style={({ pressed }) => ({
+                  height: 38,
+                  paddingHorizontal: spacing.md,
+                  borderRadius: radius.lg,
+                  backgroundColor: pressed ? colors.bg.overlay : colors.bg.surface,
+                  borderWidth: 1,
+                  borderColor: acceptAsapOrders ? colors.accent.greenDim : colors.border.subtle,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexDirection: 'row',
+                  gap: spacing.sm,
+                })}
+              >
+                <Store color={acceptAsapOrders ? colors.accent.green : colors.text.secondary} size={17} />
+                <Text
                   style={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: radius.lg,
-                    backgroundColor: colors.bg.surface,
-                    borderWidth: 1,
-                    borderColor: colors.border.subtle,
-                    alignItems: 'center',
-                    justifyContent: 'center',
+                    color: acceptAsapOrders ? colors.accent.green : colors.text.secondary,
+                    fontFamily: fonts.bodyBold,
+                    fontSize: fontSize.xs,
                   }}
                 >
-                  <Store color={colors.text.secondary} size={18} />
-                  <View
-                    style={{
-                      position: 'absolute',
-                      right: 9,
-                      top: 9,
-                      width: 9,
-                      height: 9,
-                      borderRadius: 99,
-                      backgroundColor: acceptAsapOrders ? colors.accent.green : colors.text.muted,
-                    }}
-                  />
-                </Pressable>
-              </View>
+                  ASAP
+                </Text>
+              </Pressable>
             </View>
 
             <View
               style={{
                 flexDirection: 'row',
-                gap: spacing.sm,
+                gap: spacing.xs,
                 marginBottom: spacing.sm,
+                padding: 4,
+                borderRadius: radius.lg,
+                backgroundColor: colors.bg.surface,
+                borderWidth: 1,
+                borderColor: colors.border.subtle,
               }}
             >
               {(['now', 'scheduled', 'all'] as const).map((tab) => {
@@ -582,17 +598,15 @@ export function OrdersScreen({ navigation }: Props) {
                   <Pressable
                     key={tab}
                     onPress={() => selectOrderFilter(tab)}
-                    style={{
+                    style={({ pressed }) => ({
                       flex: 1,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      paddingVertical: 12,
-                      borderRadius: radius.lg,
-                      backgroundColor: active ? colors.text.primary : colors.bg.surface,
-                      borderWidth: 1,
-                      borderColor: active ? colors.text.primary : colors.border.subtle,
-                    }}
+                      paddingVertical: 9,
+                      borderRadius: radius.md,
+                      backgroundColor: active ? colors.text.primary : pressed ? colors.bg.elevated : 'transparent',
+                    })}
                   >
                     <Text
                       style={{
@@ -603,28 +617,16 @@ export function OrdersScreen({ navigation }: Props) {
                     >
                       {t(`orders.tabs.${tab}`)}
                     </Text>
-                    <View
+                    <Text
                       style={{
-                        minWidth: 20,
-                        height: 20,
-                        borderRadius: 10,
-                        paddingHorizontal: 6,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: active ? 'rgba(255,255,255,0.18)' : colors.bg.elevated,
-                        marginLeft: 8,
+                        color: active ? colors.bg.surface : colors.text.muted,
+                        fontFamily: fonts.bodyBold,
+                        fontSize: fontSize.xs,
+                        marginLeft: 6,
                       }}
                     >
-                      <Text
-                        style={{
-                          color: active ? colors.bg.surface : colors.text.secondary,
-                          fontFamily: fonts.bodyBold,
-                          fontSize: fontSize.xs,
-                        }}
-                      >
-                        {count}
-                      </Text>
-                    </View>
+                      {count}
+                    </Text>
                   </Pressable>
                 );
               })}

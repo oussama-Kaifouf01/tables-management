@@ -137,6 +137,29 @@ function getTimerTone(booking: Booking, nowMs: number, isScheduledOrder: boolean
   return colors.text.primary;
 }
 
+function getTimerBackground(booking: Booking, nowMs: number, isScheduledOrder: boolean): string {
+  if (!isOrderBooking(booking) || (booking.status !== 'request' && booking.status !== 'approved')) {
+    return colors.bg.elevated;
+  }
+
+  if (booking.status === 'request' && !isScheduledOrder) {
+    return colors.accent.greenDim;
+  }
+
+  const targetTime = booking.status === 'approved'
+    ? getApprovedOrderReadyTime(booking)
+    : getPickupDate(booking)?.getTime() ?? null;
+
+  if (!targetTime || !isValidTime(targetTime)) {
+    return colors.accent.greenDim;
+  }
+
+  const diff = targetTime - nowMs;
+  if (diff < -DUE_NOW_WINDOW_MS) return colors.accent.redDim;
+  if (Math.abs(diff) <= DUE_NOW_WINDOW_MS) return colors.accent.amberDim;
+  return colors.bg.elevated;
+}
+
 function getPrimaryActionLabel(booking: Booking, action: CardAction | undefined, t: TFunction) {
   if (!action) return null;
 
@@ -275,6 +298,7 @@ function BookingCardInner({
   const primaryActionLabel = getPrimaryActionLabel(booking, primaryAction, t);
   const timerLabel = getTimerLabel(booking, nowMs, t, isScheduledOrder);
   const timerColor = getTimerTone(booking, nowMs, isScheduledOrder);
+  const timerBg = getTimerBackground(booking, nowMs, isScheduledOrder);
   const useCompactLayout = compactOrder && isCollection;
   const summaryLabel = isCollection
     ? t('bookingCard.summaryItems', { count: itemCount || 0 })
@@ -413,7 +437,7 @@ function BookingCardInner({
               {noShowCount > 0 ? <AlertTriangle color={colors.accent.red} size={16} /> : null}
               {!hideStatusTags ? <Badge label={status.label} bg={status.bg} fg={status.fg} /> : null}
               {!hideStatusTags ? <Badge label={getSourceLabel(booking.source)} bg={sourceColor.bg} fg={sourceColor.fg} /> : null}
-              {isScheduledOrder ? <Badge label={t('bookingCard.urgency.scheduled')} bg={colors.accent.violetDim} fg={colors.accent.violet} /> : null}
+              {isScheduledOrder && !useCompactLayout ? <Badge label={t('bookingCard.urgency.scheduled')} bg={colors.accent.violetDim} fg={colors.accent.violet} /> : null}
               {noShowCount > 0 ? (
                 <Badge
                   label={t('common.noShowCount', { count: noShowCount })}
@@ -503,17 +527,27 @@ function BookingCardInner({
             </View>
 
             {useCompactLayout && timerLabel ? (
-              <Text
-                numberOfLines={1}
+              <View
                 style={{
                   marginTop: spacing.sm,
-                  color: timerColor,
-                  fontFamily: fonts.bodyBold,
-                  fontSize: fontSize.base,
+                  alignSelf: 'flex-start',
+                  borderRadius: 999,
+                  backgroundColor: timerBg,
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: 5,
                 }}
               >
-                {timerLabel}
-              </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: timerColor,
+                    fontFamily: fonts.bodyBold,
+                    fontSize: fontSize.sm,
+                  }}
+                >
+                  {timerLabel}
+                </Text>
+              </View>
             ) : null}
 
             {isCollection && booking.guest?.phone && !useCompactLayout ? (
