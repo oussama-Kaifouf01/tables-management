@@ -1,0 +1,14 @@
+node_modules/
+builds/
+dist/
+.expo/
+.gradle-user-home/
+android/.gradle/
+android/app/build/
+android/build/
+*.apk
+*.aab
+*.apks
+npm-debug.*
+yarn-debug.*
+yarn-error.*
