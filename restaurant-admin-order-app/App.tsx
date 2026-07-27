@@ -661,7 +661,7 @@ function CreateOrderScreen({ session }: { session: Session }) {
 
         {step === 2 && (
           <ScrollView contentContainerStyle={styles.pageContent} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
-            <SectionIntro icon={<NotebookPen color={colors.amber} size={20} />} title="Cart notes" body="Add instructions to the exact item they apply to." />
+            <SectionIntro icon={<NotebookPen color={colors.amber} size={20} />} title="Cart" body="Adjust quantities fast. Tap the note icon only when an item needs instructions." />
             {cart.map((line) => (
               <CartNoteCard key={line.id} line={line} currency={currency} onMinus={() => changeQty(line.id, -1)} onPlus={() => changeQty(line.id, 1)} onNote={(notes) => updateLineNote(line.id, notes)} />
             ))}
@@ -1112,6 +1112,9 @@ function MenuItemRow({ item, currency, onAdd }: { item: MenuItem; currency: stri
 }
 
 function CartNoteCard({ line, currency, onMinus, onPlus, onNote }: { line: CartLine; currency: string; onMinus: () => void; onPlus: () => void; onNote: (notes: string) => void }) {
+  const [noteOpen, setNoteOpen] = useState(false);
+  const hasNote = line.notes.trim().length > 0;
+
   return (
     <View style={styles.cartNoteCard}>
       <View style={styles.rowBetween}>
@@ -1120,16 +1123,28 @@ function CartNoteCard({ line, currency, onMinus, onPlus, onNote }: { line: CartL
           <OptionLines options={line.selectedOptions} currency={currency} />
           <Text style={styles.priceText}>{money(unitPrice(line) * line.quantity, currency)}</Text>
         </View>
-        <QtyControl quantity={line.quantity} onMinus={onMinus} onPlus={onPlus} />
+        <View style={styles.cartActionRail}>
+          <Pressable
+            onPress={() => setNoteOpen(!noteOpen)}
+            style={[styles.noteIconButton, (noteOpen || hasNote) && styles.noteIconButtonActive]}
+          >
+            <NotebookPen color={noteOpen || hasNote ? colors.amber : colors.secondary} size={18} />
+          </Pressable>
+          <QtyControl quantity={line.quantity} onMinus={onMinus} onPlus={onPlus} />
+        </View>
       </View>
-      <TextInput
-        value={line.notes}
-        onChangeText={onNote}
-        placeholder="Item note, e.g. less onions"
-        placeholderTextColor={colors.muted}
-        multiline
-        style={styles.lineNoteInput}
-      />
+      {!noteOpen && hasNote ? <Text style={styles.notePreviewText}>{line.notes.trim()}</Text> : null}
+      {noteOpen ? (
+        <TextInput
+          value={line.notes}
+          onChangeText={onNote}
+          placeholder="Item note, e.g. less onions"
+          placeholderTextColor={colors.muted}
+          multiline
+          autoFocus
+          style={styles.lineNoteInput}
+        />
+      ) : null}
     </View>
   );
 }
@@ -1225,9 +1240,9 @@ function IconButton({ label, icon, onPress }: { label: string; icon: React.React
 function QtyControl({ quantity, onMinus, onPlus }: { quantity: number; onMinus: () => void; onPlus: () => void }) {
   return (
     <View style={styles.qty}>
-      <Pressable onPress={onMinus} style={styles.qtyButton}><Minus color={colors.text} size={16} /></Pressable>
+      <Pressable onPress={onMinus} style={styles.qtyButton}><Minus color={colors.text} size={17} /></Pressable>
       <Text style={styles.qtyNumber}>{quantity}</Text>
-      <Pressable onPress={onPlus} style={styles.qtyButton}><Plus color={colors.text} size={16} /></Pressable>
+      <Pressable onPress={onPlus} style={[styles.qtyButton, styles.qtyButtonPlus]}><Plus color={colors.bg} size={17} /></Pressable>
     </View>
   );
 }
@@ -1336,14 +1351,19 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 16 },
   metaText: { color: colors.secondary, fontFamily: fonts.body, fontSize: 12, lineHeight: 18 },
   noteText: { color: colors.amber, fontFamily: fonts.medium, fontSize: 12, marginTop: 4 },
+  notePreviewText: { color: colors.amber, fontFamily: fonts.medium, fontSize: 12, lineHeight: 18 },
   optionLines: { gap: 2, marginTop: 4 },
   optionLineText: { color: colors.secondary, fontFamily: fonts.medium, fontSize: 12, lineHeight: 17 },
   optionPriceText: { color: colors.secondary, fontFamily: fonts.semi, fontSize: 11, marginTop: 2 },
   cartNoteCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, gap: 12 },
+  cartActionRail: { alignItems: 'flex-end', gap: 10 },
+  noteIconButton: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  noteIconButtonActive: { backgroundColor: colors.amberDim, borderColor: colors.amber },
   lineNoteInput: { minHeight: 72, textAlignVertical: 'top', color: colors.text, fontFamily: fonts.body, fontSize: 14, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12 },
   qty: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 12, overflow: 'hidden' },
-  qtyButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.elevated },
-  qtyNumber: { minWidth: 34, textAlign: 'center', color: colors.text, fontFamily: fonts.bold, fontSize: 13 },
+  qtyButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.elevated },
+  qtyButtonPlus: { backgroundColor: colors.amber },
+  qtyNumber: { minWidth: 38, textAlign: 'center', color: colors.text, fontFamily: fonts.bold, fontSize: 15 },
   panel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, gap: 12 },
   fieldLabel: { color: colors.secondary, fontFamily: fonts.medium, fontSize: 11, marginBottom: 6 },
   fieldInput: { minHeight: 46, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, color: colors.text, fontFamily: fonts.body, fontSize: 14 },
