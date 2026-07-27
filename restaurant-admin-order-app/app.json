@@ -23,6 +23,12 @@
         "projectId": "92a7352f-a156-4b8e-a9b6-d15b83a1ff15"
       }
     },
-    "owner": "oussamakifo"
+    "owner": "oussamakifo",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/92a7352f-a156-4b8e-a9b6-d15b83a1ff15"
+    }
   }
 }
