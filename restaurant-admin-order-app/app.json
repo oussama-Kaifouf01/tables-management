@@ -13,7 +13,8 @@
     },
     "android": {
       "package": "com.tablesmanagement.adminorders",
-      "versionCode": 1
+      "versionCode": 1,
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "bundler": "metro"

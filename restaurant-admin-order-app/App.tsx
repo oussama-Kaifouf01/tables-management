@@ -40,6 +40,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://api.sheanswers.com').replace(/\/+$/, '');
 const DEFAULT_RESTAURANT_SLUG = process.env.EXPO_PUBLIC_RESTAURANT_SLUG?.trim() || '';
 const SESSION_KEY = 'restaurant-admin-order-session-v1';
+const KEYBOARD_BEHAVIOR = Platform.OS === 'ios' ? 'padding' : 'height';
 
 const colors = {
   bg: '#0f0d0b',
@@ -401,8 +402,8 @@ function LoginScreen({ onLogin }: { onLogin: (session: Session) => Promise<void>
 
   return (
     <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
-        <ScrollView contentContainerStyle={styles.loginContent} keyboardShouldPersistTaps="handled">
+      <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={styles.keyboard}>
+        <ScrollView contentContainerStyle={styles.loginContent} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
           <View style={styles.loginCard}>
             <View style={styles.logoBox}>
               <UtensilsCrossed color={colors.amber} size={30} />
@@ -427,22 +428,24 @@ function AdminApp({ session, onLogout }: { session: Session; onLogout: () => voi
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.appHeader}>
-        <View style={styles.headerTitleWrap}>
-          <Text style={styles.restaurantName}>{session.restaurant.name}</Text>
-          <Text style={styles.headerMeta}>{screen === 'menu' ? 'Admin console' : screenTitle(screen)}</Text>
+      <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={styles.flex}>
+        <View style={styles.appHeader}>
+          <View style={styles.headerTitleWrap}>
+            <Text style={styles.restaurantName}>{session.restaurant.name}</Text>
+            <Text style={styles.headerMeta}>{screen === 'menu' ? 'Admin console' : screenTitle(screen)}</Text>
+          </View>
+          {screen === 'menu' ? (
+            <IconButton label="Logout" icon={<LogOut color={colors.secondary} size={18} />} onPress={onLogout} />
+          ) : (
+            <IconButton label="Back" icon={<ArrowLeft color={colors.text} size={18} />} onPress={() => setScreen('menu')} />
+          )}
         </View>
-        {screen === 'menu' ? (
-          <IconButton label="Logout" icon={<LogOut color={colors.secondary} size={18} />} onPress={onLogout} />
-        ) : (
-          <IconButton label="Back" icon={<ArrowLeft color={colors.text} size={18} />} onPress={() => setScreen('menu')} />
-        )}
-      </View>
 
-      {screen === 'menu' && <MainMenu onSelect={setScreen} />}
-      {screen === 'create-order' && <CreateOrderScreen session={session} />}
-      {screen === 'history' && <HistoryScreen session={session} />}
-      {screen === 'edit-menu' && <EditMenuScreen session={session} />}
+        {screen === 'menu' && <MainMenu onSelect={setScreen} />}
+        {screen === 'create-order' && <CreateOrderScreen session={session} />}
+        {screen === 'history' && <HistoryScreen session={session} />}
+        {screen === 'edit-menu' && <EditMenuScreen session={session} />}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -456,7 +459,7 @@ function screenTitle(screen: Screen) {
 
 function MainMenu({ onSelect }: { onSelect: (screen: Screen) => void }) {
   return (
-    <ScrollView contentContainerStyle={styles.pageContent}>
+    <ScrollView contentContainerStyle={styles.pageContent} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
       <View style={styles.heroBand}>
         <View style={styles.heroIcon}>
           <ShoppingBag color={colors.amber} size={28} />
@@ -625,9 +628,14 @@ function CreateOrderScreen({ session }: { session: Session }) {
   return (
     <View style={styles.flex}>
       <StepHeader step={step} cartCount={cart.reduce((sum, line) => sum + line.quantity, 0)} total={money(totalCart(cart), currency)} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
+      <View style={styles.flex}>
         {step === 1 && (
-          <ScrollView contentContainerStyle={styles.pageContent} refreshControl={<RefreshControl refreshing={loading} onRefresh={loadMenu} tintColor={colors.amber} />}>
+          <ScrollView
+            contentContainerStyle={styles.pageContent}
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="handled"
+            refreshControl={<RefreshControl refreshing={loading} onRefresh={loadMenu} tintColor={colors.amber} />}
+          >
             <SearchBox value={query} onChangeText={setQuery} placeholder="Search menu items" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {categories.map((category) => (
@@ -652,7 +660,7 @@ function CreateOrderScreen({ session }: { session: Session }) {
         )}
 
         {step === 2 && (
-          <ScrollView contentContainerStyle={styles.pageContent}>
+          <ScrollView contentContainerStyle={styles.pageContent} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
             <SectionIntro icon={<NotebookPen color={colors.amber} size={20} />} title="Cart notes" body="Add instructions to the exact item they apply to." />
             {cart.map((line) => (
               <CartNoteCard key={line.id} line={line} currency={currency} onMinus={() => changeQty(line.id, -1)} onPlus={() => changeQty(line.id, 1)} onNote={(notes) => updateLineNote(line.id, notes)} />
@@ -661,7 +669,7 @@ function CreateOrderScreen({ session }: { session: Session }) {
         )}
 
         {step === 3 && (
-          <ScrollView contentContainerStyle={styles.pageContent} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={styles.pageContent} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
             <SectionIntro icon={<CalendarClock color={colors.amber} size={20} />} title="Customer and timing" body="Use simple guest details so the order can be tracked." />
             <View style={styles.panel}>
               <Field label="Customer name" value={guestName} onChangeText={setGuestName} />
@@ -682,7 +690,7 @@ function CreateOrderScreen({ session }: { session: Session }) {
         )}
 
         {step === 4 && (
-          <ScrollView contentContainerStyle={styles.pageContent}>
+          <ScrollView contentContainerStyle={styles.pageContent} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
             <SectionIntro icon={<Check color={colors.green} size={20} />} title="Review order" body="Confirm the cart before sending it to the receiver." />
             <View style={styles.panel}>
               <ReviewRow label="Customer" value={`${guestName} - ${guestPhone}`} />
@@ -710,7 +718,7 @@ function CreateOrderScreen({ session }: { session: Session }) {
             </View>
           </ScrollView>
         )}
-      </KeyboardAvoidingView>
+      </View>
 
       <View style={styles.bottomBar}>
         {step > 1 ? <SecondaryButton label="Back" onPress={() => setStep((current) => Math.max(1, current - 1) as OrderStep)} /> : <Text style={styles.bottomHint}>{cart.length} cart line{cart.length === 1 ? '' : 's'}</Text>}
@@ -778,6 +786,8 @@ function HistoryScreen({ session }: { session: Session }) {
         data={filtered}
         keyExtractor={(item) => item.documentId}
         contentContainerStyle={styles.listContent}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={loading} onRefresh={loadOrders} tintColor={colors.amber} />}
         ListEmptyComponent={<EmptyState title={loading ? 'Loading orders' : 'No orders found'} body="Recent orders will appear here." />}
         renderItem={({ item }) => {
@@ -889,6 +899,8 @@ function EditMenuScreen({ session }: { session: Session }) {
         data={filtered}
         keyExtractor={(item) => item.documentId}
         contentContainerStyle={styles.listContent}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={loading} onRefresh={loadItems} tintColor={colors.amber} />}
         ListEmptyComponent={<EmptyState title={loading ? 'Loading menu' : 'No menu items'} body="Try another search or category." />}
         renderItem={({ item }) => (
