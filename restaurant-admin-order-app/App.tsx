@@ -92,6 +92,24 @@ type MenuVariant = {
   isAvailable?: boolean | null;
 };
 
+type MenuModifier = {
+  id?: number;
+  documentId?: string;
+  menuItemDocumentId?: string;
+  name: string;
+  priceDelta?: number | string | null;
+  isAvailable?: boolean | null;
+};
+
+type SelectedOption = {
+  name: string;
+  group?: string;
+  priceDelta?: number;
+  quantity?: number;
+  menuItemDocumentId?: string;
+  notes?: string;
+};
+
 type MenuItem = {
   id?: number;
   documentId: string;
@@ -101,12 +119,17 @@ type MenuItem = {
   isAvailable?: boolean;
   category?: { name?: string | null; documentId?: string | null } | null;
   variants?: MenuVariant[];
+  modifiers?: MenuModifier[];
+  orderRole?: 'standalone' | 'child_only';
+  extraAppliesToCategories?: string[] | null;
+  extraAppliesToItems?: string[] | null;
 };
 
 type CartLine = {
   id: string;
   menuItem: MenuItem;
   variant?: MenuVariant | null;
+  selectedOptions: SelectedOption[];
   quantity: number;
   notes: string;
 };
@@ -125,6 +148,7 @@ type CustomerOrder = {
     notes?: string | null;
     menuItem?: { name?: string | null; basePrice?: number | string | null } | null;
     variant?: { name?: string | null; priceDelta?: number | string | null } | null;
+    selectedOptions?: SelectedOption[] | string | null;
   }>;
 };
 
@@ -192,8 +216,21 @@ function todayParts() {
   return { date, time };
 }
 
-function unitPrice(line: CartLine) {
+function selectedOptionTotal(selectedOptions: SelectedOption[] | unknown) {
+  if (!Array.isArray(selectedOptions)) return 0;
+  return selectedOptions.reduce((sum, option) => {
+    const quantity = Math.max(1, Number((option as SelectedOption).quantity) || 1);
+    const priceDelta = Number((option as SelectedOption).priceDelta ?? 0);
+    return sum + (Number.isFinite(priceDelta) ? priceDelta * quantity : 0);
+  }, 0);
+}
+
+function baseUnitPrice(line: CartLine) {
   return Number(line.menuItem.basePrice ?? 0) + Number(line.variant?.priceDelta ?? 0);
+}
+
+function unitPrice(line: CartLine) {
+  return baseUnitPrice(line) + selectedOptionTotal(line.selectedOptions);
 }
 
 function totalCart(cart: CartLine[]) {
@@ -204,12 +241,89 @@ function categoryName(item: MenuItem) {
   return item.category?.name?.trim() || 'Uncategorized';
 }
 
-function cartLineId(item: MenuItem, variant?: MenuVariant | null) {
-  return `${item.documentId}:${variant?.documentId ?? 'base'}`;
+function optionKey(option: SelectedOption | undefined) {
+  if (!option) return '';
+  return [
+    option.group ?? '',
+    option.name,
+    option.menuItemDocumentId ?? '',
+    Number(option.priceDelta ?? 0),
+  ].join(':');
+}
+
+function cartLineId(item: MenuItem, variant?: MenuVariant | null, selectedOptions: SelectedOption[] = []) {
+  const optionsKey = selectedOptions.map(optionKey).sort().join('|');
+  return `${item.documentId}:${variant?.documentId ?? 'base'}:${optionsKey || 'no-options'}`;
 }
 
 function availableVariants(item: MenuItem) {
   return (item.variants ?? []).filter((variant) => variant.isAvailable !== false);
+}
+
+function availableModifiers(item: MenuItem) {
+  return (item.modifiers ?? []).filter((modifier) => modifier.isAvailable !== false && modifier.name?.trim());
+}
+
+function splitOptionName(name: string) {
+  const [maybeGroup, ...rest] = name.split(':');
+  const optionName = rest.join(':').trim();
+  return optionName ? { group: maybeGroup.trim(), name: optionName } : { group: undefined, name: name.trim() };
+}
+
+function modifierToSelectedOption(modifier: MenuModifier): SelectedOption {
+  const parsed = splitOptionName(modifier.name);
+  const priceDelta = Number(modifier.priceDelta ?? 0);
+  return {
+    name: parsed.name,
+    ...(parsed.group ? { group: parsed.group } : {}),
+    ...(Number.isFinite(priceDelta) && priceDelta !== 0 ? { priceDelta } : {}),
+    ...(modifier.menuItemDocumentId ? { menuItemDocumentId: modifier.menuItemDocumentId } : {}),
+  };
+}
+
+function groupedModifiers(item: MenuItem) {
+  const groups = new Map<string, SelectedOption[]>();
+  const extras: SelectedOption[] = [];
+  for (const modifier of availableModifiers(item)) {
+    const option = modifierToSelectedOption(modifier);
+    if (option.group) groups.set(option.group, [...(groups.get(option.group) ?? []), option]);
+    else extras.push(option);
+  }
+  return { groups: Array.from(groups.entries()).map(([title, options]) => ({ title, options })), extras };
+}
+
+function selectedOptionLabel(option: SelectedOption, currency: string) {
+  const quantity = Math.max(1, Number(option.quantity) || 1);
+  const priceDelta = Number(option.priceDelta ?? 0);
+  const price = Number.isFinite(priceDelta) && priceDelta !== 0 ? ` ${priceDelta > 0 ? '+' : ''}${money(priceDelta * quantity, currency)}` : '';
+  return `${option.group ? `${option.group}: ` : ''}${quantity > 1 ? `${quantity}x ` : ''}${option.name}${price}`;
+}
+
+function normalizeOrderSelectedOptions(input: SelectedOption[] | string | null | undefined): SelectedOption[] {
+  if (typeof input === 'string' && input.trim()) {
+    try {
+      return normalizeOrderSelectedOptions(JSON.parse(input));
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(input)) return [];
+  return input
+    .map((option: any) => {
+      const name = String(option?.name ?? option?.label ?? option?.menuItemName ?? '').trim();
+      if (!name) return null;
+      const quantity = Math.max(1, Number(option.quantity) || 1);
+      const priceDelta = Number(option.priceDelta ?? 0);
+      return {
+        name,
+        ...(quantity !== 1 ? { quantity } : {}),
+        ...(typeof option.group === 'string' && option.group.trim() ? { group: option.group.trim() } : {}),
+        ...(typeof option.menuItemDocumentId === 'string' && option.menuItemDocumentId.trim() ? { menuItemDocumentId: option.menuItemDocumentId.trim() } : {}),
+        ...(Number.isFinite(priceDelta) && priceDelta !== 0 ? { priceDelta } : {}),
+        ...(typeof option.notes === 'string' && option.notes.trim() ? { notes: option.notes.trim() } : {}),
+      } satisfies SelectedOption;
+    })
+    .filter(Boolean) as SelectedOption[];
 }
 
 export default function App() {
@@ -376,7 +490,7 @@ function CreateOrderScreen({ session }: { session: Session }) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [variantItem, setVariantItem] = useState<MenuItem | null>(null);
+  const [customizingItem, setCustomizingItem] = useState<MenuItem | null>(null);
   const [guestName, setGuestName] = useState('Walk-in guest');
   const [guestPhone, setGuestPhone] = useState('0000000000');
   const [orderNote, setOrderNote] = useState('');
@@ -426,19 +540,20 @@ function CreateOrderScreen({ session }: { session: Session }) {
     return Array.from(groups.entries()).map(([title, items]) => ({ title, items }));
   }, [menu, query, selectedCategory]);
 
-  function addLine(item: MenuItem, variant?: MenuVariant | null) {
-    const id = cartLineId(item, variant);
+  function addLine(item: MenuItem, variant?: MenuVariant | null, selectedOptions: SelectedOption[] = []) {
+    const id = cartLineId(item, variant, selectedOptions);
     setCart((current) => {
       const existing = current.find((line) => line.id === id);
       if (existing) return current.map((line) => (line.id === id ? { ...line, quantity: line.quantity + 1 } : line));
-      return [...current, { id, menuItem: item, variant: variant ?? null, quantity: 1, notes: '' }];
+      return [...current, { id, menuItem: item, variant: variant ?? null, selectedOptions, quantity: 1, notes: '' }];
     });
   }
 
   function startAdd(item: MenuItem) {
     const variants = availableVariants(item);
-    if (variants.length > 0) setVariantItem(item);
-    else addLine(item, null);
+    const modifiers = availableModifiers(item);
+    if (variants.length > 0 || modifiers.length > 0) setCustomizingItem(item);
+    else addLine(item, null, []);
   }
 
   function changeQty(id: string, delta: number) {
@@ -490,6 +605,7 @@ function CreateOrderScreen({ session }: { session: Session }) {
             variantDocumentId: line.variant?.documentId,
             quantity: line.quantity,
             notes: line.notes.trim() || undefined,
+            selectedOptions: line.selectedOptions,
             course: 'main',
           })),
         },
@@ -580,9 +696,15 @@ function CreateOrderScreen({ session }: { session: Session }) {
                 <View key={line.id} style={styles.reviewItem}>
                   <View style={styles.flex}>
                     <Text style={styles.itemTitle}>{line.quantity} x {line.menuItem.name}{line.variant ? ` - ${line.variant.name}` : ''}</Text>
+                    <OptionLines options={line.selectedOptions} currency={currency} />
                     {!!line.notes.trim() && <Text style={styles.noteText}>{line.notes.trim()}</Text>}
                   </View>
-                  <Text style={styles.priceText}>{money(unitPrice(line) * line.quantity, currency)}</Text>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.priceText}>{money(baseUnitPrice(line) * line.quantity, currency)}</Text>
+                    {selectedOptionTotal(line.selectedOptions) > 0 ? (
+                      <Text style={styles.optionPriceText}>+ {money(selectedOptionTotal(line.selectedOptions) * line.quantity, currency)}</Text>
+                    ) : null}
+                  </View>
                 </View>
               ))}
             </View>
@@ -599,13 +721,13 @@ function CreateOrderScreen({ session }: { session: Session }) {
         )}
       </View>
 
-      <VariantModal
-        item={variantItem}
+      <ItemOptionsModal
+        item={customizingItem}
         currency={currency}
-        onClose={() => setVariantItem(null)}
-        onSelect={(variant) => {
-          if (variantItem) addLine(variantItem, variant);
-          setVariantItem(null);
+        onClose={() => setCustomizingItem(null)}
+        onAdd={(variant, selectedOptions) => {
+          if (customizingItem) addLine(customizingItem, variant, selectedOptions);
+          setCustomizingItem(null);
         }}
       />
     </View>
@@ -660,8 +782,9 @@ function HistoryScreen({ session }: { session: Session }) {
         ListEmptyComponent={<EmptyState title={loading ? 'Loading orders' : 'No orders found'} body="Recent orders will appear here." />}
         renderItem={({ item }) => {
           const total = (item.preOrderItems ?? []).reduce((sum, line) => {
+            const options = normalizeOrderSelectedOptions(line.selectedOptions);
             const base = Number(line.menuItem?.basePrice ?? 0) + Number(line.variant?.priceDelta ?? 0);
-            return sum + base * Number(line.quantity ?? 1);
+            return sum + (base + selectedOptionTotal(options)) * Number(line.quantity ?? 1);
           }, 0);
           return (
             <View style={styles.orderCard}>
@@ -673,11 +796,18 @@ function HistoryScreen({ session }: { session: Session }) {
                 <StatusPill status={item.status} />
               </View>
               <View style={styles.orderItems}>
-                {(item.preOrderItems ?? []).slice(0, 4).map((line, index) => (
-                  <Text key={`${item.documentId}-${index}`} style={styles.metaText}>
-                    {line.quantity} x {line.menuItem?.name ?? 'Menu item'}{line.variant?.name ? ` - ${line.variant.name}` : ''}{line.notes ? ` (${line.notes})` : ''}
-                  </Text>
-                ))}
+                {(item.preOrderItems ?? []).slice(0, 4).map((line, index) => {
+                  const options = normalizeOrderSelectedOptions(line.selectedOptions);
+                  return (
+                    <View key={`${item.documentId}-${index}`} style={{ gap: 2 }}>
+                      <Text style={styles.metaText}>
+                        {line.quantity} x {line.menuItem?.name ?? 'Menu item'}{line.variant?.name ? ` - ${line.variant.name}` : ''}
+                      </Text>
+                      <OptionLines options={options} currency={currency} />
+                      {line.notes ? <Text style={styles.noteText}>{line.notes}</Text> : null}
+                    </View>
+                  );
+                })}
               </View>
               <Text style={styles.priceText}>{money(total, currency)}</Text>
             </View>
@@ -704,7 +834,7 @@ function EditMenuScreen({ session }: { session: Session }) {
         token: session.token,
         query: {
           filters: { restaurant: { documentId: { $eq: session.restaurant.documentId } }, deleted: { $ne: true } },
-          populate: { category: true },
+          populate: { category: true, modifiers: true },
           sort: ['sortOrder:asc', 'name:asc'],
           pagination: { pageSize: 200 },
         },
@@ -765,8 +895,14 @@ function EditMenuScreen({ session }: { session: Session }) {
           <View style={styles.editCard}>
             <View style={styles.rowBetween}>
               <View style={styles.flex}>
-                <Text style={styles.itemTitle}>{item.name}</Text>
-                <Text style={styles.metaText}>{categoryName(item)}</Text>
+                <View style={styles.rowStart}>
+                  <Text style={styles.itemTitle}>{item.name}</Text>
+                  {item.orderRole === 'child_only' ? <Text style={styles.extraOnlyBadge}>Extra only</Text> : null}
+                </View>
+                <Text style={styles.metaText}>
+                  {categoryName(item)}
+                  {availableModifiers(item).length > 0 ? ` - ${availableModifiers(item).length} extras` : ''}
+                </Text>
               </View>
               <Pressable
                 disabled={savingId === item.documentId}
@@ -824,8 +960,43 @@ function StepHeader({ step, cartCount, total }: { step: OrderStep; cartCount: nu
   );
 }
 
-function VariantModal({ item, currency, onClose, onSelect }: { item: MenuItem | null; currency: string; onClose: () => void; onSelect: (variant: MenuVariant) => void }) {
+function ItemOptionsModal({
+  item,
+  currency,
+  onClose,
+  onAdd,
+}: {
+  item: MenuItem | null;
+  currency: string;
+  onClose: () => void;
+  onAdd: (variant: MenuVariant | null, selectedOptions: SelectedOption[]) => void;
+}) {
   const variants = item ? availableVariants(item) : [];
+  const { groups, extras } = item ? groupedModifiers(item) : { groups: [], extras: [] };
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [groupSelections, setGroupSelections] = useState<Record<string, SelectedOption>>({});
+  const [extraSelections, setExtraSelections] = useState<SelectedOption[]>([]);
+
+  useEffect(() => {
+    if (!item) return;
+    setSelectedVariantId(variants[0]?.documentId ?? null);
+    setGroupSelections(Object.fromEntries(groups.map((group) => [group.title, group.options[0]])));
+    setExtraSelections([]);
+  }, [item?.documentId]);
+
+  const selectedVariant = variants.find((variant) => variant.documentId === selectedVariantId) ?? null;
+  const selectedOptions = [...Object.values(groupSelections), ...extraSelections];
+  const total = Number(item?.basePrice ?? 0) + Number(selectedVariant?.priceDelta ?? 0) + selectedOptionTotal(selectedOptions);
+
+  function toggleExtra(option: SelectedOption) {
+    setExtraSelections((current) => {
+      const key = optionKey(option);
+      return current.some((entry) => optionKey(entry) === key)
+        ? current.filter((entry) => optionKey(entry) !== key)
+        : [...current, option];
+    });
+  }
+
   return (
     <Modal visible={!!item} transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.modalBackdrop}>
@@ -833,20 +1004,72 @@ function VariantModal({ item, currency, onClose, onSelect }: { item: MenuItem | 
           <View style={styles.rowBetween}>
             <View style={styles.flex}>
               <Text style={styles.modalTitle}>{item?.name}</Text>
-              <Text style={styles.metaText}>Choose a variant</Text>
+              <Text style={styles.metaText}>Choose variants, toppings, and extras</Text>
             </View>
             <SecondaryButton label="Close" onPress={onClose} />
           </View>
-          <View style={styles.stack}>
-            {variants.map((variant) => (
-              <Pressable key={variant.documentId} style={styles.variantRow} onPress={() => onSelect(variant)}>
-                <View>
-                  <Text style={styles.itemTitle}>{variant.name}</Text>
-                  <Text style={styles.metaText}>Base {money(item?.basePrice, currency)}{Number(variant.priceDelta ?? 0) ? ` + ${money(variant.priceDelta, currency)}` : ''}</Text>
-                </View>
-                <Plus color={colors.amber} size={20} />
-              </Pressable>
+          <ScrollView style={{ maxHeight: 440 }} contentContainerStyle={styles.stack}>
+            {variants.length > 0 ? (
+              <View style={styles.optionGroup}>
+                <Text style={styles.groupTitle}>Variant</Text>
+                {variants.map((variant) => {
+                  const active = selectedVariantId === variant.documentId;
+                  const delta = Number(variant.priceDelta ?? 0);
+                  return (
+                    <Pressable key={variant.documentId} style={[styles.optionRow, active && styles.optionRowActive]} onPress={() => setSelectedVariantId(variant.documentId)}>
+                      <View style={styles.flex}>
+                        <Text style={styles.itemTitle}>{variant.name}</Text>
+                        <Text style={styles.metaText}>{delta ? `${delta > 0 ? '+' : ''}${money(delta, currency)}` : 'No price change'}</Text>
+                      </View>
+                      {active ? <Check color={colors.amber} size={19} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            {groups.map((group) => (
+              <View key={group.title} style={styles.optionGroup}>
+                <Text style={styles.groupTitle}>{group.title}</Text>
+                {group.options.map((option) => {
+                  const active = optionKey(groupSelections[group.title]) === optionKey(option);
+                  return (
+                    <Pressable key={optionKey(option)} style={[styles.optionRow, active && styles.optionRowActive]} onPress={() => setGroupSelections((current) => ({ ...current, [group.title]: option }))}>
+                      <View style={styles.flex}>
+                        <Text style={styles.itemTitle}>{option.name}</Text>
+                        <Text style={styles.metaText}>{Number(option.priceDelta ?? 0) ? selectedOptionLabel(option, currency) : 'Required choice'}</Text>
+                      </View>
+                      {active ? <Check color={colors.amber} size={19} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
             ))}
+
+            {extras.length > 0 ? (
+              <View style={styles.optionGroup}>
+                <Text style={styles.groupTitle}>Toppings and extras</Text>
+                {extras.map((option) => {
+                  const active = extraSelections.some((entry) => optionKey(entry) === optionKey(option));
+                  return (
+                    <Pressable key={optionKey(option)} style={[styles.optionRow, active && styles.optionRowActive]} onPress={() => toggleExtra(option)}>
+                      <View style={styles.flex}>
+                        <Text style={styles.itemTitle}>{option.name}</Text>
+                        <Text style={styles.metaText}>{Number(option.priceDelta ?? 0) ? selectedOptionLabel(option, currency) : 'Included'}</Text>
+                      </View>
+                      {active ? <Check color={colors.amber} size={19} /> : <Plus color={colors.muted} size={18} />}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </ScrollView>
+          <View style={styles.rowBetween}>
+            <View>
+              <Text style={styles.metaText}>Line price</Text>
+              <Text style={styles.priceText}>{money(total, currency)}</Text>
+            </View>
+            <PrimaryButton label="Add item" onPress={() => onAdd(selectedVariant, selectedOptions)} icon={<Plus color={colors.bg} size={18} />} />
           </View>
         </View>
       </View>
@@ -856,12 +1079,15 @@ function VariantModal({ item, currency, onClose, onSelect }: { item: MenuItem | 
 
 function MenuItemRow({ item, currency, onAdd }: { item: MenuItem; currency: string; onAdd: () => void }) {
   const variants = availableVariants(item);
+  const modifiers = availableModifiers(item);
   return (
     <View style={styles.itemCard}>
       <View style={styles.flex}>
         <View style={styles.rowStart}>
           <Text style={styles.itemTitle}>{item.name}</Text>
           {variants.length > 0 && <Text style={styles.variantBadge}>{variants.length} variants</Text>}
+          {modifiers.length > 0 && <Text style={styles.extraBadge}>{modifiers.length} extras</Text>}
+          {item.orderRole === 'child_only' && <Text style={styles.extraOnlyBadge}>Extra only</Text>}
         </View>
         {!!item.description && <Text style={styles.itemDescription} numberOfLines={2}>{item.description}</Text>}
         <Text style={styles.priceText}>{money(item.basePrice, currency)}</Text>
@@ -879,6 +1105,7 @@ function CartNoteCard({ line, currency, onMinus, onPlus, onNote }: { line: CartL
       <View style={styles.rowBetween}>
         <View style={styles.flex}>
           <Text style={styles.itemTitle}>{line.menuItem.name}{line.variant ? ` - ${line.variant.name}` : ''}</Text>
+          <OptionLines options={line.selectedOptions} currency={currency} />
           <Text style={styles.priceText}>{money(unitPrice(line) * line.quantity, currency)}</Text>
         </View>
         <QtyControl quantity={line.quantity} onMinus={onMinus} onPlus={onPlus} />
@@ -891,6 +1118,19 @@ function CartNoteCard({ line, currency, onMinus, onPlus, onNote }: { line: CartL
         multiline
         style={styles.lineNoteInput}
       />
+    </View>
+  );
+}
+
+function OptionLines({ options, currency }: { options: SelectedOption[]; currency: string }) {
+  if (options.length === 0) return null;
+  return (
+    <View style={styles.optionLines}>
+      {options.map((option) => (
+        <Text key={optionKey(option)} style={styles.optionLineText}>
+          + {selectedOptionLabel(option, currency)}
+        </Text>
+      ))}
     </View>
   );
 }
@@ -1077,11 +1317,16 @@ const styles = StyleSheet.create({
   rowStart: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   variantBadge: { color: colors.blue, backgroundColor: colors.blueDim, overflow: 'hidden', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, fontFamily: fonts.semi, fontSize: 10 },
+  extraBadge: { color: colors.green, backgroundColor: colors.greenDim, overflow: 'hidden', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, fontFamily: fonts.semi, fontSize: 10 },
+  extraOnlyBadge: { color: colors.amber, backgroundColor: colors.amberDim, overflow: 'hidden', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, fontFamily: fonts.semi, fontSize: 10 },
   sectionIntro: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, flexDirection: 'row', gap: 12 },
   sectionIntroIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.amberDim, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 16 },
   metaText: { color: colors.secondary, fontFamily: fonts.body, fontSize: 12, lineHeight: 18 },
   noteText: { color: colors.amber, fontFamily: fonts.medium, fontSize: 12, marginTop: 4 },
+  optionLines: { gap: 2, marginTop: 4 },
+  optionLineText: { color: colors.secondary, fontFamily: fonts.medium, fontSize: 12, lineHeight: 17 },
+  optionPriceText: { color: colors.secondary, fontFamily: fonts.semi, fontSize: 11, marginTop: 2 },
   cartNoteCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, gap: 12 },
   lineNoteInput: { minHeight: 72, textAlignVertical: 'top', color: colors.text, fontFamily: fonts.body, fontSize: 14, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12 },
   qty: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 12, overflow: 'hidden' },
@@ -1114,6 +1359,9 @@ const styles = StyleSheet.create({
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
   modalSheet: { backgroundColor: colors.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, gap: 16, borderWidth: 1, borderColor: colors.border },
   modalTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 20 },
+  optionGroup: { gap: 8 },
+  optionRow: { backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  optionRowActive: { borderColor: colors.amber, backgroundColor: colors.amberDim },
   variantRow: { backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   orderCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, gap: 10 },
   orderItems: { gap: 2 },
