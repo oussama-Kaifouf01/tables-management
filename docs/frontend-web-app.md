@@ -1,0 +1,77 @@
+# Frontend Web App
+
+The main web app lives in `frontend/`.
+
+## Core Libraries
+
+- React 19
+- Vite
+- TypeScript
+- React Router
+- TanStack Query
+- Zustand
+- React Hook Form
+- Zod
+- Tailwind CSS
+- Framer Motion
+- Lucide icons
+
+## Route Map
+
+| Route | Page | Purpose |
+| --- | --- | --- |
+| `/login` | `LoginPage.tsx` | Login/register |
+| `/onboarding` | `OnboardingPage.tsx` | First restaurant setup |
+| `/dashboard` | `DashboardPage.tsx` | Overview, KPIs, today timeline |
+| `/floor-plan` | `FloorPlanPage.tsx` | Areas, tables, floor plan editing |
+| `/bookings` | `BookingsPage.tsx` | Booking list, timeline, calendar |
+| `/bookings/:id` | `BookingDetailPage.tsx` | Single booking detail |
+| `/opening-hours` | `OpeningHoursPage.tsx` | Booking/order/delivery schedule |
+| `/customers` | `CustomersPage.tsx` | CRM/customer history |
+| `/collections` | `CollectionsPage.tsx` | Customer collection/delivery orders |
+| `/pos` | `POSPage.tsx` | POS terminal and menu management |
+| `/kitchen` | `KitchenPage.tsx` | Kitchen workflow |
+| `/custom-fields` | `CustomFieldsPage.tsx` | Booking custom fields |
+| `/settings` | `SettingsPage.tsx` | Restaurant identity, delivery, features, appearance, API keys |
+| `/she-answers` | `SheAnswersPage.tsx` | Voice agent setup and diagnostics |
+| `/platform-admin` | `PlatformAdminPage.tsx` | Platform-only admin tools |
+| `/:slug` | `PublicBookingPage.tsx` | Public customer page |
+| `/:slug/orders/:id` | `PublicBookingPage.tsx` | Public order status page |
+
+## Data Access Pattern
+
+- API helpers live in `frontend/src/lib/strapi.ts`.
+- Query/mutation hooks live in `frontend/src/lib/queries/`.
+- Auth token is stored by `frontend/src/utils/storage.ts`.
+- `AuthContext` verifies token and syncs restaurant state.
+- `useAppStore` stores selected restaurant id, feature flags, language, onboarding state.
+
+Prefer existing query hooks over direct `fetch` in components. Direct `fetch` is acceptable for public endpoints where the code already follows that pattern.
+
+## Public Customer Page
+
+The public page supports:
+
+- Reservations.
+- Pickup/collection orders.
+- Delivery orders.
+- ASAP orders when `restaurant.acceptAsapOrders` is true.
+- Scheduled orders when `bookingPageConfig.allowScheduledCollectionOrders` is true.
+- Flat delivery fee through `restaurant.deliveryFlatFee`.
+- Per-km delivery fee through `restaurant.deliveryChargePerKm`.
+
+Delivery behavior:
+
+- If `deliveryFlatFee > 0`, no GPS is required and that amount is used.
+- If `deliveryFlatFee` is 0 and `deliveryChargePerKm > 0`, customer GPS/map pin is required.
+- If both are 0, delivery has no added fee.
+
+## UI Rules
+
+- Use existing components in `src/components/ui`.
+- Use Lucide icons when an icon exists.
+- Keep admin screens dense, clear, and task-oriented.
+- Avoid nested cards and marketing-style hero layouts inside operational tools.
+- Text must fit on mobile and desktop.
+- Prefer established local patterns over new abstractions.
+

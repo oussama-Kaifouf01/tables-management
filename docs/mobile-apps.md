@@ -1,0 +1,100 @@
+# Mobile Apps
+
+There are two Expo/React Native apps.
+
+## SheAnswers Order Receiver App
+
+Path:
+
+```text
+sheanswers-order-receiver-app/
+```
+
+Purpose:
+
+- Restaurant-facing live order receiver.
+- Runs on Sunmi Android devices.
+- Rings on incoming customer orders.
+- Prints receipts.
+- Shows ASAP and scheduled orders.
+- Lets staff accept, decline, and set estimated ready time.
+- Registers Expo/native push tokens for backend notifications.
+
+Important dependencies:
+
+- Expo SDK 54.
+- React Native 0.81.
+- `expo-updates`.
+- `expo-notifications`.
+- `@mitsuharu/react-native-sunmi-printer-library`.
+- Zustand and TanStack Query.
+
+Common commands:
+
+```powershell
+npm start
+npm run android
+```
+
+EAS profiles:
+
+- `development`: dev client APK.
+- `preview`: internal APK with `channel: preview`.
+- `production`: Android app bundle.
+
+Build preview APK:
+
+```powershell
+eas build --platform android --profile preview
+```
+
+Push OTA update to preview:
+
+```powershell
+eas update --channel preview --message "message"
+```
+
+Notes:
+
+- APK rebuild is required for native changes, new native packages, permissions, assets bundled natively, app config changes, or runtime version changes.
+- OTA update is enough for JS/TS UI and logic changes that are compatible with the installed runtime.
+- If an EAS update upload fails with a network error, retry the same command. A new APK is not required.
+
+## Restaurant Admin Order App
+
+Path:
+
+```text
+restaurant-admin-order-app/
+```
+
+Purpose:
+
+- Lightweight mobile/admin view for busy restaurant owners.
+- Login with restaurant account.
+- Manage customer orders and customer/order details.
+- Designed for fast scanning and minimal input friction.
+
+Commands:
+
+```powershell
+npm start
+npm run typecheck
+npm run build:preview
+```
+
+Known typecheck workaround:
+
+```powershell
+node --stack_size=8192 .\node_modules\typescript\lib\tsc.js --noEmit
+```
+
+## Channels and Updates
+
+Expo channels route OTA updates to compatible builds.
+
+- A build receives updates from the channel baked into that build.
+- You cannot assign a channel to an already installed build after the fact.
+- To use OTA updates reliably, create builds with the intended channel, for example `preview`.
+- `eas update --channel preview` changes JS/UI automatically for installed compatible preview builds after the app checks for updates.
+
