@@ -15,6 +15,8 @@ This directory documents the TablesManagement system: the restaurant web app, St
 - [Product Screens](./screens.md)
 - [Engineering Rules](./engineering-rules.md)
 - [FAQ](./faq.md)
+- [User Guide](./user-guide/README.md)
+- [LLM User Support Knowledge Base](./user-guide/llm-knowledge-base.md)
 
 ## Main Applications
 
@@ -35,4 +37,3 @@ This directory documents the TablesManagement system: the restaurant web app, St
 | Frontend production behavior | Uses `https://api.sheanswers.com` when hosted on `sheanswers.com` |
 
 Do not store secrets in these docs. Reference environment variable names only.
-
