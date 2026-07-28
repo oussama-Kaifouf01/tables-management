@@ -10,16 +10,18 @@ import {
   Clock,
   History,
   LogOut,
+  Mic,
   Minus,
   NotebookPen,
   Pencil,
   Plus,
   Search,
+  Settings,
   ShoppingBag,
   SlidersHorizontal,
   UtensilsCrossed,
 } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -41,6 +43,7 @@ import { AssistantWidget } from './AssistantWidget';
 const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://api.sheanswers.com').replace(/\/+$/, '');
 const DEFAULT_RESTAURANT_SLUG = process.env.EXPO_PUBLIC_RESTAURANT_SLUG?.trim() || '';
 const SESSION_KEY = 'restaurant-admin-order-session-v1';
+const PREFERENCES_KEY = 'restaurant-admin-order-preferences-v1';
 const KEYBOARD_BEHAVIOR = Platform.OS === 'ios' ? 'padding' : 'height';
 
 const colors = {
@@ -71,7 +74,12 @@ const fonts = {
   bold: 'PlusJakartaSans_700Bold',
 };
 
-type Screen = 'menu' | 'create-order' | 'history' | 'edit-menu';
+const DEFAULT_PREFERENCES: AdminPreferences = {
+  defaultGuestName: 'Walk-in guest',
+  defaultGuestPhone: '0000000000',
+};
+
+type Screen = 'menu' | 'create-order' | 'history' | 'edit-menu' | 'settings';
 type OrderStep = 1 | 2 | 3 | 4;
 
 type Session = {
@@ -85,6 +93,11 @@ type Restaurant = {
   name: string;
   slug: string;
   currency?: string | null;
+};
+
+type AdminPreferences = {
+  defaultGuestName: string;
+  defaultGuestPhone: string;
 };
 
 type MenuVariant = {
@@ -218,6 +231,14 @@ function todayParts() {
   return { date, time };
 }
 
+function normalizePreferences(value: unknown): AdminPreferences {
+  const raw = value && typeof value === 'object' ? value as Partial<AdminPreferences> : {};
+  return {
+    defaultGuestName: raw.defaultGuestName?.trim() || DEFAULT_PREFERENCES.defaultGuestName,
+    defaultGuestPhone: raw.defaultGuestPhone?.trim() || DEFAULT_PREFERENCES.defaultGuestPhone,
+  };
+}
+
 function selectedOptionTotal(selectedOptions: SelectedOption[] | unknown) {
   if (!Array.isArray(selectedOptions)) return 0;
   return selectedOptions.reduce((sum, option) => {
@@ -330,6 +351,7 @@ function normalizeOrderSelectedOptions(input: SelectedOption[] | string | null |
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
+  const [preferences, setPreferences] = useState<AdminPreferences>(DEFAULT_PREFERENCES);
   const [booting, setBooting] = useState(true);
   const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
@@ -339,9 +361,10 @@ export default function App() {
   });
 
   useEffect(() => {
-    AsyncStorage.getItem(SESSION_KEY)
-      .then((raw) => {
-        if (raw) setSession(JSON.parse(raw));
+    Promise.all([AsyncStorage.getItem(SESSION_KEY), AsyncStorage.getItem(PREFERENCES_KEY)])
+      .then(([rawSession, rawPreferences]) => {
+        if (rawSession) setSession(JSON.parse(rawSession));
+        if (rawPreferences) setPreferences(normalizePreferences(JSON.parse(rawPreferences)));
       })
       .finally(() => setBooting(false));
   }, []);
@@ -350,6 +373,12 @@ export default function App() {
     setSession(next);
     if (next) await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(next));
     else await AsyncStorage.removeItem(SESSION_KEY);
+  }, []);
+
+  const savePreferences = useCallback(async (next: AdminPreferences) => {
+    const normalized = normalizePreferences(next);
+    setPreferences(normalized);
+    await AsyncStorage.setItem(PREFERENCES_KEY, JSON.stringify(normalized));
   }, []);
 
   if (booting || (!fontsLoaded && !fontError)) {
@@ -365,7 +394,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar style="light" />
-      {session ? <AdminApp session={session} onLogout={() => saveSession(null)} /> : <LoginScreen onLogin={saveSession} />}
+      {session ? (
+        <AdminApp session={session} preferences={preferences} onSavePreferences={savePreferences} onLogout={() => saveSession(null)} />
+      ) : (
+        <LoginScreen onLogin={saveSession} />
+      )}
     </SafeAreaProvider>
   );
 }
@@ -424,7 +457,17 @@ function LoginScreen({ onLogin }: { onLogin: (session: Session) => Promise<void>
   );
 }
 
-function AdminApp({ session, onLogout }: { session: Session; onLogout: () => void }) {
+function AdminApp({
+  session,
+  preferences,
+  onSavePreferences,
+  onLogout,
+}: {
+  session: Session;
+  preferences: AdminPreferences;
+  onSavePreferences: (preferences: AdminPreferences) => Promise<void>;
+  onLogout: () => void;
+}) {
   const [screen, setScreen] = useState<Screen>('menu');
 
   return (
@@ -443,9 +486,10 @@ function AdminApp({ session, onLogout }: { session: Session; onLogout: () => voi
         </View>
 
         {screen === 'menu' && <MainMenu onSelect={setScreen} />}
-        {screen === 'create-order' && <CreateOrderScreen session={session} />}
+        {screen === 'create-order' && <CreateOrderScreen session={session} preferences={preferences} />}
         {screen === 'history' && <HistoryScreen session={session} />}
         {screen === 'edit-menu' && <EditMenuScreen session={session} />}
+        {screen === 'settings' && <SettingsScreen preferences={preferences} onSave={onSavePreferences} />}
         <AssistantWidget session={session} />
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -456,6 +500,7 @@ function screenTitle(screen: Screen) {
   if (screen === 'create-order') return 'Create order';
   if (screen === 'history') return 'Order history';
   if (screen === 'edit-menu') return 'Edit menu';
+  if (screen === 'settings') return 'Settings';
   return 'Admin console';
 }
 
@@ -484,20 +529,66 @@ function MainMenu({ onSelect }: { onSelect: (screen: Screen) => void }) {
           subtitle="Availability and quick price edits"
           onPress={() => onSelect('edit-menu')}
         />
+        <DashboardTile
+          icon={<Settings color={colors.amber} size={22} />}
+          title="Settings"
+          subtitle="Default customer details for quick orders"
+          onPress={() => onSelect('settings')}
+        />
       </View>
     </ScrollView>
   );
 }
 
-function CreateOrderScreen({ session }: { session: Session }) {
+function SettingsScreen({ preferences, onSave }: { preferences: AdminPreferences; onSave: (preferences: AdminPreferences) => Promise<void> }) {
+  const [defaultGuestName, setDefaultGuestName] = useState(preferences.defaultGuestName);
+  const [defaultGuestPhone, setDefaultGuestPhone] = useState(preferences.defaultGuestPhone);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setDefaultGuestName(preferences.defaultGuestName);
+    setDefaultGuestPhone(preferences.defaultGuestPhone);
+  }, [preferences.defaultGuestName, preferences.defaultGuestPhone]);
+
+  async function save() {
+    const next = normalizePreferences({ defaultGuestName, defaultGuestPhone });
+    if (!next.defaultGuestName.trim() || !next.defaultGuestPhone.trim()) {
+      Alert.alert('Missing defaults', 'Default customer name and phone are required.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await onSave(next);
+      Alert.alert('Settings saved', 'New orders will start with these customer details.');
+    } catch (error) {
+      Alert.alert('Save failed', error instanceof Error ? error.message : 'Could not save settings.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.pageContent} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
+      <SectionIntro icon={<Settings color={colors.amber} size={20} />} title="Order defaults" body="Set the customer details used when staff start a new quick order." />
+      <View style={styles.panel}>
+        <Field label="Default customer name" value={defaultGuestName} onChangeText={setDefaultGuestName} />
+        <Field label="Default phone" value={defaultGuestPhone} onChangeText={setDefaultGuestPhone} keyboardType="phone-pad" />
+      </View>
+      <PrimaryButton label={saving ? 'Saving...' : 'Save defaults'} disabled={saving} onPress={save} />
+    </ScrollView>
+  );
+}
+
+function CreateOrderScreen({ session, preferences }: { session: Session; preferences: AdminPreferences }) {
   const [step, setStep] = useState<OrderStep>(1);
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [customizingItem, setCustomizingItem] = useState<MenuItem | null>(null);
-  const [guestName, setGuestName] = useState('Walk-in guest');
-  const [guestPhone, setGuestPhone] = useState('0000000000');
+  const [guestName, setGuestName] = useState(preferences.defaultGuestName);
+  const [guestPhone, setGuestPhone] = useState(preferences.defaultGuestPhone);
   const [orderNote, setOrderNote] = useState('');
   const [asap, setAsap] = useState(true);
   const [date, setDate] = useState(() => todayParts().date);
@@ -525,6 +616,12 @@ function CreateOrderScreen({ session }: { session: Session }) {
     void loadMenu();
   }, [loadMenu]);
 
+  useEffect(() => {
+    if (cart.length > 0 || step !== 1) return;
+    setGuestName(preferences.defaultGuestName);
+    setGuestPhone(preferences.defaultGuestPhone);
+  }, [cart.length, preferences.defaultGuestName, preferences.defaultGuestPhone, step]);
+
   const categories = useMemo(() => {
     const names = Array.from(new Set(menu.map(categoryName))).sort((a, b) => a.localeCompare(b));
     return ['All', ...names];
@@ -533,6 +630,7 @@ function CreateOrderScreen({ session }: { session: Session }) {
   const groupedMenu = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     const rows = menu.filter((item) => {
+      if (item.orderRole === 'child_only') return false;
       if (selectedCategory !== 'All' && categoryName(item) !== selectedCategory) return false;
       if (!normalizedQuery) return true;
       return `${item.name} ${item.description ?? ''} ${categoryName(item)}`.toLowerCase().includes(normalizedQuery);
@@ -545,6 +643,14 @@ function CreateOrderScreen({ session }: { session: Session }) {
     return Array.from(groups.entries()).map(([title, items]) => ({ title, items }));
   }, [menu, query, selectedCategory]);
 
+  const itemQuantities = useMemo(() => {
+    const quantities: Record<string, number> = {};
+    for (const line of cart) {
+      quantities[line.menuItem.documentId] = (quantities[line.menuItem.documentId] ?? 0) + line.quantity;
+    }
+    return quantities;
+  }, [cart]);
+
   function addLine(item: MenuItem, variant?: MenuVariant | null, selectedOptions: SelectedOption[] = []) {
     const id = cartLineId(item, variant, selectedOptions);
     setCart((current) => {
@@ -556,9 +662,36 @@ function CreateOrderScreen({ session }: { session: Session }) {
 
   function startAdd(item: MenuItem) {
     const variants = availableVariants(item);
-    const modifiers = availableModifiers(item);
-    if (variants.length > 0 || modifiers.length > 0) setCustomizingItem(item);
+    const { groups } = groupedModifiers(item);
+    if (variants.length > 0 || groups.length > 0) setCustomizingItem(item);
     else addLine(item, null, []);
+  }
+
+  function startCustomize(item: MenuItem) {
+    setCustomizingItem(item);
+  }
+
+  function decreaseItem(item: MenuItem) {
+    setCart((current) => {
+      const index = [...current].reverse().findIndex((line) => line.menuItem.documentId === item.documentId);
+      if (index < 0) return current;
+      const targetIndex = current.length - 1 - index;
+      const target = current[targetIndex];
+      if (!target) return current;
+      if (target.quantity <= 1) return current.filter((_, rowIndex) => rowIndex !== targetIndex);
+      return current.map((line, rowIndex) => (rowIndex === targetIndex ? { ...line, quantity: line.quantity - 1 } : line));
+    });
+  }
+
+  function supportsOptions(item: MenuItem) {
+    const variants = availableVariants(item);
+    const { groups, extras } = groupedModifiers(item);
+    return variants.length > 0 || groups.length > 0 || extras.length > 0;
+  }
+
+  function optionsLabel(item: MenuItem) {
+    const { extras } = groupedModifiers(item);
+    return extras.length > 0 ? 'Extras' : 'Options';
   }
 
   function changeQty(id: string, delta: number) {
@@ -619,6 +752,8 @@ function CreateOrderScreen({ session }: { session: Session }) {
       setStep(1);
       setQuery('');
       setOrderNote('');
+      setGuestName(preferences.defaultGuestName);
+      setGuestPhone(preferences.defaultGuestPhone);
       Alert.alert('Order sent', `The receiver should ring for order ${res.data.documentId}.`);
     } catch (error) {
       Alert.alert('Order failed', error instanceof Error ? error.message : 'Could not create order.');
@@ -638,7 +773,7 @@ function CreateOrderScreen({ session }: { session: Session }) {
             keyboardShouldPersistTaps="handled"
             refreshControl={<RefreshControl refreshing={loading} onRefresh={loadMenu} tintColor={colors.amber} />}
           >
-            <SearchBox value={query} onChangeText={setQuery} placeholder="Search menu items" />
+            <SearchBox value={query} onChangeText={setQuery} placeholder="Search menu items" showVoiceButton />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
               {categories.map((category) => (
                 <Chip key={category} label={category} active={selectedCategory === category} onPress={() => setSelectedCategory(category)} />
@@ -653,7 +788,17 @@ function CreateOrderScreen({ session }: { session: Session }) {
                 <View key={group.title} style={styles.groupBlock}>
                   <Text style={styles.groupTitle}>{group.title}</Text>
                   {group.items.map((item) => (
-                    <MenuItemRow key={item.documentId} item={item} currency={currency} onAdd={() => startAdd(item)} />
+                    <MenuItemRow
+                      key={item.documentId}
+                      item={item}
+                      currency={currency}
+                      quantity={itemQuantities[item.documentId] ?? 0}
+                      optionsLabel={optionsLabel(item)}
+                      supportsOptions={supportsOptions(item)}
+                      onAdd={() => startAdd(item)}
+                      onMinus={() => decreaseItem(item)}
+                      onCustomize={() => startCustomize(item)}
+                    />
                   ))}
                 </View>
               ))
@@ -1091,14 +1236,34 @@ function ItemOptionsModal({
   );
 }
 
-function MenuItemRow({ item, currency, onAdd }: { item: MenuItem; currency: string; onAdd: () => void }) {
+function MenuItemRow({
+  item,
+  currency,
+  quantity,
+  supportsOptions,
+  optionsLabel,
+  onAdd,
+  onMinus,
+  onCustomize,
+}: {
+  item: MenuItem;
+  currency: string;
+  quantity: number;
+  supportsOptions: boolean;
+  optionsLabel: string;
+  onAdd: () => void;
+  onMinus: () => void;
+  onCustomize: () => void;
+}) {
   const variants = availableVariants(item);
   const modifiers = availableModifiers(item);
+  const empty = quantity <= 0;
   return (
     <View style={styles.itemCard}>
       <View style={styles.flex}>
         <View style={styles.rowStart}>
           <Text style={styles.itemTitle}>{item.name}</Text>
+          <Text style={[styles.menuCounter, empty && styles.menuCounterEmpty]}>{quantity}</Text>
           {variants.length > 0 && <Text style={styles.variantBadge}>{variants.length} variants</Text>}
           {modifiers.length > 0 && <Text style={styles.extraBadge}>{modifiers.length} extras</Text>}
           {item.orderRole === 'child_only' && <Text style={styles.extraOnlyBadge}>Extra only</Text>}
@@ -1106,9 +1271,21 @@ function MenuItemRow({ item, currency, onAdd }: { item: MenuItem; currency: stri
         {!!item.description && <Text style={styles.itemDescription} numberOfLines={2}>{item.description}</Text>}
         <Text style={styles.priceText}>{money(item.basePrice, currency)}</Text>
       </View>
-      <Pressable style={styles.addButton} onPress={onAdd}>
-        <Plus color={colors.bg} size={18} />
-      </Pressable>
+      <View style={styles.menuActions}>
+        {supportsOptions ? (
+          <Pressable style={styles.extrasButton} onPress={onCustomize}>
+            <Text style={styles.extrasButtonText}>{optionsLabel}</Text>
+          </Pressable>
+        ) : null}
+        <View style={styles.menuQty}>
+          <Pressable disabled={empty} style={[styles.menuQtyButton, empty && styles.menuQtyButtonDisabled]} onPress={onMinus}>
+            <Minus color={empty ? colors.muted : colors.text} size={16} />
+          </Pressable>
+          <Pressable style={[styles.menuQtyButton, styles.menuQtyButtonPlus]} onPress={onAdd}>
+            <Plus color={colors.bg} size={16} />
+          </Pressable>
+        </View>
+      </View>
     </View>
   );
 }
@@ -1186,11 +1363,28 @@ function Field({ label, containerStyle, inputStyle, ...props }: React.ComponentP
   );
 }
 
-function SearchBox({ value, onChangeText, placeholder }: { value: string; onChangeText: (value: string) => void; placeholder: string }) {
+function SearchBox({
+  value,
+  onChangeText,
+  placeholder,
+  showVoiceButton,
+}: {
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder: string;
+  showVoiceButton?: boolean;
+}) {
+  const inputRef = useRef<TextInput | null>(null);
+
   return (
     <View style={styles.searchBox}>
       <Search color={colors.muted} size={18} />
-      <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted} style={styles.searchInput} />
+      <TextInput ref={inputRef} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted} style={styles.searchInput} />
+      {showVoiceButton ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Voice search" onPress={() => inputRef.current?.focus()} style={styles.searchIconButton}>
+          <Mic color={colors.amber} size={17} />
+        </Pressable>
+      ) : null}
       <SlidersHorizontal color={colors.muted} size={17} />
     </View>
   );
@@ -1330,6 +1524,7 @@ const styles = StyleSheet.create({
   stepLabelActive: { color: colors.text },
   searchBox: { height: 48, borderRadius: 14, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, color: colors.text, fontFamily: fonts.body, fontSize: 14 },
+  searchIconButton: { width: 34, height: 34, borderRadius: 11, backgroundColor: colors.amberDim, alignItems: 'center', justifyContent: 'center' },
   chipRow: { gap: 8, paddingVertical: 2 },
   chipRowCompact: { gap: 8, paddingBottom: 2 },
   chip: { height: 38, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
@@ -1342,7 +1537,15 @@ const styles = StyleSheet.create({
   itemTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 15 },
   itemDescription: { color: colors.secondary, fontFamily: fonts.body, fontSize: 12, lineHeight: 18, marginTop: 4 },
   priceText: { color: colors.amber, fontFamily: fonts.bold, fontSize: 14, marginTop: 5 },
-  addButton: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center' },
+  menuCounter: { minWidth: 26, textAlign: 'center', color: colors.bg, backgroundColor: colors.amber, overflow: 'hidden', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, fontFamily: fonts.bold, fontSize: 11 },
+  menuCounterEmpty: { color: colors.secondary, backgroundColor: colors.elevated },
+  menuActions: { alignItems: 'flex-end', gap: 8 },
+  menuQty: { flexDirection: 'row', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 12, overflow: 'hidden' },
+  menuQtyButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.elevated },
+  menuQtyButtonDisabled: { backgroundColor: colors.overlay, opacity: 0.45 },
+  menuQtyButtonPlus: { backgroundColor: colors.amber },
+  extrasButton: { minHeight: 34, borderRadius: 11, backgroundColor: colors.greenDim, borderWidth: 1, borderColor: 'rgba(122,158,126,0.35)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  extrasButtonText: { color: colors.green, fontFamily: fonts.bold, fontSize: 11 },
   rowStart: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   variantBadge: { color: colors.blue, backgroundColor: colors.blueDim, overflow: 'hidden', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, fontFamily: fonts.semi, fontSize: 10 },
