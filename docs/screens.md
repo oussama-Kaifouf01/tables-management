@@ -95,6 +95,7 @@ Bottom-right owner chat assistant:
 - Lists menu items, variants, modifiers, toppings, and extras.
 - Updates menu item price, text, or availability after owner confirmation.
 - Creates pickup or delivery customer orders after owner confirmation.
+- Renders interactive cards for slots, menu items, and order settings with modals for follow-up actions.
 
 ### Settings
 

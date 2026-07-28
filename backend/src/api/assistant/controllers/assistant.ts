@@ -56,6 +56,13 @@ function isConfirmed(input: Record<string, any>): boolean {
   return input.confirmed === true || input.confirmed === 'true';
 }
 
+function boolOrUndefined(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') return value;
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return undefined;
+}
+
 function localDateTimeParts(timezoneId?: string | null) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezoneId || 'UTC',
@@ -102,6 +109,36 @@ async function getCallerRestaurant(ctx: any, strapiInstance: any) {
     populate: { bookingPageConfig: true },
   });
   return restaurants?.[0] ?? null;
+}
+
+async function findBookingPageConfig(strapiInstance: any, restaurantDocumentId: string) {
+  const configs = await strapiInstance.documents('api::booking-page-config.booking-page-config').findMany({
+    filters: { restaurant: { documentId: { $eq: restaurantDocumentId } } },
+    pagination: { pageSize: 1 },
+  });
+  return configs?.[0] ?? null;
+}
+
+async function ensureBookingPageConfig(strapiInstance: any, restaurant: any) {
+  const existing = await findBookingPageConfig(strapiInstance, restaurant.documentId);
+  if (existing) return existing;
+
+  return strapiInstance.documents('api::booking-page-config.booking-page-config').create({
+    data: {
+      bookosId: `assistant-bpc-${Date.now()}`,
+      enabled: true,
+      requireTerms: true,
+      allowReservations: true,
+      showEmail: true,
+      requireEmail: false,
+      allowPreOrder: false,
+      allowCollectionOrders: false,
+      allowScheduledCollectionOrders: true,
+      scheduledOrderLeadMinutes: 30,
+      customQuestions: [],
+      restaurant: restaurant.documentId,
+    },
+  });
 }
 
 async function publicApi(baseUrl: string, path: string, params?: Record<string, unknown>) {
@@ -197,6 +234,25 @@ function assistantTools() {
     {
       type: 'function',
       function: {
+        name: 'update_order_settings',
+        description: 'Update owner order availability settings after explicit owner confirmation. Ask for confirmation before using this tool.',
+        parameters: {
+          type: 'object',
+          properties: {
+            acceptAsapOrders: { type: 'boolean', description: 'Enable or disable ASAP orders.' },
+            allowCollectionOrders: { type: 'boolean', description: 'Enable or disable pickup/collection orders on the customer page.' },
+            allowScheduledCollectionOrders: { type: 'boolean', description: 'Enable or disable scheduled pickup/collection orders.' },
+            deliveryFlatFee: { type: 'number', description: 'Flat delivery fee. Set to 0 to remove flat delivery pricing.' },
+            deliveryChargePerKm: { type: 'number', description: 'Per-km delivery charge. Set to 0 to remove distance delivery pricing.' },
+            confirmed: { type: 'boolean', description: 'Must be true only after the owner clearly confirmed the exact settings change.' },
+          },
+          required: ['confirmed'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
         name: 'create_customer_order',
         description: 'Create a pickup or delivery customer order after explicit owner confirmation. Ask for confirmation before using this tool.',
         parameters: {
@@ -242,8 +298,10 @@ function buildSystemPrompt(restaurant: any) {
     'Help restaurant owners and staff check availability, inspect menu items, update menu items, and create pickup/delivery orders.',
     'Never expose internal IDs unless needed for the owner to confirm an action.',
     'Before updating a menu item or creating an order, summarize the exact change/order and ask the owner to confirm. Only call the tool with confirmed=true after clear confirmation.',
+    'Before changing ordering settings, summarize the exact switch or fee change and ask the owner to confirm. Only call update_order_settings with confirmed=true after clear confirmation.',
     'For scheduled order times, use HH:MM with no seconds. For ASAP orders, set asap=true.',
     'For toppings, extras, modifiers, and included choices, use selectedOptions under the parent menu item. Use item notes only for free-text removals or kitchen notes.',
+    'When you use tools, keep the text reply short because the frontend renders interactive cards from tool results.',
     'Keep replies short, practical, and written for busy restaurant staff.',
   ].join('\n');
 }
@@ -349,6 +407,65 @@ async function executeTool(name: string, args: Record<string, any>, restaurant: 
       name: updated.name,
       basePrice: Number(updated.basePrice ?? 0),
       isAvailable: updated.isAvailable === true,
+    };
+  }
+
+  if (name === 'update_order_settings') {
+    if (!isConfirmed(args)) {
+      return { ok: false, needsConfirmation: true, message: 'Ask the owner to confirm the exact order settings change before applying it.' };
+    }
+
+    const restaurantData: Record<string, unknown> = {};
+    const acceptAsapOrders = boolOrUndefined(args.acceptAsapOrders);
+    if (acceptAsapOrders !== undefined) restaurantData.acceptAsapOrders = acceptAsapOrders;
+
+    if (args.deliveryFlatFee !== undefined) {
+      const value = Number(args.deliveryFlatFee);
+      if (!Number.isFinite(value) || value < 0) throw new Error('deliveryFlatFee must be 0 or a positive number.');
+      restaurantData.deliveryFlatFee = value;
+    }
+    if (args.deliveryChargePerKm !== undefined) {
+      const value = Number(args.deliveryChargePerKm);
+      if (!Number.isFinite(value) || value < 0) throw new Error('deliveryChargePerKm must be 0 or a positive number.');
+      restaurantData.deliveryChargePerKm = value;
+    }
+
+    if (Object.keys(restaurantData).length > 0) {
+      await strapiInstance.documents('api::restaurant.restaurant').update({
+        documentId: restaurant.documentId,
+        data: restaurantData,
+      });
+    }
+
+    const configData: Record<string, unknown> = {};
+    const allowCollectionOrders = boolOrUndefined(args.allowCollectionOrders);
+    const allowScheduledCollectionOrders = boolOrUndefined(args.allowScheduledCollectionOrders);
+    if (allowCollectionOrders !== undefined) configData.allowCollectionOrders = allowCollectionOrders;
+    if (allowScheduledCollectionOrders !== undefined) configData.allowScheduledCollectionOrders = allowScheduledCollectionOrders;
+
+    if (Object.keys(configData).length > 0) {
+      const config = await ensureBookingPageConfig(strapiInstance, restaurant);
+      await strapiInstance.documents('api::booking-page-config.booking-page-config').update({
+        documentId: config.documentId,
+        data: configData,
+      });
+    }
+
+    if (Object.keys(restaurantData).length === 0 && Object.keys(configData).length === 0) {
+      throw new Error('No order settings changes were provided.');
+    }
+
+    const updated = await strapiInstance.documents('api::restaurant.restaurant').findOne({
+      documentId: restaurant.documentId,
+      fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'timezoneId', 'currency', 'deliveryFlatFee', 'deliveryChargePerKm'],
+      populate: { bookingPageConfig: true },
+    });
+    const orderSettings = await publicApi(publicBase, '/api/public/order-settings', { slug: (updated ?? restaurant).slug });
+    return {
+      ok: true,
+      ...orderSettings,
+      localNow: localDateTimeParts((updated ?? restaurant).timezoneId),
+      currency: (updated ?? restaurant).currency ?? 'EUR',
     };
   }
 

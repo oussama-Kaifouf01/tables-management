@@ -49,7 +49,7 @@ Customer orders can be ASAP or scheduled, pickup or delivery. Staff review item 
 
 ## Web Assistant Workflow
 
-The bottom-right Assistant widget lets owners or staff chat with an AI assistant from the web admin app. It can check booking/order availability, look up menu items, update menu items, and create customer orders. The assistant must ask for explicit confirmation before saving a menu change or creating an order. Orders created by the assistant use the same backend flow as customer-page/admin-app orders, so normal order validation, receiver alerts, printing, and status updates apply.
+The bottom-right Assistant widget lets owners or staff chat with an AI assistant from the web admin app. It can check booking/order availability, look up menu items, update menu items, create customer orders, and change order settings such as ASAP, pickup, scheduled pickup, and delivery fees. It renders interactive cards for slots, menu items, and settings, with modals for follow-up actions. The assistant must ask for explicit confirmation before saving a menu change, order settings change, or creating an order. Orders created by the assistant use the same backend flow as customer-page/admin-app orders, so normal order validation, receiver alerts, printing, and status updates apply.
 
 ## Scheduled Order Rules
 

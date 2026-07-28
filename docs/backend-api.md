@@ -46,6 +46,7 @@ The web Assistant widget uses `POST /api/assistant/chat`.
 - `DEEPSEEK_MODEL` is optional and defaults to `deepseek-v4-flash`.
 - Read-only tools can check restaurant status, booking availability, order availability, and menu items.
 - Write tools can update menu items and create customer orders only after explicit owner confirmation in the chat.
+- Order-settings tools can toggle ASAP orders, pickup orders, scheduled pickup, and delivery fee settings only after explicit owner confirmation.
 - Created orders use the existing `/api/public/orders` path with source `admin_app`, so standard order validation, receiver alerts, printing, and status flows still apply.
 
 ## Platform Admin APIs
