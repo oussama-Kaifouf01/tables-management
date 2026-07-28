@@ -40,7 +40,7 @@ The backend lives in `backend/` and is a Strapi 5 application.
 
 ## Owner Assistant
 
-The web Assistant screen uses `POST /api/assistant/chat`.
+The web Assistant widget uses `POST /api/assistant/chat`.
 
 - The DeepSeek API key stays in the backend environment as `DEEPSEEK_API_KEY`.
 - `DEEPSEEK_MODEL` is optional and defaults to `deepseek-v4-flash`.

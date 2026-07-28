@@ -11,6 +11,7 @@ import { runInitialSync } from '@/lib/db/initialSync'
 import { useSyncProgressStore } from '@/lib/store/useSyncProgressStore'
 import { useNetworkStore } from '@/lib/store/useNetworkStore'
 import { useIsMobile } from '@/hooks/useMediaQuery'
+import { AssistantWidget } from '@/components/assistant/AssistantWidget'
 
 export function DashboardLayout() {
   const { sidebarCollapsed, restaurantId, setRestaurantId } = useAppStore()
@@ -65,6 +66,7 @@ export function DashboardLayout() {
           <Outlet />
         </main>
       </div>
+      <AssistantWidget />
     </div>
   )
 }

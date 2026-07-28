@@ -87,9 +87,9 @@ Voice assistant configuration:
 - Phone number assignment.
 - Diagnostics.
 
-### Assistant
+### Assistant Widget
 
-Owner chat assistant:
+Bottom-right owner chat assistant:
 
 - Checks booking and order availability.
 - Lists menu items, variants, modifiers, toppings, and extras.

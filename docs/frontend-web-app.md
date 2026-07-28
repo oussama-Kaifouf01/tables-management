@@ -30,7 +30,6 @@ The main web app lives in `frontend/`.
 | `/customers` | `CustomersPage.tsx` | CRM/customer history |
 | `/collections` | `CollectionsPage.tsx` | Customer collection/delivery orders |
 | `/pos` | `POSPage.tsx` | POS terminal and menu management |
-| `/assistant` | `AssistantPage.tsx` | DeepSeek-powered owner chat assistant for availability, menu, and order actions |
 | `/kitchen` | `KitchenPage.tsx` | Kitchen workflow |
 | `/custom-fields` | `CustomFieldsPage.tsx` | Booking custom fields |
 | `/settings` | `SettingsPage.tsx` | Restaurant identity, delivery, features, appearance, API keys |
@@ -46,6 +45,7 @@ The main web app lives in `frontend/`.
 - Auth token is stored by `frontend/src/utils/storage.ts`.
 - `AuthContext` verifies token and syncs restaurant state.
 - `useAppStore` stores selected restaurant id, feature flags, language, onboarding state.
+- `AssistantWidget` is mounted in `DashboardLayout` as a bottom-right owner chat widget.
 
 Prefer existing query hooks over direct `fetch` in components. Direct `fetch` is acceptable for public endpoints where the code already follows that pattern.
 

@@ -49,7 +49,7 @@ Customer orders can be ASAP or scheduled, pickup or delivery. Staff review item 
 
 ## Web Assistant Workflow
 
-The Assistant screen lets owners or staff chat with an AI assistant. It can check booking/order availability, look up menu items, update menu items, and create customer orders. The assistant must ask for explicit confirmation before saving a menu change or creating an order. Orders created by the assistant use the same backend flow as customer-page/admin-app orders, so normal order validation, receiver alerts, printing, and status updates apply.
+The bottom-right Assistant widget lets owners or staff chat with an AI assistant from the web admin app. It can check booking/order availability, look up menu items, update menu items, and create customer orders. The assistant must ask for explicit confirmation before saving a menu change or creating an order. Orders created by the assistant use the same backend flow as customer-page/admin-app orders, so normal order validation, receiver alerts, printing, and status updates apply.
 
 ## Scheduled Order Rules
 

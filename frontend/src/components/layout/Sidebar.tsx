@@ -13,7 +13,6 @@ import {
   Globe,
   ShoppingCart,
   Package,
-  Bot,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -50,7 +49,6 @@ export function Sidebar() {
       ? { to: '/pos', icon: ShoppingCart, label: t('nav.pos'), count: counts.pos }
       : { to: '/pos', icon: UtensilsCrossed, label: t('nav.menu'), count: 0 },
     featurePOS && { to: '/collections', icon: Package, label: t('nav.collections'), count: counts.collections },
-    { to: '/assistant', icon: Bot, label: t('nav.assistant'), count: 0 },
   ].filter(Boolean) as Array<{ to: string; icon: React.ElementType; label: string; count: number }>
 
   return (
