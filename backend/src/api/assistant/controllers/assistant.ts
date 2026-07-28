@@ -1,0 +1,498 @@
+const DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
+const DEFAULT_MODEL = 'deepseek-v4-flash';
+const MAX_HISTORY_MESSAGES = 16;
+const MAX_TOOL_ROUNDS = 3;
+
+type ChatRole = 'user' | 'assistant' | 'system' | 'tool';
+
+type ChatMessage = {
+  role: ChatRole;
+  content: string | null;
+  tool_call_id?: string;
+  name?: string;
+  tool_calls?: ToolCall[];
+};
+
+type ToolCall = {
+  id: string;
+  type: 'function';
+  function: {
+    name: string;
+    arguments: string;
+  };
+};
+
+type ToolResult = {
+  name: string;
+  result: unknown;
+};
+
+function asText(value: unknown, maxLength = 4000): string {
+  if (typeof value !== 'string') return '';
+  return value.trim().slice(0, maxLength);
+}
+
+function parseToolArguments(value: string): Record<string, any> {
+  try {
+    const parsed = JSON.parse(value || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function normalizeMessages(input: unknown): ChatMessage[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .slice(-MAX_HISTORY_MESSAGES)
+    .map((message: any) => ({
+      role: (message?.role === 'assistant' ? 'assistant' : 'user') as ChatRole,
+      content: asText(message?.content),
+    }))
+    .filter((message) => message.content);
+}
+
+function isConfirmed(input: Record<string, any>): boolean {
+  return input.confirmed === true || input.confirmed === 'true';
+}
+
+function localDateTimeParts(timezoneId?: string | null) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezoneId || 'UTC',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  const hour = part('hour') === '24' ? '00' : part('hour').padStart(2, '0');
+  return {
+    date: `${part('year')}-${part('month')}-${part('day')}`,
+    time: `${hour}:${part('minute').padStart(2, '0')}`,
+  };
+}
+
+function buildPublicBase(ctx: any): string {
+  const configured = process.env.STRAPI_PUBLIC_URL || process.env.PUBLIC_URL || process.env.SERVER_URL;
+  if (configured) return configured.replace(/\/+$/, '');
+  const forwardedProto = String(ctx.get?.('x-forwarded-proto') || ctx.protocol || 'http')
+    .split(',')[0]
+    .trim();
+  const forwardedHost = String(ctx.get?.('x-forwarded-host') || ctx.host)
+    .split(',')[0]
+    .trim();
+  return `${forwardedProto}://${forwardedHost}`.replace(/\/+$/, '');
+}
+
+async function getCallerRestaurant(ctx: any, strapiInstance: any) {
+  const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+    filters: { user: { id: { $eq: ctx.state.user.id } } },
+    fields: [
+      'documentId',
+      'name',
+      'slug',
+      'timezoneId',
+      'acceptAsapOrders',
+      'currency',
+      'deliveryFlatFee',
+      'deliveryChargePerKm',
+    ],
+    populate: { bookingPageConfig: true },
+  });
+  return restaurants?.[0] ?? null;
+}
+
+async function publicApi(baseUrl: string, path: string, params?: Record<string, unknown>) {
+  const pairs: [string, string][] = Object.entries(params ?? {})
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .map(([key, value]) => [key, String(value)]);
+  const query = params
+    ? `?${new URLSearchParams(pairs).toString()}`
+    : '';
+  const response = await fetch(`${baseUrl}${path}${query}`);
+  const body: any = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(body?.error?.message ?? body?.message ?? `Request failed with ${response.status}`);
+  }
+  return body?.data ?? body;
+}
+
+function assistantTools() {
+  return [
+    {
+      type: 'function',
+      function: {
+        name: 'get_restaurant_status',
+        description: 'Get restaurant order settings, local date/time, delivery fees, and customer-page order flags.',
+        parameters: { type: 'object', properties: {} },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'check_availability',
+        description: 'Check reservation/table availability for a date, party size, and optional preferred time.',
+        parameters: {
+          type: 'object',
+          properties: {
+            date: { type: 'string', description: 'YYYY-MM-DD' },
+            people: { type: 'number' },
+            time: { type: 'string', description: 'Optional HH:MM preferred time' },
+          },
+          required: ['date', 'people'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'check_order_availability',
+        description: 'Check pickup or delivery order slots for a date, including ASAP availability.',
+        parameters: {
+          type: 'object',
+          properties: {
+            date: { type: 'string', description: 'YYYY-MM-DD' },
+            fulfillmentMethod: { type: 'string', enum: ['pickup', 'delivery'] },
+          },
+          required: ['date', 'fulfillmentMethod'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'list_menu_items',
+        description: 'List live menu items for this restaurant, including document IDs, prices, availability, variants, and modifiers.',
+        parameters: {
+          type: 'object',
+          properties: {
+            search: { type: 'string' },
+            category: { type: 'string' },
+            limit: { type: 'number' },
+          },
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'update_menu_item',
+        description: 'Update one menu item after explicit owner confirmation. Ask for confirmation before using this tool.',
+        parameters: {
+          type: 'object',
+          properties: {
+            menuItemDocumentId: { type: 'string' },
+            name: { type: 'string' },
+            description: { type: 'string' },
+            basePrice: { type: 'number' },
+            isAvailable: { type: 'boolean' },
+            confirmed: { type: 'boolean', description: 'Must be true only after the owner clearly confirmed the exact change.' },
+          },
+          required: ['menuItemDocumentId', 'confirmed'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'create_customer_order',
+        description: 'Create a pickup or delivery customer order after explicit owner confirmation. Ask for confirmation before using this tool.',
+        parameters: {
+          type: 'object',
+          properties: {
+            fulfillmentMethod: { type: 'string', enum: ['pickup', 'delivery'] },
+            asap: { type: 'boolean' },
+            date: { type: 'string', description: 'YYYY-MM-DD. Required for scheduled orders; ignored for ASAP if omitted.' },
+            time: { type: 'string', description: 'HH:MM. Required for scheduled orders; ignored for ASAP if omitted.' },
+            guestName: { type: 'string' },
+            guestPhone: { type: 'string' },
+            guestEmail: { type: 'string' },
+            deliveryAddress: { type: 'string' },
+            deliveryLocation: { type: 'string' },
+            message: { type: 'string' },
+            items: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  menuItemDocumentId: { type: 'string' },
+                  quantity: { type: 'number' },
+                  notes: { type: 'string' },
+                  selectedOptions: { type: 'array', items: { type: 'object' } },
+                },
+                required: ['menuItemDocumentId', 'quantity'],
+              },
+            },
+            confirmed: { type: 'boolean', description: 'Must be true only after the owner clearly confirmed the exact order.' },
+          },
+          required: ['fulfillmentMethod', 'guestName', 'guestPhone', 'items', 'confirmed'],
+        },
+      },
+    },
+  ];
+}
+
+function buildSystemPrompt(restaurant: any) {
+  const now = localDateTimeParts(restaurant.timezoneId);
+  return [
+    `You are BookOS Assistant for ${restaurant.name}.`,
+    `The restaurant slug is ${restaurant.slug}. The local date is ${now.date} and local time is ${now.time}.`,
+    'Help restaurant owners and staff check availability, inspect menu items, update menu items, and create pickup/delivery orders.',
+    'Never expose internal IDs unless needed for the owner to confirm an action.',
+    'Before updating a menu item or creating an order, summarize the exact change/order and ask the owner to confirm. Only call the tool with confirmed=true after clear confirmation.',
+    'For scheduled order times, use HH:MM with no seconds. For ASAP orders, set asap=true.',
+    'For toppings, extras, modifiers, and included choices, use selectedOptions under the parent menu item. Use item notes only for free-text removals or kitchen notes.',
+    'Keep replies short, practical, and written for busy restaurant staff.',
+  ].join('\n');
+}
+
+async function executeTool(name: string, args: Record<string, any>, restaurant: any, strapiInstance: any, publicBase: string) {
+  if (name === 'get_restaurant_status') {
+    const orderSettings = await publicApi(publicBase, '/api/public/order-settings', { slug: restaurant.slug });
+    return {
+      ...orderSettings,
+      localNow: localDateTimeParts(restaurant.timezoneId),
+      currency: restaurant.currency ?? 'EUR',
+    };
+  }
+
+  if (name === 'check_availability') {
+    return publicApi(publicBase, '/api/public/availability', {
+      slug: restaurant.slug,
+      date: args.date,
+      people: args.people,
+      time: args.time,
+    });
+  }
+
+  if (name === 'check_order_availability') {
+    return publicApi(publicBase, '/api/public/order-availability', {
+      slug: restaurant.slug,
+      date: args.date,
+      fulfillmentMethod: args.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
+    });
+  }
+
+  if (name === 'list_menu_items') {
+    const search = String(args.search ?? '').trim().toLowerCase();
+    const category = String(args.category ?? '').trim().toLowerCase();
+    const limit = Math.min(Math.max(Number(args.limit) || 30, 1), 80);
+    const items = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        deleted: { $ne: true },
+      },
+      fields: ['documentId', 'name', 'description', 'basePrice', 'isAvailable', 'orderRole'],
+      populate: {
+        category: { fields: ['documentId', 'name'] },
+        variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
+        modifiers: { fields: ['documentId', 'name', 'priceDelta'] },
+      },
+      pagination: { pageSize: 300 },
+      sort: ['sortOrder:asc', 'name:asc'],
+    });
+
+    return (items ?? [])
+      .filter((item: any) => {
+        const haystack = `${item.name ?? ''} ${item.description ?? ''}`.toLowerCase();
+        const categoryName = String(item.category?.name ?? '').toLowerCase();
+        return (!search || haystack.includes(search)) && (!category || categoryName.includes(category));
+      })
+      .slice(0, limit)
+      .map((item: any) => ({
+        documentId: item.documentId,
+        name: item.name,
+        description: item.description,
+        basePrice: Number(item.basePrice ?? 0),
+        isAvailable: item.isAvailable === true,
+        orderRole: item.orderRole ?? 'standalone',
+        category: item.category?.name ?? null,
+        variants: item.variants ?? [],
+        modifiers: item.modifiers ?? [],
+      }));
+  }
+
+  if (name === 'update_menu_item') {
+    if (!isConfirmed(args)) {
+      return { ok: false, needsConfirmation: true, message: 'Ask the owner to confirm the exact menu change before applying it.' };
+    }
+
+    const item = await strapiInstance.documents('api::menu-item.menu-item').findOne({
+      documentId: args.menuItemDocumentId,
+      fields: ['documentId', 'name', 'description', 'basePrice', 'isAvailable'],
+      populate: { restaurant: { fields: ['documentId'] } },
+    });
+    if (!item || item.restaurant?.documentId !== restaurant.documentId) {
+      throw new Error('Menu item was not found for this restaurant.');
+    }
+
+    const data: Record<string, unknown> = {};
+    if (typeof args.name === 'string' && args.name.trim()) data.name = args.name.trim();
+    if (typeof args.description === 'string') data.description = args.description.trim();
+    if (args.basePrice !== undefined) {
+      const price = Number(args.basePrice);
+      if (!Number.isFinite(price) || price < 0) throw new Error('basePrice must be a positive number.');
+      data.basePrice = price;
+    }
+    if (typeof args.isAvailable === 'boolean') data.isAvailable = args.isAvailable;
+    if (Object.keys(data).length === 0) throw new Error('No menu item changes were provided.');
+
+    const updated = await strapiInstance.documents('api::menu-item.menu-item').update({
+      documentId: item.documentId,
+      data,
+    });
+    return {
+      ok: true,
+      documentId: updated.documentId,
+      name: updated.name,
+      basePrice: Number(updated.basePrice ?? 0),
+      isAvailable: updated.isAvailable === true,
+    };
+  }
+
+  if (name === 'create_customer_order') {
+    if (!isConfirmed(args)) {
+      return { ok: false, needsConfirmation: true, message: 'Ask the owner to confirm the exact order before creating it.' };
+    }
+    if (!Array.isArray(args.items) || args.items.length === 0) {
+      throw new Error('At least one order item is required.');
+    }
+
+    const now = localDateTimeParts(restaurant.timezoneId);
+    const asap = args.asap === true;
+    const payload = {
+      restaurantSlug: restaurant.slug,
+      bookingKind: 'order',
+      source: 'admin_app',
+      acceptedTerms: true,
+      fulfillmentMethod: args.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
+      asap,
+      date: asap ? (args.date || now.date) : args.date,
+      time: asap ? (args.time || now.time) : args.time,
+      people: 1,
+      guestName: asText(args.guestName, 120),
+      guestPhone: asText(args.guestPhone, 80),
+      guestEmail: asText(args.guestEmail, 160) || undefined,
+      deliveryAddress: asText(args.deliveryAddress, 400) || undefined,
+      deliveryLocation: asText(args.deliveryLocation, 400) || undefined,
+      message: asText(args.message, 800) || undefined,
+      preOrderItems: args.items.map((item: any) => ({
+        menuItemDocumentId: item.menuItemDocumentId,
+        quantity: Math.max(1, Number(item.quantity) || 1),
+        notes: asText(item.notes, 500),
+        selectedOptions: Array.isArray(item.selectedOptions) ? item.selectedOptions : [],
+      })),
+    };
+
+    const response = await fetch(`${publicBase}/api/public/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body: any = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(body?.error?.message ?? body?.message ?? `Order creation failed with ${response.status}`);
+    }
+    return body?.data ?? body;
+  }
+
+  throw new Error(`Unknown tool: ${name}`);
+}
+
+async function callDeepSeek(messages: ChatMessage[], tools: any[]) {
+  const apiKey = process.env.DEEPSEEK_API_KEY;
+  if (!apiKey) {
+    const error = new Error('DeepSeek API key is not configured.');
+    (error as any).status = 503;
+    throw error;
+  }
+
+  const response = await fetch(`${DEEPSEEK_BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: process.env.DEEPSEEK_MODEL || DEFAULT_MODEL,
+      messages,
+      tools,
+      temperature: 0.2,
+    }),
+  });
+  const body: any = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(body?.error?.message ?? `DeepSeek request failed with ${response.status}`);
+  }
+  return body?.choices?.[0]?.message ?? null;
+}
+
+export default {
+  async chat(ctx: any) {
+    const strapiInstance = strapi as any;
+    const restaurant = await getCallerRestaurant(ctx, strapiInstance);
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const history = normalizeMessages((ctx.request.body as any)?.messages);
+    if (history.length === 0) return ctx.badRequest('At least one user message is required.');
+
+    const publicBase = buildPublicBase(ctx);
+    const tools = assistantTools();
+    const toolResults: ToolResult[] = [];
+    const messages: ChatMessage[] = [
+      { role: 'system', content: buildSystemPrompt(restaurant) },
+      ...history,
+    ];
+
+    try {
+      let assistantMessage: ChatMessage | null = null;
+      for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+        assistantMessage = await callDeepSeek(messages, tools);
+        if (!assistantMessage) break;
+        messages.push(assistantMessage);
+
+        const calls = Array.isArray(assistantMessage.tool_calls) ? assistantMessage.tool_calls : [];
+        if (calls.length === 0) break;
+
+        for (const call of calls) {
+          const name = call.function?.name;
+          const args = parseToolArguments(call.function?.arguments ?? '{}');
+          try {
+            const result = await executeTool(name, args, restaurant, strapiInstance, publicBase);
+            toolResults.push({ name, result });
+            messages.push({
+              role: 'tool',
+              tool_call_id: call.id,
+              name,
+              content: JSON.stringify({ ok: true, result }).slice(0, 12000),
+            });
+          } catch (err: any) {
+            const result = { ok: false, error: err?.message ?? 'Tool failed' };
+            toolResults.push({ name, result });
+            messages.push({
+              role: 'tool',
+              tool_call_id: call.id,
+              name,
+              content: JSON.stringify(result),
+            });
+          }
+        }
+      }
+
+      const message = asText(assistantMessage?.content, 6000) || 'Done.';
+      ctx.body = { data: { message, toolResults } };
+    } catch (err: any) {
+      const status = Number(err?.status) || 502;
+      ctx.status = status;
+      ctx.body = {
+        error: {
+          status,
+          name: 'AssistantError',
+          message: err?.message ?? 'Assistant request failed.',
+        },
+      };
+    }
+  },
+};

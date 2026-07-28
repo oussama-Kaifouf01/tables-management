@@ -12,6 +12,7 @@ The system includes:
 - Public customer page for bookings and orders.
 - Backend API powered by Strapi.
 - SheAnswers voice assistant powered by ElevenLabs.
+- Web Assistant powered by DeepSeek for owner/staff chat actions.
 - Receiver mobile app for alerts, printing, accepting, and declining orders.
 - Admin mobile app for lightweight order management.
 
@@ -45,6 +46,10 @@ Bookings are reservations. Staff can create, approve, cancel, and update booking
 ## Customer Order Workflow
 
 Customer orders can be ASAP or scheduled, pickup or delivery. Staff review item details, selected options, toppings/extras, notes, customer details, requested ready time, and delivery information. Staff can accept with an estimated ready time or decline.
+
+## Web Assistant Workflow
+
+The Assistant screen lets owners or staff chat with an AI assistant. It can check booking/order availability, look up menu items, update menu items, and create customer orders. The assistant must ask for explicit confirmation before saving a menu change or creating an order. Orders created by the assistant use the same backend flow as customer-page/admin-app orders, so normal order validation, receiver alerts, printing, and status updates apply.
 
 ## Scheduled Order Rules
 
@@ -140,4 +145,3 @@ Answer: Retry the same EAS update command. Network upload failures do not requir
 ## Recommended Support Style
 
 Support answers should be concise and action-oriented. Ask for restaurant name/slug, date, time, order type, and screenshots/logs only when needed. Avoid exposing internal secrets or raw tokens.
-

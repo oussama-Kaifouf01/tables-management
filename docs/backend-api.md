@@ -36,6 +36,17 @@ The backend lives in `backend/` and is a Strapi 5 application.
 | `POST /api/she-answers/provision` | Provision voice agent |
 | `POST /api/she-answers/sync` | Sync voice agent tools/prompt/knowledge |
 | `GET/PATCH /api/she-answers/agent-config` | Owner voice agent settings |
+| `POST /api/assistant/chat` | DeepSeek-backed owner assistant. Proxies LLM calls server-side and executes scoped tools |
+
+## Owner Assistant
+
+The web Assistant screen uses `POST /api/assistant/chat`.
+
+- The DeepSeek API key stays in the backend environment as `DEEPSEEK_API_KEY`.
+- `DEEPSEEK_MODEL` is optional and defaults to `deepseek-v4-flash`.
+- Read-only tools can check restaurant status, booking availability, order availability, and menu items.
+- Write tools can update menu items and create customer orders only after explicit owner confirmation in the chat.
+- Created orders use the existing `/api/public/orders` path with source `admin_app`, so standard order validation, receiver alerts, printing, and status flows still apply.
 
 ## Platform Admin APIs
 
@@ -83,4 +94,3 @@ Example:
 ```json
 "[{\"menuItemDocumentId\":\"abc123\",\"quantity\":2,\"notes\":\"No onions\"}]"
 ```
-

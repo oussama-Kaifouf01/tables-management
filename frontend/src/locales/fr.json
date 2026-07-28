@@ -10,7 +10,8 @@
     "sheAnswers": "SheAnswers",
     "customerPage": "Page client",
     "pos": "PDV",
-    "menu": "Menu"
+    "menu": "Menu",
+    "assistant": "Assistant"
   },
   "common": {
     "save": "Enregistrer",

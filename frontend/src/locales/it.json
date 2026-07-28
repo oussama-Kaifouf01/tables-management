@@ -10,7 +10,8 @@
     "sheAnswers": "SheAnswers",
     "customerPage": "Pagina clienti",
     "pos": "POS",
-    "menu": "Menu"
+    "menu": "Menu",
+    "assistant": "Assistant"
   },
   "common": {
     "save": "Salva",

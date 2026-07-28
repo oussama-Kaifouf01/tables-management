@@ -32,6 +32,8 @@ Important environment variables:
 | `STRAPI_PUBLIC_URL` | Public backend URL used in generated SheAnswers tools |
 | `FRONTEND_URL` | Frontend base URL for status links |
 | `ELEVENLABS_SECRET_KEY` | ElevenLabs API access |
+| `DEEPSEEK_API_KEY` | DeepSeek API access for the web Assistant screen |
+| `DEEPSEEK_MODEL` | Optional DeepSeek chat model override. Defaults to `deepseek-v4-flash` |
 | `TWILIO_*` | Phone/SMS integration |
 | `FIREBASE_*` | Push notification integration |
 
@@ -100,4 +102,3 @@ For `restaurant-admin-order-app`, regular `npm run typecheck` may stack overflow
 ```powershell
 node --stack_size=8192 .\node_modules\typescript\lib\tsc.js --noEmit
 ```
-

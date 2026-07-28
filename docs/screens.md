@@ -87,6 +87,15 @@ Voice assistant configuration:
 - Phone number assignment.
 - Diagnostics.
 
+### Assistant
+
+Owner chat assistant:
+
+- Checks booking and order availability.
+- Lists menu items, variants, modifiers, toppings, and extras.
+- Updates menu item price, text, or availability after owner confirmation.
+- Creates pickup or delivery customer orders after owner confirmation.
+
 ### Settings
 
 Restaurant identity and operational settings:
@@ -144,4 +153,3 @@ Single-purpose admin mobile workflow:
 - Order detail.
 - Notes/toppings/extras visibility.
 - Busy-admin optimized controls.
-

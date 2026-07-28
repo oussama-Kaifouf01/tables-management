@@ -10,7 +10,8 @@
     "sheAnswers": "SheAnswers",
     "customerPage": "Kundenseite",
     "pos": "Kasse",
-    "menu": "Speisekarte"
+    "menu": "Speisekarte",
+    "assistant": "Assistant"
   },
   "common": {
     "save": "Speichern",

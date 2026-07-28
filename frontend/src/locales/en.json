@@ -11,7 +11,8 @@
     "customerPage": "Customer Page",
     "pos": "POS",
     "menu": "Menu",
-    "collections": "Collections"
+    "collections": "Collections",
+    "assistant": "Assistant"
   },
   "common": {
     "save": "Save",

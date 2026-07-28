@@ -68,6 +68,8 @@ const SHE_ANSWERS_ACTIONS = [
 
 const API_KEY_ACTIONS = ['list', 'generate', 'revoke'];
 
+const ASSISTANT_ACTIONS = ['chat'];
+
 const POS_ACTIONS = [
   'scanMenu',
   'bulkImportMenu',
@@ -677,7 +679,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v36' });
+  const marker = await pluginStore.get({ key: 'permissions_v37' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -731,6 +733,19 @@ async function configurePermissions(strapi: Core.Strapi) {
     // Grant API Key custom actions
     for (const action of API_KEY_ACTIONS) {
       const actionStr = `api::api-key.api-key.${action}`;
+      const existing = await permissionQuery.findOne({
+        where: { action: actionStr, role: authenticatedRole.id },
+      });
+      if (!existing) {
+        await permissionQuery.create({
+          data: { action: actionStr, role: authenticatedRole.id },
+        });
+      }
+    }
+
+    // Grant assistant custom controller actions
+    for (const action of ASSISTANT_ACTIONS) {
+      const actionStr = `api::assistant.assistant.${action}`;
       const existing = await permissionQuery.findOne({
         where: { action: actionStr, role: authenticatedRole.id },
       });
@@ -824,7 +839,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v36', value: true });
+  await pluginStore.set({ key: 'permissions_v37', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

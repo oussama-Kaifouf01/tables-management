@@ -30,6 +30,7 @@ The main web app lives in `frontend/`.
 | `/customers` | `CustomersPage.tsx` | CRM/customer history |
 | `/collections` | `CollectionsPage.tsx` | Customer collection/delivery orders |
 | `/pos` | `POSPage.tsx` | POS terminal and menu management |
+| `/assistant` | `AssistantPage.tsx` | DeepSeek-powered owner chat assistant for availability, menu, and order actions |
 | `/kitchen` | `KitchenPage.tsx` | Kitchen workflow |
 | `/custom-fields` | `CustomFieldsPage.tsx` | Booking custom fields |
 | `/settings` | `SettingsPage.tsx` | Restaurant identity, delivery, features, appearance, API keys |
@@ -74,4 +75,3 @@ Delivery behavior:
 - Avoid nested cards and marketing-style hero layouts inside operational tools.
 - Text must fit on mobile and desktop.
 - Prefer established local patterns over new abstractions.
-
