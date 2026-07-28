@@ -36,6 +36,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { AssistantWidget } from './AssistantWidget';
 
 const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'https://api.sheanswers.com').replace(/\/+$/, '');
 const DEFAULT_RESTAURANT_SLUG = process.env.EXPO_PUBLIC_RESTAURANT_SLUG?.trim() || '';
@@ -445,6 +446,7 @@ function AdminApp({ session, onLogout }: { session: Session; onLogout: () => voi
         {screen === 'create-order' && <CreateOrderScreen session={session} />}
         {screen === 'history' && <HistoryScreen session={session} />}
         {screen === 'edit-menu' && <EditMenuScreen session={session} />}
+        <AssistantWidget session={session} />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

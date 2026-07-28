@@ -73,6 +73,7 @@ Purpose:
 - Lightweight mobile/admin view for busy restaurant owners.
 - Login with restaurant account.
 - Manage customer orders and customer/order details.
+- Use the bottom-right DeepSeek owner Assistant widget for availability checks, menu lookups, menu item updates, customer order creation, and online ordering settings.
 - Designed for fast scanning and minimal input friction.
 
 Commands:
@@ -83,11 +84,11 @@ npm run typecheck
 npm run build:preview
 ```
 
-Known typecheck workaround:
+Notes:
 
-```powershell
-node --stack_size=8192 .\node_modules\typescript\lib\tsc.js --noEmit
-```
+- The Assistant widget uses the backend `POST /api/assistant/chat` endpoint, so `DEEPSEEK_API_KEY` must be configured on the backend.
+- The widget shows interactive cards for slots, menu items, and settings instead of plain text only.
+- `npm run typecheck` runs TypeScript with a larger Node stack because this app can exceed the default stack on recent Node versions.
 
 ## Channels and Updates
 
@@ -97,4 +98,3 @@ Expo channels route OTA updates to compatible builds.
 - You cannot assign a channel to an already installed build after the fact.
 - To use OTA updates reliably, create builds with the intended channel, for example `preview`.
 - `eas update --channel preview` changes JS/UI automatically for installed compatible preview builds after the app checks for updates.
-

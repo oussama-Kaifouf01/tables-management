@@ -12,7 +12,7 @@ The system includes:
 - Public customer page for bookings and orders.
 - Backend API powered by Strapi.
 - SheAnswers voice assistant powered by ElevenLabs.
-- Web Assistant powered by DeepSeek for owner/staff chat actions.
+- Web and admin mobile Assistant powered by DeepSeek for owner/staff chat actions.
 - Receiver mobile app for alerts, printing, accepting, and declining orders.
 - Admin mobile app for lightweight order management.
 
@@ -47,9 +47,9 @@ Bookings are reservations. Staff can create, approve, cancel, and update booking
 
 Customer orders can be ASAP or scheduled, pickup or delivery. Staff review item details, selected options, toppings/extras, notes, customer details, requested ready time, and delivery information. Staff can accept with an estimated ready time or decline.
 
-## Web Assistant Workflow
+## Assistant Workflow
 
-The bottom-right Assistant widget lets owners or staff chat with an AI assistant from the web admin app. It can check booking/order availability, look up menu items, update menu items, create customer orders, and change order settings such as ASAP, pickup, scheduled pickup, and delivery fees. It renders interactive cards for slots, menu items, and settings, with modals for follow-up actions. The assistant must ask for explicit confirmation before saving a menu change, order settings change, or creating an order. Orders created by the assistant use the same backend flow as customer-page/admin-app orders, so normal order validation, receiver alerts, printing, and status updates apply.
+The bottom-right Assistant widget lets owners or staff chat with an AI assistant from the web admin app and the admin mobile app. It can check booking/order availability, look up menu items, update menu items, create customer orders, and change order settings such as ASAP, pickup, scheduled pickup, and delivery fees. It renders interactive cards for slots, menu items, and settings, with modals for follow-up actions. The assistant must ask for explicit confirmation before saving a menu change, order settings change, or creating an order. Orders created by the assistant use the same backend flow as customer-page/admin-app orders, so normal order validation, receiver alerts, printing, and status updates apply.
 
 ## Scheduled Order Rules
 

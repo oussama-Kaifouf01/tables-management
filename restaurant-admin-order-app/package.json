@@ -10,7 +10,7 @@
     "web": "expo start --web",
     "build:internal": "eas build --platform android --profile internal",
     "build:preview": "eas build --platform android --profile preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node --stack_size=8192 ./node_modules/typescript/lib/tsc.js --noEmit"
   },
   "dependencies": {
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
