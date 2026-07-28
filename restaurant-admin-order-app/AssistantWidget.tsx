@@ -127,6 +127,7 @@ function hasWrite(tools: AssistantToolResult[] = []) {
 
 export function AssistantWidget({ session }: { session: Session }) {
   const [open, setOpen] = useState(false);
+  const [armed, setArmed] = useState(false);
   const [messages, setMessages] = useState<AssistantMessage[]>([
     { id: 'welcome', role: 'assistant', content: 'Ask about availability, menu items, order settings, or creating orders. I will show action cards when there is something useful to tap.' },
   ]);
@@ -136,6 +137,7 @@ export function AssistantWidget({ session }: { session: Session }) {
   const [settingsDraft, setSettingsDraft] = useState<Record<string, any>>({});
   const [priceDraft, setPriceDraft] = useState('');
   const listRef = useRef<ScrollView | null>(null);
+  const armTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currency = session.restaurant.currency ?? 'EUR';
 
   const history = useMemo(
@@ -148,6 +150,37 @@ export function AssistantWidget({ session }: { session: Session }) {
     const id = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
     return () => clearTimeout(id);
   }, [messages, sending, open]);
+
+  useEffect(() => () => {
+    if (armTimeoutRef.current) clearTimeout(armTimeoutRef.current);
+  }, []);
+
+  function handleHandlePress() {
+    if (open) return;
+    if (armed) {
+      if (armTimeoutRef.current) clearTimeout(armTimeoutRef.current);
+      armTimeoutRef.current = null;
+      setArmed(false);
+      setOpen(true);
+      return;
+    }
+
+    setArmed(true);
+    if (armTimeoutRef.current) clearTimeout(armTimeoutRef.current);
+    armTimeoutRef.current = setTimeout(() => {
+      setArmed(false);
+      armTimeoutRef.current = null;
+    }, 1200);
+  }
+
+  function closePanel() {
+    setOpen(false);
+    setArmed(false);
+    if (armTimeoutRef.current) {
+      clearTimeout(armTimeoutRef.current);
+      armTimeoutRef.current = null;
+    }
+  }
 
   async function sendMessage(text: string) {
     const trimmed = text.trim();
@@ -223,7 +256,7 @@ export function AssistantWidget({ session }: { session: Session }) {
               <Text style={styles.title}>Assistant</Text>
               <Text style={styles.meta}>Availability, menu, orders</Text>
             </View>
-            <Pressable onPress={() => setOpen(false)} style={styles.iconButton}><X color={colors.secondary} size={18} /></Pressable>
+            <Pressable onPress={closePanel} style={styles.iconButton}><X color={colors.secondary} size={18} /></Pressable>
           </View>
 
           <ScrollView ref={listRef} style={styles.messages} contentContainerStyle={styles.messagesContent} keyboardShouldPersistTaps="handled">
@@ -276,9 +309,17 @@ export function AssistantWidget({ session }: { session: Session }) {
         </View>
       ) : null}
 
-      <Pressable onPress={() => setOpen((current) => !current)} style={styles.fab}>
-        {open ? <X color={colors.bg} size={24} /> : <MessageCircle color={colors.bg} size={24} />}
-      </Pressable>
+      {!open ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Assistant. Tap twice to open."
+          onPress={handleHandlePress}
+          style={[styles.sideHandle, armed && styles.sideHandleArmed]}
+        >
+          <MessageCircle color={armed ? colors.bg : colors.amber} size={19} />
+          <Text style={[styles.sideHandleText, armed && styles.sideHandleTextArmed]}>{armed ? 'Again' : 'AI'}</Text>
+        </Pressable>
+      ) : null}
 
       <ActionModal
         selected={selectedModal}
@@ -621,8 +662,11 @@ function PrimarySmallButton({ label, onPress, icon }: { label: string; onPress: 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  fab: { position: 'absolute', right: 18, bottom: 22, width: 58, height: 58, borderRadius: 29, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 8, zIndex: 30 },
-  panel: { position: 'absolute', left: 12, right: 12, bottom: 92, height: '72%', maxHeight: 640, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 22, overflow: 'hidden', zIndex: 29, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  sideHandle: { position: 'absolute', right: 0, top: '44%', width: 42, minHeight: 94, borderTopLeftRadius: 16, borderBottomLeftRadius: 16, backgroundColor: colors.bg, borderWidth: 1, borderRightWidth: 0, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', gap: 7, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 12, shadowOffset: { width: -4, height: 6 }, elevation: 8, zIndex: 30 },
+  sideHandleArmed: { backgroundColor: colors.amber, borderColor: colors.amber },
+  sideHandleText: { color: colors.amber, fontFamily: fonts.bold, fontSize: 11 },
+  sideHandleTextArmed: { color: colors.bg, fontSize: 10 },
+  panel: { position: 'absolute', top: 88, left: 10, right: 10, bottom: 14, maxHeight: 680, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 18, overflow: 'hidden', zIndex: 29, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
   header: { minHeight: 62, borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
   iconBox: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.amberDim, alignItems: 'center', justifyContent: 'center' },
   tinyIcon: { width: 26, height: 26, borderRadius: 9, backgroundColor: colors.amberDim, alignItems: 'center', justifyContent: 'center', marginTop: 3 },
