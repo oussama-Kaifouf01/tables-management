@@ -129,6 +129,11 @@
       "default": 0,
       "min": 0
     },
+    "deliveryFlatFee": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
     "languageCode": {
       "type": "string"
     },

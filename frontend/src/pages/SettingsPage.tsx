@@ -88,6 +88,7 @@ const identitySchema = z.object({
   currency: z.string().trim().min(1, 'Currency is required').max(8, 'Use a short currency code'),
   languageCode: z.string().optional(),
   timezoneId: z.string().trim().min(1, 'Timezone is required'),
+  deliveryFlatFee: z.string().optional(),
   deliveryChargePerKm: z.string().optional(),
   address1: z.string().optional(),
   address2: z.string().optional(),
@@ -180,6 +181,7 @@ function IdentityTab() {
     defaultValues: {
       name: '', email: '', phone: '', currency: 'EUR', languageCode: '',
       timezoneId: DEFAULT_TIMEZONE,
+      deliveryFlatFee: '',
       deliveryChargePerKm: '',
       address1: '', address2: '', city: '', postalCode: '', country: '', countryCode: '',
       latitude: '', longitude: '',
@@ -201,6 +203,8 @@ function IdentityTab() {
         currency: restaurant.currency ?? 'EUR',
         languageCode: restaurant.languageCode ?? '',
         timezoneId: restaurant.timezoneId ?? DEFAULT_TIMEZONE,
+        deliveryFlatFee:
+          restaurant.deliveryFlatFee != null ? String(restaurant.deliveryFlatFee) : '',
         deliveryChargePerKm:
           restaurant.deliveryChargePerKm != null ? String(restaurant.deliveryChargePerKm) : '',
         address1: restaurant.address?.address1 ?? '',
@@ -225,6 +229,7 @@ function IdentityTab() {
       currency: data.currency.trim().toUpperCase(),
       languageCode: data.languageCode || undefined,
       timezoneId: data.timezoneId || 'UTC',
+      deliveryFlatFee: optionalNumber(data.deliveryFlatFee) ?? 0,
       deliveryChargePerKm: optionalNumber(data.deliveryChargePerKm) ?? 0,
       address: {
         address1: data.address1 || undefined,
@@ -409,6 +414,14 @@ function IdentityTab() {
               {restaurantTab === 'delivery' && (
                 <div className="space-y-3">
                   <Input
+                    label="Flat delivery fee"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    {...form.register('deliveryFlatFee')}
+                  />
+                  <Input
                     label="Charge per km"
                     type="number"
                     min="0"
@@ -417,7 +430,7 @@ function IdentityTab() {
                     {...form.register('deliveryChargePerKm')}
                   />
                   <p className="text-xs text-[var(--color-text-muted)]">
-                    Set to 0 for free delivery. Delivery orders with a positive rate need customer GPS coordinates.
+                    Use a flat fee for a fixed delivery charge. Per-km charging is used only when the flat fee is 0 and requires customer GPS coordinates.
                   </p>
                   <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-xs text-[var(--color-text-secondary)]">
                     Delivery distance is calculated from the restaurant GPS in the Location tab to the customer's pinned delivery location.

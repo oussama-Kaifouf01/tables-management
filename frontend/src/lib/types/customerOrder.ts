@@ -33,6 +33,7 @@ export interface CustomerOrder {
   deliveryDistanceKm?: number | string | null
   deliveryFee?: number | string | null
   deliveryChargePerKm?: number | string | null
+  deliveryFlatFee?: number | string | null
   languageCode?: string
   comment?: string
   note?: string

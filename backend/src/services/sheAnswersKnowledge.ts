@@ -123,6 +123,47 @@ export function generateKnowledgeBaseText(restaurant: RestaurantInput): string {
 
   lines.push('');
 
+  // ── Ordering Hours ────────────────────────────────────────────
+  lines.push('ORDERING HOURS');
+  lines.push('==============');
+
+  const orderOHs = (restaurant.openingHours || []).filter(
+    (oh) => !oh.special && (oh.mode === 'order' || oh.mode === 'takeaway' || oh.mode === 'delivery'),
+  );
+
+  if (orderOHs.length === 0) {
+    lines.push('Ordering hours not configured.');
+  } else {
+    const byModeAndDay = new Map<string, Map<number, OpeningHourInput[]>>();
+    for (const oh of orderOHs) {
+      const mode = oh.mode === 'delivery' ? 'Delivery' : 'Pickup/collection';
+      if (!byModeAndDay.has(mode)) byModeAndDay.set(mode, new Map());
+      const byDay = byModeAndDay.get(mode)!;
+      if (!byDay.has(oh.day)) byDay.set(oh.day, []);
+      byDay.get(oh.day)!.push(oh);
+    }
+
+    for (const [mode, byDay] of byModeAndDay) {
+      lines.push(`${mode}:`);
+      for (const day of [1, 2, 3, 4, 5, 6, 7]) {
+        const dayOHs = byDay.get(day) ?? [];
+        if (dayOHs.length === 0) {
+          lines.push(`${DAY_NAMES[day]}: CLOSED`);
+          continue;
+        }
+        for (const oh of dayOHs) {
+          let line = `${DAY_NAMES[day]}: ${hhmmToReadable(oh.open)} - ${hhmmToReadable(oh.close)}`;
+          if (oh.note) line += ` - ${oh.note}`;
+          lines.push(line);
+        }
+      }
+    }
+
+    lines.push('Scheduled food orders are valid only during the ordering hours above. Always use check_order_availability before creating a scheduled order.');
+  }
+
+  lines.push('');
+
   // ── Booking Slots ────────────────────────────────────────────
   lines.push('BOOKING SLOTS');
   lines.push('=============');

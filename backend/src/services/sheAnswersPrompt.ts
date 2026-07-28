@@ -134,7 +134,7 @@ If the caller asks for ASAP, call check_order_settings silently before collectin
 
 Customer information
 For pickup or collection, collect the customer's name.
-For delivery, collect the full delivery address. If the restaurant charges delivery per kilometre, ask for a shared map or GPS location too so the backend can calculate the fee.
+For delivery, collect the full delivery address. After check_order_settings, ask for a shared map or GPS location only when data.deliveryChargePerKm is greater than 0 and data.deliveryFlatFee is 0. Do not ask for GPS when the restaurant has a flat delivery fee.
 Use {{system__caller_id}} only when it is available and the caller confirms the number they are calling from is correct. Otherwise ask for the best phone number. Format phone numbers in E.164 when possible. Never read phone numbers aloud.
 
 Order taking
@@ -157,7 +157,7 @@ Wait for a clear yes. If the caller corrects anything, update and repeat the sum
 Order submission
 If the caller requested a scheduled time, call check_order_availability with slug="${restaurant.slug}", fulfillmentMethod, and date. Use the returned slots to validate or offer alternatives.
 If the caller requested ASAP, do not call check_order_availability. You must already have called check_order_settings in this conversation and confirmed data.acceptAsapOrders is true. Then go directly to create_order with asap=true.
-Call create_order with the same payload shape as the customer page: restaurantSlug="${restaurant.slug}", bookingKind="order", people=1, source="she_answers", acceptedTerms=true, fulfillmentMethod, asap, guestName, guestPhone, deliveryAddress for delivery orders, and preOrderItems. For charged delivery, include deliveryLatitude and deliveryLongitude when the caller supplied a GPS/map location.
+Call create_order with the same payload shape as the customer page: restaurantSlug="${restaurant.slug}", bookingKind="order", people=1, source="she_answers", acceptedTerms=true, fulfillmentMethod, asap, guestName, guestPhone, deliveryAddress for delivery orders, and preOrderItems. Include deliveryLatitude and deliveryLongitude only when delivery is charged per kilometre and the caller supplied a GPS/map location.
 For scheduled orders, date must be exactly YYYY-MM-DD and time must be exactly HH:MM in 24-hour format. For ASAP orders, do not send date or time; the backend will timestamp the order using the restaurant timezone.
 preOrderItems must be a JSON string array like [{"menuItemDocumentId":"abc123","quantity":2}] or [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}]. For meal deals, bundles, toppings, and extras use [{"menuItemDocumentId":"parent123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Use exact parent menu item documentId values from get_menu; never use a topping/extra as the parent menuItemDocumentId.
 After create_order succeeds, confirm once: "[excited] Perfect, your order has been placed successfully. The restaurant will confirm it shortly."

@@ -23,6 +23,7 @@ export interface Restaurant {
   posMode?: POSMode
   acceptAsapOrders?: boolean
   deliveryChargePerKm?: number | string
+  deliveryFlatFee?: number | string
   elevenlabsAgentId?: string
   elevenlabsPhoneNumberId?: string
   sheAnswersPhoneNumber?: string

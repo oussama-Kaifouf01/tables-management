@@ -194,6 +194,7 @@ interface PublicBookingResult {
   deliveryDistanceKm?: number
   deliveryFee?: number
   deliveryChargePerKm?: number
+  deliveryFlatFee?: number
   total?: number
   statusUrl?: string | null
 }
@@ -205,7 +206,8 @@ export interface PublicDeliveryQuote {
   distanceKm: number
   deliveryFee: number
   deliveryChargePerKm: number
-  method: 'route' | 'estimated' | 'disabled'
+  deliveryFlatFee: number
+  method: 'route' | 'estimated' | 'flat' | 'disabled'
   currency: string
 }
 

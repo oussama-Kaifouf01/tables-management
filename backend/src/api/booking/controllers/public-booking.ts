@@ -91,6 +91,7 @@ function orderStatusPayload(order: any) {
     deliveryDistanceKm: Number(order.deliveryDistanceKm ?? 0),
     deliveryFee,
     deliveryChargePerKm: Number(order.deliveryChargePerKm ?? 0),
+    deliveryFlatFee: Number(order.deliveryFlatFee ?? order.metadata?.deliveryFlatFee ?? 0),
     total,
     statusUrl: getPublicOrderStatusUrl(order.restaurant?.slug, order.documentId),
   };
@@ -190,7 +191,21 @@ async function getRouteDistanceKm(origin: Coordinates, destination: Coordinates)
 }
 
 async function calculateDeliveryCharge(restaurant: any, destination: Coordinates | null) {
+  const flatFee = Math.max(0, Number(restaurant?.deliveryFlatFee ?? 0) || 0);
   const rate = Math.max(0, Number(restaurant?.deliveryChargePerKm ?? 0) || 0);
+  if (flatFee > 0) {
+    return {
+      enabled: true,
+      originConfigured: isValidCoordinates(coordinatesFromAddress(restaurant?.address)),
+      destinationConfigured: isValidCoordinates(destination),
+      distanceKm: 0,
+      deliveryFee: roundMoney(flatFee),
+      deliveryChargePerKm: 0,
+      deliveryFlatFee: roundMoney(flatFee),
+      method: 'flat' as const,
+    };
+  }
+
   if (rate <= 0) {
     return {
       enabled: false,
@@ -199,6 +214,7 @@ async function calculateDeliveryCharge(restaurant: any, destination: Coordinates
       distanceKm: 0,
       deliveryFee: 0,
       deliveryChargePerKm: 0,
+      deliveryFlatFee: 0,
       method: 'disabled',
     };
   }
@@ -220,6 +236,7 @@ async function calculateDeliveryCharge(restaurant: any, destination: Coordinates
     distanceKm,
     deliveryFee: roundMoney(distanceKm * rate),
     deliveryChargePerKm: rate,
+    deliveryFlatFee: 0,
     method: route.method,
   };
 }
@@ -648,6 +665,7 @@ export default {
         'deliveryDistanceKm',
         'deliveryFee',
         'deliveryChargePerKm',
+        'deliveryFlatFee',
         'updatedAt',
       ],
       populate: {
@@ -1099,7 +1117,7 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'timezoneId', 'deliveryChargePerKm'],
+        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'timezoneId', 'deliveryChargePerKm', 'deliveryFlatFee'],
         populate: { bookingPageConfig: true, address: true },
       });
     const restaurant = restaurants?.[0];
@@ -1114,6 +1132,7 @@ export default {
         allowCollectionOrders: restaurant.bookingPageConfig?.allowCollectionOrders === true,
         allowScheduledCollectionOrders: restaurant.bookingPageConfig?.allowScheduledCollectionOrders !== false,
         deliveryChargePerKm: Number(restaurant.deliveryChargePerKm ?? 0),
+        deliveryFlatFee: Number(restaurant.deliveryFlatFee ?? 0),
         deliveryOriginConfigured: isValidCoordinates(coordinatesFromAddress(restaurant.address)),
         currentDate: now.date,
         currentTime: now.time,
@@ -1144,7 +1163,7 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm'],
+        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee'],
         populate: { address: true },
       });
     const restaurant = restaurants?.[0];
@@ -1245,6 +1264,7 @@ export default {
         'sheAnswersAllowBookings',
         'sheAnswersAllowOrders',
         'deliveryChargePerKm',
+        'deliveryFlatFee',
       ],
       populate: { bookingPageConfig: true, address: true },
     });
@@ -1426,6 +1446,7 @@ export default {
               deliveryDistanceKm: deliveryQuote.distanceKm,
               deliveryFee: deliveryQuote.deliveryFee,
               deliveryChargePerKm: deliveryQuote.deliveryChargePerKm,
+              deliveryFlatFee: deliveryQuote.deliveryFlatFee,
               deliveryDistanceMethod: deliveryQuote.method,
             } : {}),
             ...(deliveryAddress?.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
@@ -1464,6 +1485,7 @@ export default {
           deliveryDistanceKm: deliveryQuote?.distanceKm ?? 0,
           deliveryFee: deliveryQuote?.deliveryFee ?? 0,
           deliveryChargePerKm: deliveryQuote?.deliveryChargePerKm ?? 0,
+          deliveryFlatFee: deliveryQuote?.deliveryFlatFee ?? 0,
           comment: message || '',
           guest: {
             name: guestName,
@@ -1507,6 +1529,7 @@ export default {
           deliveryDistanceKm: deliveryQuote?.distanceKm ?? 0,
           deliveryFee: deliveryQuote?.deliveryFee ?? 0,
           deliveryChargePerKm: deliveryQuote?.deliveryChargePerKm ?? 0,
+          deliveryFlatFee: deliveryQuote?.deliveryFlatFee ?? 0,
           statusUrl: getPublicOrderStatusUrl(restaurant.slug, order.documentId),
         },
       };

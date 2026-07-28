@@ -91,6 +91,7 @@ type PersistedPublicOrder = {
   deliveryDistanceKm?: number
   deliveryFee?: number
   deliveryChargePerKm?: number
+  deliveryFlatFee?: number
   total: number
   itemCount: number
   items: PublicOrderCartItem[]
@@ -463,6 +464,7 @@ export default function PublicBookingPage() {
     distanceKm: number
     deliveryFee: number
     deliveryChargePerKm: number
+    deliveryFlatFee: number
     method: string
   } | null>(null)
   const [deliveryQuoteLoading, setDeliveryQuoteLoading] = useState(false)
@@ -489,6 +491,8 @@ export default function PublicBookingPage() {
   const restaurant = Array.isArray(restaurants) ? restaurants[0] : null
   const config = restaurant?.bookingPageConfig ?? null
   const deliveryChargePerKm = Number(restaurant?.deliveryChargePerKm ?? 0) || 0
+  const deliveryFlatFee = Number(restaurant?.deliveryFlatFee ?? 0) || 0
+  const deliveryRequiresGps = deliveryFlatFee <= 0 && deliveryChargePerKm > 0
 
   const { data: ohResp, isLoading: loadingOH } = usePublicOpeningHours(
     restaurant?.documentId ?? null,
@@ -707,6 +711,17 @@ export default function PublicBookingPage() {
   })
 
   const requestDeliveryQuote = async (coords: { latitude: number; longitude: number }) => {
+    if (deliveryFlatFee > 0) {
+      setDeliveryQuote({
+        distanceKm: 0,
+        deliveryFee: deliveryFlatFee,
+        deliveryChargePerKm: 0,
+        deliveryFlatFee,
+        method: 'flat',
+      })
+      return
+    }
+
     if (deliveryChargePerKm <= 0) {
       setDeliveryQuote(null)
       return
@@ -720,6 +735,7 @@ export default function PublicBookingPage() {
         distanceKm: Number(quote.data.distanceKm ?? 0),
         deliveryFee: Number(quote.data.deliveryFee ?? 0),
         deliveryChargePerKm: Number(quote.data.deliveryChargePerKm ?? 0),
+        deliveryFlatFee: Number(quote.data.deliveryFlatFee ?? 0),
         method: quote.data.method,
       })
     } catch (err) {
@@ -826,6 +842,7 @@ export default function PublicBookingPage() {
           deliveryDistanceKm: Number(body.data.deliveryDistanceKm ?? 0),
           deliveryFee: Number(body.data.deliveryFee ?? 0),
           deliveryChargePerKm: Number(body.data.deliveryChargePerKm ?? 0),
+          deliveryFlatFee: Number(body.data.deliveryFlatFee ?? 0),
           total: Number(body.data.total ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
           itemCount: Number(body.data.itemCount ?? items.reduce((sum, item) => sum + item.quantity, 0)),
           items,
@@ -1313,7 +1330,7 @@ export default function PublicBookingPage() {
     if (
       effectiveMode === 'collection' &&
       collectionFulfillment === 'delivery' &&
-      deliveryChargePerKm > 0 &&
+      deliveryRequiresGps &&
       !deliveryCoords
     ) {
       form.setError('deliveryAddress', {
@@ -1376,6 +1393,7 @@ export default function PublicBookingPage() {
             deliveryDistanceKm: Number(result.data.deliveryDistanceKm ?? deliveryQuote?.distanceKm ?? 0),
             deliveryFee,
             deliveryChargePerKm: Number(result.data.deliveryChargePerKm ?? deliveryQuote?.deliveryChargePerKm ?? 0),
+            deliveryFlatFee: Number(result.data.deliveryFlatFee ?? deliveryQuote?.deliveryFlatFee ?? 0),
             total: Number(result.data.total ?? subtotal + deliveryFee),
             itemCount: preOrderItems.reduce((sum, item) => sum + item.quantity, 0),
             items: preOrderItems,
@@ -1702,36 +1720,44 @@ export default function PublicBookingPage() {
               {t('publicBooking.form.deliveryAgentNote')}
             </div>
             <div className="space-y-2">
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={useCurrentLocation}
-                  loading={locationLoading}
-                >
-                  <LocateFixed className="mr-1.5 h-4 w-4" />
-                  {t('publicBooking.form.useGps')}
-                </Button>
-                <Button type="button" variant="ghost" onClick={openDeliveryMap}>
-                  <MapPin className="mr-1.5 h-4 w-4" />
-                  Choose on map
-                </Button>
-              </div>
-              {locationError ? (
-                <p className="text-xs text-red-600">{locationError}</p>
-              ) : deliveryQuoteLoading ? (
-                <p className="text-xs text-gray-500">{t('publicBooking.form.deliveryQuoteLoading')}</p>
-              ) : deliveryQuote ? (
+              {deliveryFlatFee > 0 ? (
                 <p className="text-xs text-gray-600">
-                  {t('publicBooking.form.deliveryQuote', {
-                    distance: deliveryQuote.distanceKm.toFixed(2),
-                    fee: formatMoney(deliveryQuote.deliveryFee),
-                  })}
+                  {t('publicBooking.collectionConfirmation.deliveryFee')}: {formatMoney(deliveryFlatFee)}
                 </p>
               ) : (
-                <p className="text-xs text-gray-500">
-                  {t('publicBooking.form.gpsHint')}
-                </p>
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={useCurrentLocation}
+                      loading={locationLoading}
+                    >
+                      <LocateFixed className="mr-1.5 h-4 w-4" />
+                      {t('publicBooking.form.useGps')}
+                    </Button>
+                    <Button type="button" variant="ghost" onClick={openDeliveryMap}>
+                      <MapPin className="mr-1.5 h-4 w-4" />
+                      Choose on map
+                    </Button>
+                  </div>
+                  {locationError ? (
+                    <p className="text-xs text-red-600">{locationError}</p>
+                  ) : deliveryQuoteLoading ? (
+                    <p className="text-xs text-gray-500">{t('publicBooking.form.deliveryQuoteLoading')}</p>
+                  ) : deliveryQuote ? (
+                    <p className="text-xs text-gray-600">
+                      {t('publicBooking.form.deliveryQuote', {
+                        distance: deliveryQuote.distanceKm.toFixed(2),
+                        fee: formatMoney(deliveryQuote.deliveryFee),
+                      })}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-gray-500">
+                      {t('publicBooking.form.gpsHint')}
+                    </p>
+                  )}
+                </>
               )}
             </div>
             {deliveryMapOpen ? (
@@ -1927,7 +1953,7 @@ export default function PublicBookingPage() {
   const orderSubtotal = preOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
   const orderDeliveryFee =
     collectionFulfillment === 'delivery'
-      ? Number(persistedOrder?.deliveryFee ?? deliveryQuote?.deliveryFee ?? 0)
+      ? Number(persistedOrder?.deliveryFee ?? deliveryQuote?.deliveryFee ?? deliveryFlatFee)
       : 0
   const orderDeliveryDistanceKm =
     collectionFulfillment === 'delivery'
