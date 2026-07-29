@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Markdown from 'react-native-markdown-display';
 import {
   ActivityIndicator,
   Alert,
@@ -264,7 +265,11 @@ export function AssistantWidget({ session }: { session: Session }) {
               <View key={message.id} style={[styles.messageWrap, message.role === 'user' && styles.messageWrapUser]}>
                 {message.role === 'assistant' ? <View style={styles.tinyIcon}><Bot color={colors.amber} size={14} /></View> : null}
                 <View style={[styles.bubble, message.role === 'user' ? styles.userBubble : styles.botBubble]}>
-                  <Text style={[styles.bubbleText, message.role === 'user' && styles.userBubbleText]}>{message.content}</Text>
+                  {message.role === 'assistant' ? (
+                    <Markdown style={markdownStyles}>{message.content}</Markdown>
+                  ) : (
+                    <Text style={[styles.bubbleText, styles.userBubbleText]}>{message.content}</Text>
+                  )}
                   {message.role === 'assistant' && message.toolResults?.length ? (
                     <ToolCards
                       tools={message.toolResults}
@@ -719,4 +724,29 @@ const styles = StyleSheet.create({
   textInput: { minHeight: 46, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12, color: colors.text, fontFamily: fonts.body, fontSize: 14 },
   inputLabel: { color: colors.secondary, fontFamily: fonts.medium, fontSize: 11, marginBottom: 6 },
   twoCol: { flexDirection: 'row', gap: 12 },
+});
+
+const markdownStyles = StyleSheet.create({
+  body: { color: colors.text, fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },
+  text: { color: colors.text, fontFamily: fonts.body },
+  paragraph: { marginTop: 0, marginBottom: 8 },
+  strong: { color: colors.text, fontFamily: fonts.bold },
+  em: { color: colors.text, fontStyle: 'italic' },
+  heading1: { color: colors.text, fontFamily: fonts.bold, fontSize: 18, marginBottom: 8 },
+  heading2: { color: colors.text, fontFamily: fonts.bold, fontSize: 16, marginBottom: 7 },
+  heading3: { color: colors.text, fontFamily: fonts.bold, fontSize: 14, marginBottom: 6 },
+  bullet_list: { marginBottom: 8 },
+  ordered_list: { marginBottom: 8 },
+  list_item: { marginBottom: 3 },
+  bullet_list_icon: { color: colors.amber },
+  ordered_list_icon: { color: colors.amber, fontFamily: fonts.bold },
+  link: { color: colors.amber, textDecorationLine: 'underline' },
+  code_inline: { color: colors.amber, backgroundColor: colors.surface, borderRadius: 6, paddingHorizontal: 4, fontFamily: fonts.medium },
+  fence: { color: colors.text, backgroundColor: colors.surface, borderRadius: 10, padding: 10, fontFamily: fonts.body },
+  blockquote: { backgroundColor: colors.surface, borderLeftColor: colors.amber, borderLeftWidth: 3, paddingHorizontal: 10, paddingVertical: 6 },
+  table: { borderWidth: 1, borderColor: colors.borderStrong, borderRadius: 8, marginVertical: 8 },
+  thead: { backgroundColor: colors.surface },
+  th: { borderColor: colors.border, borderWidth: 1, padding: 6 },
+  tr: { borderColor: colors.border, borderBottomWidth: 1 },
+  td: { borderColor: colors.border, borderWidth: 1, padding: 6 },
 });
