@@ -100,6 +100,7 @@ async function getCallerRestaurant(ctx: any, strapiInstance: any) {
         'sheAnswersMood',
         'sheAnswersAllowBookings',
         'sheAnswersAllowOrders',
+        'sheAnswersAllowPromptOverwrite',
         'timezoneId',
         'elevenlabsAgentId',
         'elevenlabsPhoneNumberId',
@@ -546,26 +547,33 @@ export default {
     console.log('[sync] full restaurant loaded');
 
     const knowledgeText = generateKnowledgeBaseText(fullRestaurant);
-    const systemPrompt = buildAgentSystemPrompt({
-      name: restaurant.name,
-      slug: restaurant.slug,
-      phone: restaurant.phone,
-      languageCode: restaurant.languageCode,
-      mood: (restaurant as any).sheAnswersMood ?? 'professional',
-      allowBookings: restaurant.sheAnswersAllowBookings === true,
-      allowOrders: restaurant.sheAnswersAllowOrders === true,
-      promptTemplate: loadGlobalConfig().promptTemplate,
-    });
+    const allowPromptOverwrite = (restaurant as any).sheAnswersAllowPromptOverwrite !== false;
+    const systemPrompt = allowPromptOverwrite
+      ? buildAgentSystemPrompt({
+          name: restaurant.name,
+          slug: restaurant.slug,
+          phone: restaurant.phone,
+          languageCode: restaurant.languageCode,
+          mood: (restaurant as any).sheAnswersMood ?? 'professional',
+          allowBookings: restaurant.sheAnswersAllowBookings === true,
+          allowOrders: restaurant.sheAnswersAllowOrders === true,
+          promptTemplate: loadGlobalConfig().promptTemplate,
+        })
+      : null;
 
     // 1. Update tools
     console.log('[sync] updating tools...');
     await el.updateAgentTools(restaurant.elevenlabsAgentId, elTools);
     console.log('[sync] tools updated');
 
-    // 2. Update system prompt
-    console.log('[sync] updating system prompt...');
-    await el.updateAgentSystemPrompt(restaurant.elevenlabsAgentId, systemPrompt);
-    console.log('[sync] system prompt updated');
+    // 2. Update system prompt when the restaurant allows backend-owned prompts.
+    if (systemPrompt) {
+      console.log('[sync] updating system prompt...');
+      await el.updateAgentSystemPrompt(restaurant.elevenlabsAgentId, systemPrompt);
+      console.log('[sync] system prompt updated');
+    } else {
+      console.log('[sync] prompt overwrite disabled; skipped system prompt update');
+    }
 
     // 3. Replace knowledge base — fetch current KB IDs live from EL to avoid a DB write
     console.log('[sync] fetching agent from EL to get current KB docs...');
@@ -740,6 +748,7 @@ export default {
         mood: (restaurant as any).sheAnswersMood ?? 'professional',
         allowBookings: restaurant.sheAnswersAllowBookings === true,
         allowOrders: restaurant.sheAnswersAllowOrders === true,
+        allowPromptOverwrite: (restaurant as any).sheAnswersAllowPromptOverwrite !== false,
         expectedToolNames: expectedTools.map((tool) => tool.name),
         liveToolNames: liveTools.map((tool: any) => tool.name).filter(Boolean),
       },
@@ -748,12 +757,13 @@ export default {
 
   // PATCH /api/she-answers/agent-config
   async updateAgentConfig(ctx: any) {
-    const { firstMessage, voiceId, mood, allowBookings, allowOrders } = ctx.request.body as {
+    const { firstMessage, voiceId, mood, allowBookings, allowOrders, allowPromptOverwrite } = ctx.request.body as {
       firstMessage?: string;
       voiceId?: string;
       mood?: string;
       allowBookings?: boolean;
       allowOrders?: boolean;
+      allowPromptOverwrite?: boolean;
     };
 
     const strapiInstance = strapi as any;
@@ -765,8 +775,9 @@ export default {
     const newMood = mood ?? (restaurant as any).sheAnswersMood ?? 'professional';
     const nextAllowBookings = allowBookings ?? (restaurant.sheAnswersAllowBookings === true);
     const nextAllowOrders = allowOrders ?? (restaurant.sheAnswersAllowOrders === true);
+    const nextAllowPromptOverwrite = allowPromptOverwrite ?? ((restaurant as any).sheAnswersAllowPromptOverwrite !== false);
     const promptChanged = mood !== undefined || allowBookings !== undefined || allowOrders !== undefined;
-    const systemPrompt = promptChanged
+    const systemPrompt = (nextAllowPromptOverwrite && promptChanged)
       ? buildAgentSystemPrompt({
           name: restaurant.name,
           slug: restaurant.slug,
@@ -791,13 +802,14 @@ export default {
 
     await el.updateAgentConfig(restaurant.elevenlabsAgentId, { firstMessage, voiceId, systemPrompt });
 
-    if (mood !== undefined || allowBookings !== undefined || allowOrders !== undefined) {
+    if (mood !== undefined || allowBookings !== undefined || allowOrders !== undefined || allowPromptOverwrite !== undefined) {
       await strapiInstance.documents('api::restaurant.restaurant').update({
         documentId: restaurant.documentId,
         data: {
           ...(mood !== undefined ? { sheAnswersMood: mood } : {}),
           ...(allowBookings !== undefined ? { sheAnswersAllowBookings: allowBookings } : {}),
           ...(allowOrders !== undefined ? { sheAnswersAllowOrders: allowOrders } : {}),
+          ...(allowPromptOverwrite !== undefined ? { sheAnswersAllowPromptOverwrite: allowPromptOverwrite } : {}),
         },
       });
     }
@@ -1015,11 +1027,17 @@ export default {
           'sheAnswersMood',
           'sheAnswersAllowBookings',
           'sheAnswersAllowOrders',
+          'sheAnswersAllowPromptOverwrite',
           'timezoneId',
         ],
       });
     const restaurant = restaurants?.[0];
     if (!restaurant) {
+      ctx.body = {};
+      return;
+    }
+
+    if (restaurant.sheAnswersAllowPromptOverwrite === false) {
       ctx.body = {};
       return;
     }

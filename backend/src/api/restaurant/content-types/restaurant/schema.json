@@ -169,6 +169,10 @@
       "type": "boolean",
       "default": false
     },
+    "sheAnswersAllowPromptOverwrite": {
+      "type": "boolean",
+      "default": true
+    },
     "timezoneId": {
       "type": "string",
       "default": "UTC"

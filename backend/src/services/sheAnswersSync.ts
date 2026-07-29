@@ -42,6 +42,7 @@ export async function triggerSheAnswersSync(
         'sheAnswersMood',
         'sheAnswersAllowBookings',
         'sheAnswersAllowOrders',
+        'sheAnswersAllowPromptOverwrite',
         'elevenlabsAgentId',
         'elevenlabsPhoneNumberId',
         'elevenlabsKnowledgeBaseId',
@@ -89,15 +90,19 @@ export async function triggerSheAnswersSync(
   await el.updateAgentTools(restaurant.elevenlabsAgentId, elTools);
 
   // 5. Regenerate system prompt and push to ElevenLabs
-  const systemPrompt = buildAgentSystemPrompt({
-    name: restaurant.name,
-    slug: restaurant.slug,
-    phone: restaurant.phone,
-    languageCode: restaurant.languageCode,
-    mood: restaurant.sheAnswersMood ?? 'professional',
-    allowBookings: restaurant.sheAnswersAllowBookings === true,
-    allowOrders: restaurant.sheAnswersAllowOrders === true,
-    promptTemplate: loadGlobalPromptTemplate(),
-  });
-  await el.updateAgentSystemPrompt(restaurant.elevenlabsAgentId, systemPrompt);
+  if (restaurant.sheAnswersAllowPromptOverwrite !== false) {
+    const systemPrompt = buildAgentSystemPrompt({
+      name: restaurant.name,
+      slug: restaurant.slug,
+      phone: restaurant.phone,
+      languageCode: restaurant.languageCode,
+      mood: restaurant.sheAnswersMood ?? 'professional',
+      allowBookings: restaurant.sheAnswersAllowBookings === true,
+      allowOrders: restaurant.sheAnswersAllowOrders === true,
+      promptTemplate: loadGlobalPromptTemplate(),
+    });
+    await el.updateAgentSystemPrompt(restaurant.elevenlabsAgentId, systemPrompt);
+  } else {
+    strapi.log.info(`[SheAnswers Sync] ${restaurant.slug} prompt overwrite disabled; skipped system prompt update.`);
+  }
 }

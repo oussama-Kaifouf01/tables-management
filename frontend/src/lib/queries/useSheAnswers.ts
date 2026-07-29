@@ -130,6 +130,7 @@ export interface AgentConfig {
   mood: string
   allowBookings: boolean
   allowOrders: boolean
+  allowPromptOverwrite: boolean
   expectedToolNames?: string[]
   liveToolNames?: string[]
 }

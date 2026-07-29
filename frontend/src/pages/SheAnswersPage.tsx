@@ -29,6 +29,7 @@ import {
   X,
   CalendarCheck,
   ShoppingBag,
+  ShieldCheck,
 } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -705,6 +706,7 @@ function AgentSettingsCard() {
   const [selectedMood, setSelectedMood] = useState('professional')
   const [allowBookings, setAllowBookings] = useState(false)
   const [allowOrders, setAllowOrders] = useState(false)
+  const [allowPromptOverwrite, setAllowPromptOverwrite] = useState(true)
   const [previewLoading, setPreviewLoading] = useState<string | null>(null)
   const [previewPlaying, setPreviewPlaying] = useState<string | null>(null)
   const [initialized, setInitialized] = useState(false)
@@ -717,6 +719,7 @@ function AgentSettingsCard() {
     setSelectedMood(config.mood ?? 'professional')
     setAllowBookings(config.allowBookings ?? false)
     setAllowOrders(config.allowOrders ?? false)
+    setAllowPromptOverwrite(config.allowPromptOverwrite ?? true)
     setInitialized(true)
   }, [config, initialized])
 
@@ -727,12 +730,14 @@ function AgentSettingsCard() {
       mood?: string
       allowBookings?: boolean
       allowOrders?: boolean
+      allowPromptOverwrite?: boolean
     } = {}
     if (greeting !== config?.firstMessage) patch.firstMessage = greeting
     if (selectedVoice !== config?.voiceId) patch.voiceId = selectedVoice
     if (selectedMood !== config?.mood) patch.mood = selectedMood
     if (allowBookings !== (config?.allowBookings ?? false)) patch.allowBookings = allowBookings
     if (allowOrders !== (config?.allowOrders ?? false)) patch.allowOrders = allowOrders
+    if (allowPromptOverwrite !== (config?.allowPromptOverwrite ?? true)) patch.allowPromptOverwrite = allowPromptOverwrite
     if (Object.keys(patch).length === 0) {
       return
     }
@@ -837,8 +842,36 @@ function AgentSettingsCard() {
                 </div>
               </div>
               <p className="text-xs text-[var(--color-text-muted)]">
-                Saving updates the agent prompt and tool access. Sync also rebuilds them from the restaurant settings.
+                Saving updates the agent tool access. Prompt updates depend on the prompt ownership setting below.
               </p>
+            </div>
+
+            {/* Prompt ownership */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+                Prompt ownership
+              </label>
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/10">
+                    <ShieldCheck className="h-4 w-4 text-purple-400" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-[var(--color-text-primary)]">
+                      Allow backend to overwrite ElevenLabs prompt
+                    </p>
+                    <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                      Turn this off when the prompt is managed directly in ElevenLabs. Sync will still refresh tools and knowledge.
+                    </p>
+                  </div>
+                </div>
+                <AgentToggle checked={allowPromptOverwrite} onChange={() => setAllowPromptOverwrite((v) => !v)} />
+              </div>
+              {!allowPromptOverwrite && (
+                <p className="text-xs text-amber-500">
+                  Backend prompt generation and call-time prompt overrides are disabled for this agent.
+                </p>
+              )}
             </div>
 
             {/* Voice */}
