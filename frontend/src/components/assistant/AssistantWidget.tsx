@@ -18,6 +18,8 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
@@ -115,6 +117,33 @@ function TogglePill({ enabled }: { enabled: boolean }) {
       {enabled ? <ToggleRight className="h-3 w-3" /> : <ToggleLeft className="h-3 w-3" />}
       {statusLabel(enabled)}
     </span>
+  )
+}
+
+function AssistantMarkdown({ content }: { content: string }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        table: ({ children }) => (
+          <div className="my-2 max-w-full overflow-x-auto rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
+            <table className="w-full min-w-max border-collapse text-left text-xs">{children}</table>
+          </div>
+        ),
+        th: ({ children }) => (
+          <th className="border-b border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-2 py-1.5 font-semibold text-[var(--color-text-primary)] last:border-r-0">
+            {children}
+          </th>
+        ),
+        td: ({ children }) => (
+          <td className="border-b border-r border-[var(--color-border-subtle)] px-2 py-1.5 align-top last:border-r-0">
+            {children}
+          </td>
+        ),
+      }}
+    >
+      {content}
+    </ReactMarkdown>
   )
 }
 
@@ -288,13 +317,13 @@ export function AssistantWidget() {
                 <div className={cn('min-w-0', message.role === 'user' ? 'max-w-[82%]' : 'max-w-[calc(100%-2.25rem)]')}>
                   <div
                     className={cn(
-                      'whitespace-pre-wrap rounded-[var(--radius-lg)] px-3 py-2 text-sm leading-5',
+                      'rounded-[var(--radius-lg)] px-3 py-2 text-sm leading-5',
                       message.role === 'user'
-                        ? 'bg-[var(--color-accent-amber)] text-[#1a1714]'
-                        : 'border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]',
+                        ? 'whitespace-pre-wrap bg-[var(--color-accent-amber)] text-[#1a1714]'
+                        : 'assistant-markdown border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]',
                     )}
                   >
-                    {message.content}
+                    {message.role === 'assistant' ? <AssistantMarkdown content={message.content} /> : message.content}
                   </div>
                   {message.role === 'assistant' && message.toolResults && message.toolResults.length > 0 && (
                     <ToolResultCards

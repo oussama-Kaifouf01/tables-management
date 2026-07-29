@@ -201,3 +201,58 @@ a {
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
+.assistant-markdown p {
+  margin: 0 0 0.5rem;
+}
+
+.assistant-markdown p:last-child,
+.assistant-markdown ul:last-child,
+.assistant-markdown ol:last-child,
+.assistant-markdown table:last-child {
+  margin-bottom: 0;
+}
+
+.assistant-markdown strong {
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.assistant-markdown ul,
+.assistant-markdown ol {
+  margin: 0 0 0.5rem;
+  padding-left: 1.1rem;
+}
+
+.assistant-markdown li {
+  margin: 0.15rem 0;
+}
+
+.assistant-markdown code {
+  border-radius: 0.35rem;
+  background: var(--color-bg-surface);
+  padding: 0.1rem 0.3rem;
+  color: var(--color-accent-amber);
+  font-size: 0.85em;
+}
+
+.assistant-markdown pre {
+  margin: 0.5rem 0;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  padding: 0.65rem;
+}
+
+.assistant-markdown pre code {
+  background: transparent;
+  padding: 0;
+  color: var(--color-text-primary);
+}
+
+.assistant-markdown blockquote {
+  margin: 0.5rem 0;
+  border-left: 3px solid var(--color-accent-amber);
+  padding-left: 0.75rem;
+  color: var(--color-text-secondary);
+}
