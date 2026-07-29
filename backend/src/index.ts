@@ -137,6 +137,7 @@ export default {
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await configurePermissions(strapi);
+    await fixImpasto48DeliveryPricing(strapi);
     if (process.env.MIGRATE_BOOKING_ORDERS === 'true') {
       await migrateLegacyBookingOrders(strapi);
     }
@@ -147,6 +148,35 @@ export default {
     attachSocketIO(strapi);
   },
 };
+
+async function fixImpasto48DeliveryPricing(strapi: Core.Strapi) {
+  const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
+  const marker = await pluginStore.get({ key: 'impasto48_delivery_flat_fee_v1' });
+  if (marker) return;
+
+  const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
+    filters: { slug: { $eq: 'impasto48' } },
+    fields: ['documentId', 'slug', 'deliveryFlatFee', 'deliveryChargePerKm'],
+    pagination: { pageSize: 1 },
+  });
+  const restaurant = restaurants?.[0];
+  if (!restaurant) return;
+
+  const flatFee = Number(restaurant.deliveryFlatFee ?? 0) || 0;
+  const chargePerKm = Number(restaurant.deliveryChargePerKm ?? 0) || 0;
+  if (flatFee <= 0 && chargePerKm > 0) {
+    await (strapi as any).documents('api::restaurant.restaurant').update({
+      documentId: restaurant.documentId,
+      data: {
+        deliveryFlatFee: chargePerKm,
+        deliveryChargePerKm: 0,
+      },
+    });
+    strapi.log.info(`Impasto48 delivery pricing migrated to flat fee ${chargePerKm}.`);
+  }
+
+  await pluginStore.set({ key: 'impasto48_delivery_flat_fee_v1', value: true });
+}
 
 async function migrateLegacyBookingOrders(strapi: Core.Strapi) {
   const strapiInstance = strapi as any;

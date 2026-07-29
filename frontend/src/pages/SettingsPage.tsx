@@ -32,6 +32,15 @@ import type { POSOrder } from '@/lib/types/pos'
 type SettingsTab = 'identity' | 'features' | 'appearance' | 'api-keys' | 'notifications' | 'usage'
 type RestaurantSettingsTab = 'profile' | 'location' | 'delivery' | 'public-link' | 'receipt'
 
+function normalizeDeliveryPricing(flatFee?: number, chargePerKm?: number) {
+  const deliveryFlatFee = Math.max(0, Number(flatFee ?? 0) || 0)
+  const deliveryChargePerKm = deliveryFlatFee > 0
+    ? 0
+    : Math.max(0, Number(chargePerKm ?? 0) || 0)
+
+  return { deliveryFlatFee, deliveryChargePerKm }
+}
+
 export default function SettingsPage() {
   const { t } = useTranslation()
   const { settingsTab: activeTab, setSettingsTab: setActiveTab } = useUIStore()
@@ -221,6 +230,10 @@ function IdentityTab() {
 
   const onSubmit = (data: IdentityForm) => {
     if (!restaurant) return
+    const deliveryPricing = normalizeDeliveryPricing(
+      optionalNumber(data.deliveryFlatFee),
+      optionalNumber(data.deliveryChargePerKm),
+    )
     updateRestaurant.mutate({
       documentId: restaurant.documentId,
       name: data.name,
@@ -229,8 +242,8 @@ function IdentityTab() {
       currency: data.currency.trim().toUpperCase(),
       languageCode: data.languageCode || undefined,
       timezoneId: data.timezoneId || 'UTC',
-      deliveryFlatFee: optionalNumber(data.deliveryFlatFee) ?? 0,
-      deliveryChargePerKm: optionalNumber(data.deliveryChargePerKm) ?? 0,
+      deliveryFlatFee: deliveryPricing.deliveryFlatFee,
+      deliveryChargePerKm: deliveryPricing.deliveryChargePerKm,
       address: {
         address1: data.address1 || undefined,
         address2: data.address2 || undefined,
@@ -419,7 +432,11 @@ function IdentityTab() {
                     min="0"
                     step="0.01"
                     placeholder="0.00"
-                    {...form.register('deliveryFlatFee')}
+                    {...form.register('deliveryFlatFee', {
+                      onChange: (event) => {
+                        if (Number(event.target.value) > 0) form.setValue('deliveryChargePerKm', '0')
+                      },
+                    })}
                   />
                   <Input
                     label="Charge per km"
@@ -427,10 +444,14 @@ function IdentityTab() {
                     min="0"
                     step="0.01"
                     placeholder="0.00"
-                    {...form.register('deliveryChargePerKm')}
+                    {...form.register('deliveryChargePerKm', {
+                      onChange: (event) => {
+                        if (Number(event.target.value) > 0) form.setValue('deliveryFlatFee', '0')
+                      },
+                    })}
                   />
                   <p className="text-xs text-[var(--color-text-muted)]">
-                    Use a flat fee for a fixed delivery charge. Per-km charging is used only when the flat fee is 0 and requires customer GPS coordinates.
+                    Use flat fee for a fixed delivery charge. Per-km charging requires the restaurant GPS in Location and a pinned customer delivery location.
                   </p>
                   <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-xs text-[var(--color-text-secondary)]">
                     Delivery distance is calculated from the restaurant GPS in the Location tab to the customer's pinned delivery location.

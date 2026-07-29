@@ -65,6 +65,15 @@ type AssistantModal =
   | { type: 'settings'; settings: any }
   | null;
 
+function normalizeDeliveryPricing(flatFee: unknown, chargePerKm: unknown) {
+  const deliveryFlatFee = Math.max(0, Number(flatFee ?? 0) || 0);
+  const deliveryChargePerKm = deliveryFlatFee > 0
+    ? 0
+    : Math.max(0, Number(chargePerKm ?? 0) || 0);
+
+  return { deliveryFlatFee, deliveryChargePerKm };
+}
+
 const QUICK_PROMPTS = [
   { label: 'Tonight', prompt: 'Check pickup availability for tonight and tell me if ASAP is available.' },
   { label: 'Settings', prompt: 'Show my current ASAP, pickup, scheduled pickup, and delivery order settings.' },
@@ -229,12 +238,13 @@ export function AssistantWidget({ session }: { session: Session }) {
   }
 
   function saveSettings() {
+    const deliveryPricing = normalizeDeliveryPricing(settingsDraft.deliveryFlatFee, settingsDraft.deliveryChargePerKm);
     const payload = {
       acceptAsapOrders: settingsDraft.acceptAsapOrders === true,
       allowCollectionOrders: settingsDraft.allowCollectionOrders === true,
       allowScheduledCollectionOrders: settingsDraft.allowScheduledCollectionOrders === true,
-      deliveryFlatFee: Math.max(0, Number(settingsDraft.deliveryFlatFee ?? 0) || 0),
-      deliveryChargePerKm: Math.max(0, Number(settingsDraft.deliveryChargePerKm ?? 0) || 0),
+      deliveryFlatFee: deliveryPricing.deliveryFlatFee,
+      deliveryChargePerKm: deliveryPricing.deliveryChargePerKm,
     };
     setSelectedModal(null);
     void sendMessage(
@@ -631,11 +641,29 @@ function ActionModal({
           <View style={styles.twoCol}>
             <View style={styles.flex}>
               <Text style={styles.inputLabel}>Flat delivery fee</Text>
-              <TextInput value={String(settingsDraft.deliveryFlatFee ?? 0)} onChangeText={(value) => setSettingsDraft({ ...settingsDraft, deliveryFlatFee: value })} keyboardType="decimal-pad" style={styles.textInput} />
+              <TextInput
+                value={String(settingsDraft.deliveryFlatFee ?? 0)}
+                onChangeText={(value) => setSettingsDraft({
+                  ...settingsDraft,
+                  deliveryFlatFee: value,
+                  deliveryChargePerKm: Number(value) > 0 ? 0 : settingsDraft.deliveryChargePerKm,
+                })}
+                keyboardType="decimal-pad"
+                style={styles.textInput}
+              />
             </View>
             <View style={styles.flex}>
               <Text style={styles.inputLabel}>Per-km fee</Text>
-              <TextInput value={String(settingsDraft.deliveryChargePerKm ?? 0)} onChangeText={(value) => setSettingsDraft({ ...settingsDraft, deliveryChargePerKm: value })} keyboardType="decimal-pad" style={styles.textInput} />
+              <TextInput
+                value={String(settingsDraft.deliveryChargePerKm ?? 0)}
+                onChangeText={(value) => setSettingsDraft({
+                  ...settingsDraft,
+                  deliveryFlatFee: Number(value) > 0 ? 0 : settingsDraft.deliveryFlatFee,
+                  deliveryChargePerKm: value,
+                })}
+                keyboardType="decimal-pad"
+                style={styles.textInput}
+              />
             </View>
           </View>
           <View style={styles.buttonRow}>

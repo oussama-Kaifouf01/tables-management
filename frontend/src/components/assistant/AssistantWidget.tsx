@@ -51,6 +51,15 @@ type SelectedModal =
   | { type: 'settings'; settings: any }
   | null
 
+function normalizeDeliveryPricing(flatFee: unknown, chargePerKm: unknown) {
+  const deliveryFlatFee = Math.max(0, Number(flatFee ?? 0) || 0)
+  const deliveryChargePerKm = deliveryFlatFee > 0
+    ? 0
+    : Math.max(0, Number(chargePerKm ?? 0) || 0)
+
+  return { deliveryFlatFee, deliveryChargePerKm }
+}
+
 const SUGGESTIONS = [
   {
     icon: Clock3,
@@ -240,12 +249,13 @@ export function AssistantWidget() {
   }
 
   function submitConfirmedSettings(settings: Record<string, any>) {
+    const deliveryPricing = normalizeDeliveryPricing(settings.deliveryFlatFee, settings.deliveryChargePerKm)
     const payload = {
       acceptAsapOrders: settings.acceptAsapOrders === true,
       allowCollectionOrders: settings.allowCollectionOrders === true,
       allowScheduledCollectionOrders: settings.allowScheduledCollectionOrders === true,
-      deliveryFlatFee: Math.max(0, Number(settings.deliveryFlatFee ?? 0) || 0),
-      deliveryChargePerKm: Math.max(0, Number(settings.deliveryChargePerKm ?? 0) || 0),
+      deliveryFlatFee: deliveryPricing.deliveryFlatFee,
+      deliveryChargePerKm: deliveryPricing.deliveryChargePerKm,
     }
     setSelectedModal(null)
     sendMessage(
@@ -785,7 +795,14 @@ function AssistantModal({
             </span>
             <input
               value={settingsDraft.deliveryFlatFee ?? 0}
-              onChange={(event) => onSettingsDraft({ ...settingsDraft, deliveryFlatFee: event.target.value })}
+              onChange={(event) => {
+                const value = event.target.value
+                onSettingsDraft({
+                  ...settingsDraft,
+                  deliveryFlatFee: value,
+                  deliveryChargePerKm: Number(value) > 0 ? 0 : settingsDraft.deliveryChargePerKm,
+                })
+              }}
               inputMode="decimal"
               className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent-amber)]"
             />
@@ -794,7 +811,14 @@ function AssistantModal({
             <span className="text-xs font-medium text-[var(--color-text-muted)]">Per-km delivery fee</span>
             <input
               value={settingsDraft.deliveryChargePerKm ?? 0}
-              onChange={(event) => onSettingsDraft({ ...settingsDraft, deliveryChargePerKm: event.target.value })}
+              onChange={(event) => {
+                const value = event.target.value
+                onSettingsDraft({
+                  ...settingsDraft,
+                  deliveryFlatFee: Number(value) > 0 ? 0 : settingsDraft.deliveryFlatFee,
+                  deliveryChargePerKm: value,
+                })
+              }}
               inputMode="decimal"
               className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent-amber)]"
             />

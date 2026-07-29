@@ -63,6 +63,15 @@ function boolOrUndefined(value: unknown): boolean | undefined {
   return undefined;
 }
 
+function normalizeDeliveryPricing(flatFee: unknown, chargePerKm: unknown) {
+  const deliveryFlatFee = Math.max(0, Number(flatFee ?? 0) || 0);
+  const deliveryChargePerKm = deliveryFlatFee > 0
+    ? 0
+    : Math.max(0, Number(chargePerKm ?? 0) || 0);
+
+  return { deliveryFlatFee, deliveryChargePerKm };
+}
+
 function localDateTimeParts(timezoneId?: string | null) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezoneId || 'UTC',
@@ -419,15 +428,18 @@ async function executeTool(name: string, args: Record<string, any>, restaurant: 
     const acceptAsapOrders = boolOrUndefined(args.acceptAsapOrders);
     if (acceptAsapOrders !== undefined) restaurantData.acceptAsapOrders = acceptAsapOrders;
 
-    if (args.deliveryFlatFee !== undefined) {
-      const value = Number(args.deliveryFlatFee);
-      if (!Number.isFinite(value) || value < 0) throw new Error('deliveryFlatFee must be 0 or a positive number.');
-      restaurantData.deliveryFlatFee = value;
-    }
-    if (args.deliveryChargePerKm !== undefined) {
-      const value = Number(args.deliveryChargePerKm);
-      if (!Number.isFinite(value) || value < 0) throw new Error('deliveryChargePerKm must be 0 or a positive number.');
-      restaurantData.deliveryChargePerKm = value;
+    if (args.deliveryFlatFee !== undefined || args.deliveryChargePerKm !== undefined) {
+      const flatFee = args.deliveryFlatFee !== undefined ? args.deliveryFlatFee : restaurant.deliveryFlatFee;
+      const chargePerKm = args.deliveryChargePerKm !== undefined ? args.deliveryChargePerKm : restaurant.deliveryChargePerKm;
+      if (!Number.isFinite(Number(flatFee)) || Number(flatFee) < 0) {
+        throw new Error('deliveryFlatFee must be 0 or a positive number.');
+      }
+      if (!Number.isFinite(Number(chargePerKm)) || Number(chargePerKm) < 0) {
+        throw new Error('deliveryChargePerKm must be 0 or a positive number.');
+      }
+      const deliveryPricing = normalizeDeliveryPricing(flatFee, chargePerKm);
+      restaurantData.deliveryFlatFee = deliveryPricing.deliveryFlatFee;
+      restaurantData.deliveryChargePerKm = deliveryPricing.deliveryChargePerKm;
     }
 
     if (Object.keys(restaurantData).length > 0) {
