@@ -530,21 +530,23 @@ function AdminApp({
   onLogout: () => void;
 }) {
   const [screen, setScreen] = useState<Screen>('menu');
+  const isHome = screen === 'menu';
 
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView behavior={KEYBOARD_BEHAVIOR} style={styles.flex}>
-        <View style={styles.appHeader}>
-          <View style={styles.headerTitleWrap}>
-            <Text style={styles.restaurantName}>{session.restaurant.name}</Text>
-            <Text style={styles.headerMeta}>{screen === 'menu' ? 'Admin console' : screenTitle(screen)}</Text>
-          </View>
-          {screen === 'menu' ? (
+        {isHome ? (
+          <View style={styles.appHeader}>
+            <View style={styles.headerTitleWrap}>
+              <Text style={styles.restaurantName}>{session.restaurant.name}</Text>
+            </View>
             <IconButton label="Logout" icon={<LogOut color={colors.secondary} size={18} />} onPress={onLogout} />
-          ) : (
-            <IconButton label="Back" icon={<ArrowLeft color={colors.text} size={18} />} onPress={() => setScreen('menu')} />
-          )}
-        </View>
+          </View>
+        ) : (
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setScreen('menu')} style={styles.floatingBackButton}>
+            <ArrowLeft color={colors.text} size={19} />
+          </Pressable>
+        )}
 
         {screen === 'menu' && <MainMenu onSelect={setScreen} />}
         {screen === 'create-order' && <CreateOrderScreen session={session} preferences={preferences} />}
@@ -557,17 +559,9 @@ function AdminApp({
   );
 }
 
-function screenTitle(screen: Screen) {
-  if (screen === 'create-order') return 'Create order';
-  if (screen === 'history') return 'Order history';
-  if (screen === 'edit-menu') return 'Edit menu';
-  if (screen === 'settings') return 'Settings';
-  return 'Admin console';
-}
-
 function MainMenu({ onSelect }: { onSelect: (screen: Screen) => void }) {
   return (
-    <ScrollView contentContainerStyle={styles.pageContent} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.pageContent, styles.homeContent]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled">
       <View style={styles.heroBand}>
         <View style={styles.heroIcon}>
           <ShoppingBag color={colors.amber} size={28} />
@@ -1280,28 +1274,22 @@ function StepHeader({ step, cartCount, total }: { step: OrderStep; cartCount: nu
   const labels = ['Menu', 'Notes', 'Details', 'Review'];
   return (
     <View style={styles.stepWrap}>
-      <View style={styles.stepTop}>
-        <Text style={styles.stepTitle}>{labels[step - 1]}</Text>
-        <Text style={styles.stepMeta}>{cartCount} items - {total}</Text>
-      </View>
       <View style={styles.steps}>
         {labels.map((label, index) => {
           const active = step === index + 1;
           const done = step > index + 1;
           return (
-            <View key={label} style={styles.stepItem}>
-              <View style={[styles.stepDot, (active || done) && styles.stepDotActive]}>
-                <Text style={[styles.stepNumber, (active || done) && styles.stepNumberActive]}>{done ? '✓' : index + 1}</Text>
-              </View>
+            <View key={label} style={[styles.stepItem, active && styles.stepItemActive]}>
+              <Text style={[styles.stepNumber, (active || done) && styles.stepNumberActive]}>{done ? 'OK' : index + 1}</Text>
               <Text style={[styles.stepLabel, active && styles.stepLabelActive]}>{label}</Text>
             </View>
           );
         })}
       </View>
+      <Text style={styles.stepMeta}>{cartCount} items - {total}</Text>
     </View>
   );
 }
-
 function ItemOptionsModal({
   item,
   currency,
@@ -1771,13 +1759,14 @@ const styles = StyleSheet.create({
   loginSubtitle: { color: colors.secondary, fontFamily: fonts.body, fontSize: 14, marginTop: 6, marginBottom: 20 },
   stack: { gap: 12 },
   serverText: { color: colors.muted, fontFamily: fonts.body, fontSize: 12, textAlign: 'center' },
-  appHeader: { minHeight: 76, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bg },
+  appHeader: { minHeight: 60, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bg },
+  floatingBackButton: { position: 'absolute', top: 10, left: 10, zIndex: 25, width: 42, height: 42, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 8 },
   headerTitleWrap: { flex: 1, paddingRight: 12 },
   restaurantName: { color: colors.text, fontFamily: fonts.display, fontSize: 20 },
-  headerMeta: { color: colors.secondary, fontFamily: fonts.body, fontSize: 12, marginTop: 2 },
-  pageContent: { padding: 16, gap: 14, paddingBottom: 112 },
-  listContent: { padding: 16, paddingBottom: 96, gap: 12 },
-  listHeader: { paddingHorizontal: 16, paddingTop: 14, gap: 10 },
+  pageContent: { padding: 16, paddingTop: 62, gap: 14, paddingBottom: 112 },
+  listContent: { padding: 16, paddingTop: 8, paddingBottom: 96, gap: 12 },
+  listHeader: { paddingHorizontal: 16, paddingTop: 62, gap: 10 },
+  homeContent: { paddingTop: 16 },
   heroBand: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 18, gap: 12 },
   heroIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.amberDim, alignItems: 'center', justifyContent: 'center' },
   heroTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 26 },
@@ -1795,18 +1784,15 @@ const styles = StyleSheet.create({
   categoryCounterText: { color: colors.secondary, fontFamily: fonts.bold, fontSize: 12 },
   categoryCounterTextActive: { color: colors.bg },
   menuSubHeader: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  stepWrap: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: 16, paddingVertical: 12 },
-  stepTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 },
-  stepTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 19 },
-  stepMeta: { color: colors.amber, fontFamily: fonts.semi, fontSize: 12 },
-  steps: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  stepItem: { flex: 1, alignItems: 'center', gap: 5 },
-  stepDot: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
-  stepDotActive: { backgroundColor: colors.amber, borderColor: colors.amber },
-  stepNumber: { color: colors.secondary, fontFamily: fonts.bold, fontSize: 11 },
-  stepNumberActive: { color: colors.bg },
+  stepWrap: { backgroundColor: colors.bg, borderBottomWidth: 1, borderBottomColor: colors.border, paddingLeft: 58, paddingRight: 12, paddingVertical: 7, gap: 5 },
+  stepMeta: { color: colors.secondary, fontFamily: fonts.semi, fontSize: 11, textAlign: 'right' },
+  steps: { flexDirection: 'row', gap: 5 },
+  stepItem: { flex: 1, minHeight: 28, borderRadius: 9, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5, paddingHorizontal: 4 },
+  stepItemActive: { backgroundColor: colors.amberDim, borderColor: colors.amber },
+  stepNumber: { color: colors.muted, fontFamily: fonts.bold, fontSize: 10 },
+  stepNumberActive: { color: colors.amber },
   stepLabel: { color: colors.muted, fontFamily: fonts.medium, fontSize: 11 },
-  stepLabelActive: { color: colors.text },
+  stepLabelActive: { color: colors.amber, fontFamily: fonts.bold },
   searchBox: { height: 48, borderRadius: 14, backgroundColor: colors.elevated, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 10 },
   searchInput: { flex: 1, color: colors.text, fontFamily: fonts.body, fontSize: 14 },
   searchIconButton: { width: 34, height: 34, borderRadius: 11, backgroundColor: colors.amberDim, alignItems: 'center', justifyContent: 'center' },
