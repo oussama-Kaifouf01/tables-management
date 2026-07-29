@@ -81,6 +81,7 @@ const DEFAULT_PREFERENCES: AdminPreferences = {
 
 type Screen = 'menu' | 'create-order' | 'history' | 'edit-menu' | 'settings';
 type OrderStep = 1 | 2 | 3 | 4;
+type MenuStage = 'categories' | 'items';
 
 type Session = {
   token: string;
@@ -645,6 +646,7 @@ function CreateOrderScreen({ session, preferences }: { session: Session; prefere
   const [menu, setMenu] = useState<MenuItem[]>([]);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [query, setQuery] = useState('');
+  const [menuStage, setMenuStage] = useState<MenuStage>('categories');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [optionDraft, setOptionDraft] = useState<OptionDraft>(null);
   const [guestName, setGuestName] = useState(preferences.defaultGuestName);
@@ -683,15 +685,11 @@ function CreateOrderScreen({ session, preferences }: { session: Session; prefere
     setGuestPhone(preferences.defaultGuestPhone);
   }, [activeCart.length, preferences.defaultGuestName, preferences.defaultGuestPhone, step]);
 
-  const categories = useMemo(() => {
-    const names = Array.from(new Set(menu.map(categoryName))).sort((a, b) => a.localeCompare(b));
-    return ['All', ...names];
-  }, [menu]);
+  const orderableMenu = useMemo(() => menu.filter((item) => item.orderRole !== 'child_only'), [menu]);
 
   const groupedMenu = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    const rows = menu.filter((item) => {
-      if (item.orderRole === 'child_only') return false;
+    const rows = orderableMenu.filter((item) => {
       if (selectedCategory !== 'All' && categoryName(item) !== selectedCategory) return false;
       if (!normalizedQuery) return true;
       return `${item.name} ${item.description ?? ''} ${categoryName(item)}`.toLowerCase().includes(normalizedQuery);
@@ -702,7 +700,7 @@ function CreateOrderScreen({ session, preferences }: { session: Session; prefere
       groups.set(key, [...(groups.get(key) ?? []), item]);
     }
     return Array.from(groups.entries()).map(([title, items]) => ({ title, items }));
-  }, [menu, query, selectedCategory]);
+  }, [orderableMenu, query, selectedCategory]);
 
   const itemQuantities = useMemo(() => {
     const quantities: Record<string, number> = {};
@@ -711,6 +709,36 @@ function CreateOrderScreen({ session, preferences }: { session: Session; prefere
     }
     return quantities;
   }, [cart]);
+
+  const categoryCards = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of orderableMenu) {
+      const name = categoryName(item);
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    const cards = Array.from(counts.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, count]) => ({
+        name,
+        count,
+        quantity: activeCart.reduce((sum, line) => (categoryName(line.menuItem) === name ? sum + line.quantity : sum), 0),
+      }));
+    return [
+      { name: 'All', count: orderableMenu.length, quantity: activeCart.reduce((sum, line) => sum + line.quantity, 0) },
+      ...cards,
+    ];
+  }, [activeCart, orderableMenu]);
+
+  function openCategory(category: string) {
+    setSelectedCategory(category);
+    setQuery('');
+    setMenuStage('items');
+  }
+
+  function backToCategories() {
+    setQuery('');
+    setMenuStage('categories');
+  }
 
   function addLine(item: MenuItem, variant?: MenuVariant | null, selectedOptions: SelectedOption[] = []) {
     const error = requiredChoiceError(item, selectedOptions);
@@ -868,6 +896,7 @@ function CreateOrderScreen({ session, preferences }: { session: Session; prefere
       });
       setCart([]);
       setStep(1);
+      setMenuStage('categories');
       setQuery('');
       setOrderNote('');
       setGuestName(preferences.defaultGuestName);
@@ -891,35 +920,56 @@ function CreateOrderScreen({ session, preferences }: { session: Session; prefere
             keyboardShouldPersistTaps="handled"
             refreshControl={<RefreshControl refreshing={loading} onRefresh={loadMenu} tintColor={colors.amber} />}
           >
-            <SearchBox value={query} onChangeText={setQuery} placeholder="Search menu items" showVoiceButton />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-              {categories.map((category) => (
-                <Chip key={category} label={category} active={selectedCategory === category} onPress={() => setSelectedCategory(category)} />
-              ))}
-            </ScrollView>
-            {loading ? (
-              <ActivityIndicator color={colors.amber} style={{ marginTop: 24 }} />
-            ) : groupedMenu.length === 0 ? (
-              <EmptyState title="No items found" body="Try a different search or category." />
+            {menuStage === 'categories' ? (
+              <>
+                <SectionIntro icon={<UtensilsCrossed color={colors.amber} size={20} />} title="1.1 Category" body="Pick a category first. You can come back here anytime." />
+                {loading ? (
+                  <ActivityIndicator color={colors.amber} style={{ marginTop: 24 }} />
+                ) : categoryCards.length === 0 ? (
+                  <EmptyState title="No categories found" body="Refresh the menu or check item availability." />
+                ) : (
+                  <View style={styles.categoryGrid}>
+                    {categoryCards.map((category) => (
+                      <CategoryCard key={category.name} category={category} onPress={() => openCategory(category.name)} />
+                    ))}
+                  </View>
+                )}
+              </>
             ) : (
-              groupedMenu.map((group) => (
-                <View key={group.title} style={styles.groupBlock}>
-                  <Text style={styles.groupTitle}>{group.title}</Text>
-                  {group.items.map((item) => (
-                    <MenuItemRow
-                      key={item.documentId}
-                      item={item}
-                      currency={currency}
-                      quantity={itemQuantities[item.documentId] ?? 0}
-                      optionsLabel={optionsLabel(item, itemQuantities[item.documentId] ?? 0)}
-                      supportsOptions={supportsOptions(item)}
-                      onAdd={() => startAdd(item)}
-                      onMinus={() => decreaseItem(item)}
-                      onCustomize={() => startCustomize(item)}
-                    />
-                  ))}
+              <>
+                <View style={styles.menuSubHeader}>
+                  <SecondaryButton label="Categories" onPress={backToCategories} />
+                  <View style={styles.flex}>
+                    <Text style={styles.groupTitle}>1.2 Menu items</Text>
+                    <Text style={styles.itemTitle}>{selectedCategory === 'All' ? 'All categories' : selectedCategory}</Text>
+                  </View>
                 </View>
-              ))
+                <SearchBox value={query} onChangeText={setQuery} placeholder={`Search ${selectedCategory === 'All' ? 'menu' : selectedCategory}`} showVoiceButton />
+                {loading ? (
+                  <ActivityIndicator color={colors.amber} style={{ marginTop: 24 }} />
+                ) : groupedMenu.length === 0 ? (
+                  <EmptyState title="No items found" body="Try a different search or go back to categories." />
+                ) : (
+                  groupedMenu.map((group) => (
+                    <View key={group.title} style={styles.groupBlock}>
+                      {selectedCategory === 'All' ? <Text style={styles.groupTitle}>{group.title}</Text> : null}
+                      {group.items.map((item) => (
+                        <MenuItemRow
+                          key={item.documentId}
+                          item={item}
+                          currency={currency}
+                          quantity={itemQuantities[item.documentId] ?? 0}
+                          optionsLabel={optionsLabel(item, itemQuantities[item.documentId] ?? 0)}
+                          supportsOptions={supportsOptions(item)}
+                          onAdd={() => startAdd(item)}
+                          onMinus={() => decreaseItem(item)}
+                          onCustomize={() => startCustomize(item)}
+                        />
+                      ))}
+                    </View>
+                  ))
+                )}
+              </>
             )}
           </ScrollView>
         )}
@@ -1562,6 +1612,24 @@ function DashboardTile({ icon, title, subtitle, onPress }: { icon: React.ReactNo
   );
 }
 
+function CategoryCard({ category, onPress }: { category: { name: string; count: number; quantity: number }; onPress: () => void }) {
+  const hasItems = category.quantity > 0;
+  return (
+    <Pressable onPress={onPress} style={styles.categoryCard}>
+      <View style={styles.categoryIcon}>
+        <UtensilsCrossed color={hasItems ? colors.amber : colors.secondary} size={20} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.categoryTitle}>{category.name === 'All' ? 'All items' : category.name}</Text>
+        <Text style={styles.metaText}>{category.count} menu item{category.count === 1 ? '' : 's'}</Text>
+      </View>
+      <View style={[styles.categoryCounter, hasItems && styles.categoryCounterActive]}>
+        <Text style={[styles.categoryCounterText, hasItems && styles.categoryCounterTextActive]}>{category.quantity}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 function Field({ label, containerStyle, inputStyle, ...props }: React.ComponentProps<typeof TextInput> & { label: string; containerStyle?: object; inputStyle?: object }) {
   return (
     <View style={containerStyle}>
@@ -1718,6 +1786,15 @@ const styles = StyleSheet.create({
   dashboardTile: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   tileIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.elevated, alignItems: 'center', justifyContent: 'center' },
   tileTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 16 },
+  categoryGrid: { gap: 10 },
+  categoryCard: { minHeight: 68, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  categoryIcon: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.elevated, alignItems: 'center', justifyContent: 'center' },
+  categoryTitle: { color: colors.text, fontFamily: fonts.bold, fontSize: 16 },
+  categoryCounter: { minWidth: 34, height: 34, borderRadius: 17, backgroundColor: colors.elevated, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  categoryCounterActive: { backgroundColor: colors.amber },
+  categoryCounterText: { color: colors.secondary, fontFamily: fonts.bold, fontSize: 12 },
+  categoryCounterTextActive: { color: colors.bg },
+  menuSubHeader: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   stepWrap: { backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border, paddingHorizontal: 16, paddingVertical: 12 },
   stepTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 12 },
   stepTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 19 },
