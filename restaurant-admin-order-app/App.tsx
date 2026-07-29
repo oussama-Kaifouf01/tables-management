@@ -922,7 +922,7 @@ function CreateOrderScreen({ session, preferences }: { session: Session; prefere
           >
             {menuStage === 'categories' ? (
               <>
-                <SectionIntro icon={<UtensilsCrossed color={colors.amber} size={20} />} title="1.1 Category" body="Pick a category first. You can come back here anytime." />
+                <SectionIntro icon={<UtensilsCrossed color={colors.amber} size={20} />} title="Category" body="Pick a category first. You can come back here anytime." />
                 {loading ? (
                   <ActivityIndicator color={colors.amber} style={{ marginTop: 24 }} />
                 ) : categoryCards.length === 0 ? (
@@ -940,7 +940,7 @@ function CreateOrderScreen({ session, preferences }: { session: Session; prefere
                 <View style={styles.menuSubHeader}>
                   <SecondaryButton label="Categories" onPress={backToCategories} />
                   <View style={styles.flex}>
-                    <Text style={styles.groupTitle}>1.2 Menu items</Text>
+                    <Text style={styles.groupTitle}>Menu items</Text>
                     <Text style={styles.itemTitle}>{selectedCategory === 'All' ? 'All categories' : selectedCategory}</Text>
                   </View>
                 </View>
