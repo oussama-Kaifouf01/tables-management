@@ -138,6 +138,7 @@ export default {
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await configurePermissions(strapi);
     await fixImpasto48DeliveryPricing(strapi);
+    await seedWallaceGarlicDip(strapi);
     if (process.env.MIGRATE_BOOKING_ORDERS === 'true') {
       await migrateLegacyBookingOrders(strapi);
     }
@@ -176,6 +177,69 @@ async function fixImpasto48DeliveryPricing(strapi: Core.Strapi) {
   }
 
   await pluginStore.set({ key: 'impasto48_delivery_flat_fee_v1', value: true });
+}
+
+async function seedWallaceGarlicDip(strapi: Core.Strapi) {
+  const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
+  const marker = await pluginStore.get({ key: 'wallace_garlic_dip_v1' });
+  if (marker) return;
+
+  const strapiInstance = strapi as any;
+  const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+    filters: { slug: { $eq: 'wallace-asti' } },
+    fields: ['documentId', 'slug'],
+    pagination: { pageSize: 1 },
+  });
+  const restaurant = restaurants?.[0];
+  if (!restaurant) return;
+
+  const existing = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+    filters: {
+      restaurant: { documentId: { $eq: restaurant.documentId } },
+      name: { $eqi: 'Garlic Dip' },
+      deleted: { $ne: true },
+    },
+    fields: ['documentId'],
+    pagination: { pageSize: 1 },
+  });
+  if (existing?.[0]) {
+    await pluginStore.set({ key: 'wallace_garlic_dip_v1', value: true });
+    return;
+  }
+
+  const categories = await strapiInstance.documents('api::menu-category.menu-category').findMany({
+    filters: {
+      restaurant: { documentId: { $eq: restaurant.documentId } },
+      name: { $eqi: 'Sides' },
+    },
+    fields: ['documentId'],
+    pagination: { pageSize: 1 },
+  });
+  const category = categories?.[0];
+  if (!category) return;
+
+  await strapiInstance.documents('api::menu-item.menu-item').create({
+    data: {
+      bookosId: 'mitem-wallace-garlic-dip-20260729',
+      name: 'Garlic Dip',
+      description: 'Garlic dip.',
+      basePrice: 2,
+      taxClass: 'standard',
+      isAvailable: true,
+      stockTracking: false,
+      prepStation: 'none',
+      sortOrder: 0,
+      deleted: false,
+      orderRole: 'standalone',
+      extraAppliesToCategories: [],
+      extraAppliesToItems: [],
+      restaurant: restaurant.documentId,
+      category: category.documentId,
+    },
+  });
+
+  await pluginStore.set({ key: 'wallace_garlic_dip_v1', value: true });
+  strapi.log.info('Seeded Wallace Asti Garlic Dip menu item.');
 }
 
 async function migrateLegacyBookingOrders(strapi: Core.Strapi) {
