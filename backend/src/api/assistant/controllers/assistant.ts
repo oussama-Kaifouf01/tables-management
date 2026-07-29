@@ -111,6 +111,8 @@ async function getCallerRestaurant(ctx: any, strapiInstance: any) {
       'slug',
       'timezoneId',
       'acceptAsapOrders',
+      'asapAvailabilityMode',
+      'asapManualUntil',
       'currency',
       'deliveryFlatFee',
       'deliveryChargePerKm',
@@ -426,7 +428,11 @@ async function executeTool(name: string, args: Record<string, any>, restaurant: 
 
     const restaurantData: Record<string, unknown> = {};
     const acceptAsapOrders = boolOrUndefined(args.acceptAsapOrders);
-    if (acceptAsapOrders !== undefined) restaurantData.acceptAsapOrders = acceptAsapOrders;
+    if (acceptAsapOrders !== undefined) {
+      restaurantData.acceptAsapOrders = acceptAsapOrders;
+      restaurantData.asapAvailabilityMode = acceptAsapOrders ? 'manual_on' : 'manual_off';
+      restaurantData.asapManualUntil = null;
+    }
 
     if (args.deliveryFlatFee !== undefined || args.deliveryChargePerKm !== undefined) {
       const flatFee = args.deliveryFlatFee !== undefined ? args.deliveryFlatFee : restaurant.deliveryFlatFee;
@@ -469,7 +475,7 @@ async function executeTool(name: string, args: Record<string, any>, restaurant: 
 
     const updated = await strapiInstance.documents('api::restaurant.restaurant').findOne({
       documentId: restaurant.documentId,
-      fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'timezoneId', 'currency', 'deliveryFlatFee', 'deliveryChargePerKm'],
+      fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'asapAvailabilityMode', 'asapManualUntil', 'timezoneId', 'currency', 'deliveryFlatFee', 'deliveryChargePerKm'],
       populate: { bookingPageConfig: true },
     });
     const orderSettings = await publicApi(publicBase, '/api/public/order-settings', { slug: (updated ?? restaurant).slug });

@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs/promises';
 import sharp from 'sharp';
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
+import { getEffectiveAsapAvailability } from '../../../utils/asapAvailability';
 
 export default factories.createCoreController('api::restaurant.restaurant', ({ strapi }) => ({
   async create(ctx) {
@@ -42,9 +43,55 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       filters: { user: { id: { $eq: ctx.state.user.id } } },
       populate: { address: true, bookingPageConfig: true, ticketLogo: true },
     });
+    if (!entities.length) {
+      const sanitizedEntities = await this.sanitizeOutput(entities, ctx);
+      return this.transformResponse(sanitizedEntities);
+    }
 
-    const sanitizedEntities = await this.sanitizeOutput(entities, ctx);
-    return this.transformResponse(sanitizedEntities);
+    const openingHours = await (strapi as any).documents('api::opening-hour.opening-hour').findMany({
+      filters: { restaurant: { documentId: { $in: entities.map((restaurant: any) => restaurant.documentId) } } },
+      populate: { restaurant: { fields: ['documentId'] } },
+      pagination: { pageSize: 1000 },
+    });
+    const openingHoursByRestaurant = new Map<string, any[]>();
+    for (const openingHour of openingHours ?? []) {
+      const restaurantDocumentId = openingHour.restaurant?.documentId;
+      if (!restaurantDocumentId) continue;
+      openingHoursByRestaurant.set(restaurantDocumentId, [
+        ...(openingHoursByRestaurant.get(restaurantDocumentId) ?? []),
+        openingHour,
+      ]);
+    }
+    const effectiveAsapByRestaurant = new Map<string, ReturnType<typeof getEffectiveAsapAvailability>>();
+    const withEffectiveAsap = entities.map((restaurant: any) => {
+      const asap = getEffectiveAsapAvailability(
+        restaurant,
+        openingHoursByRestaurant.get(restaurant.documentId) ?? [],
+      );
+      effectiveAsapByRestaurant.set(restaurant.documentId, asap);
+      return {
+        ...restaurant,
+        acceptAsapOrders: asap.acceptAsapOrders,
+        asapAvailabilityMode: asap.asapAvailabilityMode,
+        asapManualUntil: asap.asapManualUntil,
+        asapScheduleOpen: asap.asapScheduleOpen,
+        asapManualExpiredToday: asap.asapManualExpiredToday,
+      };
+    });
+
+    const sanitizedEntities = await this.sanitizeOutput(withEffectiveAsap, ctx);
+    const response = this.transformResponse(sanitizedEntities) as any;
+    response.data = (response.data ?? []).map((restaurant: any) => {
+      const asap = effectiveAsapByRestaurant.get(restaurant.documentId);
+      return asap
+        ? {
+            ...restaurant,
+            asapScheduleOpen: asap.asapScheduleOpen,
+            asapManualExpiredToday: asap.asapManualExpiredToday,
+          }
+        : restaurant;
+    });
+    return response;
   },
 
   // ── Debug helpers (auth-scoped, only deletes own restaurant's data) ─────────

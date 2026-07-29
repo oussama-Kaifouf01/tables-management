@@ -86,7 +86,24 @@
       "currentlyNotAccepting": "Right now you are not accepting ASAP orders.",
       "leadTime": "Scheduled orders move into Now {{minutes}} min before pickup.",
       "toggleLabel": "Accept ASAP orders",
-      "toggleHint": "When enabled, customers can choose ASAP even outside opening hours."
+      "toggleHint": "When enabled, customers can choose ASAP even outside opening hours.",
+      "statusOn": "ASAP is available now",
+      "statusOff": "ASAP is unavailable now",
+      "autoLabel": "Follow pickup opening hours",
+      "autoHint": "ASAP turns on while pickup ordering is open and turns off outside those hours.",
+      "autoOpen": "Automatic mode is on because pickup ordering is open.",
+      "autoClosed": "Automatic mode is off because pickup ordering is closed.",
+      "manualOn": "Manual mode keeps ASAP on until someone turns it off.",
+      "manualOff": "Manual mode keeps ASAP off until someone changes it.",
+      "timerLabel": "Keep ASAP on for",
+      "timerHint": "When the timer ends, ASAP turns off for today and resumes from tomorrow's opening hours.",
+      "timerActive": "Timer active until {{time}}.",
+      "timerError": "Set a duration greater than 0.",
+      "hours": "Hours",
+      "minutes": "Minutes",
+      "startTimer": "Start timer",
+      "untilOff": "Until I turn it off",
+      "turnOff": "Turn ASAP off"
     }
   },
   "bookings": {

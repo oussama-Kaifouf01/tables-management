@@ -40,9 +40,12 @@ export function useUpdateRestaurant() {
     }: {
       documentId: string;
       acceptAsapOrders?: boolean;
+      asapAvailabilityMode?: 'schedule' | 'manual_on' | 'manual_off';
+      asapManualUntil?: string | null;
     }) => updateRestaurant(documentId, data),
     onSuccess: (restaurant) => {
       qc.setQueryData(['my-restaurant'], restaurant);
+      void qc.invalidateQueries({ queryKey: ['my-restaurant'] });
     },
   });
 }

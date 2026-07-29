@@ -24,13 +24,30 @@ function normalizeDeliveryPricingData(data?: Record<string, any> | null) {
   }
 }
 
+function normalizeAsapData(data?: Record<string, any> | null) {
+  if (!data) return;
+
+  const hasAcceptAsap = Object.prototype.hasOwnProperty.call(data, 'acceptAsapOrders');
+  const hasMode = Object.prototype.hasOwnProperty.call(data, 'asapAvailabilityMode');
+  if (hasAcceptAsap && !hasMode && typeof data.acceptAsapOrders === 'boolean') {
+    data.asapAvailabilityMode = data.acceptAsapOrders ? 'manual_on' : 'manual_off';
+    data.asapManualUntil = null;
+  }
+
+  if (data.asapAvailabilityMode === 'schedule' || data.asapAvailabilityMode === 'manual_off') {
+    data.asapManualUntil = null;
+  }
+}
+
 export default {
   async beforeCreate(event: any) {
     normalizeDeliveryPricingData(event.params?.data);
+    normalizeAsapData(event.params?.data);
   },
 
   async beforeUpdate(event: any) {
     normalizeDeliveryPricingData(event.params?.data);
+    normalizeAsapData(event.params?.data);
   },
 
   async afterUpdate(event: any) {

@@ -121,6 +121,14 @@
       "type": "boolean",
       "default": false
     },
+    "asapAvailabilityMode": {
+      "type": "enumeration",
+      "enum": ["schedule", "manual_on", "manual_off"],
+      "default": "schedule"
+    },
+    "asapManualUntil": {
+      "type": "datetime"
+    },
     "deliveryChargePerKm": {
       "type": "decimal",
       "default": 0,

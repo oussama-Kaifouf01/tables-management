@@ -41,6 +41,7 @@ import {
 import {
   usePublicRestaurant,
   usePublicOpeningHours,
+  usePublicOrderSettings,
   useCreatePublicRequest,
   fetchPublicDeliveryQuote,
   type CustomQuestion,
@@ -490,8 +491,10 @@ export default function PublicBookingPage() {
   const restaurants = (restaurantResp as any)?.data
   const restaurant = Array.isArray(restaurants) ? restaurants[0] : null
   const config = restaurant?.bookingPageConfig ?? null
-  const deliveryChargePerKm = Number(restaurant?.deliveryChargePerKm ?? 0) || 0
-  const deliveryFlatFee = Number(restaurant?.deliveryFlatFee ?? 0) || 0
+  const { data: orderSettingsResp } = usePublicOrderSettings(slug)
+  const orderSettings = (orderSettingsResp as any)?.data ?? null
+  const deliveryChargePerKm = Number(orderSettings?.deliveryChargePerKm ?? restaurant?.deliveryChargePerKm ?? 0) || 0
+  const deliveryFlatFee = Number(orderSettings?.deliveryFlatFee ?? restaurant?.deliveryFlatFee ?? 0) || 0
   const deliveryRequiresGps = deliveryFlatFee <= 0 && deliveryChargePerKm > 0
 
   const { data: ohResp, isLoading: loadingOH } = usePublicOpeningHours(
@@ -522,7 +525,7 @@ export default function PublicBookingPage() {
   const allowPreOrder = config?.allowPreOrder ?? false
   const allowCollectionOrders = config?.allowCollectionOrders ?? false
   const allowScheduledCollectionOrders = config?.allowScheduledCollectionOrders ?? true
-  const acceptAsapOrders = restaurant?.acceptAsapOrders ?? false
+  const acceptAsapOrders = orderSettings?.acceptAsapOrders ?? restaurant?.acceptAsapOrders ?? false
   const asapOnlyMode = !allowScheduledCollectionOrders
 
   // Mode resolution:

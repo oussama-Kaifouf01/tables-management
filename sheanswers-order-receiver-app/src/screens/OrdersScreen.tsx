@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, SectionList, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, Pressable, RefreshControl, SectionList, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useTranslation } from 'react-i18next';
@@ -195,6 +195,9 @@ export function OrdersScreen({ navigation }: Props) {
   const [storeSheetOpen, setStoreSheetOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Booking | null>(null);
   const [manualRefreshing, setManualRefreshing] = useState(false);
+  const [asapTimerHours, setAsapTimerHours] = useState('1');
+  const [asapTimerMinutes, setAsapTimerMinutes] = useState('0');
+  const [asapTimerError, setAsapTimerError] = useState<string | null>(null);
   const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const orders = data ?? [];
@@ -224,6 +227,9 @@ export function OrdersScreen({ navigation }: Props) {
   const scheduledCount = scheduledOrders.length;
   const allCount = orders.filter((order) => order.status !== 'canceled' && order.status !== 'no_show').length;
   const acceptAsapOrders = restaurant?.acceptAsapOrders ?? false;
+  const asapMode = restaurant?.asapAvailabilityMode ?? 'schedule';
+  const asapManualUntil = restaurant?.asapManualUntil ?? null;
+  const asapScheduleOpen = restaurant?.asapScheduleOpen === true;
   const modalLoading = selectedOrder ? pendingAction?.startsWith(`${selectedOrder.documentId}:`) ?? false : false;
 
   useEffect(() => () => {
@@ -306,13 +312,40 @@ export function OrdersScreen({ navigation }: Props) {
     setOrderQueueFilter('orderQueueFilter', filter);
   }
 
-  function toggleAcceptAsapOrders(value: boolean) {
+  function saveAsapSettings(data: {
+    acceptAsapOrders: boolean;
+    asapAvailabilityMode: 'schedule' | 'manual_on' | 'manual_off';
+    asapManualUntil?: string | null;
+  }) {
     if (!restaurant?.documentId || updateRestaurant.isPending) return;
 
     updateRestaurant.mutate({
       documentId: restaurant.documentId,
-      acceptAsapOrders: value,
+      ...data,
     });
+  }
+
+  function startTimedAsap() {
+    const hours = Math.max(0, Number(asapTimerHours) || 0);
+    const minutes = Math.max(0, Number(asapTimerMinutes) || 0);
+    const totalMinutes = Math.round(hours * 60 + minutes);
+    if (totalMinutes <= 0) {
+      setAsapTimerError(t('orders.store.timerError'));
+      return;
+    }
+    setAsapTimerError(null);
+    saveAsapSettings({
+      acceptAsapOrders: true,
+      asapAvailabilityMode: 'manual_on',
+      asapManualUntil: new Date(Date.now() + totalMinutes * 60_000).toISOString(),
+    });
+  }
+
+  function formatManualUntil(value: string | null) {
+    if (!value) return null;
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return null;
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
   if (isLoading && !data) {
@@ -759,41 +792,172 @@ export function OrdersScreen({ navigation }: Props) {
                 borderRadius: radius.lg,
                 backgroundColor: colors.bg.elevated,
                 borderWidth: 1,
+                borderColor: acceptAsapOrders ? colors.accent.greenDim : colors.border.subtle,
+                padding: spacing.md,
+                marginBottom: spacing.md,
+              }}
+            >
+              <Text style={{ color: colors.text.primary, fontFamily: fonts.bodyBold, fontSize: fontSize.md }}>
+                {acceptAsapOrders ? t('orders.store.statusOn') : t('orders.store.statusOff')}
+              </Text>
+              <Text style={{ color: colors.text.secondary, fontFamily: fonts.body, fontSize: fontSize.sm, marginTop: 4 }}>
+                {asapMode === 'schedule'
+                  ? t(asapScheduleOpen ? 'orders.store.autoOpen' : 'orders.store.autoClosed')
+                  : asapMode === 'manual_on' && asapManualUntil
+                    ? t('orders.store.timerActive', { time: formatManualUntil(asapManualUntil) ?? '--:--' })
+                    : asapMode === 'manual_on'
+                      ? t('orders.store.manualOn')
+                      : t('orders.store.manualOff')}
+              </Text>
+            </View>
+
+            <View
+              style={{
+                borderRadius: radius.lg,
+                backgroundColor: colors.bg.elevated,
+                borderWidth: 1,
                 borderColor: colors.border.subtle,
                 padding: spacing.md,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
                 gap: spacing.md,
               }}
             >
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    color: colors.text.primary,
-                    fontFamily: fonts.bodyBold,
-                    fontSize: fontSize.md,
-                    marginBottom: 2,
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text.primary, fontFamily: fonts.bodyBold, fontSize: fontSize.md }}>
+                    {t('orders.store.autoLabel')}
+                  </Text>
+                  <Text style={{ color: colors.text.secondary, fontFamily: fonts.body, fontSize: fontSize.sm, marginTop: 2 }}>
+                    {t('orders.store.autoHint')}
+                  </Text>
+                </View>
+                <Switch
+                  value={asapMode === 'schedule'}
+                  disabled={updateRestaurant.isPending || !restaurant?.documentId}
+                  onChange={(value) => {
+                    if (value) {
+                      saveAsapSettings({
+                        acceptAsapOrders: false,
+                        asapAvailabilityMode: 'schedule',
+                        asapManualUntil: null,
+                      });
+                    }
                   }}
-                >
-                  {t('orders.store.toggleLabel')}
-                </Text>
-                <Text
-                  style={{
-                    color: colors.text.secondary,
-                    fontFamily: fonts.body,
-                    fontSize: fontSize.sm,
-                  }}
-                >
-                  {t('orders.store.toggleHint')}
-                </Text>
+                />
               </View>
 
-              <Switch
-                value={acceptAsapOrders}
+              <View style={{ height: 1, backgroundColor: colors.border.subtle }} />
+
+              <Text style={{ color: colors.text.primary, fontFamily: fonts.bodyBold, fontSize: fontSize.md }}>
+                {t('orders.store.timerLabel')}
+              </Text>
+              <Text style={{ color: colors.text.secondary, fontFamily: fonts.body, fontSize: fontSize.sm }}>
+                {t('orders.store.timerHint')}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.xs, marginBottom: 6 }}>
+                    {t('orders.store.hours')}
+                  </Text>
+                  <TextInput
+                    value={asapTimerHours}
+                    onChangeText={setAsapTimerHours}
+                    keyboardType="number-pad"
+                    style={{
+                      height: 42,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: colors.border.default,
+                      backgroundColor: colors.bg.surface,
+                      color: colors.text.primary,
+                      paddingHorizontal: spacing.md,
+                      fontFamily: fonts.bodyBold,
+                    }}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text.muted, fontFamily: fonts.body, fontSize: fontSize.xs, marginBottom: 6 }}>
+                    {t('orders.store.minutes')}
+                  </Text>
+                  <TextInput
+                    value={asapTimerMinutes}
+                    onChangeText={setAsapTimerMinutes}
+                    keyboardType="number-pad"
+                    style={{
+                      height: 42,
+                      borderRadius: radius.md,
+                      borderWidth: 1,
+                      borderColor: colors.border.default,
+                      backgroundColor: colors.bg.surface,
+                      color: colors.text.primary,
+                      paddingHorizontal: spacing.md,
+                      fontFamily: fonts.bodyBold,
+                    }}
+                  />
+                </View>
+              </View>
+              {asapTimerError ? (
+                <Text style={{ color: colors.accent.red, fontFamily: fonts.body, fontSize: fontSize.sm }}>
+                  {asapTimerError}
+                </Text>
+              ) : null}
+
+              <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                <Pressable
+                  disabled={updateRestaurant.isPending || !restaurant?.documentId}
+                  onPress={startTimedAsap}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    minHeight: 42,
+                    borderRadius: radius.md,
+                    backgroundColor: pressed ? colors.accent.amberDim : colors.accent.amber,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: spacing.md,
+                  })}
+                >
+                  <Text style={{ color: colors.bg.base, fontFamily: fonts.bodyBold, fontSize: fontSize.sm }}>
+                    {t('orders.store.startTimer')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  disabled={updateRestaurant.isPending || !restaurant?.documentId}
+                  onPress={() => saveAsapSettings({ acceptAsapOrders: true, asapAvailabilityMode: 'manual_on', asapManualUntil: null })}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    minHeight: 42,
+                    borderRadius: radius.md,
+                    borderWidth: 1,
+                    borderColor: colors.border.default,
+                    backgroundColor: pressed ? colors.bg.overlay : colors.bg.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    paddingHorizontal: spacing.md,
+                  })}
+                >
+                  <Text style={{ color: colors.text.primary, fontFamily: fonts.bodyBold, fontSize: fontSize.sm, textAlign: 'center' }}>
+                    {t('orders.store.untilOff')}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <Pressable
                 disabled={updateRestaurant.isPending || !restaurant?.documentId}
-                onChange={toggleAcceptAsapOrders}
-              />
+                onPress={() => saveAsapSettings({ acceptAsapOrders: false, asapAvailabilityMode: 'manual_off', asapManualUntil: null })}
+                style={({ pressed }) => ({
+                  minHeight: 42,
+                  borderRadius: radius.md,
+                  borderWidth: 1,
+                  borderColor: colors.accent.redDim,
+                  backgroundColor: pressed ? colors.accent.redDim : 'transparent',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: spacing.md,
+                })}
+              >
+                <Text style={{ color: colors.accent.red, fontFamily: fonts.bodyBold, fontSize: fontSize.sm }}>
+                  {t('orders.store.turnOff')}
+                </Text>
+              </Pressable>
             </View>
           </Pressable>
         </Pressable>

@@ -117,6 +117,10 @@ export interface RestaurantSummary {
   timezoneId?: string;
   onboardingCompleted?: boolean;
   acceptAsapOrders?: boolean;
+  asapAvailabilityMode?: 'schedule' | 'manual_on' | 'manual_off';
+  asapManualUntil?: string | null;
+  asapScheduleOpen?: boolean;
+  asapManualExpiredToday?: boolean;
   ticketLogo?: {
     id: number;
     url: string;

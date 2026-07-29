@@ -1,4 +1,5 @@
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
+import { getEffectiveAsapAvailability } from '../../../utils/asapAvailability';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
 type Coordinates = { latitude: number; longitude: number };
 
@@ -1023,7 +1024,7 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'timezoneId'],
+        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'asapAvailabilityMode', 'asapManualUntil', 'timezoneId'],
       });
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
@@ -1037,6 +1038,7 @@ export default {
     const orderHours = (openingHours as any[]).filter(
       (oh) => normalizeOpeningHourMode(oh.mode) === schedule,
     );
+    const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours);
 
     const [yr, mo, dy] = (date as string).split('-').map(Number);
     if (!yr || !mo || !dy) return ctx.badRequest('Invalid date format. Expected YYYY-MM-DD.');
@@ -1046,14 +1048,18 @@ export default {
 
     const dayOHs = orderHours.filter((oh) => !oh.special && oh.day === storedDay);
     if (dayOHs.length === 0) {
+      const today = getLocalDateTimeParts(restaurant.timezoneId).date;
       ctx.body = {
         data: {
           open: false,
           date,
           fulfillmentMethod: schedule === 'delivery' ? 'delivery' : 'pickup',
           slots: [],
-          asapAvailable: false,
-          asapSlot: null,
+          asapAvailable: effectiveAsap.acceptAsapOrders && date === today,
+          asapSlot: effectiveAsap.acceptAsapOrders && date === today ? 'ASAP' : null,
+          asapAvailabilityMode: effectiveAsap.asapAvailabilityMode,
+          asapManualUntil: effectiveAsap.asapManualUntil,
+          asapScheduleOpen: effectiveAsap.asapScheduleOpen,
         },
       };
       return;
@@ -1088,8 +1094,8 @@ export default {
     const today = `${part('year')}-${part('month')}-${part('day')}`;
     const nowHHMM = `${part('hour')}:${part('minute')}`;
     const asapSlot =
-      restaurant.acceptAsapOrders && date === today
-        ? (slots.find((slot) => slot >= nowHHMM) ?? slots[0] ?? null)
+      effectiveAsap.acceptAsapOrders && date === today
+        ? (slots.find((slot) => slot >= nowHHMM) ?? nowHHMM)
         : null;
 
     ctx.body = {
@@ -1101,6 +1107,9 @@ export default {
         slots,
         asapAvailable: !!asapSlot,
         asapSlot,
+        asapAvailabilityMode: effectiveAsap.asapAvailabilityMode,
+        asapManualUntil: effectiveAsap.asapManualUntil,
+        asapScheduleOpen: effectiveAsap.asapScheduleOpen,
       },
     };
   },
@@ -1117,18 +1126,29 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'timezoneId', 'deliveryChargePerKm', 'deliveryFlatFee'],
+        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'asapAvailabilityMode', 'asapManualUntil', 'timezoneId', 'deliveryChargePerKm', 'deliveryFlatFee'],
         populate: { bookingPageConfig: true, address: true },
       });
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
 
+    const openingHours = await strapiInstance
+      .documents('api::opening-hour.opening-hour')
+      .findMany({
+        filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+        pagination: { pageSize: 1000 },
+      });
+    const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours);
     const now = getLocalDateTimeParts(restaurant.timezoneId);
     ctx.body = {
       data: {
         restaurantName: restaurant.name,
         restaurantSlug: restaurant.slug,
-        acceptAsapOrders: restaurant.acceptAsapOrders === true,
+        acceptAsapOrders: effectiveAsap.acceptAsapOrders,
+        asapAvailabilityMode: effectiveAsap.asapAvailabilityMode,
+        asapManualUntil: effectiveAsap.asapManualUntil,
+        asapScheduleOpen: effectiveAsap.asapScheduleOpen,
+        asapManualExpiredToday: effectiveAsap.asapManualExpiredToday,
         allowCollectionOrders: restaurant.bookingPageConfig?.allowCollectionOrders === true,
         allowScheduledCollectionOrders: restaurant.bookingPageConfig?.allowScheduledCollectionOrders !== false,
         deliveryChargePerKm: Number(restaurant.deliveryChargePerKm ?? 0),
@@ -1260,6 +1280,8 @@ export default {
         'slug',
         'plan',
         'acceptAsapOrders',
+        'asapAvailabilityMode',
+        'asapManualUntil',
         'timezoneId',
         'sheAnswersAllowBookings',
         'sheAnswersAllowOrders',
@@ -1287,10 +1309,16 @@ export default {
     if (bookingKind === 'order' && !internalSources.includes(source) && !restaurant.bookingPageConfig?.allowCollectionOrders) {
       return ctx.forbidden('Collection orders are not enabled for this restaurant.');
     }
-    if (bookingKind === 'order' && asap && !restaurant.acceptAsapOrders) {
+    const requestedSchedule = getScheduleForRequest(bookingKind, fulfillmentMethod);
+
+    const openingHours = await strapiInstance.documents('api::opening-hour.opening-hour').findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+    });
+    const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours);
+    if (bookingKind === 'order' && asap && !effectiveAsap.acceptAsapOrders) {
       return ctx.badRequest('ASAP orders are not available right now.');
     }
-    if (bookingKind === 'order' && asap && restaurant.acceptAsapOrders) {
+    if (bookingKind === 'order' && asap && effectiveAsap.acceptAsapOrders) {
       const localNow = getLocalDateTimeParts(restaurant.timezoneId);
       date = localNow.date;
       time = localNow.time;
@@ -1315,7 +1343,6 @@ export default {
         return ctx.badRequest(err?.message ?? 'Could not calculate delivery fee.');
       }
     }
-    const requestedSchedule = getScheduleForRequest(bookingKind, fulfillmentMethod);
 
     // Find opening hour for the given date + time (parse in UTC to avoid TZ issues)
     const [bYr, bMo, bDy] = (date as string).split('-').map(Number);
@@ -1323,9 +1350,6 @@ export default {
     const jsDay = utcBookDate.getUTCDay();
     const dayOfWeek = jsDay === 0 ? 7 : jsDay;
 
-    const openingHours = await strapiInstance.documents('api::opening-hour.opening-hour').findMany({
-      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
-    });
     const relevantOpeningHours = (openingHours as any[]).filter(
       (oh) => normalizeOpeningHourMode(oh.mode) === requestedSchedule,
     );
@@ -1339,7 +1363,7 @@ export default {
     });
 
     let isImmediateFallback = false;
-    if (bookingKind === 'order' && restaurant.acceptAsapOrders && !asap && !matchingOH) {
+    if (bookingKind === 'order' && effectiveAsap.acceptAsapOrders && !asap && !matchingOH) {
       const selectedAt = new Date(`${date}T${time}:00`);
       const now = new Date();
       const diffMs = Math.abs(selectedAt.getTime() - now.getTime());
@@ -1348,7 +1372,7 @@ export default {
 
     const isAsapCollectionOrder =
       bookingKind === 'order' &&
-      restaurant.acceptAsapOrders &&
+      effectiveAsap.acceptAsapOrders &&
       (asap || isImmediateFallback);
 
     if (!matchingOH && !isAsapCollectionOrder) {

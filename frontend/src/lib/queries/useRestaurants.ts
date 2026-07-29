@@ -22,6 +22,8 @@ export interface Restaurant {
   featurePOS?: boolean
   posMode?: POSMode
   acceptAsapOrders?: boolean
+  asapAvailabilityMode?: 'schedule' | 'manual_on' | 'manual_off'
+  asapManualUntil?: string | null
   deliveryChargePerKm?: number | string
   deliveryFlatFee?: number | string
   elevenlabsAgentId?: string

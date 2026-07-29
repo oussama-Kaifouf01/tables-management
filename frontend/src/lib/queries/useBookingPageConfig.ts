@@ -211,6 +211,21 @@ export interface PublicDeliveryQuote {
   currency: string
 }
 
+export interface PublicOrderSettings {
+  acceptAsapOrders: boolean
+  deliveryChargePerKm: number
+  deliveryFlatFee: number
+}
+
+export function usePublicOrderSettings(slug: string) {
+  return useQuery({
+    queryKey: ['publicOrderSettings', slug],
+    queryFn: () => strapiGet<PublicOrderSettings>('/api/public/order-settings', { slug }),
+    enabled: !!slug,
+    staleTime: 60_000,
+  })
+}
+
 export async function fetchPublicDeliveryQuote(slug: string, latitude: number, longitude: number) {
   return strapiGet<PublicDeliveryQuote>('/api/public/delivery-quote', {
     slug,
