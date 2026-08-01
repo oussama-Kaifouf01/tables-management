@@ -89,7 +89,7 @@
       "toggleHint": "When enabled, customers can choose ASAP even outside opening hours.",
       "statusOn": "ASAP is available now",
       "statusOff": "ASAP is unavailable now",
-      "autoLabel": "Follow pickup opening hours",
+      "autoLabel": "Automatic setting",
       "autoHint": "ASAP turns on while pickup ordering is open and turns off outside those hours.",
       "autoOpen": "Automatic mode is on because pickup ordering is open.",
       "autoClosed": "Automatic mode is off because pickup ordering is closed.",

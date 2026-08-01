@@ -300,14 +300,35 @@ function splitSelectedOptionName(name: string) {
 }
 
 const CHILD_ONLY_CATEGORY_NAMES = new Set(['TOPPINGS']);
-const CHILD_OPTION_PARENT_CATEGORY_NAMES = new Set(['PIZZA']);
+const CHILD_OPTION_PARENT_CATEGORY_NAMES = new Set(['PIZZA', 'PASTA']);
 
 function normalizedCategoryName(item: any): string {
   return String(item?.category?.name ?? '').trim().toUpperCase();
 }
 
 function normalizedKey(value: unknown): string {
-  return String(value ?? '').trim().toLowerCase();
+  return String(value ?? '')
+    .trim()
+    .replace(/[\u2018\u2019\u02bc]|â€™/g, "'")
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\bchiken\b/g, 'chicken')
+    .toLowerCase();
+}
+
+function optionLookupKeys(value: unknown): string[] {
+  const key = normalizedKey(value);
+  if (!key) return [];
+  const keys = new Set([key]);
+  if (key.startsWith('add ')) keys.add(key.slice(4).trim());
+  else keys.add(`add ${key}`);
+  return [...keys].filter(Boolean);
+}
+
+function optionNameMatches(allowedNames: Set<string>, selectedName: string) {
+  return optionLookupKeys(selectedName).some((key) => allowedNames.has(key));
 }
 
 function jsonStringArray(value: unknown): string[] {
@@ -348,6 +369,12 @@ function acceptsChildOnlyOption(parent: any, child: any): boolean {
 
   if (!isLegacyChildOnlyMenuItem(child)) return false;
   if (CHILD_OPTION_PARENT_CATEGORY_NAMES.has(normalizedCategoryName(parent))) return true;
+  if (
+    normalizedCategoryName(parent) === 'MEAL DEALS' &&
+    (parent?.modifiers ?? []).some((modifier: any) => /pizza|pasta/i.test(String(modifier?.name ?? '')))
+  ) {
+    return true;
+  }
   return /\bspaghetti\b/i.test(String(parent?.name ?? ''));
 }
 
@@ -442,14 +469,15 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
       ...applicableChildOnlyOptions,
     ]) {
       const parsed = splitSelectedOptionName(String(modifier.name ?? ''));
-      const key = normalizedKey(parsed.name);
-      if (!key) continue;
-      allowedOptions.set(key, {
+      const allowedOption = {
         name: parsed.name,
         ...(parsed.group ? { group: parsed.group } : {}),
         priceDelta: Number(modifier.priceDelta ?? 0) || 0,
         ...(typeof modifier.menuItemDocumentId === 'string' ? { menuItemDocumentId: modifier.menuItemDocumentId } : {}),
-      });
+      };
+      for (const key of optionLookupKeys(parsed.name)) {
+        allowedOptions.set(key, allowedOption);
+      }
     }
 
     const groups = new Map<string, Set<string>>();
@@ -457,7 +485,7 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
       const parsed = splitSelectedOptionName(String(modifier.name ?? ''));
       if (!parsed.group || !parsed.name) continue;
       const existing = groups.get(parsed.group) ?? new Set<string>();
-      existing.add(parsed.name);
+      for (const key of optionLookupKeys(parsed.name)) existing.add(key);
       groups.set(parsed.group, existing);
     }
 
@@ -501,7 +529,7 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
     for (const [group, allowedNames] of groups.entries()) {
       const explicit = explicitSelections.get(group) ?? [];
       const matchedUngroupedIndex = explicit.length === 0
-        ? ungroupedSelections.findIndex((name) => allowedNames.has(name))
+        ? ungroupedSelections.findIndex((name) => optionNameMatches(allowedNames, name))
         : -1;
       const selected = explicit.length > 0
         ? explicit
@@ -512,7 +540,7 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
       if (selected.length !== 1) {
         return `${menuItem?.name ?? 'Menu item'} requires exactly one selection for ${group}.`;
       }
-      if (!allowedNames.has(selected[0])) {
+      if (!optionNameMatches(allowedNames, selected[0])) {
         return `${selected[0]} is not a valid selection for ${group}.`;
       }
     }

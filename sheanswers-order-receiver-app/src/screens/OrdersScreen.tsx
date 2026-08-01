@@ -178,7 +178,7 @@ export function OrdersScreen({ navigation }: Props) {
   const isFocused = useIsFocused();
   const { data, isLoading, isRefetching, refetch } = useOrders(isFocused);
   const { data: customerData } = useCustomerProfiles();
-  const { data: restaurant } = useMyRestaurant();
+  const { data: restaurant, refetch: refetchRestaurant } = useMyRestaurant();
   const updateStatus = useUpdateStatus();
   const updateRestaurant = useUpdateRestaurantSettings();
   const socketConnected = useRealtimeStore((s) => s.socketConnected);
@@ -230,24 +230,30 @@ export function OrdersScreen({ navigation }: Props) {
   const asapMode = restaurant?.asapAvailabilityMode ?? 'schedule';
   const asapManualUntil = restaurant?.asapManualUntil ?? null;
   const asapScheduleOpen = restaurant?.asapScheduleOpen === true;
+  const automaticAsap = asapMode === 'schedule';
+  const asapControlsDisabled = updateRestaurant.isPending || !restaurant?.documentId;
   const modalLoading = selectedOrder ? pendingAction?.startsWith(`${selectedOrder.documentId}:`) ?? false : false;
 
   useEffect(() => () => {
     if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
   }, []);
 
+  useEffect(() => {
+    if (isFocused) void refetchRestaurant();
+  }, [isFocused, refetchRestaurant]);
+
   const handleRefresh = useCallback(() => {
     if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
     setManualRefreshing(true);
     refreshTimeoutRef.current = setTimeout(() => setManualRefreshing(false), 25_000);
-    void refetch().finally(() => {
+    void Promise.all([refetch(), refetchRestaurant()]).finally(() => {
       if (refreshTimeoutRef.current) {
         clearTimeout(refreshTimeoutRef.current);
         refreshTimeoutRef.current = null;
       }
       setManualRefreshing(false);
     });
-  }, [refetch]);
+  }, [refetch, refetchRestaurant]);
 
   function openOrder(order: Booking) {
     if (isOrderBooking(order) && order.status === 'request') {
@@ -325,7 +331,25 @@ export function OrdersScreen({ navigation }: Props) {
     });
   }
 
+  function toggleAutomaticAsap(value: boolean) {
+    saveAsapSettings({
+      acceptAsapOrders: value ? asapScheduleOpen : acceptAsapOrders,
+      asapAvailabilityMode: value ? 'schedule' : acceptAsapOrders ? 'manual_on' : 'manual_off',
+      asapManualUntil: null,
+    });
+  }
+
+  function toggleAsapOrders(value: boolean) {
+    if (automaticAsap) return;
+    saveAsapSettings({
+      acceptAsapOrders: value,
+      asapAvailabilityMode: value ? 'manual_on' : 'manual_off',
+      asapManualUntil: null,
+    });
+  }
+
   function startTimedAsap() {
+    if (automaticAsap) return;
     const hours = Math.max(0, Number(asapTimerHours) || 0);
     const minutes = Math.max(0, Number(asapTimerMinutes) || 0);
     const totalMinutes = Math.round(hours * 60 + minutes);
@@ -831,17 +855,27 @@ export function OrdersScreen({ navigation }: Props) {
                   </Text>
                 </View>
                 <Switch
-                  value={asapMode === 'schedule'}
-                  disabled={updateRestaurant.isPending || !restaurant?.documentId}
-                  onChange={(value) => {
-                    if (value) {
-                      saveAsapSettings({
-                        acceptAsapOrders: false,
-                        asapAvailabilityMode: 'schedule',
-                        asapManualUntil: null,
-                      });
-                    }
-                  }}
+                  value={automaticAsap}
+                  disabled={asapControlsDisabled}
+                  onChange={toggleAutomaticAsap}
+                />
+              </View>
+
+              <View style={{ height: 1, backgroundColor: colors.border.subtle }} />
+
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.text.primary, fontFamily: fonts.bodyBold, fontSize: fontSize.md }}>
+                    {t('orders.store.toggleLabel')}
+                  </Text>
+                  <Text style={{ color: colors.text.secondary, fontFamily: fonts.body, fontSize: fontSize.sm, marginTop: 2 }}>
+                    {t(automaticAsap ? 'orders.store.autoHint' : 'orders.store.toggleHint')}
+                  </Text>
+                </View>
+                <Switch
+                  value={acceptAsapOrders}
+                  disabled={asapControlsDisabled || automaticAsap}
+                  onChange={toggleAsapOrders}
                 />
               </View>
 
@@ -862,7 +896,9 @@ export function OrdersScreen({ navigation }: Props) {
                     value={asapTimerHours}
                     onChangeText={setAsapTimerHours}
                     keyboardType="number-pad"
+                    editable={!automaticAsap}
                     style={{
+                      opacity: automaticAsap ? 0.5 : 1,
                       height: 42,
                       borderRadius: radius.md,
                       borderWidth: 1,
@@ -882,7 +918,9 @@ export function OrdersScreen({ navigation }: Props) {
                     value={asapTimerMinutes}
                     onChangeText={setAsapTimerMinutes}
                     keyboardType="number-pad"
+                    editable={!automaticAsap}
                     style={{
+                      opacity: automaticAsap ? 0.5 : 1,
                       height: 42,
                       borderRadius: radius.md,
                       borderWidth: 1,
@@ -903,12 +941,13 @@ export function OrdersScreen({ navigation }: Props) {
 
               <View style={{ flexDirection: 'row', gap: spacing.sm }}>
                 <Pressable
-                  disabled={updateRestaurant.isPending || !restaurant?.documentId}
+                  disabled={asapControlsDisabled || automaticAsap}
                   onPress={startTimedAsap}
                   style={({ pressed }) => ({
                     flex: 1,
                     minHeight: 42,
                     borderRadius: radius.md,
+                    opacity: automaticAsap ? 0.5 : 1,
                     backgroundColor: pressed ? colors.accent.amberDim : colors.accent.amber,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -920,12 +959,13 @@ export function OrdersScreen({ navigation }: Props) {
                   </Text>
                 </Pressable>
                 <Pressable
-                  disabled={updateRestaurant.isPending || !restaurant?.documentId}
+                  disabled={asapControlsDisabled || automaticAsap}
                   onPress={() => saveAsapSettings({ acceptAsapOrders: true, asapAvailabilityMode: 'manual_on', asapManualUntil: null })}
                   style={({ pressed }) => ({
                     flex: 1,
                     minHeight: 42,
                     borderRadius: radius.md,
+                    opacity: automaticAsap ? 0.5 : 1,
                     borderWidth: 1,
                     borderColor: colors.border.default,
                     backgroundColor: pressed ? colors.bg.overlay : colors.bg.surface,
@@ -941,11 +981,12 @@ export function OrdersScreen({ navigation }: Props) {
               </View>
 
               <Pressable
-                disabled={updateRestaurant.isPending || !restaurant?.documentId}
+                disabled={asapControlsDisabled || automaticAsap}
                 onPress={() => saveAsapSettings({ acceptAsapOrders: false, asapAvailabilityMode: 'manual_off', asapManualUntil: null })}
                 style={({ pressed }) => ({
                   minHeight: 42,
                   borderRadius: radius.md,
+                  opacity: automaticAsap ? 0.5 : 1,
                   borderWidth: 1,
                   borderColor: colors.accent.redDim,
                   backgroundColor: pressed ? colors.accent.redDim : 'transparent',

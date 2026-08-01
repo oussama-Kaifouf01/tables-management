@@ -2,13 +2,20 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getMyRestaurant, updateRestaurant } from '../api/restaurants';
 import { useAuthStore } from '../store/authStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { buildTicketLogoUrl } from '../api/client';
 
 export function useMyRestaurant() {
+  const pollIntervalSec = useSettingsStore((s) => s.pollIntervalSec);
+  const isAuthenticated = useAuthStore((s) => !!s.token && !!s.restaurantId);
+
   const query = useQuery({
     queryKey: ['my-restaurant'],
     queryFn: getMyRestaurant,
-    staleTime: 5 * 60 * 1000,
+    enabled: isAuthenticated,
+    staleTime: 5_000,
+    refetchInterval: isAuthenticated ? pollIntervalSec * 1000 : false,
+    refetchIntervalInBackground: false,
   });
 
   // Keep printer-facing restaurant settings in authStore so mutations and
