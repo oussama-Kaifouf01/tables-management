@@ -5,6 +5,7 @@ import { Server as SocketIOServer } from 'socket.io';
 import { WebSocket as WsClient, WebSocketServer } from 'ws';
 import * as el from './services/elevenlabs';
 import { recordSunmiDiagnosticEvent } from './services/sunmiDiagnostics';
+import { isNtfyConfigured, notifyRestaurantTopicReady } from './services/ntfy';
 
 const CONTENT_TYPES = [
   'restaurant',
@@ -138,6 +139,7 @@ export default {
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await configurePermissions(strapi);
     await fixImpasto48DeliveryPricing(strapi);
+    await backfillExistingRestaurantNtfyTopics(strapi);
     if (process.env.MIGRATE_BOOKING_ORDERS === 'true') {
       await migrateLegacyBookingOrders(strapi);
     }
@@ -148,6 +150,43 @@ export default {
     attachSocketIO(strapi);
   },
 };
+
+async function backfillExistingRestaurantNtfyTopics(strapi: Core.Strapi) {
+  if (process.env.NTFY_BACKFILL_EXISTING_RESTAURANTS !== 'true') return;
+
+  if (!isNtfyConfigured()) {
+    strapi.log.warn('[ntfy] existing restaurant topic backfill skipped: ntfy is not configured');
+    return;
+  }
+
+  const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
+  const markerKey = 'ntfy_existing_restaurant_topics_v1';
+  const marker = await pluginStore.get({ key: markerKey });
+  if (marker) return;
+
+  let page = 1;
+  let count = 0;
+
+  for (;;) {
+    const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
+      fields: ['documentId', 'name', 'slug'],
+      pagination: { page, pageSize: 100 },
+    });
+    if (!restaurants?.length) break;
+
+    for (const restaurant of restaurants) {
+      await notifyRestaurantTopicReady(restaurant);
+      count += 1;
+    }
+    page += 1;
+  }
+
+  await pluginStore.set({
+    key: markerKey,
+    value: { completedAt: new Date().toISOString(), count },
+  });
+  strapi.log.info(`[ntfy] existing restaurant topic backfill complete: ${count} restaurant(s)`);
+}
 
 async function fixImpasto48DeliveryPricing(strapi: Core.Strapi) {
   const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });

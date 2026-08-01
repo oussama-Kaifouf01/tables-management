@@ -1,5 +1,6 @@
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
 import { getEffectiveAsapAvailability } from '../../../utils/asapAvailability';
+import { notifyOrderEvent, notifyOrderFailed } from '../../../services/ntfy';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
 type Coordinates = { latitude: number; longitude: number };
 
@@ -1287,16 +1288,50 @@ export default {
           : 'pickup'
         : undefined;
     const source = isLegacyCollectionSource ? 'website' : inputSource;
+    let resolvedRestaurantForNtfy: any = null;
+
+    const notifyOrderRequestFailed = async (error: string, details: Record<string, unknown> = {}) => {
+      if (bookingKind !== 'order') return;
+      await notifyOrderFailed({
+        restaurant: resolvedRestaurantForNtfy ?? {
+          slug: restaurantSlug,
+          name: restaurantSlug || 'Unknown restaurant',
+        },
+        error,
+        source,
+        fulfillmentMethod: fulfillmentMethod ?? null,
+        asap,
+        guestName: guestName ?? null,
+        guestPhone: guestPhone ?? null,
+        date: date ?? null,
+        time: time ?? null,
+        details: {
+          path: ctx.path,
+          status: details.status ?? 400,
+          ...details,
+        },
+      });
+    };
+
+    const badOrderRequest = async (message: string, details: Record<string, unknown> = {}) => {
+      await notifyOrderRequestFailed(message, { status: 400, ...details });
+      return ctx.badRequest(message);
+    };
+
+    const forbiddenOrderRequest = async (message: string, details: Record<string, unknown> = {}) => {
+      await notifyOrderRequestFailed(message, { status: 403, ...details });
+      return ctx.forbidden(message);
+    };
 
     // Validate required fields
     if (!acceptedTerms) {
-      return ctx.badRequest('You must accept the terms and conditions.');
+      return badOrderRequest('You must accept the terms and conditions.');
     }
     if (!restaurantSlug || !people || !guestName) {
-      return ctx.badRequest('Missing required fields: restaurantSlug, people, guest.name.');
+      return badOrderRequest('Missing required fields: restaurantSlug, people, guest.name.');
     }
     if (!guestPhone) {
-      return ctx.badRequest('Phone number is required.');
+      return badOrderRequest('Phone number is required.');
     }
 
     // Resolve restaurant by slug
@@ -1320,7 +1355,9 @@ export default {
     });
 
     const restaurant = restaurants?.[0];
+    resolvedRestaurantForNtfy = restaurant ?? null;
     if (!restaurant) {
+      await notifyOrderRequestFailed('Restaurant not found.', { status: 404 });
       return ctx.notFound('Restaurant not found.');
     }
     // Internal agent sources bypass the bookingPageConfig gate — always authorised
@@ -1332,10 +1369,10 @@ export default {
       return ctx.forbidden('SheAnswers phone reservations are not enabled for this restaurant.');
     }
     if (source === 'she_answers' && bookingKind === 'order' && !restaurant.sheAnswersAllowOrders) {
-      return ctx.forbidden('SheAnswers phone ordering is not enabled for this restaurant.');
+      return forbiddenOrderRequest('SheAnswers phone ordering is not enabled for this restaurant.');
     }
     if (bookingKind === 'order' && !internalSources.includes(source) && !restaurant.bookingPageConfig?.allowCollectionOrders) {
-      return ctx.forbidden('Collection orders are not enabled for this restaurant.');
+      return forbiddenOrderRequest('Collection orders are not enabled for this restaurant.');
     }
     const requestedSchedule = getScheduleForRequest(bookingKind, fulfillmentMethod);
 
@@ -1344,7 +1381,10 @@ export default {
     });
     const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours);
     if (bookingKind === 'order' && asap && !effectiveAsap.acceptAsapOrders) {
-      return ctx.badRequest('ASAP orders are not available right now.');
+      return badOrderRequest('ASAP orders are not available right now.', {
+        asapAvailabilityMode: effectiveAsap.asapAvailabilityMode,
+        asapScheduleOpen: effectiveAsap.asapScheduleOpen,
+      });
     }
     if (bookingKind === 'order' && asap && effectiveAsap.acceptAsapOrders) {
       const localNow = getLocalDateTimeParts(restaurant.timezoneId);
@@ -1352,13 +1392,13 @@ export default {
       time = localNow.time;
     }
     if (!date) {
-      return ctx.badRequest('Invalid date format. Expected YYYY-MM-DD, matching the customer page payload.');
+      return badOrderRequest('Invalid date format. Expected YYYY-MM-DD, matching the customer page payload.');
     }
     if (!time) {
-      return ctx.badRequest('Invalid time format. Expected HH:MM in 24-hour time, matching the customer page payload.');
+      return badOrderRequest('Invalid time format. Expected HH:MM in 24-hour time, matching the customer page payload.');
     }
     if (bookingKind === 'order' && fulfillmentMethod === 'delivery' && !deliveryAddress?.trim()) {
-      return ctx.badRequest('Delivery address is required.');
+      return badOrderRequest('Delivery address is required.');
     }
     const deliveryCoordinates = bookingKind === 'order' && fulfillmentMethod === 'delivery'
       ? coordinatesFromBody(body)
@@ -1368,7 +1408,7 @@ export default {
       try {
         deliveryQuote = await calculateDeliveryCharge(restaurant, deliveryCoordinates);
       } catch (err: any) {
-        return ctx.badRequest(err?.message ?? 'Could not calculate delivery fee.');
+        return badOrderRequest(err?.message ?? 'Could not calculate delivery fee.');
       }
     }
 
@@ -1404,7 +1444,10 @@ export default {
       (asap || isImmediateFallback);
 
     if (!matchingOH && !isAsapCollectionOrder) {
-      return ctx.badRequest('Selected date/time is outside restaurant opening hours.');
+      return badOrderRequest('Selected date/time is outside restaurant opening hours.', {
+        requestedSchedule,
+        dayOfWeek,
+      });
     }
 
     // Determine booking duration
@@ -1420,7 +1463,7 @@ export default {
     const startDate = zonedDateTimeToUtc(date, time, restaurant.timezoneId);
     const startMs = startDate?.getTime() ?? NaN;
     if (!Number.isFinite(startMs)) {
-      return ctx.badRequest('Invalid date/time value.');
+      return badOrderRequest('Invalid date/time value.');
     }
     const dateTimeStr = startDate!.toISOString();
     const endMs = startMs + duration * 60 * 1000;
@@ -1472,6 +1515,10 @@ export default {
       if (limits.monthlyCustomerPageBookings !== Infinity) {
         const { customerPage } = await getMonthlyBookingCounts(strapiInstance, restaurant.documentId);
         if (customerPage >= limits.monthlyCustomerPageBookings) {
+          await notifyOrderRequestFailed(
+            `Monthly online booking limit reached (${limits.monthlyCustomerPageBookings}).`,
+            { status: 429, plan, limit: limits.monthlyCustomerPageBookings },
+          );
           return ctx.tooManyRequests(
             `Monthly online booking limit reached (${limits.monthlyCustomerPageBookings}). Please contact the restaurant directly.`,
           );
@@ -1510,63 +1557,98 @@ export default {
     if (bookingKind === 'order') {
       const preOrderItems = parsePreOrderItems(body.preOrderItems);
       if (preOrderItems.length === 0) {
-        return ctx.badRequest('At least one menu item is required for an order.');
+        return badOrderRequest('At least one menu item is required for an order.');
       }
       const optionValidationError = await validateAndNormalizePreOrderOptions(strapiInstance, preOrderItems);
-      if (optionValidationError) return ctx.badRequest(optionValidationError);
+      if (optionValidationError) {
+        return badOrderRequest(optionValidationError, { preOrderItems });
+      }
 
-      const order = await strapiInstance.documents('api::customer-order.customer-order').create({
-        data: {
-          bookosId,
-          restaurant: restaurant.documentId,
-          openingHour: matchingOH?.documentId ?? null,
-          date,
-          time,
-          dateTime: dateTimeStr,
-          endDateTime: endDateTimeStr,
-          people: Number(people) || 1,
-          duration,
-          status: 'request',
-          source,
-          fulfillmentMethod: fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
-          asap: isAsapCollectionOrder,
-          deliveryAddress: deliveryAddress?.trim() || null,
-          deliveryLocation: deliveryLocation?.trim() || null,
-          deliveryLatitude: deliveryCoordinates?.latitude ?? null,
-          deliveryLongitude: deliveryCoordinates?.longitude ?? null,
-          deliveryDistanceKm: deliveryQuote?.distanceKm ?? 0,
-          deliveryFee: deliveryQuote?.deliveryFee ?? 0,
-          deliveryChargePerKm: deliveryQuote?.deliveryChargePerKm ?? 0,
-          deliveryFlatFee: deliveryQuote?.deliveryFlatFee ?? 0,
-          comment: message || '',
-          guest: {
-            name: guestName,
-            email: guestEmail || null,
-            phone: guestPhone || '',
-            notificationSms: false,
-            notificationEmail: false,
-          },
-          metadata,
-          sendNotification: true,
-          seenByRestaurant: false,
-          activityAt: new Date().toISOString(),
-        },
-      });
-
-      for (const item of preOrderItems) {
-        if (!item.menuItemDocumentId) continue;
-        await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').create({
+      let order: any;
+      try {
+        order = await strapiInstance.documents('api::customer-order.customer-order').create({
           data: {
-            customerOrder: order.documentId,
-            menuItem: item.menuItemDocumentId,
-            variant: item.variantDocumentId ?? null,
-            quantity: item.quantity ?? 1,
-            course: item.course ?? 'main',
-            notes: item.notes ?? '',
-            selectedOptions: item.selectedOptions ?? [],
+            bookosId,
+            restaurant: restaurant.documentId,
+            openingHour: matchingOH?.documentId ?? null,
+            date,
+            time,
+            dateTime: dateTimeStr,
+            endDateTime: endDateTimeStr,
+            people: Number(people) || 1,
+            duration,
+            status: 'request',
+            source,
+            fulfillmentMethod: fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
+            asap: isAsapCollectionOrder,
+            deliveryAddress: deliveryAddress?.trim() || null,
+            deliveryLocation: deliveryLocation?.trim() || null,
+            deliveryLatitude: deliveryCoordinates?.latitude ?? null,
+            deliveryLongitude: deliveryCoordinates?.longitude ?? null,
+            deliveryDistanceKm: deliveryQuote?.distanceKm ?? 0,
+            deliveryFee: deliveryQuote?.deliveryFee ?? 0,
+            deliveryChargePerKm: deliveryQuote?.deliveryChargePerKm ?? 0,
+            deliveryFlatFee: deliveryQuote?.deliveryFlatFee ?? 0,
+            comment: message || '',
+            guest: {
+              name: guestName,
+              email: guestEmail || null,
+              phone: guestPhone || '',
+              notificationSms: false,
+              notificationEmail: false,
+            },
+            metadata,
+            sendNotification: true,
+            seenByRestaurant: false,
+            activityAt: new Date().toISOString(),
           },
         });
+
+        for (const item of preOrderItems) {
+          if (!item.menuItemDocumentId) continue;
+          await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').create({
+            data: {
+              customerOrder: order.documentId,
+              menuItem: item.menuItemDocumentId,
+              variant: item.variantDocumentId ?? null,
+              quantity: item.quantity ?? 1,
+              course: item.course ?? 'main',
+              notes: item.notes ?? '',
+              selectedOptions: item.selectedOptions ?? [],
+            },
+          });
+        }
+      } catch (err: any) {
+        await notifyOrderRequestFailed('Order persistence failed.', {
+          status: 500,
+          error: err?.message ?? String(err),
+          preOrderItems,
+          orderDocumentId: order?.documentId ?? null,
+        });
+        throw err;
       }
+
+      await notifyOrderEvent({
+        eventType: 'public_order_created',
+        title: `Order succeeded - ${restaurant.name ?? restaurant.slug}`,
+        message: `${fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'} order created successfully.`,
+        restaurant,
+        orderDocumentId: order.documentId,
+        priority: 'high',
+        tags: ['white_check_mark'],
+        details: {
+          source,
+          fulfillmentMethod,
+          asap: isAsapCollectionOrder,
+          date,
+          time,
+          guestName,
+          guestPhone,
+          preOrderItems,
+          deliveryFee: deliveryQuote?.deliveryFee ?? 0,
+          statusUrl: getPublicOrderStatusUrl(restaurant.slug, order.documentId),
+        },
+      });
 
       ctx.status = 201;
       return {

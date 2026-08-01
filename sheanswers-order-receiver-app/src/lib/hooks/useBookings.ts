@@ -176,36 +176,64 @@ export function useUpdateStatus() {
       if (
         booking && isOrderBooking(booking) &&
         booking.status === 'request' &&
-        status === 'approved' &&
-        !skipOrderPrint &&
-        useSettingsStore.getState().autoPrintOrders
+        status === 'approved'
       ) {
-        try {
-          const settings = useSettingsStore.getState();
-          const acceptedBooking = {
-            ...booking,
-            status: 'approved' as const,
-            estimatedReadyMinutes: estimatedReadyMinutes ?? booking.estimatedReadyMinutes,
-            date: readyDate ?? booking.date,
-            time: readyTime ?? booking.time,
-          };
-          logCrashBreadcrumb('printer', 'auto_print_on_accept_started', { documentId });
-          await printReceipt(
-            buildReceipt(
-              acceptedBooking,
-              restaurantName,
-              ticketLogoUrl,
-              restaurantCurrency,
-              { printEstimatedReadyTime: settings.printEstimatedReadyTime },
-            ),
-          );
-          logCrashBreadcrumb('printer', 'auto_print_on_accept_succeeded', { documentId });
-        } catch (err) {
-          logCrashBreadcrumb('printer', 'auto_print_on_accept_failed', {
-            documentId,
-            message: err instanceof Error ? err.message : String(err),
+        const settings = useSettingsStore.getState();
+        if (skipOrderPrint || !settings.autoPrintOrders) {
+          void reportSunmiDiagnostic({
+            eventType: 'client_auto_print_skipped',
+            ok: null,
+            orderDocumentId: documentId,
+            message: skipOrderPrint
+              ? 'Auto print skipped by caller.'
+              : 'Auto print skipped because order auto-print is disabled.',
+            details: {
+              skipOrderPrint: skipOrderPrint === true,
+              autoPrintOrders: settings.autoPrintOrders,
+            },
           });
-          console.warn('[printer] print on accept failed', err);
+        } else {
+          try {
+            const acceptedBooking = {
+              ...booking,
+              status: 'approved' as const,
+              estimatedReadyMinutes: estimatedReadyMinutes ?? booking.estimatedReadyMinutes,
+              date: readyDate ?? booking.date,
+              time: readyTime ?? booking.time,
+            };
+            logCrashBreadcrumb('printer', 'auto_print_on_accept_started', { documentId });
+            await printReceipt(
+              buildReceipt(
+                acceptedBooking,
+                restaurantName,
+                ticketLogoUrl,
+                restaurantCurrency,
+                { printEstimatedReadyTime: settings.printEstimatedReadyTime },
+              ),
+            );
+            logCrashBreadcrumb('printer', 'auto_print_on_accept_succeeded', { documentId });
+            void reportSunmiDiagnostic({
+              eventType: 'client_auto_print_succeeded',
+              ok: true,
+              orderDocumentId: documentId,
+              message: 'Auto print succeeded after order acceptance.',
+              details: {
+                printEstimatedReadyTime: settings.printEstimatedReadyTime,
+              },
+            });
+          } catch (err) {
+            logCrashBreadcrumb('printer', 'auto_print_on_accept_failed', {
+              documentId,
+              message: err instanceof Error ? err.message : String(err),
+            });
+            console.warn('[printer] print on accept failed', err);
+            void reportSunmiDiagnostic({
+              eventType: 'client_auto_print_failed',
+              ok: false,
+              orderDocumentId: documentId,
+              message: err instanceof Error ? err.message : String(err),
+            });
+          }
         }
       }
 

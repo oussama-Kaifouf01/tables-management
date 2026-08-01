@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { notifySunmiDiagnostic } from './ntfy';
 
 export interface SunmiDiagnosticLogEntry {
   id: string;
@@ -106,6 +107,7 @@ export function recordSunmiDiagnosticEvent(args: RecordSunmiDiagnosticArgs): Sun
 
   const logs = readLogs();
   writeLogs([entry, ...logs]);
+  void notifySunmiDiagnostic(entry);
   return entry;
 }
 

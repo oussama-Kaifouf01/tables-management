@@ -1,4 +1,5 @@
 import { triggerSheAnswersSync } from '../../../../services/sheAnswersSync';
+import { notifyRestaurantTopicReady } from '../../../../services/ntfy';
 
 function normalizeDeliveryPricingData(data?: Record<string, any> | null) {
   if (!data) return;
@@ -48,6 +49,10 @@ export default {
   async beforeUpdate(event: any) {
     normalizeDeliveryPricingData(event.params?.data);
     normalizeAsapData(event.params?.data);
+  },
+
+  async afterCreate(event: any) {
+    await notifyRestaurantTopicReady(event.result);
   },
 
   async afterUpdate(event: any) {

@@ -2,6 +2,7 @@ import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
 import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
 import { isFcmConfigured, isFcmUnregisteredError, sendFcmDataMessage } from '../../../../services/fcm'
 import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
+import { notifyOrderEvent } from '../../../../services/ntfy'
 import {
   recordReadyTimeSmsWaitingForApproval,
   sendReadyTimeSmsForApprovedOrder,
@@ -169,12 +170,104 @@ async function getOrderNotificationSnapshot(documentId: string) {
         'metadata',
       ],
       populate: {
-        restaurant: { fields: ['name', 'timezoneId'] },
+        restaurant: { fields: ['documentId', 'name', 'slug', 'timezoneId'] },
       },
     })
   } catch {
     return null
   }
+}
+
+async function getOrderNtfySnapshot(documentId: string) {
+  try {
+    return await (strapi as any).documents('api::customer-order.customer-order').findOne({
+      documentId,
+      fields: [
+        'documentId',
+        'status',
+        'source',
+        'fulfillmentMethod',
+        'date',
+        'time',
+        'asap',
+        'deliveryFee',
+        'seenByRestaurant',
+        'createdAt',
+        'updatedAt',
+      ],
+      populate: {
+        restaurant: { fields: ['documentId', 'name', 'slug'] },
+        guest: true,
+        preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
+      },
+    })
+  } catch {
+    return null
+  }
+}
+
+async function notifyOrderCreated(result: any) {
+  if (!result?.documentId) return
+  const order = await getOrderNtfySnapshot(result.documentId)
+  if (!order) return
+
+  const itemCount = (order.preOrderItems ?? []).reduce(
+    (sum: number, item: any) => sum + (Number(item.quantity) || 1),
+    0,
+  )
+  await notifyOrderEvent({
+    eventType: 'order_created',
+    title: `New order - ${order.restaurant?.name ?? order.restaurant?.slug ?? 'restaurant'}`,
+    message: `${order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'} order created for ${order.guest?.name ?? 'Guest'}.`,
+    restaurant: order.restaurant,
+    orderDocumentId: order.documentId,
+    priority: 'high',
+    tags: ['shopping_cart'],
+    details: {
+      orderDocumentId: order.documentId,
+      source: order.source,
+      fulfillmentMethod: order.fulfillmentMethod,
+      asap: order.asap,
+      date: order.date,
+      time: order.time,
+      guestName: order.guest?.name ?? null,
+      guestPhone: order.guest?.phone ?? null,
+      itemCount,
+      items: (order.preOrderItems ?? []).map((item: any) => ({
+        name: item.menuItem?.name ?? 'Item',
+        quantity: item.quantity ?? 1,
+      })),
+      deliveryFee: order.deliveryFee ?? 0,
+      seenByRestaurant: order.seenByRestaurant === true,
+    },
+  })
+}
+
+async function notifyOrderStatusChanged(result: any, previousStatus: string | undefined) {
+  if (!result?.documentId || !previousStatus || previousStatus === result.status) return
+  const order = await getOrderNtfySnapshot(result.documentId)
+  if (!order) return
+
+  await notifyOrderEvent({
+    eventType: 'order_status_changed',
+    title: `Order ${order.status} - ${order.restaurant?.name ?? order.restaurant?.slug ?? 'restaurant'}`,
+    message: `Order ${order.documentId} changed from ${previousStatus} to ${order.status}.`,
+    restaurant: order.restaurant,
+    orderDocumentId: order.documentId,
+    priority: order.status === 'canceled' ? 'high' : 'default',
+    tags: order.status === 'canceled' ? ['x'] : ['information_source'],
+    details: {
+      previousStatus,
+      status: order.status,
+      source: order.source,
+      fulfillmentMethod: order.fulfillmentMethod,
+      asap: order.asap,
+      date: order.date,
+      time: order.time,
+      guestName: order.guest?.name ?? null,
+      seenByRestaurant: order.seenByRestaurant === true,
+    },
+  })
 }
 
 async function emitOrderApproved(result: any) {
@@ -522,6 +615,7 @@ export default {
     emitOrdersChanged(event.result)
     emitOrderNew(event.result)
     await broadcastReceiverEvent(event.result, 'booking:new')
+    await notifyOrderCreated(event.result)
 
     if (event.result?.documentId) {
       await dispatchPushForNewOrder(event.result.documentId)
@@ -539,6 +633,7 @@ export default {
     const newStatus = event.result?.status
     const prevStatus = event.state?.previousStatus
     if (newStatus && prevStatus && newStatus !== prevStatus) {
+      await notifyOrderStatusChanged(event.result, prevStatus)
       if (prevStatus === 'request' && newStatus === 'approved') {
         strapi.log.info(`[sms] order approval transition detected for ${event.result?.documentId}`)
         await emitOrderApproved(event.result)
