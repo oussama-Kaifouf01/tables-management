@@ -11,6 +11,7 @@ expo-env.d.ts
 sheanswers-firebase.json
 builds/
 # Native
+.gradle-user-home/
 .kotlin/
 google-services.json
 *.orig.*
