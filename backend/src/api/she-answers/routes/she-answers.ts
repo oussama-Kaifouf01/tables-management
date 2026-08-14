@@ -81,6 +81,7 @@ export default {
     { method: 'GET',   path: '/she-answers/admin/phone-numbers',                       handler: 'she-answers.adminListPhoneNumbers',    config: { policies: [] } },
     { method: 'PATCH', path: '/she-answers/admin/phone-numbers/:phoneNumberId',        handler: 'she-answers.adminAssignPhone',         config: { policies: [] } },
     { method: 'GET',   path: '/she-answers/admin/restaurant-agents',                   handler: 'she-answers.adminListRestaurantAgents', config: { policies: [] } },
+    { method: 'GET',   path: '/she-answers/admin/order-monitor',                       handler: 'she-answers.adminOrderMonitor', config: { policies: [] } },
     { method: 'GET',   path: '/she-answers/admin/sunmi-diagnostics',                   handler: 'she-answers.adminListSunmiDiagnostics', config: { policies: [] } },
     { method: 'DELETE', path: '/she-answers/admin/sunmi-diagnostics',                  handler: 'she-answers.adminClearSunmiDiagnostics', config: { policies: [] } },
     { method: 'GET',   path: '/she-answers/admin/twilio-sms-diagnostics',              handler: 'she-answers.adminListTwilioSmsDiagnostics', config: { policies: [] } },

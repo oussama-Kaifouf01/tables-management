@@ -99,5 +99,14 @@ export default {
         policies: [],
       },
     },
+    {
+      method: 'GET',
+      path: '/public/agent-menu',
+      handler: 'public-booking.getPublicAgentMenu',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
   ],
 };

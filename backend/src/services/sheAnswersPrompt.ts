@@ -125,6 +125,7 @@ Use the restaurant knowledge base for opening hours, closed days, collection/del
 Orders are for the restaurant's supported ordering dates only. If the customer asks for something outside the supported ordering policy, explain briefly and offer human help.
 
 Never rely on the knowledge base for menu items, prices, or availability. Do not store or infer menu content from previous calls. When the caller asks about the menu or wants to order, call get_menu with slug="${restaurant.slug}" and use only that live response.
+In the compact get_menu response, the id field is the menu item documentId to use in preOrderItems.
 Never tell the caller that you are retrieving, fetching, loading, or checking the menu. Tool use is silent. After a tool call, simply continue naturally with the next helpful question or answer.
 
 Start the order

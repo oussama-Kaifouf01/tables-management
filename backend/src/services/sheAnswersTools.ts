@@ -56,8 +56,8 @@ export function buildSheAnswersServerTools(
   if (options.allowOrders === true) {
     tools.push({
       name: 'get_menu',
-      description: `Fetch the live menu for this restaurant. Always call this before discussing menu items, prices, or creating an order. The restaurant slug is always "${restaurantSlug}".`,
-      url: `${strapiPublicBase}/api/public/menu`,
+      description: `Fetch the compact live menu for this restaurant. Returns only data[].id, name, price, and optional variants/options. Use item id as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. The restaurant slug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/agent-menu`,
       method: 'GET',
       parameters: [
         { name: 'slug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
@@ -112,7 +112,7 @@ export function buildSheAnswersServerTools(
         {
           name: 'preOrderItems',
           type: 'string',
-          description: 'JSON string array, e.g. [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}] or [{"menuItemDocumentId":"parent123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Use selectedOptions for meal deals, modifiers, toppings, extras, or chosen included items under the parent item. Never send toppings/extras as standalone parent items. Use notes for removals or item-specific notes.',
+          description: 'JSON string array, e.g. [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}], where menuItemDocumentId is the item id from get_menu. For variants use variantDocumentId from get_menu variants. For meal deals, modifiers, toppings, extras, or included choices use selectedOptions under the parent item, e.g. [{"menuItemDocumentId":"parent123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Never send toppings/extras as standalone parent items. Use notes for removals or item-specific notes.',
           required: true,
         },
       ],

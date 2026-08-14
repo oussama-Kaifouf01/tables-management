@@ -9,7 +9,7 @@ import {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
+  PlusJakartaSans_700Bold,  
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { CrashBoundary } from './src/components/CrashBoundary';

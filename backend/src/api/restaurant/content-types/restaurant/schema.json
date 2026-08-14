@@ -175,7 +175,7 @@
     },
     "timezoneId": {
       "type": "string",
-      "default": "UTC"
+      "default": "Europe/Dublin"
     },
     "notifyEmailOnBooking": {
       "type": "boolean",

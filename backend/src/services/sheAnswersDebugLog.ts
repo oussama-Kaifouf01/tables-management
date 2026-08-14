@@ -34,6 +34,7 @@ function cloneJsonSafe(value: unknown): unknown {
 
 function inferToolName(path: string): string {
   if (path.endsWith('/api/public/menu')) return 'get_menu';
+  if (path.endsWith('/api/public/agent-menu')) return 'get_menu';
   if (path.endsWith('/api/public/order-settings')) return 'check_order_settings';
   if (path.endsWith('/api/public/order-availability')) return 'check_order_availability';
   if (path.endsWith('/api/public/orders')) return 'create_order';
@@ -60,6 +61,7 @@ function extractSource(ctx: any): DebugSource {
 export function isSheAnswersDebuggablePublicPath(path: string): boolean {
   return (
     path.endsWith('/api/public/menu') ||
+    path.endsWith('/api/public/agent-menu') ||
     path.endsWith('/api/public/order-settings') ||
     path.endsWith('/api/public/order-availability') ||
     path.endsWith('/api/public/orders') ||

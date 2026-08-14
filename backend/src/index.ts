@@ -118,6 +118,7 @@ const PLATFORM_ADMIN_ACTIONS = [
   'adminGetReadyTimeMessaging',
   'adminUpdateReadyTimeMessaging',
   'adminSendReadyTimeSmsTest',
+  'adminOrderMonitor',
 ];
 
 const PUBLIC_READ_TYPES = [
@@ -748,7 +749,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v37' });
+  const marker = await pluginStore.get({ key: 'permissions_v38' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -908,7 +909,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v37', value: true });
+  await pluginStore.set({ key: 'permissions_v38', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

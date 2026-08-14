@@ -5,7 +5,7 @@ import {
   Bot, Phone, BookOpen, Wrench, Search, ChevronRight,
   Save, Loader2, Trash2, Plus, X, Check, ChevronDown, ChevronUp,
   Settings, Mic, MicOff, User, Headphones, Activity, Smartphone,
-  MessageSquare, Send,
+  MessageSquare, Send, ClipboardList, AlertTriangle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -23,6 +23,7 @@ import {
   useAdminUpdateGlobalConfig,
   useAdminAgentDebugLogs,
   useAdminClearAgentDebugLogs,
+  useAdminOrderMonitor,
   useAdminSunmiDiagnostics,
   useAdminClearSunmiDiagnostics,
   useAdminTwilioSmsDiagnostics,
@@ -34,6 +35,9 @@ import {
   type AdminAgentTool,
   type AdminAgentKbDoc,
   type AdminAgentDebugLog,
+  type OrderMonitorRow,
+  type OrderMonitorStage,
+  type OrderMonitorStageStatus,
   type SunmiDiagnosticLog,
   type TwilioSmsDiagnosticLog,
 } from '@/lib/queries/usePlatformAdmin'
@@ -124,9 +128,11 @@ function AgentList({
   selectedId,
   onSelect,
   onSelectGlobalConfig,
+  onSelectOrderMonitor,
   onSelectSunmiDiagnosis,
   onSelectTwilioSms,
   showGlobalConfig,
+  showOrderMonitor,
   showSunmiDiagnosis,
   showTwilioSms,
   phoneNumbers,
@@ -137,9 +143,11 @@ function AgentList({
   selectedId: string | null
   onSelect: (id: string) => void
   onSelectGlobalConfig: () => void
+  onSelectOrderMonitor: () => void
   onSelectSunmiDiagnosis: () => void
   onSelectTwilioSms: () => void
   showGlobalConfig: boolean
+  showOrderMonitor: boolean
   showSunmiDiagnosis: boolean
   showTwilioSms: boolean
   phoneNumbers: { agent_id: string; phone_number: string }[]
@@ -192,6 +200,15 @@ function AgentList({
       >
         <Settings className="h-3.5 w-3.5 text-purple-400 shrink-0" />
         <span className="text-sm font-medium text-[var(--color-text-primary)]">Global Config</span>
+      </button>
+      <button
+        onClick={onSelectOrderMonitor}
+        className={`w-full text-left px-3 py-2.5 border-b border-[var(--color-border-subtle)] hover:bg-[var(--color-bg-elevated)] transition-colors flex items-center gap-2 ${
+          showOrderMonitor ? 'bg-purple-500/8 border-l-2 border-l-purple-500' : ''
+        }`}
+      >
+        <ClipboardList className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+        <span className="text-sm font-medium text-[var(--color-text-primary)]">Order Monitor</span>
       </button>
       <button
         onClick={onSelectSunmiDiagnosis}
@@ -549,6 +566,214 @@ function statusLabel(ok: boolean | null) {
 function shortId(value: string | null | undefined) {
   if (!value) return 'unknown'
   return value.length > 18 ? `${value.slice(0, 10)}...${value.slice(-6)}` : value
+}
+
+function stageClass(status: OrderMonitorStageStatus) {
+  if (status === 'ok') return 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+  if (status === 'fail') return 'bg-red-500/15 border-red-500/35 text-red-300'
+  if (status === 'waiting') return 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+  if (status === 'skipped') return 'bg-sky-500/15 border-sky-500/35 text-sky-300'
+  return 'bg-[var(--color-bg-elevated)] border-[var(--color-border-subtle)] text-[var(--color-text-muted)]'
+}
+
+function severityClass(severity: OrderMonitorRow['severity']) {
+  if (severity === 'critical') return 'bg-red-500/15 border-red-500/35 text-red-300'
+  if (severity === 'warning') return 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+  return 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+}
+
+function StageCell({ title, stage }: { title: string; stage: OrderMonitorStage }) {
+  return (
+    <div className={`min-w-[8.5rem] rounded-md border px-2.5 py-2 ${stageClass(stage.status)}`} title={stage.message ?? stage.label}>
+      <p className="text-[0.65rem] font-semibold uppercase tracking-wide opacity-80">{title}</p>
+      <p className="mt-0.5 text-xs font-semibold truncate">{stage.label}</p>
+      <p className="mt-0.5 text-[0.65rem] opacity-75 truncate">
+        {stage.at ? new Date(stage.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : stage.eventType ?? stage.status}
+      </p>
+    </div>
+  )
+}
+
+function OrderMonitorCard({ row }: { row: OrderMonitorRow }) {
+  const [expanded, setExpanded] = useState(false)
+  const stages = [
+    ['Created', row.stages.orderCreated],
+    ['Dispatch', row.stages.backendDispatch],
+    ['Received', row.stages.deviceReceived],
+    ['Seen', row.stages.restaurantSeen],
+    ['Print', row.stages.print],
+  ] as const
+
+  return (
+    <div className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="w-full px-4 py-3 text-left hover:bg-white/[0.03]"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded border px-2 py-0.5 text-xs font-semibold uppercase ${severityClass(row.severity)}`}>
+                {row.severity}
+              </span>
+              <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                {row.restaurant?.name ?? row.restaurant?.slug ?? 'Unknown restaurant'}
+              </span>
+              <span className="font-mono text-xs text-amber-400">{shortId(row.orderDocumentId)}</span>
+              <span className="text-xs text-[var(--color-text-muted)]">{row.source ?? 'unknown source'}</span>
+            </div>
+            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+              {new Date(row.createdAt).toLocaleString()} | {row.fulfillmentMethod ?? 'order'} | {row.status ?? 'unknown'} | age {row.ageMinutes}m
+            </p>
+            <p className="mt-1 text-xs text-[var(--color-text-primary)]">
+              {row.guest.name ?? 'Guest'} {row.guest.phone ? `| ${row.guest.phone}` : ''} | {row.itemCount} item{row.itemCount === 1 ? '' : 's'}
+            </p>
+            <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{row.reason}</p>
+          </div>
+          {row.severity === 'critical' && <AlertTriangle className="h-4 w-4 text-red-300 shrink-0" />}
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2">
+          {stages.map(([title, stage]) => (
+            <StageCell key={title} title={title} stage={stage} />
+          ))}
+        </div>
+      </button>
+
+      {expanded && (
+        <div className="border-t border-[var(--color-border-subtle)] p-4 space-y-3">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-2 text-xs">
+            <div className="rounded-md bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] p-2">
+              <p className="text-[var(--color-text-muted)]">Customer</p>
+              <p className="font-semibold text-[var(--color-text-primary)]">{row.guest.name ?? 'Unknown'}</p>
+              <p className="font-mono text-[var(--color-text-secondary)] break-all">{row.guest.phone ?? 'No phone'}</p>
+            </div>
+            <div className="rounded-md bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] p-2">
+              <p className="text-[var(--color-text-muted)]">Order</p>
+              <p className="font-mono text-[var(--color-text-primary)] break-all">{row.orderDocumentId}</p>
+              <p className="text-[var(--color-text-secondary)]">{row.bookosId ?? 'No bookos id'}</p>
+            </div>
+            <div className="rounded-md bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] p-2">
+              <p className="text-[var(--color-text-muted)]">Items</p>
+              <p className="text-[var(--color-text-primary)]">
+                {row.items.length > 0 ? row.items.map((item) => `${item.quantity}x ${item.name}`).join(', ') : 'No items loaded'}
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Delivery Events ({row.events.length})</p>
+            {row.events.length === 0 ? (
+              <div className="rounded-md border border-dashed border-[var(--color-border-subtle)] p-3 text-xs text-[var(--color-text-muted)]">
+                No Sunmi delivery events recorded for this order.
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {row.events.map((event) => (
+                  <div key={event.id} className="flex flex-wrap items-center gap-2 rounded-md bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] px-2 py-1.5 text-xs">
+                    <span className={`font-semibold uppercase ${statusClass(event.ok)}`}>{statusLabel(event.ok)}</span>
+                    <span className="font-semibold text-[var(--color-text-primary)]">{event.eventType}</span>
+                    <span className="text-[var(--color-text-muted)]">{new Date(event.timestamp).toLocaleString()}</span>
+                    <span className="text-[var(--color-text-muted)]">{event.deviceName ?? 'unknown device'}</span>
+                    {event.message && <span className="text-[var(--color-text-secondary)] truncate">{event.message}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function OrderMonitorPanel() {
+  const { data, isLoading, refetch } = useAdminOrderMonitor({ limit: 100 })
+  const [search, setSearch] = useState('')
+  const [severity, setSeverity] = useState<'all' | OrderMonitorRow['severity']>('all')
+
+  const rows = data?.rows ?? []
+  const query = search.trim().toLowerCase()
+  const filteredRows = rows.filter((row) => {
+    const severityOk = severity === 'all' || row.severity === severity
+    const haystack = [
+      row.orderDocumentId,
+      row.bookosId,
+      row.restaurant?.name,
+      row.restaurant?.slug,
+      row.guest.name,
+      row.guest.phone,
+      row.source,
+      row.status,
+    ].filter(Boolean).join(' ').toLowerCase()
+    return severityOk && (!query || haystack.includes(query))
+  })
+
+  return (
+    <div className="flex flex-col h-full p-5 gap-4 overflow-y-auto">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-[var(--color-text-primary)]">Order Monitor</h2>
+          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+            Tracks whether each recent order was dispatched, received by a Sunmi device, seen by the restaurant, and printed.
+          </p>
+        </div>
+        <Button variant="secondary" size="sm" onClick={() => refetch()} disabled={isLoading}>
+          Refresh
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          ['Total', data?.counts.total ?? 0, 'text-[var(--color-text-primary)]'],
+          ['Healthy', data?.counts.healthy ?? 0, 'text-emerald-300'],
+          ['Warning', data?.counts.warning ?? 0, 'text-amber-300'],
+          ['Critical', data?.counts.critical ?? 0, 'text-red-300'],
+        ].map(([label, value, color]) => (
+          <div key={label} className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{label}</p>
+            <p className={`mt-1 text-2xl font-semibold ${color}`}>{value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-[1fr_12rem] gap-3">
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search restaurant, order id, customer phone, or source"
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-purple-500/60"
+        />
+        <select
+          value={severity}
+          onChange={(e) => setSeverity(e.target.value as 'all' | OrderMonitorRow['severity'])}
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none"
+        >
+          <option value="all">All severities</option>
+          <option value="critical">Critical</option>
+          <option value="warning">Warning</option>
+          <option value="healthy">Healthy</option>
+        </select>
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-10">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" />
+        </div>
+      ) : filteredRows.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-[var(--color-border-subtle)] p-6 text-sm text-[var(--color-text-muted)]">
+          No matching orders.
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {filteredRows.map((row) => (
+            <OrderMonitorCard key={row.orderDocumentId} row={row} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 function SunmiLogCard({ log }: { log: SunmiDiagnosticLog }) {
@@ -1454,6 +1679,7 @@ export default function PlatformAdminPage() {
   const { data: phoneNumbers = [] } = usePlatformAdminPhoneNumbers()
   const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null)
   const [showGlobalConfig, setShowGlobalConfig] = useState(false)
+  const [showOrderMonitor, setShowOrderMonitor] = useState(false)
   const [showSunmiDiagnosis, setShowSunmiDiagnosis] = useState(false)
   const [showTwilioSms, setShowTwilioSms] = useState(false)
 
@@ -1466,12 +1692,22 @@ export default function PlatformAdminPage() {
   function selectAgent(id: string) {
     setSelectedAgentId(id)
     setShowGlobalConfig(false)
+    setShowOrderMonitor(false)
     setShowSunmiDiagnosis(false)
     setShowTwilioSms(false)
   }
 
   function selectGlobalConfig() {
     setShowGlobalConfig(true)
+    setShowOrderMonitor(false)
+    setShowSunmiDiagnosis(false)
+    setShowTwilioSms(false)
+    setSelectedAgentId(null)
+  }
+
+  function selectOrderMonitor() {
+    setShowOrderMonitor(true)
+    setShowGlobalConfig(false)
     setShowSunmiDiagnosis(false)
     setShowTwilioSms(false)
     setSelectedAgentId(null)
@@ -1480,6 +1716,7 @@ export default function PlatformAdminPage() {
   function selectSunmiDiagnosis() {
     setShowSunmiDiagnosis(true)
     setShowGlobalConfig(false)
+    setShowOrderMonitor(false)
     setShowTwilioSms(false)
     setSelectedAgentId(null)
   }
@@ -1488,6 +1725,7 @@ export default function PlatformAdminPage() {
     setShowTwilioSms(true)
     setShowSunmiDiagnosis(false)
     setShowGlobalConfig(false)
+    setShowOrderMonitor(false)
     setSelectedAgentId(null)
   }
 
@@ -1512,9 +1750,11 @@ export default function PlatformAdminPage() {
               selectedId={selectedAgentId}
               onSelect={selectAgent}
               onSelectGlobalConfig={selectGlobalConfig}
+              onSelectOrderMonitor={selectOrderMonitor}
               onSelectSunmiDiagnosis={selectSunmiDiagnosis}
               onSelectTwilioSms={selectTwilioSms}
               showGlobalConfig={showGlobalConfig}
+              showOrderMonitor={showOrderMonitor}
               showSunmiDiagnosis={showSunmiDiagnosis}
               showTwilioSms={showTwilioSms}
               phoneNumbers={phoneMap}
@@ -1526,6 +1766,8 @@ export default function PlatformAdminPage() {
         <div className="flex-1 overflow-hidden">
           {showGlobalConfig ? (
             <GlobalConfigPanel />
+          ) : showOrderMonitor ? (
+            <OrderMonitorPanel />
           ) : showSunmiDiagnosis ? (
             <SunmiDiagnosisPanel />
           ) : showTwilioSms ? (
@@ -1536,7 +1778,7 @@ export default function PlatformAdminPage() {
             <div className="flex flex-col items-center justify-center h-full gap-3 text-center px-8">
               <Bot className="h-10 w-10 text-[var(--color-text-muted)] opacity-30" />
               <p className="text-sm text-[var(--color-text-muted)]">
-                Select an agent from the list to view and edit its configuration, open Global Config, inspect Sunmi Diagnosis, or debug Twilio SMS.
+                Select an agent from the list to view and edit its configuration, open Global Config, inspect order delivery, review Sunmi Diagnosis, or debug Twilio SMS.
               </p>
             </div>
           )}

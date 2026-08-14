@@ -9,6 +9,7 @@ import {
   clearSunmiDiagnosticLogs,
   listSunmiDiagnosticLogs,
   recordSunmiDiagnosticEvent,
+  type SunmiDiagnosticLogEntry,
 } from '../../../services/sunmiDiagnostics';
 import { verifySunmiDeliverySecret } from '../../../services/sunmiDelivery';
 import {
@@ -84,6 +85,121 @@ function getRequestIp(ctx: any): string | null {
     return forwardedFor.split(',')[0].trim();
   }
   return ctx.ip ?? null;
+}
+
+const DISPATCH_OK_EVENTS = new Set([
+  'server_ws_dispatch',
+  'server_native_fcm_sent',
+  'server_push_sent',
+]);
+
+const DISPATCH_FAIL_EVENTS = new Set([
+  'server_ws_dispatch_failed',
+  'server_ws_no_connected_device',
+  'server_push_no_registered_device',
+  'server_native_fcm_failed',
+  'server_native_fcm_skipped',
+  'server_push_invalid_token',
+  'server_push_failed',
+]);
+
+const DEVICE_RECEIVED_EVENTS = new Set([
+  'client_order_event_received',
+  'client_push_received',
+  'client_native_alarm_ack',
+]);
+
+const PRINT_OK_EVENTS = new Set(['client_auto_print_succeeded']);
+const PRINT_FAIL_EVENTS = new Set(['client_auto_print_failed']);
+const PRINT_SKIP_EVENTS = new Set(['client_auto_print_skipped']);
+const SEEN_OK_EVENTS = new Set(['client_order_mark_seen_succeeded']);
+
+function mostRecentEvent(events: SunmiDiagnosticLogEntry[], types: Set<string>) {
+  return events.find((entry) => types.has(entry.eventType)) ?? null;
+}
+
+function makeMonitorStage(
+  status: 'ok' | 'fail' | 'waiting' | 'skipped' | 'unknown',
+  label: string,
+  event?: SunmiDiagnosticLogEntry | null,
+  message?: string,
+) {
+  return {
+    status,
+    label,
+    at: event?.timestamp ?? null,
+    eventType: event?.eventType ?? null,
+    message: event?.message ?? message ?? null,
+    deviceName: event?.deviceName ?? null,
+    deviceId: event?.deviceId ?? null,
+  };
+}
+
+function summarizeOrderDelivery(order: any, events: SunmiDiagnosticLogEntry[], nowMs: number) {
+  const createdMs = new Date(order.createdAt).getTime();
+  const ageMinutes = Number.isFinite(createdMs) ? Math.max(0, Math.floor((nowMs - createdMs) / 60000)) : 0;
+
+  const dispatchOk = mostRecentEvent(events, DISPATCH_OK_EVENTS);
+  const dispatchFail = mostRecentEvent(events, DISPATCH_FAIL_EVENTS);
+  const received = mostRecentEvent(events, DEVICE_RECEIVED_EVENTS);
+  const printOk = mostRecentEvent(events, PRINT_OK_EVENTS);
+  const printFail = mostRecentEvent(events, PRINT_FAIL_EVENTS);
+  const printSkipped = mostRecentEvent(events, PRINT_SKIP_EVENTS);
+  const seenEvent = mostRecentEvent(events, SEEN_OK_EVENTS);
+
+  const dispatchStage = dispatchOk
+    ? makeMonitorStage('ok', 'Backend dispatched', dispatchOk)
+    : dispatchFail
+      ? makeMonitorStage('fail', 'Dispatch failed', dispatchFail)
+      : makeMonitorStage(ageMinutes >= 1 ? 'waiting' : 'unknown', 'Dispatch pending', null, 'No dispatch event recorded yet.');
+
+  const receiveStage = received
+    ? makeMonitorStage('ok', 'Device received', received)
+    : makeMonitorStage(ageMinutes >= 2 ? 'fail' : 'waiting', 'No device receipt', null, 'No Sunmi device receipt has been recorded for this order.');
+
+  const seenStage = order.seenByRestaurant === true || seenEvent
+    ? makeMonitorStage('ok', 'Restaurant saw order', seenEvent, 'Order is marked seen by restaurant.')
+    : makeMonitorStage(ageMinutes >= 2 ? 'fail' : 'waiting', 'Not seen', null, 'Order is not marked seen by restaurant.');
+
+  const printStage = printOk
+    ? makeMonitorStage('ok', 'Printed', printOk)
+    : printFail
+      ? makeMonitorStage('fail', 'Print failed', printFail)
+      : printSkipped
+        ? makeMonitorStage('skipped', 'Print skipped', printSkipped)
+        : makeMonitorStage(ageMinutes >= 5 ? 'waiting' : 'unknown', 'No print confirmation', null, 'No print success, failure, or skip event has been recorded.');
+
+  let severity: 'healthy' | 'warning' | 'critical' = 'healthy';
+  let reason = 'Order delivery looks healthy.';
+  if (dispatchStage.status === 'fail' && !dispatchOk) {
+    severity = 'critical';
+    reason = dispatchStage.message ?? 'Backend could not dispatch the order.';
+  } else if (receiveStage.status === 'fail' || seenStage.status === 'fail') {
+    severity = 'critical';
+    reason = 'Restaurant device has not confirmed receiving or seeing the order.';
+  } else if (printStage.status === 'fail') {
+    severity = 'warning';
+    reason = printStage.message ?? 'Order reached the device, but printing failed.';
+  } else if (printStage.status === 'waiting') {
+    severity = 'warning';
+    reason = 'Order was delivered, but there is no print confirmation yet.';
+  } else if (dispatchStage.status === 'waiting' || receiveStage.status === 'waiting' || seenStage.status === 'waiting') {
+    severity = 'warning';
+    reason = 'Order is still waiting for delivery confirmation.';
+  }
+
+  return {
+    severity,
+    reason,
+    ageMinutes,
+    stages: {
+      orderCreated: makeMonitorStage('ok', 'Order created', null, 'Order exists in Strapi.'),
+      backendDispatch: dispatchStage,
+      deviceReceived: receiveStage,
+      restaurantSeen: seenStage,
+      print: printStage,
+    },
+  };
 }
 
 async function getCallerRestaurant(ctx: any, strapiInstance: any) {
@@ -239,8 +355,8 @@ function buildServerTools(
   if (options.allowOrders === true) {
     tools.push({
       name: 'get_menu',
-      description: `Fetch the live menu for this restaurant. Always call this before discussing menu items, prices, or creating an order. The restaurant slug is always "${restaurantSlug}".`,
-      url: `${strapiPublicBase}/api/public/menu`,
+      description: `Fetch the compact live menu for this restaurant. Returns only data[].id, name, price, and optional variants/options. Use item id as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. The restaurant slug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/agent-menu`,
       method: 'GET' as const,
       parameters: [
         {
@@ -377,7 +493,7 @@ function buildServerTools(
           name: 'preOrderItems',
           type: 'string' as const,
           description:
-            'JSON string array of order items. Example: [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}] or [{"menuItemDocumentId":"parent123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Use selectedOptions for meal deals, modifiers, toppings, extras, or chosen included items under the parent item. Never send toppings/extras as standalone parent items. Use notes for removals or item-specific notes.',
+            'JSON string array of order items. Example: [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}], where menuItemDocumentId is the item id from get_menu. For variants use variantDocumentId from get_menu variants. For meal deals, modifiers, toppings, extras, or chosen included items under the parent item, use [{"menuItemDocumentId":"parent123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Never send toppings/extras as standalone parent items. Use notes for removals or item-specific notes.',
           required: true,
         },
       ],
@@ -1132,6 +1248,113 @@ export default {
         deviceId,
         limit: limit ? Number(limit) : undefined,
       }),
+    };
+  },
+
+  // GET /api/she-answers/admin/order-monitor
+  async adminOrderMonitor(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const strapiInstance = strapi as any;
+    const {
+      restaurantDocumentId,
+      limit,
+    } = ctx.query as Record<string, string | undefined>;
+    const pageSize = Math.min(Math.max(Number(limit ?? 80), 1), 200);
+
+    const filters: Record<string, any> = {};
+    if (restaurantDocumentId) {
+      filters.restaurant = { documentId: { $eq: restaurantDocumentId } };
+    }
+
+    const orders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+      filters,
+      fields: [
+        'documentId',
+        'bookosId',
+        'status',
+        'source',
+        'fulfillmentMethod',
+        'asap',
+        'date',
+        'time',
+        'seenByRestaurant',
+        'createdAt',
+        'updatedAt',
+      ],
+      populate: {
+        restaurant: { fields: ['documentId', 'name', 'slug'] },
+        guest: true,
+        preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
+      },
+      sort: ['createdAt:desc'],
+      pagination: { pageSize },
+    });
+
+    const diagnostics = listSunmiDiagnosticLogs({ limit: 1000 });
+    const diagnosticsByOrder = diagnostics.reduce((map, entry) => {
+      if (!entry.orderDocumentId) return map;
+      const bucket = map.get(entry.orderDocumentId) ?? [];
+      bucket.push(entry);
+      map.set(entry.orderDocumentId, bucket);
+      return map;
+    }, new Map<string, SunmiDiagnosticLogEntry[]>());
+    const nowMs = Date.now();
+
+    const rows = (orders ?? []).map((order: any) => {
+      const events = diagnosticsByOrder.get(order.documentId) ?? [];
+      const summary = summarizeOrderDelivery(order, events, nowMs);
+      const itemCount = (order.preOrderItems ?? []).reduce(
+        (sum: number, item: any) => sum + (Number(item.quantity) || 1),
+        0,
+      );
+      return {
+        orderDocumentId: order.documentId,
+        bookosId: order.bookosId ?? null,
+        restaurant: order.restaurant
+          ? {
+              documentId: order.restaurant.documentId ?? null,
+              name: order.restaurant.name ?? null,
+              slug: order.restaurant.slug ?? null,
+            }
+          : null,
+        guest: {
+          name: order.guest?.name ?? null,
+          phone: order.guest?.phone ?? null,
+          email: order.guest?.email ?? null,
+        },
+        source: order.source ?? null,
+        fulfillmentMethod: order.fulfillmentMethod ?? null,
+        asap: order.asap === true,
+        status: order.status ?? null,
+        date: order.date ?? null,
+        time: order.time ?? null,
+        seenByRestaurant: order.seenByRestaurant === true,
+        itemCount,
+        items: (order.preOrderItems ?? []).map((item: any) => ({
+          name: item.menuItem?.name ?? 'Item',
+          quantity: item.quantity ?? 1,
+        })),
+        createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
+        severity: summary.severity,
+        reason: summary.reason,
+        ageMinutes: summary.ageMinutes,
+        stages: summary.stages,
+        events,
+      };
+    });
+
+    return {
+      data: {
+        generatedAt: new Date().toISOString(),
+        counts: {
+          total: rows.length,
+          healthy: rows.filter((row: any) => row.severity === 'healthy').length,
+          warning: rows.filter((row: any) => row.severity === 'warning').length,
+          critical: rows.filter((row: any) => row.severity === 'critical').length,
+        },
+        rows,
+      },
     };
   },
 

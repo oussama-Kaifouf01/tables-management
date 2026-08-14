@@ -107,6 +107,58 @@ export interface SunmiDiagnosticLog {
   details: unknown
 }
 
+export type OrderMonitorStageStatus = 'ok' | 'fail' | 'waiting' | 'skipped' | 'unknown'
+
+export interface OrderMonitorStage {
+  status: OrderMonitorStageStatus
+  label: string
+  at: string | null
+  eventType: string | null
+  message: string | null
+  deviceName: string | null
+  deviceId: string | null
+}
+
+export interface OrderMonitorRow {
+  orderDocumentId: string
+  bookosId: string | null
+  restaurant: { documentId: string | null; name: string | null; slug: string | null } | null
+  guest: { name: string | null; phone: string | null; email: string | null }
+  source: string | null
+  fulfillmentMethod: string | null
+  asap: boolean
+  status: string | null
+  date: string | null
+  time: string | null
+  seenByRestaurant: boolean
+  itemCount: number
+  items: { name: string; quantity: number }[]
+  createdAt: string
+  updatedAt: string
+  severity: 'healthy' | 'warning' | 'critical'
+  reason: string
+  ageMinutes: number
+  stages: {
+    orderCreated: OrderMonitorStage
+    backendDispatch: OrderMonitorStage
+    deviceReceived: OrderMonitorStage
+    restaurantSeen: OrderMonitorStage
+    print: OrderMonitorStage
+  }
+  events: SunmiDiagnosticLog[]
+}
+
+export interface OrderMonitorResponse {
+  generatedAt: string
+  counts: {
+    total: number
+    healthy: number
+    warning: number
+    critical: number
+  }
+  rows: OrderMonitorRow[]
+}
+
 export interface TwilioSmsDiagnosticLog {
   id: string
   timestamp: string
@@ -307,6 +359,20 @@ export function useAdminSunmiDiagnostics() {
     queryKey: ['admin-sunmi-diagnostics'],
     queryFn: async () => {
       const res = await strapiGet<SunmiDiagnosticLog[]>(`${BASE}/sunmi-diagnostics`, { limit: 300 })
+      return res.data
+    },
+    refetchInterval: 3_000,
+  })
+}
+
+export function useAdminOrderMonitor(params: { restaurantDocumentId?: string; limit?: number } = {}) {
+  return useQuery({
+    queryKey: ['admin-order-monitor', params.restaurantDocumentId ?? '', params.limit ?? 80],
+    queryFn: async () => {
+      const res = await strapiGet<OrderMonitorResponse>(`${BASE}/order-monitor`, {
+        ...(params.restaurantDocumentId ? { restaurantDocumentId: params.restaurantDocumentId } : {}),
+        limit: params.limit ?? 80,
+      })
       return res.data
     },
     refetchInterval: 3_000,

@@ -390,6 +390,48 @@ function toChildOnlyModifier(item: any) {
   };
 }
 
+function toMoneyNumber(value: unknown): number {
+  const parsed = Number(value ?? 0);
+  return Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : 0;
+}
+
+function toCompactMenuOption(option: any) {
+  const name = typeof option?.name === 'string' ? option.name.trim() : '';
+  if (!name) return null;
+  return {
+    name,
+    price: toMoneyNumber(option.priceDelta),
+  };
+}
+
+function toCompactAgentMenuItem(item: any) {
+  const basePrice = toMoneyNumber(item?.basePrice);
+  const variants = (Array.isArray(item?.variants) ? item.variants : [])
+    .filter((variant: any) => variant?.isAvailable !== false)
+    .map((variant: any) => {
+      const name = typeof variant?.name === 'string' ? variant.name.trim() : '';
+      if (!name || !variant?.documentId) return null;
+      const priceDelta = Number(variant.priceDelta ?? 0);
+      return {
+        id: variant.documentId,
+        name,
+        price: toMoneyNumber(basePrice + (Number.isFinite(priceDelta) ? priceDelta : 0)),
+      };
+    })
+    .filter(Boolean);
+  const options = (Array.isArray(item?.modifiers) ? item.modifiers : [])
+    .map(toCompactMenuOption)
+    .filter(Boolean);
+
+  return {
+    id: item.documentId,
+    name: item.name,
+    price: basePrice,
+    ...(variants.length > 0 ? { variants } : {}),
+    ...(options.length > 0 ? { options } : {}),
+  };
+}
+
 function attachChildOnlyOptions(items: any[]): any[] {
   const childOnlyItems = items.filter(isChildOnlyMenuItem);
 
@@ -1793,5 +1835,41 @@ export default {
     });
 
     ctx.body = { data: attachChildOnlyOptions(items) };
+  },
+
+  async getPublicAgentMenu(ctx: any) {
+    const strapiInstance = strapi as any;
+    const { slug } = ctx.query as { slug?: string };
+
+    if (!slug) return ctx.badRequest('Missing required query param: slug.');
+
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      filters: { slug: { $eq: slug } },
+      fields: ['documentId'],
+    });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const items = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        isAvailable: { $eq: true },
+        deleted: { $ne: true },
+      },
+      fields: ['documentId', 'name', 'basePrice', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
+      populate: {
+        category: { fields: ['documentId', 'name'] },
+        variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
+        modifiers: { fields: ['name', 'priceDelta'] },
+      },
+      pagination: { pageSize: 200 },
+      sort: ['sortOrder:asc', 'name:asc'],
+    });
+
+    ctx.body = {
+      data: attachChildOnlyOptions(items)
+        .filter((item: any) => !isChildOnlyMenuItem(item))
+        .map(toCompactAgentMenuItem),
+    };
   },
 };
