@@ -38,6 +38,7 @@ const CONTENT_TYPES = [
   'pos-audit-log',
   'pos-day-session',
   'device-push-token',
+  'demo-request',
 ];
 
 const ACTIONS = ['find', 'findOne', 'create', 'update', 'delete'];

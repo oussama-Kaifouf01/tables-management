@@ -1,0 +1,24 @@
+{
+  "kind": "collectionType",
+  "collectionName": "demo_requests",
+  "info": {
+    "singularName": "demo-request",
+    "pluralName": "demo-requests",
+    "displayName": "Demo Request",
+    "description": "Restaurant acquisition lead submitted from sheanswers.com"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "name": { "type": "string", "required": true },
+    "restaurantName": { "type": "string", "required": true },
+    "email": { "type": "email", "required": true },
+    "phone": { "type": "string" },
+    "location": { "type": "string", "required": true },
+    "preferredContactTime": { "type": "string" },
+    "interests": { "type": "json" },
+    "message": { "type": "text" },
+    "status": { "type": "enumeration", "enum": ["new", "contacted", "qualified", "closed"], "default": "new", "required": true },
+    "source": { "type": "string", "default": "sheanswers.com" }
+  }
+}
