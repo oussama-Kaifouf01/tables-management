@@ -11,7 +11,7 @@
 ## Backend
 
 ```powershell
-cd C:\TablesManagement\backend
+cd C:\TablesManagement\web\backend
 npm ci
 npm run dev
 ```
@@ -40,7 +40,7 @@ Important environment variables:
 ## Frontend
 
 ```powershell
-cd C:\TablesManagement\frontend
+cd C:\TablesManagement\web\frontend
 npm ci
 npm run dev
 ```
@@ -104,12 +104,12 @@ For APK builds and OTA updates, see [Mobile Apps](./mobile-apps.md).
 Run these before committing code that touches the web/backend:
 
 ```powershell
-cd C:\TablesManagement\frontend
+cd C:\TablesManagement\web\frontend
 npm run build
 ```
 
 ```powershell
-cd C:\TablesManagement\backend
+cd C:\TablesManagement\web\backend
 npm run build
 ```
 

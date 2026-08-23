@@ -473,7 +473,7 @@ await queueManager.enqueue({
 ## 12. Directory Structure
 
 ```
-frontend/src/
+web/frontend/src/
 ├── components/
 │   ├── bookings/        # Booking-specific UI components
 │   ├── floor-plan/      # Floor plan editor components

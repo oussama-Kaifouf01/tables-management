@@ -6,12 +6,12 @@ SheAnswers is the voice-ordering layer built around ElevenLabs ConvAI agents and
 
 | File/Area | Purpose |
 | --- | --- |
-| `backend/src/services/sheAnswersPrompt.ts` | Builds system prompt |
-| `backend/src/services/sheAnswersTools.ts` | Builds ElevenLabs webhook tool schemas |
-| `backend/src/services/sheAnswersKnowledge.ts` | Builds restaurant knowledge base text |
-| `backend/src/services/sheAnswersSync.ts` | Syncs prompt, tools, and knowledge |
-| `backend/src/api/she-answers` | Provisioning, sync, admin, diagnostics |
-| `backend/src/services/sheAnswersDebugLog.ts` | Tool-call diagnostics |
+| `web/backend/src/services/sheAnswersPrompt.ts` | Builds system prompt |
+| `web/backend/src/services/sheAnswersTools.ts` | Builds ElevenLabs webhook tool schemas |
+| `web/backend/src/services/sheAnswersKnowledge.ts` | Builds restaurant knowledge base text |
+| `web/backend/src/services/sheAnswersSync.ts` | Syncs prompt, tools, and knowledge |
+| `web/backend/src/api/she-answers` | Provisioning, sync, admin, diagnostics |
+| `web/backend/src/services/sheAnswersDebugLog.ts` | Tool-call diagnostics |
 
 ## Tool Flow for Orders
 

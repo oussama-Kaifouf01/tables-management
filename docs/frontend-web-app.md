@@ -1,6 +1,6 @@
 # Frontend Web App
 
-The main web app lives in `frontend/`.
+The main web app lives in `web/frontend/`.
 
 ## Core Libraries
 
@@ -40,9 +40,9 @@ The main web app lives in `frontend/`.
 
 ## Data Access Pattern
 
-- API helpers live in `frontend/src/lib/strapi.ts`.
-- Query/mutation hooks live in `frontend/src/lib/queries/`.
-- Auth token is stored by `frontend/src/utils/storage.ts`.
+- API helpers live in `web/frontend/src/lib/strapi.ts`.
+- Query/mutation hooks live in `web/frontend/src/lib/queries/`.
+- Auth token is stored by `web/frontend/src/utils/storage.ts`.
 - `AuthContext` verifies token and syncs restaurant state.
 - `useAppStore` stores selected restaurant id, feature flags, language, onboarding state.
 - `AssistantWidget` is mounted in `DashboardLayout` as a bottom-right owner chat widget.

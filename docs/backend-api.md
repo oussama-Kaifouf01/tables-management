@@ -1,6 +1,6 @@
 # Backend API
 
-The backend lives in `backend/` and is a Strapi 5 application.
+The backend lives in `web/backend/` and is a Strapi 5 application.
 
 ## Structure
 

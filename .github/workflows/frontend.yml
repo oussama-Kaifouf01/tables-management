@@ -4,7 +4,7 @@ on:
   push:
     branches: [master]
     paths:
-      - 'frontend/**'
+      - 'web/frontend/**'
       - '.github/workflows/frontend.yml'
 
 jobs:
@@ -27,8 +27,8 @@ jobs:
       - name: Build and push frontend image
         uses: docker/build-push-action@v5
         with:
-          context: ./frontend
-          file: ./frontend/Dockerfile
+          context: ./web/frontend
+          file: ./web/frontend/Dockerfile
           push: true
           tags: ghcr.io/oussama-kaifouf01/tables-management-frontend:latest
           build-args: |

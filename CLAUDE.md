@@ -12,35 +12,25 @@ Restaurant table management and booking system. Full-stack: React 19 frontend + 
 TablesManagement/
 ├── CLAUDE.md
 ├── .gitignore
-├── backend/              # Strapi 5 CMS & REST API
-│   ├── src/
-│   │   ├── api/         # 14 content types (auto-generated CRUD)
-│   │   ├── components/  # 3 reusable Strapi components
-│   │   └── index.ts     # Bootstrap: auto-assigns public/auth permissions
-│   ├── config/
-│   │   ├── database.ts  # SQLite (default), MySQL, PostgreSQL support
-│   │   ├── admin.ts
-│   │   ├── server.ts
-│   │   └── api.ts
-│   ├── database/migrations/
-│   ├── .env.example
-│   └── package.json
-└── frontend/            # React 19 + Vite 7 SPA
-    ├── src/
-    │   ├── components/  # 36 TSX components
-    │   ├── pages/       # 10 page components
-    │   ├── lib/
-    │   │   ├── queries/ # React Query hooks (35+ with mutations)
-    │   │   ├── store/   # Zustand stores
-    │   │   ├── types/   # TypeScript interfaces
-    │   │   └── utils/   # API client, date utils, booking utils, storage
-    │   ├── hooks/       # 4 custom hooks
-    │   ├── contexts/    # AuthContext
-    │   └── services/    # api.service.ts, auth.service.ts
-    ├── vite.config.ts
-    ├── tailwind.config.js
-    ├── tsconfig.json
-    └── package.json
+└── web/
+    ├── backend/         # Strapi 5 CMS & REST API
+    │   ├── src/
+    │   ├── config/
+    │   ├── database/migrations/
+    │   ├── .env.example
+    │   └── package.json
+    └── frontend/        # React 19 + Vite 7 SPA
+        ├── src/
+        │   ├── components/
+        │   ├── pages/
+        │   ├── lib/
+        │   ├── hooks/
+        │   ├── contexts/
+        │   └── services/
+        ├── vite.config.ts
+        ├── tailwind.config.js
+        ├── tsconfig.json
+        └── package.json
 ```
 
 ---
@@ -338,7 +328,7 @@ DELETE /api/{type}/{documentId} → delete
 
 Available types: `restaurants`, `areas`, `tables`, `table-combinations`, `bookings`, `opening-hours`, `customers`, `custom-fields`, `choice-options`, `booking-tables`, `booking-custom-fields`, `comments`, `guest-feedbacks`, `api-keys`
 
-### Permissions (set in `backend/src/index.ts` bootstrap)
+### Permissions (set in `web/backend/src/index.ts` bootstrap)
 - **Authenticated**: Full CRUD on all content types
 - **Public**: find + findOne on `restaurant`, `opening-hour`, `area`, `table`, `custom-field`
 
@@ -347,7 +337,7 @@ Available types: `restaurants`, `areas`, `tables`, `table-combinations`, `bookin
 ## Database
 
 ### Engine
-SQLite by default (`backend/.tmp/data.db`). Supports MySQL and PostgreSQL via `config/database.ts`.
+SQLite by default (`web/backend/.tmp/data.db`). Supports MySQL and PostgreSQL via `config/database.ts`.
 
 ### Content Types / Tables
 
@@ -420,12 +410,12 @@ SQLite by default (`backend/.tmp/data.db`). Supports MySQL and PostgreSQL via `c
 
 ## Environment Variables
 
-### Frontend (`frontend/.env`)
+### Frontend (`web/frontend/.env`)
 ```
 VITE_API_URL=http://localhost:1337/api
 ```
 
-### Backend (`backend/.env`)
+### Backend (`web/backend/.env`)
 ```
 HOST=0.0.0.0
 PORT=1337
@@ -458,9 +448,9 @@ ENCRYPTION_KEY=<key>
 
 ```bash
 # Backend (Strapi)
-cd backend && npm run develop   # http://localhost:1337
+cd web/backend && npm run develop   # http://localhost:1337
 # Admin UI: http://localhost:1337/admin
 
 # Frontend (Vite)
-cd frontend && npm run dev      # http://localhost:5173
+cd web/frontend && npm run dev      # http://localhost:5173
 ```

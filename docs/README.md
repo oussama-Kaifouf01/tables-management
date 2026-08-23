@@ -22,8 +22,8 @@ This directory documents the TablesManagement system: the restaurant web app, St
 
 | Repository/path | App | Purpose |
 | --- | --- | --- |
-| `frontend/` | Restaurant management web app | Bookings, floor plan, customers, POS, settings, customer booking page |
-| `backend/` | Strapi API | Auth, restaurant data, bookings, orders, SheAnswers tools, public APIs |
+| `web/frontend/` | Restaurant management web app | Bookings, floor plan, customers, POS, settings, customer booking page |
+| `web/backend/` | Strapi API | Auth, restaurant data, bookings, orders, SheAnswers tools, public APIs |
 | [`sheanswers-order-receiver-app`](https://github.com/oussama-Kaifouf01/sheanswers-order-receiver-app) | Sunmi/receiver app | Live order queue, alerts, printing, accept/decline orders |
 | [`restaurant-admin-order-app`](https://github.com/oussama-Kaifouf01/restaurant-admin-order-app) | Admin mobile app | Lightweight mobile order/customer management |
 | `automated opentable/` | OpenTable automation | Browser automation service for OpenTable workflows |

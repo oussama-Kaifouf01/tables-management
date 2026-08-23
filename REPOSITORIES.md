@@ -2,8 +2,8 @@
 
 This repository owns the SheAnswers web platform:
 
-- `frontend/` - React/Vite web application
-- `backend/` - Strapi API and data model
+- `web/frontend/` - React/Vite web application
+- `web/backend/` - Strapi API and data model
 - `docs/` - shared platform documentation
 
 The following applications have independent Git history, dependencies, builds, releases, and environment configuration:
