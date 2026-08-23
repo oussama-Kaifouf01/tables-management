@@ -1,6 +1,6 @@
 # TablesManagement Documentation
 
-This directory documents the TablesManagement system: the restaurant web app, Strapi backend, public customer page, SheAnswers voice ordering, and the Expo mobile apps.
+This directory documents the TablesManagement system: the restaurant web app, Strapi backend, public customer page, SheAnswers voice ordering, and its companion Expo mobile apps.
 
 ## Start Here
 
@@ -20,13 +20,15 @@ This directory documents the TablesManagement system: the restaurant web app, St
 
 ## Main Applications
 
-| Path | App | Purpose |
+| Repository/path | App | Purpose |
 | --- | --- | --- |
 | `frontend/` | Restaurant management web app | Bookings, floor plan, customers, POS, settings, customer booking page |
 | `backend/` | Strapi API | Auth, restaurant data, bookings, orders, SheAnswers tools, public APIs |
-| `sheanswers-order-receiver-app/` | Sunmi/receiver app | Live order queue, alerts, printing, accept/decline orders |
-| `restaurant-admin-order-app/` | Admin mobile app | Lightweight mobile order/customer management |
+| [`sheanswers-order-receiver-app`](https://github.com/oussama-Kaifouf01/sheanswers-order-receiver-app) | Sunmi/receiver app | Live order queue, alerts, printing, accept/decline orders |
+| [`restaurant-admin-order-app`](https://github.com/oussama-Kaifouf01/restaurant-admin-order-app) | Admin mobile app | Lightweight mobile order/customer management |
 | `automated opentable/` | OpenTable automation | Browser automation service for OpenTable workflows |
+
+The web frontend and backend remain together in this repository. The two mobile apps are versioned and released independently; clone their repositories next to this checkout when working across projects.
 
 ## Current Production Endpoints
 

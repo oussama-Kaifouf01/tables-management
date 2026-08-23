@@ -65,10 +65,26 @@ npm run test:e2e
 
 ## Mobile Apps
 
+The mobile apps live in independent repositories. A convenient workspace layout is:
+
+```text
+Projects/
+|-- tables-management/
+|-- sheanswers-order-receiver-app/
+`-- restaurant-admin-order-app/
+```
+
+Clone them from GitHub:
+
+```powershell
+git clone https://github.com/oussama-Kaifouf01/sheanswers-order-receiver-app.git C:\Projects\sheanswers-order-receiver-app
+git clone https://github.com/oussama-Kaifouf01/restaurant-admin-order-app.git C:\Projects\restaurant-admin-order-app
+```
+
 Receiver app:
 
 ```powershell
-cd C:\TablesManagement\sheanswers-order-receiver-app
+cd C:\Projects\sheanswers-order-receiver-app
 npm ci
 npm start
 ```
@@ -76,7 +92,7 @@ npm start
 Admin order app:
 
 ```powershell
-cd C:\TablesManagement\restaurant-admin-order-app
+cd C:\Projects\restaurant-admin-order-app
 npm ci
 npm start
 ```

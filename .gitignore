@@ -56,6 +56,10 @@ agent_patch.json
 create_damimmo_agent.py
 easytable API.json
 
+# Independently versioned mobile applications
+/restaurant-admin-order-app/
+/sheanswers-order-receiver-app/
+
 # Strapi (backend)
 .strapi
 .strapi-updater.json
