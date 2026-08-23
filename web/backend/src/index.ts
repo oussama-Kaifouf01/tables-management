@@ -121,15 +121,12 @@ const PLATFORM_ADMIN_ACTIONS = [
   'adminOrderMonitor',
 ];
 
-const PUBLIC_READ_TYPES = [
-  'restaurant',
-  'opening-hour',
-  'area',
-  'table',
-  'custom-field',
-  'booking-page-config',
-  'menu-item',
-  'menu-category',
+// Public customer traffic uses the curated /public and keyed /marketplace
+// controllers. Raw collection reads would bypass their field allowlists.
+const PUBLIC_READ_TYPES: string[] = [];
+const LEGACY_PUBLIC_READ_TYPES = [
+  'restaurant', 'opening-hour', 'area', 'table', 'custom-field',
+  'booking-page-config', 'menu-item', 'menu-category',
 ];
 
 const mcpTransports = new Map<string, SSEServerTransport>();
@@ -332,6 +329,7 @@ function getAllowedFrontendOrigins(): string[] {
     'http://localhost:5173',
     'https://sheanswers.com',
     'https://www.sheanswers.com',
+    'https://app.sheanswers.com',
   ]));
 }
 
@@ -749,7 +747,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v38' });
+  const marker = await pluginStore.get({ key: 'permissions_v39' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -856,6 +854,13 @@ async function configurePermissions(strapi: Core.Strapi) {
   }
 
   if (publicRole) {
+    for (const ct of LEGACY_PUBLIC_READ_TYPES) {
+      for (const action of ['find', 'findOne']) {
+        const actionStr = `api::${ct}.${ct}.${action}`;
+        const existing = await permissionQuery.findOne({ where: { action: actionStr, role: publicRole.id } });
+        if (existing) await permissionQuery.delete({ where: { id: existing.id } });
+      }
+    }
     for (const ct of PUBLIC_READ_TYPES) {
       for (const action of ['find', 'findOne']) {
         const actionStr = `api::${ct}.${ct}.${action}`;
@@ -909,7 +914,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v38', value: true });
+  await pluginStore.set({ key: 'permissions_v39', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

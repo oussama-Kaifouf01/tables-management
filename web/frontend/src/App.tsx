@@ -17,7 +17,6 @@ import CustomerBookingPage from './pages/CustomerBookingPage'
 import POSPage from './pages/POSPage'
 import KitchenPage from './pages/KitchenPage'
 import CollectionsPage from './pages/CollectionsPage'
-import PublicBookingPage from './pages/PublicBookingPage'
 import PlatformAdminPage from './pages/PlatformAdminPage'
 import { DebugPanel } from './components/DebugPanel'
 import i18next, { applyRTL } from './lib/i18n'
@@ -88,10 +87,6 @@ function App() {
             }
           />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          {/* Public booking page — /:slug must come after all static routes so
-              React Router's score-based matching always prefers specific paths */}
-          <Route path="/:slug/orders/:orderDocumentId" element={<PublicBookingPage />} />
-          <Route path="/:slug" element={<PublicBookingPage />} />
         </Routes>
       </BrowserRouter>
       <DebugPanel />

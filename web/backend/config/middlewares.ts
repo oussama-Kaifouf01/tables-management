@@ -13,6 +13,7 @@ export default ({ env }) => {
     'http://localhost:5173',
     'https://sheanswers.com',
     'https://www.sheanswers.com',
+    'https://app.sheanswers.com',
   ]));
 
   return [

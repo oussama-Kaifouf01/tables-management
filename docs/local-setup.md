@@ -31,6 +31,8 @@ Important environment variables:
 | `JWT_SECRET`, `ADMIN_JWT_SECRET` | Auth signing secrets |
 | `STRAPI_PUBLIC_URL` | Public backend URL used in generated SheAnswers tools |
 | `FRONTEND_URL` | Frontend base URL for status links |
+| `MARKETPLACE_URL` | Customer marketplace base URL (for example `https://sheanswers.com`) |
+| `MARKETPLACE_API_KEY` | Long random key shared only by Strapi and the Next.js server |
 | `ELEVENLABS_SECRET_KEY` | ElevenLabs API access |
 | `DEEPSEEK_API_KEY` | DeepSeek API access for the web Assistant widget |
 | `DEEPSEEK_MODEL` | Optional DeepSeek chat model override. Defaults to `deepseek-v4-flash` |

@@ -192,7 +192,7 @@ export default function CustomerBookingPage() {
     }
   }, [existingConfig])
 
-  const publicUrl = slug ? `${window.location.origin}/${slug}` : ''
+  const publicUrl = slug ? `https://sheanswers.com/restaurants/${slug}` : ''
 
   // ── Cover image ───────────────────────────────────────────────────────────
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

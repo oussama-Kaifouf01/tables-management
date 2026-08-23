@@ -6,15 +6,15 @@ type Coordinates = { latitude: number; longitude: number };
 
 const ROAD_DISTANCE_FACTOR = 1.25;
 
-function getFrontendUrl() {
-  return (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
+function getMarketplaceUrl() {
+  return (process.env.MARKETPLACE_URL || 'https://sheanswers.com').replace(/\/+$/, '');
 }
 
 function getPublicOrderStatusUrl(slug: string | null | undefined, documentId: string | null | undefined) {
   if (!slug || !documentId) return null;
-  const frontendUrl = getFrontendUrl();
-  const path = `/${slug}/orders/${documentId}`;
-  return frontendUrl ? `${frontendUrl}${path}` : path;
+  const marketplaceUrl = getMarketplaceUrl();
+  const path = `/restaurants/${slug}/orders/${documentId}`;
+  return `${marketplaceUrl}${path}`;
 }
 
 function getEstimatedReadyAt(order: any) {

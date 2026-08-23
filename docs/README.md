@@ -22,7 +22,8 @@ This directory documents Ordevo: the restaurant web app, Strapi backend, public 
 
 | Repository/path | App | Purpose |
 | --- | --- | --- |
-| `web/frontend/` | Restaurant management web app | Bookings, floor plan, customers, POS, settings, customer booking page |
+| `web/frontend/` | Ordevo restaurant app (`app.sheanswers.com`) | Bookings, floor plan, customers, POS, settings |
+| `web/marketplace/` | Customer marketplace (`sheanswers.com`) | Restaurant discovery, booking, ordering, history, live status |
 | `web/backend/` | Strapi API | Auth, restaurant data, bookings, orders, SheAnswers tools, public APIs |
 | [`sheanswers-order-receiver-app`](https://github.com/oussama-Kaifouf01/sheanswers-order-receiver-app) | Sunmi/receiver app | Live order queue, alerts, printing, accept/decline orders |
 | [`restaurant-admin-order-app`](https://github.com/oussama-Kaifouf01/restaurant-admin-order-app) | Admin mobile app | Lightweight mobile order/customer management |
@@ -36,6 +37,8 @@ The web frontend and backend remain together in this repository. The two mobile 
 | --- | --- |
 | Backend API | `https://api.sheanswers.com` |
 | Public API prefix | `https://api.sheanswers.com/api` |
+| Restaurant app | `https://app.sheanswers.com` |
+| Customer marketplace | `https://sheanswers.com` |
 | Frontend production behavior | Uses `https://api.sheanswers.com` when hosted on `sheanswers.com` |
 
 Do not store secrets in these docs. Reference environment variable names only.
