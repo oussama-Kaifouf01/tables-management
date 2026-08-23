@@ -1,6 +1,6 @@
 # User Guide
 
-This guide is written for restaurant owners, managers, and staff using TablesManagement and SheAnswers.
+This guide is written for restaurant owners, managers, and staff using Ordevo and the SheAnswers voice agent.
 
 ## Guide Sections
 

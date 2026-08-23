@@ -1,10 +1,10 @@
-# TablesManagement User Support Knowledge Base
+# Ordevo User Support Knowledge Base
 
 Purpose: this file is designed for retrieval by an LLM support assistant. It explains user-facing behavior, workflows, and troubleshooting. Do not include secrets.
 
 ## Product Summary
 
-TablesManagement is a restaurant operations system for reservations, floor plans, customer management, opening hours, online booking pages, pickup/delivery orders, POS/menu workflows, SheAnswers voice ordering, and mobile order receiving/printing.
+Ordevo is a restaurant operations system for reservations, floor plans, customer management, opening hours, online booking pages, pickup/delivery orders, POS/menu workflows, SheAnswers voice ordering, and mobile order receiving/printing.
 
 The system includes:
 

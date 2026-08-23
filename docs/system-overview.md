@@ -1,6 +1,6 @@
 # System Overview
 
-TablesManagement is a multi-tenant restaurant operations platform. Each user owns one restaurant, and most data is scoped to that restaurant.
+Ordevo is a multi-tenant restaurant operations platform. Each user owns one restaurant, and most data is scoped to that restaurant.
 
 ## Product Areas
 

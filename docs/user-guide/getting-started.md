@@ -1,8 +1,8 @@
 # Getting Started
 
-## What TablesManagement Does
+## What Ordevo Does
 
-TablesManagement helps restaurants manage:
+Ordevo helps restaurants manage:
 
 - Reservations.
 - Floor plans and tables.

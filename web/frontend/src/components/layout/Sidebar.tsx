@@ -67,7 +67,7 @@ export function Sidebar() {
             animate={{ opacity: 1 }}
             className="font-display text-lg font-semibold text-[var(--color-text-primary)]"
           >
-            BookOS
+            Ordevo
           </motion.span>
         )}
       </div>

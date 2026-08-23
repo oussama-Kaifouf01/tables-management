@@ -1,6 +1,6 @@
 # Repository boundaries
 
-This repository owns the SheAnswers web platform:
+This repository owns the Ordevo web platform and the SheAnswers voice-agent integration:
 
 - `web/frontend/` - React/Vite web application
 - `web/backend/` - Strapi API and data model

@@ -1,6 +1,6 @@
-# TablesManagement Documentation
+# Ordevo Documentation
 
-This directory documents the TablesManagement system: the restaurant web app, Strapi backend, public customer page, SheAnswers voice ordering, and its companion Expo mobile apps.
+This directory documents Ordevo: the restaurant web app, Strapi backend, public customer page, SheAnswers voice ordering, and companion Expo mobile apps.
 
 ## Start Here
 

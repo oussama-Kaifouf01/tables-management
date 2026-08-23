@@ -1,4 +1,4 @@
-# TablesManagement — Project Context
+# Ordevo — Project Context
 
 Restaurant table management and booking system. Full-stack: React 19 frontend + Strapi 5 backend.
 
