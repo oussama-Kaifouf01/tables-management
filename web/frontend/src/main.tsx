@@ -11,6 +11,20 @@ import { initializeTheme, useThemeStore } from './lib/store/useThemeStore'
 
 initializeTheme()
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/pos-sw.js')
+      .then(async () => {
+        const registration = await navigator.serviceWorker.ready
+        const urls = ['/', '/index.html', ...performance.getEntriesByType('resource').map((entry) => entry.name)]
+        registration.active?.postMessage({ type: 'CACHE_POS_SHELL', urls })
+      })
+      .catch((error) => {
+        console.error('POS offline shell registration failed', error)
+      })
+  })
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

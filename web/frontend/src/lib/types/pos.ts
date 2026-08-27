@@ -82,6 +82,7 @@ export interface POSPayment {
   status: 'pending' | 'completed' | 'failed' | 'refunded'
   tipAmount: number
   processedAt: string
+  clientRequestId?: string | null
 }
 
 export interface POSOrder {

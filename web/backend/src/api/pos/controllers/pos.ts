@@ -165,13 +165,23 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { tableDocumentId, bookingDocumentId, covers, notes, serviceMode: rawServiceMode } = ctx.request.body ?? {};
+    const { tableDocumentId, bookingDocumentId, covers, notes, serviceMode: rawServiceMode, clientRequestId } = ctx.request.body ?? {};
     const serviceMode = rawServiceMode ?? (tableDocumentId ? 'table' : 'counter');
     if (!['table', 'counter', 'takeaway'].includes(serviceMode)) {
       return ctx.badRequest('Invalid serviceMode');
     }
     if (serviceMode === 'table' && !tableDocumentId) {
       return ctx.badRequest('tableDocumentId is required for table orders');
+    }
+
+    if (clientRequestId) {
+      const existing = await strapi.documents('api::pos-order.pos-order').findFirst({
+        filters: {
+          clientRequestId: { $eq: String(clientRequestId) },
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+        },
+      });
+      if (existing) return ctx.send({ data: existing });
     }
 
     // Validate table belongs to this restaurant
@@ -216,6 +226,7 @@ export default {
         restaurant: restaurant.documentId,
         table: tableDocumentId ?? null,
         booking: bookingDocumentId ?? null,
+        clientRequestId: clientRequestId ? String(clientRequestId) : null,
       },
     });
 
@@ -393,10 +404,14 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { orderDocumentId, amount, tenderType, tipAmount, gatewayRef } = ctx.request.body ?? {};
+    const { orderDocumentId, amount, tenderType, tipAmount, gatewayRef, clientRequestId } = ctx.request.body ?? {};
     if (!orderDocumentId) return ctx.badRequest('orderDocumentId is required');
     if (amount === undefined || amount === null) return ctx.badRequest('amount is required');
     if (!tenderType) return ctx.badRequest('tenderType is required');
+    const parsedAmount = Number(amount);
+    const parsedTip = tipAmount == null ? 0 : Number(tipAmount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) return ctx.badRequest('amount must be a positive number');
+    if (!Number.isFinite(parsedTip) || parsedTip < 0) return ctx.badRequest('tipAmount must be a non-negative number');
 
     // PCI guard — reject raw PAN
     if (gatewayRef && PAN_PATTERN.test(String(gatewayRef).trim())) {
@@ -414,17 +429,37 @@ export default {
     if (!order) return ctx.notFound('Order not found');
     if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
     if (['paid', 'voided'].includes(order.status)) {
+      if (clientRequestId) {
+        const existing = await strapi.documents('api::pos-payment.pos-payment').findFirst({
+          filters: {
+            clientRequestId: { $eq: String(clientRequestId) },
+            restaurant: { documentId: { $eq: restaurant.documentId } },
+          },
+        });
+        if (existing) return ctx.send({ data: { payment: existing, orderStatus: order.status, totals: computeOrderTotals(order) } });
+      }
       return ctx.badRequest(`Cannot add payment to an order with status '${order.status}'`);
+    }
+
+    if (clientRequestId) {
+      const existing = await strapi.documents('api::pos-payment.pos-payment').findFirst({
+        filters: {
+          clientRequestId: { $eq: String(clientRequestId) },
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+        },
+      });
+      if (existing) return ctx.send({ data: { payment: existing, orderStatus: order.status, totals: computeOrderTotals(order) } });
     }
 
     const bookosId = `ppay-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const payment = await strapi.documents('api::pos-payment.pos-payment').create({
       data: {
         bookosId,
-        amount: parseFloat(String(amount)),
+        amount: parsedAmount,
         tenderType,
         gatewayRef: gatewayRef ?? null,
-        tipAmount: tipAmount ? parseFloat(String(tipAmount)) : 0,
+        tipAmount: parsedTip,
+        clientRequestId: clientRequestId ? String(clientRequestId) : null,
         status: 'completed',
         processedAt: new Date().toISOString(),
         order: orderDocumentId,

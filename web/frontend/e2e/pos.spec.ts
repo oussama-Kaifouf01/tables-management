@@ -150,7 +150,7 @@ async function seedApp(
   )
 }
 
-test('counter sale can open without a table and blocks stale sync-pending actions', async ({ page }) => {
+test('counter sale keeps checkout available while sync is pending', async ({ page }) => {
   await stubApi(page, 'hybrid')
   await seedApp(page, 'hybrid')
 
@@ -163,7 +163,31 @@ test('counter sale can open without a table and blocks stale sync-pending action
   await expect(page.getByText('Sync pending')).toBeVisible()
   await expect(page.locator('[role="button"][aria-pressed="true"]', { hasText: 'Burger' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Kitchen/i })).toBeDisabled()
-  await expect(page.getByRole('button', { name: /Pay/i })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Pay/i })).toBeEnabled()
+})
+
+test('standalone POS completes and queues a cash sale fully offline', async ({ page }) => {
+  await stubApi(page, 'standalone')
+  await seedApp(page, 'standalone')
+  await page.locator('button', { hasText: 'Burger' }).click()
+  await page.getByRole('button', { name: /Pay/i }).click()
+  await expect(page.getByRole('button', { name: 'Process Payment' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Process Payment' }).click()
+  await expect(page.getByText('Order Paid')).toBeVisible()
+
+  const state = await page.evaluate(async () => {
+    const { db } = await import('/src/lib/db/database.ts')
+    const order = (await db.posOrders.toArray())[0]
+    const queued = await db.syncQueue.orderBy('createdAt').toArray()
+    return {
+      status: order?.status,
+      paymentStatus: order?.payments?.[0]?.status,
+      paths: queued.map((op: any) => op.path),
+    }
+  })
+  expect(state.status).toBe('paid')
+  expect(state.paymentStatus).toBe('completed')
+  expect(state.paths).toEqual(['/api/pos/orders', '/api/pos-order-items', '/api/pos/payments'])
 })
 
 test('mobile POS does not create horizontal page overflow', async ({ page }) => {
@@ -191,6 +215,17 @@ test('standalone POS opens directly as a counter terminal without tables', async
   await expect(page.getByRole('button', { name: /counter sale/i })).toHaveCount(0)
   await expect(page.getByText('Walk In 1')).toHaveCount(0)
   await expect(page.locator('button', { hasText: 'Burger' })).toBeVisible()
+})
+
+test('POS highlights the newly added line instead of the first line', async ({ page }) => {
+  await stubApi(page, 'standalone')
+  await seedApp(page, 'standalone')
+
+  await page.locator('button', { hasText: 'Burger' }).click()
+  await page.locator('button', { hasText: 'Water' }).click()
+
+  await expect(page.locator('[role="button"][aria-pressed="true"]', { hasText: 'Water' })).toBeVisible()
+  await expect(page.locator('[role="button"][aria-pressed="false"]', { hasText: 'Burger' })).toBeVisible()
 })
 
 test('standalone POS can enter fullscreen terminal mode', async ({ page }) => {
@@ -258,19 +293,25 @@ test('POS can open orders without defining covers', async ({ page }) => {
 test('POS focuses clicked order items and edits quantity and notes', async ({ page }) => {
   await stubApi(page, 'standalone')
   await seedApp(page, 'standalone')
+  await page.evaluate(async () => {
+    const { usePOSPreferencesStore } = await import('/src/lib/store/usePOSPreferencesStore.ts')
+    usePOSPreferencesStore.getState().setInputMode('touchscreen')
+  })
 
   await page.locator('button', { hasText: 'Burger' }).click()
 
-  await expect(page.getByLabel('Visual note keyboard')).toHaveCount(0)
+  await expect(page.getByLabel('Visual keyboard')).toHaveCount(0)
   await page.getByLabel('Increase item quantity').click()
-  await page.getByRole('button', { name: /edit note for burger/i }).click()
-  await expect(page.getByLabel('Item note')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^2.*Burger/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Edit note for Burger', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Item note' })).toBeVisible()
 
-  const keyboard = page.getByLabel('Visual note keyboard')
+  const keyboard = page.getByLabel('Visual keyboard')
   await expect(keyboard).toHaveCount(0)
   await page.getByRole('button', { name: /show keyboard/i }).click()
   await expect(keyboard).toBeVisible()
 
+  await keyboard.getByRole('button', { name: 'Shift', exact: true }).click()
   await keyboard.getByRole('button', { name: 'N', exact: true }).click()
   await keyboard.getByRole('button', { name: 'O', exact: true }).click()
   await keyboard.getByRole('button', { name: 'Space', exact: true }).click()

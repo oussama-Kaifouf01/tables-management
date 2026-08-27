@@ -13,9 +13,11 @@ export const syncService = {
       queryClient.invalidateQueries({ queryKey: ['pos-orders'] })
       queryClient.invalidateQueries({ queryKey: ['pos-order'] })
       queryClient.invalidateQueries({ queryKey: ['pos-orders-sync'] })
-      queryClient.invalidateQueries({ queryKey: ['pos-report-eod'] })
-      queryClient.invalidateQueries({ queryKey: ['pos-report-items'] })
-      queryClient.invalidateQueries({ queryKey: ['pos-report-daily'] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['pos-report-eod'], refetchType: 'all' }),
+        queryClient.invalidateQueries({ queryKey: ['pos-report-items'], refetchType: 'all' }),
+        queryClient.invalidateQueries({ queryKey: ['pos-report-daily'], refetchType: 'all' }),
+      ])
       queryClient.invalidateQueries({ queryKey: ['pos-day-session'] })
       // Pre-order items are Dexie-backed — no React Query invalidation needed,
       // QueueManager handles temp→real replacement in Dexie directly

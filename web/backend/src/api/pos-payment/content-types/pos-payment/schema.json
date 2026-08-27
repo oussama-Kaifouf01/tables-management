@@ -11,6 +11,7 @@
   "pluginOptions": {},
   "attributes": {
     "bookosId": { "type": "string", "unique": true, "required": true },
+    "clientRequestId": { "type": "string", "unique": true },
     "amount": { "type": "decimal", "required": true },
     "tenderType": {
       "type": "enumeration",

@@ -9,6 +9,7 @@ import { POSMenuView } from '@/components/pos/POSMenuView'
 import { POSReportsView } from '@/components/pos/POSReportsView'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
+import { usePOSMenuSync } from '@/lib/queries/usePOS'
 
 const TABS = [
   { key: 'tables' as const, label: 'Tables', icon: ShoppingCart },
@@ -23,6 +24,7 @@ const POS_MODE_LABEL = {
 }
 
 export default function POSPage() {
+  usePOSMenuSync()
   const fullscreenRootRef = useRef<HTMLDivElement>(null)
   const featurePOS = useAppStore((s) => s.featurePOS)
   const posMode = useAppStore((s) => s.posMode)
@@ -98,10 +100,12 @@ export default function POSPage() {
     </Button>
   )
 
+  // Keep all POS workspaces mounted. Besides preloading the whole route, this
+  // preserves terminal state and prevents skeleton/empty flashes on tab changes.
   const renderTabContent = () => (
     <>
-      {posTab === 'tables' && (
-        isStandalone ? (
+      <div className={posTab === 'tables' ? 'h-full' : 'hidden'} aria-hidden={posTab !== 'tables'}>
+        {isStandalone ? (
           <POSTerminal
             tableName="Counter Sale"
             serviceMode="counter"
@@ -111,10 +115,14 @@ export default function POSPage() {
           />
         ) : (
           <POSTablesView allowCounterSale={posMode === 'hybrid'} />
-        )
-      )}
-      {posTab === 'menu' && <POSMenuView />}
-      {posTab === 'reports' && <POSReportsView />}
+        )}
+      </div>
+      <div className={posTab === 'menu' ? 'h-full' : 'hidden'} aria-hidden={posTab !== 'menu'}>
+        <POSMenuView />
+      </div>
+      <div className={posTab === 'reports' ? 'h-full' : 'hidden'} aria-hidden={posTab !== 'reports'}>
+        <POSReportsView />
+      </div>
     </>
   )
 

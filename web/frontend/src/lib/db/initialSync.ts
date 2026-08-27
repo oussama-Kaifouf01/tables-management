@@ -342,7 +342,10 @@ export async function runInitialSync(
   const mappedPosOrders = serverPosOrders.map((o) => {
     const existing = existingByDocId.get(o.documentId)
     const tempItems    = existing?.orderItems?.filter((i) => i.documentId.startsWith('temp-')) ?? []
-    const tempPayments = existing?.payments?.filter((p) => p.documentId.startsWith('temp-')) ?? []
+    const serverPaymentKeys = new Set((o.payments ?? []).map((p) => p.clientRequestId ?? p.bookosId))
+    const tempPayments = existing?.payments?.filter((p) =>
+      p.documentId.startsWith('temp-') && !serverPaymentKeys.has(p.clientRequestId ?? p.bookosId),
+    ) ?? []
     return {
       ...o,
       tableDocId: o.table?.documentId ?? '',

@@ -11,6 +11,7 @@
   "pluginOptions": {},
   "attributes": {
     "bookosId": { "type": "string", "unique": true, "required": true },
+    "clientRequestId": { "type": "string", "unique": true },
     "status": {
       "type": "enumeration",
       "enum": ["open", "sent", "partially_paid", "paid", "voided", "closed"],

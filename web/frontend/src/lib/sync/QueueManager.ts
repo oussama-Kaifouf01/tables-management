@@ -6,6 +6,7 @@ import { eventBus } from '@/lib/eventBus/events'
 export type { HttpMethod, QueuedOp } from '@/lib/db/database'
 
 const MAX_RETRIES = 3
+let activeDrain: Promise<ProcessResult> | null = null
 
 export interface ProcessResult {
   succeeded: number
@@ -54,6 +55,16 @@ export const queueManager = {
   },
 
   async processAll(): Promise<ProcessResult> {
+    if (activeDrain) return activeDrain
+    activeDrain = this.processAllUnlocked()
+    try {
+      return await activeDrain
+    } finally {
+      activeDrain = null
+    }
+  },
+
+  async processAllUnlocked(): Promise<ProcessResult> {
     const queue = await db.syncQueue.orderBy('createdAt').toArray()
     if (queue.length === 0) return { succeeded: 0, failed: 0 }
 
@@ -81,7 +92,8 @@ export const queueManager = {
         toDelete.push(op.id)
 
         if (op.tempId && op.method === 'POST') {
-          const serverDocumentId = result?.data?.documentId ?? ''
+          const responseData = result?.data as any
+          const serverDocumentId = responseData?.documentId ?? responseData?.payment?.documentId ?? ''
           resolvedIds[op.tempId] = serverDocumentId
 
           if (op.path === '/api/bookings') {
@@ -110,7 +122,18 @@ export const queueManager = {
                 })
                 const realOrder = (fullResp as any)?.data ?? fullResp
                 if (realOrder?.documentId) {
-                  await db.posOrders.put({ ...realOrder, tableDocId: realOrder.table?.documentId ?? '' })
+                  await db.posOrders.put({
+                    ...realOrder,
+                    tableDocId: realOrder.table?.documentId ?? '',
+                    orderItems: [
+                      ...(realOrder.orderItems ?? []),
+                      ...(tempOrder.orderItems ?? []).filter((item) => item.documentId.startsWith('temp-')),
+                    ],
+                    payments: [
+                      ...(realOrder.payments ?? []),
+                      ...(tempOrder.payments ?? []).filter((payment) => payment.documentId.startsWith('temp-')),
+                    ],
+                  })
                 }
               } catch {
                 // Offline during sync cleanup — preserve temp data with real ID
@@ -138,7 +161,7 @@ export const queueManager = {
             if (orderDocId) {
               const order = await db.posOrders.get(orderDocId)
               if (order && serverDocumentId) {
-                const serverPay = (result as any)?.data
+                const serverPay = (result as any)?.data?.payment ?? (result as any)?.data
                 const newPayments = order.payments.map((p) => {
                   if (p.documentId !== op.tempId) return p
                   return serverPay ? { ...p, ...serverPay } : { ...p, documentId: serverDocumentId }
@@ -152,7 +175,7 @@ export const queueManager = {
         const isClientError = err instanceof StrapiError && err.status < 500
         const exhausted = op.retries + 1 >= MAX_RETRIES
 
-        if (isClientError || exhausted) {
+        if (isClientError) {
           failed++
           toDelete.push(op.id)
           if (op.tempId) {
@@ -189,7 +212,8 @@ export const queueManager = {
             }
           }
         } else {
-          await db.syncQueue.update(op.id, { retries: op.retries + 1 })
+          // Server/network failures must never silently discard a sale.
+          await db.syncQueue.update(op.id, { retries: exhausted ? MAX_RETRIES : op.retries + 1 })
         }
       }
     }

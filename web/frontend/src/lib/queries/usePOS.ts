@@ -41,6 +41,19 @@ function selectedOptionTotal(selectedOptions: unknown): number {
 
 // ── Menu Categories ────────────────────────────────────────────────────────────
 
+export function usePOSMenuSync() {
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  const isOnline = useNetworkStore((s) => s.isOnline)
+  return useQuery({
+    queryKey: ['pos-menu-sync', restaurantId],
+    queryFn: () => refreshMenuStores(restaurantId),
+    enabled: !!restaurantId && isOnline,
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    refetchOnMount: 'always',
+  })
+}
+
 export function useMenuCategories() {
   const all = useLiveQuery(() => db.menuCategories.toArray(), [])
   const data = useMemo(
@@ -121,10 +134,12 @@ async function refreshMenuStores(restaurantId: string | null) {
       pagination: { pageSize: 500 },
     }),
   ])
-  await db.menuCategories.clear()
-  await db.menuCategories.bulkPut((catResp as any).data ?? catResp)
-  await db.menuItems.clear()
-  await db.menuItems.bulkPut(normalizeMenuItems((itemsResp as any).data ?? itemsResp))
+  await db.transaction('rw', db.menuCategories, db.menuItems, async () => {
+    await db.menuCategories.clear()
+    await db.menuCategories.bulkPut((catResp as any).data ?? catResp)
+    await db.menuItems.clear()
+    await db.menuItems.bulkPut(normalizeMenuItems((itemsResp as any).data ?? itemsResp))
+  })
 }
 
 export function useCreateMenuItem() {
@@ -303,7 +318,10 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
         orders.map((o: POSOrder) => {
           const existing = existingByDocId.get(o.documentId)
           const tempItems    = existing?.orderItems?.filter((i) => i.documentId.startsWith('temp-')) ?? []
-          const tempPayments = existing?.payments?.filter((p) => p.documentId.startsWith('temp-')) ?? []
+          const serverPaymentKeys = new Set((o.payments ?? []).map((p) => p.clientRequestId ?? p.bookosId))
+          const tempPayments = existing?.payments?.filter((p) =>
+            p.documentId.startsWith('temp-') && !serverPaymentKeys.has(p.clientRequestId ?? p.bookosId),
+          ) ?? []
           return {
             ...o,
             tableDocId: o.table?.documentId ?? '',
@@ -393,6 +411,7 @@ export function useCreatePOSOrder() {
           notes: data.notes,
           ...(data.bookingDocumentId ? { bookingDocumentId: data.bookingDocumentId } : {}),
           restaurant: restaurantId,
+          clientRequestId: tempId,
         },
         tempId,
       })
@@ -496,9 +515,6 @@ export function useProcessPayment() {
       changeGiven?: number
       gatewayRef?: string
     }) => {
-      if (data.orderDocumentId.startsWith('temp-')) {
-        throw new Error('Order not yet synced - payment is available after sync')
-      }
       const order = await db.posOrders.get(data.orderDocumentId)
       if (!order) throw new Error('Order not found')
 
@@ -513,6 +529,7 @@ export function useProcessPayment() {
         status: 'completed',
         tipAmount: data.tipAmount ?? 0,
         processedAt: new Date().toISOString(),
+        clientRequestId: tempPaymentId,
       }
 
       // Compute new order status from totals (include tax in gross total)
@@ -553,6 +570,7 @@ export function useProcessPayment() {
           tipAmount: data.tipAmount,
           changeGiven: data.changeGiven,
           gatewayRef: data.gatewayRef,
+          clientRequestId: tempPaymentId,
         },
         tempId: tempPaymentId,
       })
@@ -659,6 +677,11 @@ export function useRemoveOrderItem() {
       if (!documentId.startsWith('temp-')) {
         await queueManager.enqueue({ method: 'DELETE', path: `/api/pos-order-items/${documentId}` })
         if (isOnline) syncService.processQueue(qc).catch(console.error)
+      } else {
+        const queuedCreates = await db.syncQueue
+          .filter((op) => op.tempId === documentId && op.method === 'POST' && op.path === '/api/pos-order-items')
+          .primaryKeys()
+        if (queuedCreates.length) await db.syncQueue.bulkDelete(queuedCreates as string[])
       }
     },
     onError: () => toast.error('Failed to remove item'),

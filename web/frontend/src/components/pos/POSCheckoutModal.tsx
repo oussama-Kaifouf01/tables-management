@@ -40,6 +40,7 @@ interface PaidSummary {
 export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const { data: orderResp } = usePOSOrder(orderDocumentId)
   const order = (orderResp as any)?.data as POSOrder | null | undefined
+  const isUnsyncedOrder = !!orderDocumentId?.startsWith('temp-')
   const { data: restaurantResp } = useMyRestaurant()
   const restaurant = restaurantFromResponse(restaurantResp)
   const restaurantCurrency = (restaurant?.currency?.trim() || DEFAULT_POS_CURRENCY).toUpperCase()
@@ -124,6 +125,10 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
 
   const handleProcess = async () => {
     if (enteredAmount <= 0) return
+    if (isUnsyncedOrder && tender !== 'cash') {
+      toast.error('Only cash can be recorded while this order is offline')
+      return
+    }
     // For cash: applied amount is min(entered, balance); change is the excess
     const appliedAmount = tender === 'cash' ? Math.min(enteredAmount, balance) : enteredAmount
     const changeGiven   = tender === 'cash' ? Math.max(0, enteredAmount - balance) : 0

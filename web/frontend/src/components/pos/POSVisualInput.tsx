@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Delete } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
 
 const KEYBOARD_ROWS = [
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
@@ -141,6 +142,26 @@ export function POSVisualNumpadField({
   inputClassName?: string
 }) {
   const [open, setOpen] = useState(false)
+  const inputMode = usePOSPreferencesStore((state) => state.inputMode)
+
+  if (inputMode === 'laptop') {
+    return (
+      <div className={cn('space-y-2', className)}>
+        {label && <label className="block text-xs font-medium text-[var(--color-text-secondary)]">{label}</label>}
+        <div className={cn('flex h-10 w-full items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 focus-within:border-[var(--color-accent-amber)] focus-within:ring-1 focus-within:ring-[var(--color-accent-amber)]/30', inputClassName)}>
+          {prefix && <span className="text-xs font-semibold text-[var(--color-text-muted)]">{prefix}</span>}
+          <input
+            type="text"
+            inputMode={mode === 'integer' ? 'numeric' : 'decimal'}
+            value={value}
+            onChange={(event) => onChange(cleanNumberInput(event.target.value, mode, allowNegative))}
+            placeholder={placeholder}
+            className="min-w-0 flex-1 bg-transparent text-right font-mono text-base text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-muted)]"
+          />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className={cn('space-y-2', className)}>
@@ -261,6 +282,7 @@ export function POSVisualKeyboardField({
   inputClassName?: string
 }) {
   const [open, setOpen] = useState(false)
+  const inputMode = usePOSPreferencesStore((state) => state.inputMode)
   const commonClassName = cn(
     'w-full rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none',
     open && 'border-[var(--color-accent-amber)] ring-1 ring-[var(--color-accent-amber)]/30',
@@ -272,23 +294,25 @@ export function POSVisualKeyboardField({
       {label && <label className="block text-xs font-medium text-[var(--color-text-secondary)]">{label}</label>}
       {multiline ? (
         <textarea
-          readOnly
+          readOnly={inputMode === 'touchscreen'}
           value={value}
-          onClick={() => setOpen((current) => !current)}
+          onChange={(event) => onChange(event.target.value)}
+          onClick={() => inputMode === 'touchscreen' && setOpen((current) => !current)}
           placeholder={placeholder}
           rows={rows}
           className={cn(commonClassName, 'resize-none')}
         />
       ) : (
         <input
-          readOnly
+          readOnly={inputMode === 'touchscreen'}
           value={value}
-          onClick={() => setOpen((current) => !current)}
+          onChange={(event) => onChange(event.target.value)}
+          onClick={() => inputMode === 'touchscreen' && setOpen((current) => !current)}
           placeholder={placeholder}
           className={cn(commonClassName, 'h-9')}
         />
       )}
-      {open && <POSVisualKeyboard value={value} onChange={onChange} />}
+      {inputMode === 'touchscreen' && open && <POSVisualKeyboard value={value} onChange={onChange} />}
     </div>
   )
 }

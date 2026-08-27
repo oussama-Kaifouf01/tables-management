@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 export type POSOrderTypeKey = 'dine_in' | 'takeaway' | 'glovo'
+export type POSInputMode = 'laptop' | 'touchscreen'
 
 export interface POSOrderTypeOption {
   key: POSOrderTypeKey
@@ -27,8 +28,10 @@ export const DEFAULT_POS_RESTAURANT_PREFERENCES: POSRestaurantPreferences = {
 
 interface POSPreferencesStore {
   coversEnabled: boolean
+  inputMode: POSInputMode
   restaurantPreferences: Record<string, POSRestaurantPreferences>
   setCoversEnabled: (enabled: boolean) => void
+  setInputMode: (mode: POSInputMode) => void
   setOrderTypeToggleEnabled: (restaurantId: string | null | undefined, enabled: boolean) => void
   setOrderTypeOption: (
     restaurantId: string | null | undefined,
@@ -59,8 +62,10 @@ export const usePOSPreferencesStore = create<POSPreferencesStore>()(
   persist(
     (set) => ({
       coversEnabled: true,
+      inputMode: 'laptop',
       restaurantPreferences: {},
       setCoversEnabled: (coversEnabled) => set({ coversEnabled }),
+      setInputMode: (inputMode) => set({ inputMode }),
       setOrderTypeToggleEnabled: (restaurantId, enabled) => set((state) => {
         const key = prefKey(restaurantId)
         const current = getPOSRestaurantPreferences(state.restaurantPreferences, restaurantId)
@@ -91,6 +96,7 @@ export const usePOSPreferencesStore = create<POSPreferencesStore>()(
       name: 'pos-preferences-store',
       partialize: (state) => ({
         coversEnabled: state.coversEnabled,
+        inputMode: state.inputMode,
         restaurantPreferences: state.restaurantPreferences,
       }),
     },

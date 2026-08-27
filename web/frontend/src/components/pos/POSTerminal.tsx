@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, memo, useEffect, type ReactNode } from 'react'
+import { useState, useMemo, useCallback, memo, useEffect, useRef, type ReactNode } from 'react'
 import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Check } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -363,6 +363,8 @@ function FocusedOrderItemEditor({
   onSaveNote: () => void
   onClose: () => void
 }) {
+  const inputMode = usePOSPreferencesStore((state) => state.inputMode)
+
   return (
     <div className="shrink-0 border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3">
       <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-3">
@@ -387,19 +389,23 @@ function FocusedOrderItemEditor({
         <div className="space-y-2">
           <textarea
             aria-label="Item note"
+            readOnly={inputMode === 'touchscreen'}
             value={noteDraft}
             onChange={(event) => onNoteDraftChange(event.target.value)}
+            onClick={() => inputMode === 'touchscreen' && onKeyboardOpenChange(true)}
             rows={3}
             placeholder="Add kitchen note..."
             className="w-full resize-none rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/40"
           />
-          {keyboardOpen && (
+          {inputMode === 'touchscreen' && keyboardOpen && (
             <POSVisualKeyboard value={noteDraft} onChange={onNoteDraftChange} />
           )}
           <div className="flex gap-2">
-            <Button size="sm" variant="secondary" className="justify-center" onClick={() => onKeyboardOpenChange(!keyboardOpen)}>
-              {keyboardOpen ? 'Hide keyboard' : 'Show keyboard'}
-            </Button>
+            {inputMode === 'touchscreen' && (
+              <Button size="sm" variant="secondary" className="justify-center" onClick={() => onKeyboardOpenChange(!keyboardOpen)}>
+                {keyboardOpen ? 'Hide keyboard' : 'Show keyboard'}
+              </Button>
+            )}
             <Button size="sm" className="flex-1 justify-center" loading={saving} onClick={onSaveNote}>
               <Check className="h-4 w-4" />
               Save note
@@ -434,6 +440,7 @@ export function POSTerminal({
   const [search, setSearch] = useState('')
   const [covers, setCovers] = useState(2)
   const [showCheckout, setShowCheckout] = useState(false)
+  const [checkoutOrderDocumentId, setCheckoutOrderDocumentId] = useState<string | null>(null)
   const [variantModal, setVariantModal] = useState<MenuItem | null>(null)
   const [pickedVariantId, setPickedVariantId] = useState<string>('')
   const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
@@ -445,6 +452,7 @@ export function POSTerminal({
   )
   const [selectedOrderType, setSelectedOrderType] = useState<POSOrderTypeKey>('dine_in')
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const pendingSelectionRef = useRef<string | null>(null)
   const [noteDraft, setNoteDraft] = useState('')
   const enabledOrderTypeOptions = restaurantPrefs.orderTypeOptions.filter((option) => option.enabled)
   const orderTypeSelectorEnabled = restaurantPrefs.orderTypeToggleEnabled && enabledOrderTypeOptions.length > 0
@@ -531,7 +539,13 @@ export function POSTerminal({
       setNoteEditorItemId(null)
       return
     }
-    if (!selectedItemId || !orderItems.some((item) => item.documentId === selectedItemId)) {
+    const pendingSelection = pendingSelectionRef.current
+    if (pendingSelection) {
+      if (orderItems.some((item) => item.documentId === pendingSelection)) {
+        setSelectedItemId(pendingSelection)
+        pendingSelectionRef.current = null
+      }
+    } else if (!selectedItemId || !orderItems.some((item) => item.documentId === selectedItemId)) {
       setSelectedItemId(orderItems[0].documentId)
     }
     if (noteEditorItemId && !orderItems.some((item) => item.documentId === noteEditorItemId)) {
@@ -596,7 +610,10 @@ export function POSTerminal({
         {
           onSuccess: (res: any) => {
             const documentId = res?.data?.documentId
-            if (documentId) setSelectedItemId(documentId)
+            if (documentId) {
+              pendingSelectionRef.current = documentId
+              setSelectedItemId(documentId)
+            }
           },
         },
       )
@@ -863,7 +880,7 @@ export function POSTerminal({
           {activeOrder && isSyncPending && (
             <div className="mx-3 mb-3 flex shrink-0 items-start gap-2 rounded-[var(--radius-md)] border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
               <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>This order is queued offline. Kitchen, payment, and void actions unlock after sync.</span>
+              <span>This order is safely stored offline. Kitchen and void actions unlock after sync; checkout remains available.</span>
             </div>
           )}
 
@@ -889,9 +906,11 @@ export function POSTerminal({
               </Button>
               <Button
                 className="w-full justify-center sm:flex-1"
-                disabled={orderItems.length === 0 || activeOrder.status === 'voided' || isSyncPending}
-                title={isSyncPending ? 'Payment is available after this order syncs' : undefined}
-                onClick={() => setShowCheckout(true)}
+                disabled={orderItems.length === 0 || activeOrder.status === 'voided'}
+                onClick={() => {
+                  setCheckoutOrderDocumentId(activeOrder.documentId)
+                  setShowCheckout(true)
+                }}
               >
                 <CreditCard className="h-4 w-4" />
                 Pay · {money(grossTotal)}
@@ -982,15 +1001,15 @@ export function POSTerminal({
       </div>
 
       {/* ── Checkout modal ─────────────────────────────────────────────────── */}
-      {activeOrder && (
+      {checkoutOrderDocumentId && (
         <POSCheckoutModal
           open={showCheckout}
           onClose={() => {
             setShowCheckout(false)
-            // If order is now paid, go back to table grid
-            if (activeOrder.status === 'paid') onBack()
+            setCheckoutOrderDocumentId(null)
+            if (!activeOrder) onBack()
           }}
-          orderDocumentId={activeOrder.documentId}
+          orderDocumentId={checkoutOrderDocumentId}
         />
       )}
 

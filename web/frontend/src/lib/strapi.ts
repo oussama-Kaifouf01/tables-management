@@ -3,6 +3,11 @@ import { storage } from '@/utils/storage'
 import { STRAPI_BASE_URL } from '@/config/api'
 
 const STRAPI_URL = STRAPI_BASE_URL
+const REQUEST_TIMEOUT_MS = 15_000
+
+function requestSignal(): AbortSignal {
+  return AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+}
 
 export class StrapiError extends Error {
   status: number
@@ -59,6 +64,7 @@ export async function strapiGet<T>(
   const res = await fetch(`${STRAPI_URL}${path}${query}`, {
     method: 'GET',
     headers: getAuthHeaders(),
+    signal: requestSignal(),
   })
   return handleResponse<StrapiResponse<T>>(res)
 }
@@ -71,6 +77,7 @@ export async function strapiPost<T>(
     method: 'POST',
     headers: getAuthHeaders(),
     body: JSON.stringify(body),
+    signal: requestSignal(),
   })
   return handleResponse<StrapiResponse<T>>(res)
 }
@@ -83,6 +90,7 @@ export async function strapiPatch<T>(
     method: 'PATCH',
     headers: getAuthHeaders(),
     body: JSON.stringify(body),
+    signal: requestSignal(),
   })
   return handleResponse<StrapiResponse<T>>(res)
 }
@@ -95,6 +103,7 @@ export async function strapiPut<T>(
     method: 'PUT',
     headers: getAuthHeaders(),
     body: JSON.stringify(body),
+    signal: requestSignal(),
   })
   return handleResponse<StrapiResponse<T>>(res)
 }
@@ -103,6 +112,7 @@ export async function strapiDelete(path: string): Promise<void> {
   const res = await fetch(`${STRAPI_URL}${path}`, {
     method: 'DELETE',
     headers: getAuthHeaders(),
+    signal: requestSignal(),
   })
   await handleResponse<void>(res)
 }

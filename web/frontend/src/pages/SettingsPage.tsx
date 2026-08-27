@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin, Printer, Usb, Cable, Monitor, Sun, Moon } from 'lucide-react'
+import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin, Printer, Usb, Cable, Monitor, Sun, Moon, Laptop, Tablet } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -1082,6 +1082,8 @@ function FeaturesTab() {
   const [posMode, setPosMode] = useState<POSMode>('hybrid')
   const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
   const setCoversEnabled = usePOSPreferencesStore((s) => s.setCoversEnabled)
+  const inputMode = usePOSPreferencesStore((s) => s.inputMode)
+  const setInputMode = usePOSPreferencesStore((s) => s.setInputMode)
   const appRestaurantId = useAppStore((s) => s.restaurantId)
   const preferenceRestaurantId = restaurant?.documentId ?? appRestaurantId
   const restaurantPreferences = usePOSPreferencesStore((s) => s.restaurantPreferences)
@@ -1185,6 +1187,37 @@ function FeaturesTab() {
               </div>
 
               <div className="border-t border-[var(--color-border-subtle)] pt-3">
+                <div className="mb-3">
+                  <p className="text-sm font-semibold text-[var(--color-text-primary)]">This device is a</p>
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    This preference is saved only on this device and controls how POS text and number fields work.
+                  </p>
+                </div>
+                <div className="mb-3 grid gap-2 sm:grid-cols-2">
+                  {[
+                    { value: 'laptop' as const, label: 'Laptop', hint: 'Use the physical or system keyboard.', icon: Laptop },
+                    { value: 'touchscreen' as const, label: 'Touch screen', hint: 'Show the POS keyboard and number pad.', icon: Tablet },
+                  ].map(({ value, label, hint, icon: Icon }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setInputMode(value)}
+                      aria-pressed={inputMode === value}
+                      className={cn(
+                        'flex items-start gap-3 rounded-[var(--radius-md)] border p-3 text-left transition-colors',
+                        inputMode === value
+                          ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)]'
+                          : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] hover:border-[var(--color-border-default)]',
+                      )}
+                    >
+                      <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-accent-amber)]" />
+                      <span>
+                        <span className="block text-sm font-semibold text-[var(--color-text-primary)]">{label}</span>
+                        <span className="mt-1 block text-xs text-[var(--color-text-muted)]">{hint}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
                 <label className="flex items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-3">
                   <span>
                     <span className="block text-sm font-semibold text-[var(--color-text-primary)]">Track covers in POS</span>

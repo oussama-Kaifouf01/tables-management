@@ -21,6 +21,12 @@ export function useSyncEngine() {
       if (restaurantId) {
         start()
         runInitialSync(restaurantId, setProgress)
+          .then(() => Promise.all([
+            queryClient.refetchQueries({ queryKey: ['pos-report-eod'], type: 'all' }),
+            queryClient.refetchQueries({ queryKey: ['pos-report-items'], type: 'all' }),
+            queryClient.refetchQueries({ queryKey: ['pos-report-daily'], type: 'all' }),
+            queryClient.refetchQueries({ queryKey: ['pos-day-session'], type: 'all' }),
+          ]))
           .catch(console.error)
           .finally(done)
       }
