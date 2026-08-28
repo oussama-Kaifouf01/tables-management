@@ -20,6 +20,18 @@ export default {
     },
     {
       method: 'GET',
+      path: '/restaurants/:documentId/receiver-active',
+      handler: 'restaurant.receiverActiveRestaurant',
+      config: { policies: [] },
+    },
+    {
+      method: 'PUT',
+      path: '/restaurants/:documentId/receiver-asap-settings',
+      handler: 'restaurant.updateReceiverAsapSettings',
+      config: { policies: [] },
+    },
+    {
+      method: 'GET',
       path: '/restaurants/:documentId/ticket-logo',
       handler: 'restaurant.getTicketLogo',
       config: { auth: false, policies: [] },

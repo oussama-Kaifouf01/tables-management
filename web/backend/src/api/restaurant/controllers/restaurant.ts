@@ -27,6 +27,33 @@ function isReceiverAdmin(ctx: any): boolean {
   return !!email && getReceiverAdminEmails().includes(email);
 }
 
+function pickAsapSettings(data: Record<string, any> | undefined | null) {
+  const mode = data?.asapAvailabilityMode;
+  const acceptAsapOrders = data?.acceptAsapOrders;
+  if (typeof acceptAsapOrders !== 'boolean') {
+    return { error: 'acceptAsapOrders must be a boolean.' };
+  }
+  if (mode !== 'schedule' && mode !== 'manual_on' && mode !== 'manual_off') {
+    return { error: 'asapAvailabilityMode must be schedule, manual_on, or manual_off.' };
+  }
+
+  const asapManualUntil = typeof data?.asapManualUntil === 'string' && data.asapManualUntil.trim()
+    ? data.asapManualUntil.trim()
+    : null;
+
+  if (asapManualUntil && Number.isNaN(new Date(asapManualUntil).getTime())) {
+    return { error: 'asapManualUntil must be an ISO date string.' };
+  }
+
+  return {
+    data: {
+      acceptAsapOrders,
+      asapAvailabilityMode: mode,
+      asapManualUntil: mode === 'manual_on' ? asapManualUntil : null,
+    },
+  };
+}
+
 export default factories.createCoreController('api::restaurant.restaurant', ({ strapi }) => ({
   async create(ctx) {
     await this.validateQuery(ctx);
@@ -128,6 +155,97 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
 
     const sanitized = await this.sanitizeOutput(restaurants, ctx);
     return this.transformResponse(sanitized);
+  },
+
+  async receiverActiveRestaurant(ctx) {
+    const documentId = ctx.params?.documentId;
+    if (!documentId) return ctx.badRequest('documentId required.');
+
+    const filters = isReceiverAdmin(ctx)
+      ? { documentId: { $eq: documentId } }
+      : { documentId: { $eq: documentId }, user: { id: { $eq: ctx.state.user.id } } };
+
+    const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
+      filters,
+      populate: { address: true, bookingPageConfig: true, ticketLogo: true },
+      pagination: { pageSize: 1 },
+    });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const openingHours = await (strapi as any).documents('api::opening-hour.opening-hour').findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      pagination: { pageSize: 1000 },
+    });
+    const asap = getEffectiveAsapAvailability(restaurant, openingHours ?? []);
+    const payload = {
+      ...restaurant,
+      acceptAsapOrders: asap.acceptAsapOrders,
+      asapAvailabilityMode: asap.asapAvailabilityMode,
+      asapManualUntil: asap.asapManualUntil,
+      asapScheduleOpen: asap.asapScheduleOpen,
+      asapManualExpiredToday: asap.asapManualExpiredToday,
+    };
+
+    const sanitized = await this.sanitizeOutput(payload, ctx);
+    const response = this.transformResponse(sanitized) as any;
+    response.data = {
+      ...response.data,
+      asapScheduleOpen: asap.asapScheduleOpen,
+      asapManualExpiredToday: asap.asapManualExpiredToday,
+    };
+    return response;
+  },
+
+  async updateReceiverAsapSettings(ctx) {
+    const documentId = ctx.params?.documentId;
+    if (!documentId) return ctx.badRequest('documentId required.');
+
+    const picked = pickAsapSettings(ctx.request.body?.data);
+    if (picked.error) return ctx.badRequest(picked.error);
+
+    const filters = isReceiverAdmin(ctx)
+      ? { documentId: { $eq: documentId } }
+      : { documentId: { $eq: documentId }, user: { id: { $eq: ctx.state.user.id } } };
+
+    const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
+      filters,
+      fields: ['documentId'],
+      pagination: { pageSize: 1 },
+    });
+    if (!restaurants?.[0]) return ctx.notFound('Restaurant not found.');
+
+    await (strapi as any).documents('api::restaurant.restaurant').update({
+      documentId,
+      data: picked.data,
+    });
+
+    const updated = await (strapi as any).documents('api::restaurant.restaurant').findOne({
+      documentId,
+      populate: { address: true, bookingPageConfig: true, ticketLogo: true },
+    });
+    const openingHours = await (strapi as any).documents('api::opening-hour.opening-hour').findMany({
+      filters: { restaurant: { documentId: { $eq: documentId } } },
+      pagination: { pageSize: 1000 },
+    });
+    const asap = getEffectiveAsapAvailability(updated, openingHours ?? []);
+    const payload = {
+      ...updated,
+      acceptAsapOrders: asap.acceptAsapOrders,
+      asapAvailabilityMode: asap.asapAvailabilityMode,
+      asapManualUntil: asap.asapManualUntil,
+      asapScheduleOpen: asap.asapScheduleOpen,
+      asapManualExpiredToday: asap.asapManualExpiredToday,
+    };
+
+    const sanitized = await this.sanitizeOutput(payload, ctx);
+    const response = this.transformResponse(sanitized) as any;
+    response.data = {
+      ...response.data,
+      asapScheduleOpen: asap.asapScheduleOpen,
+      asapManualExpiredToday: asap.asapManualExpiredToday,
+    };
+    return response;
   },
 
   // ── Debug helpers (auth-scoped, only deletes own restaurant's data) ─────────

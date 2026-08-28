@@ -46,6 +46,8 @@ const RESTAURANT_EXTRA_ACTIONS = [
   'findMe',
   'findMeUsage',
   'receiverSwitchRestaurants',
+  'receiverActiveRestaurant',
+  'updateReceiverAsapSettings',
   'debugClearBookings',
   'debugClearCustomers',
   'debugClearAutoLayouts',
@@ -781,7 +783,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v40' });
+  const marker = await pluginStore.get({ key: 'permissions_v41' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -948,7 +950,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v40', value: true });
+  await pluginStore.set({ key: 'permissions_v41', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 
