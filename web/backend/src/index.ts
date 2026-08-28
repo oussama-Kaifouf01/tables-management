@@ -45,6 +45,7 @@ const ACTIONS = ['find', 'findOne', 'create', 'update', 'delete'];
 const RESTAURANT_EXTRA_ACTIONS = [
   'findMe',
   'findMeUsage',
+  'receiverSwitchRestaurants',
   'debugClearBookings',
   'debugClearCustomers',
   'debugClearAutoLayouts',
@@ -334,6 +335,26 @@ function getAllowedFrontendOrigins(): string[] {
   ]));
 }
 
+const DEFAULT_RECEIVER_ADMIN_EMAILS = ['paulo@gmail.com'];
+
+function getReceiverAdminEmails(): string[] {
+  return Array.from(new Set([
+    ...DEFAULT_RECEIVER_ADMIN_EMAILS,
+    process.env.RECEIVER_RESTAURANT_SWITCHER_EMAILS || '',
+    process.env.PLATFORM_ADMIN_EMAILS || '',
+    process.env.PLATFORM_ADMIN_EMAIL || '',
+  ]
+    .join(',')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean)));
+}
+
+function isReceiverAdminEmail(email: string | null | undefined): boolean {
+  const normalized = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  return !!normalized && getReceiverAdminEmails().includes(normalized);
+}
+
 function clientIpFromRequest(req: any): string | null {
   const forwardedFor = req.headers?.['x-forwarded-for'];
   if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
@@ -473,6 +494,7 @@ function attachBookingsWs(strapi: Core.Strapi) {
       const deviceName = url.searchParams.get('deviceName');
       const platform = url.searchParams.get('platform');
       const appVersion = url.searchParams.get('appVersion');
+      const requestedRestaurantDocumentId = url.searchParams.get('restaurantDocumentId')?.trim() || '';
       const ipAddress = clientIpFromRequest(req);
       const userAgent = typeof req.headers?.['user-agent'] === 'string' ? req.headers['user-agent'] : null;
       if (!token) {
@@ -484,13 +506,24 @@ function attachBookingsWs(strapi: Core.Strapi) {
       const jwtService = (strapi as any).plugin('users-permissions').service('jwt');
       const payload = await jwtService.verify(token);
       const userId = payload.id;
+      const user = await (strapi as any).db
+        .query('plugin::users-permissions.user')
+        .findOne({ where: { id: userId }, select: ['email'] });
+      const filters = requestedRestaurantDocumentId
+        ? isReceiverAdminEmail(user?.email)
+          ? { documentId: { $eq: requestedRestaurantDocumentId } }
+          : {
+              documentId: { $eq: requestedRestaurantDocumentId },
+              user: { id: { $eq: userId } },
+            }
+        : { user: { id: { $eq: userId } } };
 
       const restaurants = await (strapi as any)
           .documents('api::restaurant.restaurant')
           .findMany({
-          filters: { user: { id: { $eq: userId } } },
+          filters,
           fields: ['documentId', 'name', 'slug'],
-          limit: 1,
+          pagination: { pageSize: 1 },
         });
       const restaurant = restaurants?.[0];
       if (!restaurant?.documentId) {
@@ -748,7 +781,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v39' });
+  const marker = await pluginStore.get({ key: 'permissions_v40' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -915,7 +948,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v39', value: true });
+  await pluginStore.set({ key: 'permissions_v40', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

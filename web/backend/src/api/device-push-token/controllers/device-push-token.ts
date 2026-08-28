@@ -1,6 +1,26 @@
 import { factories } from '@strapi/strapi';
 import { recordSunmiDiagnosticEvent } from '../../../services/sunmiDiagnostics';
 
+const DEFAULT_RECEIVER_ADMIN_EMAILS = ['paulo@gmail.com'];
+
+function getReceiverAdminEmails(): string[] {
+  return Array.from(new Set([
+    ...DEFAULT_RECEIVER_ADMIN_EMAILS,
+    process.env.RECEIVER_RESTAURANT_SWITCHER_EMAILS || '',
+    process.env.PLATFORM_ADMIN_EMAILS || '',
+    process.env.PLATFORM_ADMIN_EMAIL || '',
+  ]
+    .join(',')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean)));
+}
+
+function isReceiverAdmin(user: any): boolean {
+  const email = typeof user?.email === 'string' ? user.email.trim().toLowerCase() : '';
+  return !!email && getReceiverAdminEmails().includes(email);
+}
+
 export default factories.createCoreController(
   'api::device-push-token.device-push-token' as any,
   ({ strapi }) => ({
@@ -16,17 +36,32 @@ export default factories.createCoreController(
       const appVersion = (body.appVersion as string | undefined) ?? null;
       const nativeToken = (body.nativeToken as string | undefined) ?? null;
       const nativeTokenType = (body.nativeTokenType as string | undefined) ?? null;
+      const requestedRestaurantDocumentId = typeof body.restaurantDocumentId === 'string'
+        ? body.restaurantDocumentId.trim()
+        : '';
 
       if (!token || !platform) {
         return ctx.badRequest('token and platform are required');
       }
 
-      // Resolve the user's restaurant
+      const filters = requestedRestaurantDocumentId
+        ? isReceiverAdmin(user)
+          ? { documentId: { $eq: requestedRestaurantDocumentId } }
+          : {
+              documentId: { $eq: requestedRestaurantDocumentId },
+              user: { id: { $eq: user.id } },
+            }
+        : { user: { id: { $eq: user.id } } };
+
       const restaurants = await (strapi as any)
         .documents('api::restaurant.restaurant')
-        .findMany({ filters: { user: { id: { $eq: user.id } } }, fields: ['documentId', 'name', 'slug'] });
+        .findMany({ filters, fields: ['documentId', 'name', 'slug'], pagination: { pageSize: 1 } });
       const restaurant = restaurants?.[0];
-      if (!restaurant) return ctx.badRequest('User has no restaurant');
+      if (!restaurant) {
+        return requestedRestaurantDocumentId
+          ? ctx.forbidden('You cannot register this device for the selected restaurant.')
+          : ctx.badRequest('User has no restaurant');
+      }
 
       // Upsert: if a row already exists for this token, update it; else create
       const existing = await (strapi as any)

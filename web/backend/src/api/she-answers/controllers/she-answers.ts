@@ -64,14 +64,26 @@ function normalizeWhatsappSenderList(value: unknown): string[] {
 // Helpers
 // ----------------------------------------------------------------
 
+const DEFAULT_PLATFORM_ADMIN_EMAILS = ['paulo@gmail.com'];
+
+function getPlatformAdminEmails(): string[] {
+  return Array.from(new Set([
+    ...DEFAULT_PLATFORM_ADMIN_EMAILS,
+    process.env.PLATFORM_ADMIN_EMAILS || '',
+    process.env.PLATFORM_ADMIN_EMAIL || '',
+    process.env.RECEIVER_RESTAURANT_SWITCHER_EMAILS || '',
+  ]
+    .join(',')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean)));
+}
+
 async function assertPlatformAdmin(ctx: any): Promise<boolean> {
   const email = typeof ctx.state.user?.email === 'string'
     ? ctx.state.user.email.trim().toLowerCase()
     : '';
-  const allowed = (process.env.PLATFORM_ADMIN_EMAILS || process.env.PLATFORM_ADMIN_EMAIL || '')
-    .split(',')
-    .map((value) => value.trim().toLowerCase())
-    .filter(Boolean);
+  const allowed = getPlatformAdminEmails();
   if (!email || allowed.length === 0 || !allowed.includes(email)) {
     ctx.forbidden('Platform admin only.');
     return false;
@@ -969,14 +981,26 @@ export default {
   // POST /api/she-answers/sunmi-diagnostics/events
   async recordSunmiDiagnostic(ctx: any) {
     const strapiInstance = strapi as any;
-    const restaurant = await getCallerRestaurant(ctx, strapiInstance);
-    if (!restaurant) return ctx.notFound('Restaurant not found.');
-
     const body = (ctx.request.body ?? {}) as Record<string, any>;
     const eventType = typeof body.eventType === 'string' && body.eventType.trim()
       ? body.eventType.trim()
       : null;
     if (!eventType) return ctx.badRequest('eventType is required');
+    const requestedRestaurantDocumentId = typeof body.restaurantDocumentId === 'string'
+      ? body.restaurantDocumentId.trim()
+      : '';
+
+    let restaurant = await getCallerRestaurant(ctx, strapiInstance);
+    if (requestedRestaurantDocumentId && restaurant?.documentId !== requestedRestaurantDocumentId) {
+      if (!await assertPlatformAdmin(ctx)) return;
+      const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+        filters: { documentId: { $eq: requestedRestaurantDocumentId } },
+        fields: ['documentId', 'name', 'slug'],
+        pagination: { pageSize: 1 },
+      });
+      restaurant = restaurants?.[0] ?? null;
+    }
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
 
     const entry = recordSunmiDiagnosticEvent({
       eventType,

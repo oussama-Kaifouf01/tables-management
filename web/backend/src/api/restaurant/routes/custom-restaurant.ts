@@ -14,6 +14,12 @@ export default {
     },
     {
       method: 'GET',
+      path: '/restaurants/receiver-switch-options',
+      handler: 'restaurant.receiverSwitchRestaurants',
+      config: { policies: [] },
+    },
+    {
+      method: 'GET',
       path: '/restaurants/:documentId/ticket-logo',
       handler: 'restaurant.getTicketLogo',
       config: { auth: false, policies: [] },

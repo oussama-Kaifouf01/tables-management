@@ -5,6 +5,28 @@ import sharp from 'sharp';
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
 import { getEffectiveAsapAvailability } from '../../../utils/asapAvailability';
 
+const DEFAULT_RECEIVER_ADMIN_EMAILS = ['paulo@gmail.com'];
+
+function getReceiverAdminEmails(): string[] {
+  return Array.from(new Set([
+    ...DEFAULT_RECEIVER_ADMIN_EMAILS,
+    process.env.RECEIVER_RESTAURANT_SWITCHER_EMAILS || '',
+    process.env.PLATFORM_ADMIN_EMAILS || '',
+    process.env.PLATFORM_ADMIN_EMAIL || '',
+  ]
+    .join(',')
+    .split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean)));
+}
+
+function isReceiverAdmin(ctx: any): boolean {
+  const email = typeof ctx.state.user?.email === 'string'
+    ? ctx.state.user.email.trim().toLowerCase()
+    : '';
+  return !!email && getReceiverAdminEmails().includes(email);
+}
+
 export default factories.createCoreController('api::restaurant.restaurant', ({ strapi }) => ({
   async create(ctx) {
     await this.validateQuery(ctx);
@@ -92,6 +114,20 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         : restaurant;
     });
     return response;
+  },
+
+  async receiverSwitchRestaurants(ctx) {
+    if (!isReceiverAdmin(ctx)) return ctx.forbidden('Receiver admin only.');
+
+    const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
+      fields: ['id', 'documentId', 'name', 'slug', 'currency', 'timezoneId', 'onboardingCompleted'],
+      populate: { ticketLogo: true },
+      sort: ['name:asc'],
+      pagination: { pageSize: 500 },
+    });
+
+    const sanitized = await this.sanitizeOutput(restaurants, ctx);
+    return this.transformResponse(sanitized);
   },
 
   // ── Debug helpers (auth-scoped, only deletes own restaurant's data) ─────────
