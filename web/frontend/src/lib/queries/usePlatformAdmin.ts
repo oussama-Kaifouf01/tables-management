@@ -148,6 +148,43 @@ export interface OrderMonitorRow {
   events: SunmiDiagnosticLog[]
 }
 
+export interface OrderMonitorRestaurantOrder {
+  orderDocumentId: string
+  createdAt: string
+  status: string | null
+  source: string | null
+  fulfillmentMethod: string | null
+  asap: boolean
+  seenByRestaurant: boolean
+  guestName: string | null
+  itemCount: number
+  severity: 'healthy' | 'warning' | 'critical'
+  reason: string
+}
+
+export interface OrderMonitorRestaurant {
+  restaurant: {
+    documentId: string
+    name: string | null
+    slug: string | null
+    phone: string | null
+  }
+  activeOrders: number
+  requestOrders: number
+  approvedOrders: number
+  readyOrders: number
+  deliveryOrders: number
+  unseenOrders: number
+  healthyOrders: number
+  warningOrders: number
+  criticalOrders: number
+  successPercent: number | null
+  latestOrderAt: string | null
+  latestFailureAt: string | null
+  latestFailureReason: string | null
+  currentOrders: OrderMonitorRestaurantOrder[]
+}
+
 export interface OrderMonitorResponse {
   generatedAt: string
   counts: {
@@ -156,6 +193,7 @@ export interface OrderMonitorResponse {
     warning: number
     critical: number
   }
+  restaurants: OrderMonitorRestaurant[]
   rows: OrderMonitorRow[]
 }
 

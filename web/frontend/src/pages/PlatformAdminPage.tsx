@@ -36,6 +36,7 @@ import {
   type AdminAgentKbDoc,
   type AdminAgentDebugLog,
   type OrderMonitorRow,
+  type OrderMonitorRestaurant,
   type OrderMonitorStage,
   type OrderMonitorStageStatus,
   type SunmiDiagnosticLog,
@@ -582,6 +583,103 @@ function severityClass(severity: OrderMonitorRow['severity']) {
   return 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
 }
 
+function restaurantHealthClass(restaurant: OrderMonitorRestaurant, selected: boolean) {
+  const selectedClass = selected ? 'ring-2 ring-purple-400/60' : ''
+  if (restaurant.criticalOrders > 0) {
+    return `border-red-500/45 bg-red-500/10 hover:bg-red-500/15 ${selectedClass}`
+  }
+  if (restaurant.warningOrders > 0 || restaurant.unseenOrders > 0) {
+    return `border-amber-500/45 bg-amber-500/10 hover:bg-amber-500/15 ${selectedClass}`
+  }
+  if (restaurant.activeOrders > 0) {
+    return `border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/15 ${selectedClass}`
+  }
+  return `border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] hover:bg-white/[0.03] ${selectedClass}`
+}
+
+function formatMonitorTimestamp(value: string | null | undefined) {
+  if (!value) return 'No active orders'
+  return new Date(value).toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function RestaurantHeatmapCard({
+  restaurant,
+  selected,
+  onSelect,
+}: {
+  restaurant: OrderMonitorRestaurant
+  selected: boolean
+  onSelect: () => void
+}) {
+  const name = restaurant.restaurant.name ?? restaurant.restaurant.slug ?? 'Unknown restaurant'
+  const riskCount = restaurant.criticalOrders + restaurant.warningOrders
+  const latestReason = restaurant.latestFailureReason ?? (
+    restaurant.activeOrders > 0 ? 'Current orders look healthy.' : 'No active order activity.'
+  )
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`min-h-[10rem] rounded-lg border p-3 text-left transition-colors ${restaurantHealthClass(restaurant, selected)}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{name}</p>
+          <p className="mt-0.5 truncate text-xs text-[var(--color-text-muted)]">{restaurant.restaurant.slug ?? restaurant.restaurant.phone ?? 'no slug'}</p>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="text-2xl font-semibold text-[var(--color-text-primary)]">{restaurant.activeOrders}</p>
+          <p className="text-[0.65rem] uppercase tracking-wide text-[var(--color-text-muted)]">active</p>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
+        <div>
+          <p className="text-sm font-semibold text-emerald-300">
+            {restaurant.successPercent === null ? '-' : `${restaurant.successPercent}%`}
+          </p>
+          <p className="text-[0.6rem] uppercase tracking-wide text-[var(--color-text-muted)]">success</p>
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-amber-300">{restaurant.requestOrders}</p>
+          <p className="text-[0.6rem] uppercase tracking-wide text-[var(--color-text-muted)]">new</p>
+        </div>
+        <div>
+          <p className="text-sm font-semibold text-sky-300">{restaurant.unseenOrders}</p>
+          <p className="text-[0.6rem] uppercase tracking-wide text-[var(--color-text-muted)]">unseen</p>
+        </div>
+        <div>
+          <p className={`text-sm font-semibold ${riskCount > 0 ? 'text-red-300' : 'text-[var(--color-text-muted)]'}`}>{riskCount}</p>
+          <p className="text-[0.6rem] uppercase tracking-wide text-[var(--color-text-muted)]">risk</p>
+        </div>
+      </div>
+
+      <div className="mt-3 space-y-1.5">
+        {restaurant.currentOrders.length > 0 ? restaurant.currentOrders.slice(0, 3).map((order) => (
+          <div key={order.orderDocumentId} className="flex items-center justify-between gap-2 text-xs">
+            <span className={`shrink-0 rounded border px-1.5 py-0.5 uppercase ${severityClass(order.severity)}`}>{order.severity}</span>
+            <span className="min-w-0 flex-1 truncate text-[var(--color-text-secondary)]">
+              {order.guestName ?? 'Guest'} | {order.status ?? 'unknown'} | {order.itemCount} item{order.itemCount === 1 ? '' : 's'}
+            </span>
+          </div>
+        )) : (
+          <p className="text-xs text-[var(--color-text-muted)]">No active orders right now.</p>
+        )}
+      </div>
+
+      <p className="mt-3 truncate text-xs text-[var(--color-text-muted)]" title={latestReason}>
+        {formatMonitorTimestamp(restaurant.latestOrderAt)} | {latestReason}
+      </p>
+    </button>
+  )
+}
+
 function StageCell({ title, stage }: { title: string; stage: OrderMonitorStage }) {
   return (
     <div className={`min-w-[8.5rem] rounded-md border px-2.5 py-2 ${stageClass(stage.status)}`} title={stage.message ?? stage.label}>
@@ -689,11 +787,26 @@ function OrderMonitorCard({ row }: { row: OrderMonitorRow }) {
 }
 
 function OrderMonitorPanel() {
-  const { data, isLoading, refetch } = useAdminOrderMonitor({ limit: 100 })
   const [search, setSearch] = useState('')
   const [severity, setSeverity] = useState<'all' | OrderMonitorRow['severity']>('all')
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState('')
+  const { data, isLoading, refetch } = useAdminOrderMonitor({
+    restaurantDocumentId: selectedRestaurantId || undefined,
+    limit: 120,
+  })
 
   const rows = data?.rows ?? []
+  const restaurants = data?.restaurants ?? []
+  const selectedRestaurant = restaurants.find((restaurant) => restaurant.restaurant.documentId === selectedRestaurantId)
+  const activeTotals = restaurants.reduce(
+    (totals, restaurant) => ({
+      active: totals.active + restaurant.activeOrders,
+      request: totals.request + restaurant.requestOrders,
+      unseen: totals.unseen + restaurant.unseenOrders,
+      risk: totals.risk + restaurant.warningOrders + restaurant.criticalOrders,
+    }),
+    { active: 0, request: 0, unseen: 0, risk: 0 },
+  )
   const query = search.trim().toLowerCase()
   const filteredRows = rows.filter((row) => {
     const severityOk = severity === 'all' || row.severity === severity
@@ -716,7 +829,7 @@ function OrderMonitorPanel() {
         <div>
           <h2 className="text-base font-semibold text-[var(--color-text-primary)]">Order Monitor</h2>
           <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-            Tracks whether each recent order was dispatched, received by a Sunmi device, seen by the restaurant, and printed.
+            Realtime order health by restaurant, with detailed workflow traces for dispatch, Sunmi receipt, restaurant visibility, and printing.
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={() => refetch()} disabled={isLoading}>
@@ -726,10 +839,10 @@ function OrderMonitorPanel() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          ['Total', data?.counts.total ?? 0, 'text-[var(--color-text-primary)]'],
-          ['Healthy', data?.counts.healthy ?? 0, 'text-emerald-300'],
-          ['Warning', data?.counts.warning ?? 0, 'text-amber-300'],
-          ['Critical', data?.counts.critical ?? 0, 'text-red-300'],
+          ['Active orders', activeTotals.active, 'text-[var(--color-text-primary)]'],
+          ['Waiting accept', activeTotals.request, 'text-amber-300'],
+          ['Unseen', activeTotals.unseen, 'text-sky-300'],
+          ['At risk', activeTotals.risk, 'text-red-300'],
         ].map(([label, value, color]) => (
           <div key={label} className="rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{label}</p>
@@ -738,13 +851,66 @@ function OrderMonitorPanel() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-[1fr_12rem] gap-3">
+      <div>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Restaurant Heatmap</p>
+            <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+              {selectedRestaurant
+                ? `Showing workflow details for ${selectedRestaurant.restaurant.name ?? selectedRestaurant.restaurant.slug ?? 'selected restaurant'}.`
+                : 'Showing all restaurants. Select one to inspect its current orders and traces.'}
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setSelectedRestaurantId('')}
+            disabled={!selectedRestaurantId}
+          >
+            All restaurants
+          </Button>
+        </div>
+        {isLoading && restaurants.length === 0 ? (
+          <div className="flex justify-center py-8">
+            <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" />
+          </div>
+        ) : restaurants.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[var(--color-border-subtle)] p-6 text-sm text-[var(--color-text-muted)]">
+            No restaurants found for the platform monitor.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2">
+            {restaurants.map((restaurant) => (
+              <RestaurantHeatmapCard
+                key={restaurant.restaurant.documentId}
+                restaurant={restaurant}
+                selected={restaurant.restaurant.documentId === selectedRestaurantId}
+                onSelect={() => setSelectedRestaurantId(restaurant.restaurant.documentId)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_14rem_12rem] gap-3">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search restaurant, order id, customer phone, or source"
           className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-purple-500/60"
         />
+        <select
+          value={selectedRestaurantId}
+          onChange={(e) => setSelectedRestaurantId(e.target.value)}
+          className="px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none"
+        >
+          <option value="">All restaurants</option>
+          {restaurants.map((restaurant) => (
+            <option key={restaurant.restaurant.documentId} value={restaurant.restaurant.documentId}>
+              {restaurant.restaurant.name ?? restaurant.restaurant.slug ?? restaurant.restaurant.documentId}
+            </option>
+          ))}
+        </select>
         <select
           value={severity}
           onChange={(e) => setSeverity(e.target.value as 'all' | OrderMonitorRow['severity'])}
@@ -763,7 +929,7 @@ function OrderMonitorPanel() {
         </div>
       ) : filteredRows.length === 0 ? (
         <div className="rounded-lg border border-dashed border-[var(--color-border-subtle)] p-6 text-sm text-[var(--color-text-muted)]">
-          No matching orders.
+          No matching workflow traces.
         </div>
       ) : (
         <div className="space-y-2">

@@ -125,6 +125,7 @@ const PRINT_OK_EVENTS = new Set(['client_auto_print_succeeded']);
 const PRINT_FAIL_EVENTS = new Set(['client_auto_print_failed']);
 const PRINT_SKIP_EVENTS = new Set(['client_auto_print_skipped']);
 const SEEN_OK_EVENTS = new Set(['client_order_mark_seen_succeeded']);
+const ACTIVE_ORDER_STATUSES = ['request', 'approved', 'arrived', 'in_delivery'];
 
 function mostRecentEvent(events: SunmiDiagnosticLogEntry[], types: Set<string>) {
   return events.find((entry) => types.has(entry.eventType)) ?? null;
@@ -212,6 +213,102 @@ function summarizeOrderDelivery(order: any, events: SunmiDiagnosticLogEntry[], n
       print: printStage,
     },
   };
+}
+
+function summarizeRestaurantOrders(args: {
+  restaurants: any[];
+  orders: any[];
+  diagnosticsByOrder: Map<string, SunmiDiagnosticLogEntry[]>;
+  nowMs: number;
+}) {
+  const byRestaurant = new Map<string, any>();
+  for (const restaurant of args.restaurants ?? []) {
+    if (!restaurant?.documentId) continue;
+    byRestaurant.set(restaurant.documentId, {
+      restaurant: {
+        documentId: restaurant.documentId,
+        name: restaurant.name ?? null,
+        slug: restaurant.slug ?? null,
+        phone: restaurant.phone ?? null,
+      },
+      activeOrders: 0,
+      requestOrders: 0,
+      approvedOrders: 0,
+      readyOrders: 0,
+      deliveryOrders: 0,
+      unseenOrders: 0,
+      healthyOrders: 0,
+      warningOrders: 0,
+      criticalOrders: 0,
+      successPercent: null,
+      latestOrderAt: null,
+      latestFailureAt: null,
+      latestFailureReason: null,
+      currentOrders: [],
+    });
+  }
+
+  for (const order of args.orders ?? []) {
+    const restaurantDocumentId = order.restaurant?.documentId;
+    if (!restaurantDocumentId) continue;
+    const row = byRestaurant.get(restaurantDocumentId);
+    if (!row) continue;
+
+    const events = args.diagnosticsByOrder.get(order.documentId) ?? [];
+    const summary = summarizeOrderDelivery(order, events, args.nowMs);
+    row.activeOrders += 1;
+    if (order.status === 'request') row.requestOrders += 1;
+    if (order.status === 'approved') row.approvedOrders += 1;
+    if (order.status === 'arrived') row.readyOrders += 1;
+    if (order.fulfillmentMethod === 'delivery' || order.status === 'in_delivery') row.deliveryOrders += 1;
+    if (order.seenByRestaurant !== true) row.unseenOrders += 1;
+    if (summary.severity === 'healthy') row.healthyOrders += 1;
+    if (summary.severity === 'warning') row.warningOrders += 1;
+    if (summary.severity === 'critical') row.criticalOrders += 1;
+
+    if (!row.latestOrderAt || new Date(order.createdAt).getTime() > new Date(row.latestOrderAt).getTime()) {
+      row.latestOrderAt = order.createdAt;
+    }
+    if (summary.severity !== 'healthy') {
+      const failureAt = order.updatedAt ?? order.createdAt;
+      if (!row.latestFailureAt || new Date(failureAt).getTime() > new Date(row.latestFailureAt).getTime()) {
+        row.latestFailureAt = failureAt;
+        row.latestFailureReason = summary.reason;
+      }
+    }
+    if (row.currentOrders.length < 5) {
+      row.currentOrders.push({
+        orderDocumentId: order.documentId,
+        createdAt: order.createdAt,
+        status: order.status ?? null,
+        source: order.source ?? null,
+        fulfillmentMethod: order.fulfillmentMethod ?? null,
+        asap: order.asap === true,
+        seenByRestaurant: order.seenByRestaurant === true,
+        guestName: order.guest?.name ?? null,
+        itemCount: (order.preOrderItems ?? []).reduce(
+          (sum: number, item: any) => sum + (Number(item.quantity) || 1),
+          0,
+        ),
+        severity: summary.severity,
+        reason: summary.reason,
+      });
+    }
+  }
+
+  return Array.from(byRestaurant.values())
+    .map((row) => ({
+      ...row,
+      successPercent: row.activeOrders > 0
+        ? Math.round((row.healthyOrders / row.activeOrders) * 100)
+        : null,
+    }))
+    .sort((a, b) => {
+      if (a.criticalOrders !== b.criticalOrders) return b.criticalOrders - a.criticalOrders;
+      if (a.warningOrders !== b.warningOrders) return b.warningOrders - a.warningOrders;
+      if (a.activeOrders !== b.activeOrders) return b.activeOrders - a.activeOrders;
+      return String(a.restaurant.name ?? '').localeCompare(String(b.restaurant.name ?? ''));
+    });
 }
 
 async function getCallerRestaurant(ctx: any, strapiInstance: any) {
@@ -1290,28 +1387,45 @@ export default {
       filters.restaurant = { documentId: { $eq: restaurantDocumentId } };
     }
 
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      fields: ['documentId', 'name', 'slug', 'phone'],
+      sort: ['name:asc'],
+      pagination: { pageSize: 500 },
+    });
+
+    const orderFields = [
+      'documentId',
+      'bookosId',
+      'status',
+      'source',
+      'fulfillmentMethod',
+      'asap',
+      'date',
+      'time',
+      'seenByRestaurant',
+      'createdAt',
+      'updatedAt',
+    ];
+    const orderPopulate = {
+      restaurant: { fields: ['documentId', 'name', 'slug'] },
+      guest: true,
+      preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
+    };
+
     const orders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
       filters,
-      fields: [
-        'documentId',
-        'bookosId',
-        'status',
-        'source',
-        'fulfillmentMethod',
-        'asap',
-        'date',
-        'time',
-        'seenByRestaurant',
-        'createdAt',
-        'updatedAt',
-      ],
-      populate: {
-        restaurant: { fields: ['documentId', 'name', 'slug'] },
-        guest: true,
-        preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
-      },
+      fields: orderFields,
+      populate: orderPopulate,
       sort: ['createdAt:desc'],
       pagination: { pageSize },
+    });
+
+    const activeOrders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+      filters: { status: { $in: ACTIVE_ORDER_STATUSES } },
+      fields: orderFields,
+      populate: orderPopulate,
+      sort: ['createdAt:desc'],
+      pagination: { pageSize: 500 },
     });
 
     const diagnostics = listSunmiDiagnosticLogs({ limit: 1000 });
@@ -1377,6 +1491,12 @@ export default {
           warning: rows.filter((row: any) => row.severity === 'warning').length,
           critical: rows.filter((row: any) => row.severity === 'critical').length,
         },
+        restaurants: summarizeRestaurantOrders({
+          restaurants,
+          orders: activeOrders ?? [],
+          diagnosticsByOrder,
+          nowMs,
+        }),
         rows,
       },
     };
