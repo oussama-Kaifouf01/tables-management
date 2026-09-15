@@ -89,6 +89,21 @@ function sourceLabel(source: string | undefined) {
   return source.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
+function sourceBadge(source: string | undefined) {
+  const style =
+    source === 'she_answers'
+      ? 'border-purple-500/40 bg-purple-500/15 text-purple-500'
+      : source === 'admin_app'
+        ? 'border-blue-500/40 bg-blue-500/15 text-blue-500'
+        : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600'
+
+  return (
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold uppercase ${style}`}>
+      {sourceLabel(source)}
+    </span>
+  )
+}
+
 function matchesSource(order: CustomerOrder, filter: OrderSourceFilter) {
   if (filter === 'all') return true
   if (filter === 'manual') return order.source !== 'she_answers' && order.source !== 'admin_app'
@@ -273,9 +288,10 @@ function OrderRow({
             <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
               {order.guest?.name ?? 'Guest'}
             </p>
+            {sourceBadge(order.source)}
             {statusBadge(order.status)}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-text-muted)]">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--color-text-muted)]">
             <span className="inline-flex items-center gap-1">
               <Clock className="h-3.5 w-3.5" />
               {order.asap ? 'ASAP' : order.time}
@@ -285,8 +301,8 @@ function OrderRow({
               {order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'}
             </span>
             {order.guest?.phone && (
-              <span className="inline-flex items-center gap-1">
-                <Phone className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-accent-amber)]/40 bg-[var(--color-accent-amber-dim)] px-2.5 py-1 text-sm font-bold text-[var(--color-text-primary)]">
+                <Phone className="h-4 w-4 text-[var(--color-accent-amber)]" />
                 {order.guest.phone}
               </span>
             )}
@@ -304,7 +320,7 @@ function OrderRow({
             {formatMoney(total, currency)}
           </p>
           <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-            {count} item{count === 1 ? '' : 's'} from {sourceLabel(order.source)}
+            {count} item{count === 1 ? '' : 's'}
           </p>
           {order.createdAt && (
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
