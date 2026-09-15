@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Clock,
   Users,
+  ClipboardList,
   Settings,
   ChevronLeft,
   UtensilsCrossed,
@@ -39,6 +40,7 @@ export function Sidebar() {
     { to: '/bookings', icon: CalendarDays, label: t('nav.bookings'), count: counts.bookings },
     { to: '/opening-hours', icon: Clock, label: t('nav.openingHours'), count: 0 },
     { to: '/customers', icon: Users, label: t('nav.customers'), count: 0 },
+    { to: '/orders', icon: ClipboardList, label: t('nav.orders'), count: counts.collections },
     { to: '/settings', icon: Settings, label: t('nav.settings'), count: 0 },
   ]
 

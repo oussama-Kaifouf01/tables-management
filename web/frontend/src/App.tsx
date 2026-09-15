@@ -11,6 +11,7 @@ import BookingsPage from './pages/BookingsPage'
 import BookingDetailPage from './pages/BookingDetailPage'
 import OpeningHoursPage from './pages/OpeningHoursPage'
 import CustomersPage from './pages/CustomersPage'
+import OrdersPage from './pages/OrdersPage'
 import SettingsPage from './pages/SettingsPage'
 import SheAnswersPage from './pages/SheAnswersPage'
 import CustomerBookingPage from './pages/CustomerBookingPage'
@@ -68,6 +69,7 @@ function App() {
             <Route path="/bookings/:id" element={<BookingDetailPage />} />
             <Route path="/opening-hours" element={<OpeningHoursPage />} />
             <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/orders" element={<OrdersPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/she-answers" element={<SheAnswersPage />} />
             <Route path="/customer-page" element={<CustomerBookingPage />} />

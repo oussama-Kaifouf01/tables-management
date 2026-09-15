@@ -11,6 +11,14 @@ export interface LinkedBooking {
   people: number
 }
 
+export interface LinkedOrder {
+  documentId: string
+  guestName: string
+  date: string
+  time: string
+  fulfillmentMethod?: string
+}
+
 export interface SheAnswersConversation {
   conversation_id: string
   agent_id: string
@@ -19,6 +27,7 @@ export interface SheAnswersConversation {
   status: string
   call_successful: string
   linkedBooking?: LinkedBooking
+  linkedOrder?: LinkedOrder
 }
 
 export interface SheAnswersTranscriptMessage {

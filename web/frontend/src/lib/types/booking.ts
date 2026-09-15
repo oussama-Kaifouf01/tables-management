@@ -5,7 +5,7 @@ export type BookingStatus =
 
 export type BookingSource =
   | 'api' | 'email' | 'facebook' | 'google' | 'import'
-  | 'instagram' | 'message' | 'other' | 'phone' | 'walkin' | 'website' | 'she_answers' | 'collection'
+  | 'instagram' | 'message' | 'other' | 'phone' | 'walkin' | 'website' | 'she_answers' | 'admin_app' | 'collection'
 // `collection` is legacy-only. New order records keep the real channel in `source`
 // (`website`, `phone`, `she_answers`, etc.) and use metadata to mark order semantics.
 

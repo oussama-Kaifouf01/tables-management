@@ -36,6 +36,7 @@ The backend lives in `web/backend/` and is a Strapi 5 application.
 | `POST /api/she-answers/provision` | Provision voice agent |
 | `POST /api/she-answers/sync` | Sync voice agent tools/prompt/knowledge |
 | `GET/PATCH /api/she-answers/agent-config` | Owner voice agent settings |
+| `GET /api/she-answers/conversations` | Owner call history, including time-window links to SheAnswers-created bookings and customer orders |
 | `POST /api/assistant/chat` | DeepSeek-backed owner assistant. Proxies LLM calls server-side and executes scoped tools |
 
 ## Owner Assistant

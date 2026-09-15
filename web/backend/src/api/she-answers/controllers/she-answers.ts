@@ -838,7 +838,7 @@ export default {
       pageSize ? parseInt(pageSize, 10) : 20,
     );
 
-    // Fetch she_answers bookings for this restaurant (last 90 days) for time-window linking
+    // Fetch she_answers bookings and orders for this restaurant (last 90 days) for time-window linking
     const since = new Date();
     since.setDate(since.getDate() - 90);
     const sheBookings = await strapiInstance
@@ -853,6 +853,18 @@ export default {
         populate: { guest: true },
         pagination: { pageSize: 200 },
       });
+    const sheOrders = await strapiInstance
+      .documents('api::customer-order.customer-order')
+      .findMany({
+        filters: {
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+          source: { $eq: 'she_answers' },
+          createdAt: { $gte: since.toISOString() },
+        },
+        fields: ['documentId', 'createdAt', 'date', 'time', 'fulfillmentMethod'],
+        populate: { guest: true },
+        pagination: { pageSize: 200 },
+      });
 
     const enriched = (result.conversations ?? []).map((convo: any) => {
       const startMs = convo.start_time_unix_secs * 1000 - 30_000;   // 30s before call (clock drift)
@@ -862,14 +874,33 @@ export default {
         return createdMs >= startMs && createdMs <= endMs;
       });
       if (!matched) return convo;
+      const linkedBooking = {
+        documentId: matched.documentId,
+        guestName: matched.guest?.name ?? 'Guest',
+        date: matched.date,
+        time: matched.time,
+        people: matched.people,
+      };
       return {
         ...convo,
-        linkedBooking: {
+        linkedBooking,
+      };
+    }).map((convo: any) => {
+      const startMs = convo.start_time_unix_secs * 1000 - 30_000;
+      const endMs = (convo.start_time_unix_secs + (convo.call_duration_secs ?? 0)) * 1000 + 300_000;
+      const matched = (sheOrders ?? []).find((o: any) => {
+        const createdMs = new Date(o.createdAt).getTime();
+        return createdMs >= startMs && createdMs <= endMs;
+      });
+      if (!matched) return convo;
+      return {
+        ...convo,
+        linkedOrder: {
           documentId: matched.documentId,
           guestName: matched.guest?.name ?? 'Guest',
           date: matched.date,
           time: matched.time,
-          people: matched.people,
+          fulfillmentMethod: matched.fulfillmentMethod,
         },
       };
     });
@@ -917,8 +948,9 @@ export default {
       call_successful: callSuccessful,
     };
 
-    // Attach linked booking via time-window matching (only if we have valid timestamps)
+    // Attach linked booking/order via time-window matching (only if we have valid timestamps)
     let linkedBooking: object | undefined;
+    let linkedOrder: object | undefined;
     if (startTimeSecs > 0) {
       const startMs = startTimeSecs * 1000;
       const endMs = (startTimeSecs + durationSecs + 120) * 1000;
@@ -947,9 +979,34 @@ export default {
           people: matched.people,
         };
       }
+      const sheOrders = await strapiInstance
+        .documents('api::customer-order.customer-order')
+        .findMany({
+          filters: {
+            restaurant: { documentId: { $eq: restaurant.documentId } },
+            source: { $eq: 'she_answers' },
+            createdAt: {
+              $gte: new Date(startMs - 5000).toISOString(),
+              $lte: new Date(endMs).toISOString(),
+            },
+          },
+          fields: ['documentId', 'createdAt', 'date', 'time', 'fulfillmentMethod'],
+          populate: { guest: true },
+          pagination: { pageSize: 5 },
+        });
+      const matchedOrder = (sheOrders ?? [])[0];
+      if (matchedOrder) {
+        linkedOrder = {
+          documentId: matchedOrder.documentId,
+          guestName: matchedOrder.guest?.name ?? 'Guest',
+          date: matchedOrder.date,
+          time: matchedOrder.time,
+          fulfillmentMethod: matchedOrder.fulfillmentMethod,
+        };
+      }
     }
 
-    return { data: linkedBooking ? { ...detail, linkedBooking } : detail };
+    return { data: { ...detail, ...(linkedBooking ? { linkedBooking } : {}), ...(linkedOrder ? { linkedOrder } : {}) } };
   },
 
   // GET /api/she-answers/agent-config

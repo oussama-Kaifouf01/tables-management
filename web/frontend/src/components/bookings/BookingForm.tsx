@@ -28,7 +28,7 @@ const bookingSchema = z.object({
   people: z.coerce.number().int().min(1).max(100),
   duration: z.coerce.number().int().min(15).max(480),
   status: z.enum(['request', 'approved', 'arrived', 'in_delivery', 'seated', 'left', 'no_show', 'canceled', 'waitlist']),
-  source: z.enum(['api', 'email', 'facebook', 'google', 'import', 'instagram', 'message', 'other', 'phone', 'walkin', 'website', 'she_answers', 'collection']),
+  source: z.enum(['api', 'email', 'facebook', 'google', 'import', 'instagram', 'message', 'other', 'phone', 'walkin', 'website', 'she_answers', 'admin_app', 'collection']),
   guest: z.object({
     name: z.string().min(1, 'Guest name is required'),
     email: z.string().email().optional().or(z.literal('')),

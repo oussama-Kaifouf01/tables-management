@@ -67,6 +67,15 @@ Controls public customer page:
 
 Restaurant view for customer pickup/delivery orders.
 
+### Orders
+
+Daily order history for pickup/delivery orders:
+
+- Defaults to today and updates live.
+- Date picker for previous or future operating days.
+- Filters by source: SheAnswers AI, admin app, or manual/customer channels.
+- Opens the SheAnswers conversation transcript when an AI-created order is linked to a call.
+
 ### POS
 
 Menu and point-of-sale:
