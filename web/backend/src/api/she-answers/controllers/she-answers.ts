@@ -831,14 +831,11 @@ export default {
       return ctx.badRequest('SheAnswers is not provisioned for this restaurant.');
     }
 
-    const { cursor, pageSize } = ctx.query as { cursor?: string; pageSize?: string };
-    const result = await el.listConversations(
-      restaurant.elevenlabsAgentId,
-      cursor,
-      pageSize ? parseInt(pageSize, 10) : 20,
-    );
+    const { cursor, pageSize, orderDate } = ctx.query as { cursor?: string; pageSize?: string; orderDate?: string };
+    const parsedPageSize = pageSize ? parseInt(pageSize, 10) : 20;
+    const shouldSearchOrderDate = typeof orderDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(orderDate);
 
-    // Fetch she_answers bookings and orders for this restaurant (last 90 days) for time-window linking
+    // Fetch she_answers bookings and orders for this restaurant for time-window linking.
     const since = new Date();
     since.setDate(since.getDate() - 90);
     const sheBookings = await strapiInstance
@@ -847,11 +844,13 @@ export default {
         filters: {
           restaurant: { documentId: { $eq: restaurant.documentId } },
           source: { $eq: 'she_answers' },
-          createdAt: { $gte: since.toISOString() },
+          ...(shouldSearchOrderDate
+            ? { date: { $eq: orderDate } }
+            : { createdAt: { $gte: since.toISOString() } }),
         },
         fields: ['documentId', 'createdAt', 'date', 'time', 'people'],
         populate: { guest: true },
-        pagination: { pageSize: 200 },
+        pagination: { pageSize: shouldSearchOrderDate ? 500 : 200 },
       });
     const sheOrders = await strapiInstance
       .documents('api::customer-order.customer-order')
@@ -859,14 +858,66 @@ export default {
         filters: {
           restaurant: { documentId: { $eq: restaurant.documentId } },
           source: { $eq: 'she_answers' },
-          createdAt: { $gte: since.toISOString() },
+          ...(shouldSearchOrderDate
+            ? { date: { $eq: orderDate } }
+            : { createdAt: { $gte: since.toISOString() } }),
         },
         fields: ['documentId', 'createdAt', 'date', 'time', 'fulfillmentMethod'],
         populate: { guest: true },
-        pagination: { pageSize: 200 },
+        pagination: { pageSize: shouldSearchOrderDate ? 500 : 200 },
       });
 
-    const enriched = (result.conversations ?? []).map((convo: any) => {
+    const orderMatchIds = new Set((sheOrders ?? []).map((order: any) => order.documentId));
+    const collectedConversations: any[] = [];
+    let nextCursor = cursor;
+    let result: any = { conversations: [], next_cursor: undefined };
+
+    // Normal SheAnswers page: fetch one page. Orders page with orderDate: walk cursor pages
+    // until all selected-day AI orders have been linked or conversation history is older than
+    // the earliest possible selected-day creation window.
+    const minOrderCreatedMs = shouldSearchOrderDate && (sheOrders ?? []).length > 0
+      ? Math.min(...(sheOrders ?? []).map((order: any) => new Date(order.createdAt).getTime()))
+      : 0;
+    const stopBeforeMs = minOrderCreatedMs > 0 ? minOrderCreatedMs - 10 * 60_000 : 0;
+    const maxPages = shouldSearchOrderDate ? 25 : 1;
+
+    for (let page = 0; page < maxPages; page += 1) {
+      result = await el.listConversations(
+        restaurant.elevenlabsAgentId,
+        nextCursor,
+        shouldSearchOrderDate ? Math.max(parsedPageSize, 100) : parsedPageSize,
+      );
+
+      const pageConversations = result.conversations ?? [];
+      collectedConversations.push(...pageConversations);
+      nextCursor = result.next_cursor;
+
+      if (!shouldSearchOrderDate || pageConversations.length === 0 || !nextCursor) break;
+
+      const linkedOrderIds = new Set(
+        collectedConversations.flatMap((convo: any) => {
+          const startMs = convo.start_time_unix_secs * 1000 - 30_000;
+          const endMs = (convo.start_time_unix_secs + (convo.call_duration_secs ?? 0)) * 1000 + 300_000;
+          return (sheOrders ?? [])
+            .filter((order: any) => {
+              const createdMs = new Date(order.createdAt).getTime();
+              return createdMs >= startMs && createdMs <= endMs;
+            })
+            .map((order: any) => order.documentId);
+        }),
+      );
+
+      if (orderMatchIds.size > 0 && [...orderMatchIds].every((id) => linkedOrderIds.has(id))) break;
+
+      const oldestStartMs = Math.min(
+        ...pageConversations
+          .map((convo: any) => Number(convo.start_time_unix_secs ?? 0) * 1000)
+          .filter((ms: number) => ms > 0),
+      );
+      if (Number.isFinite(oldestStartMs) && stopBeforeMs > 0 && oldestStartMs < stopBeforeMs) break;
+    }
+
+    const enriched = collectedConversations.map((convo: any) => {
       const startMs = convo.start_time_unix_secs * 1000 - 30_000;   // 30s before call (clock drift)
       const endMs = (convo.start_time_unix_secs + (convo.call_duration_secs ?? 0)) * 1000 + 300_000; // 5min after
       const matched = (sheBookings ?? []).find((b: any) => {
@@ -905,7 +956,7 @@ export default {
       };
     });
 
-    return { data: { conversations: enriched, next_cursor: result.next_cursor } };
+    return { data: { conversations: enriched, next_cursor: nextCursor } };
   },
 
   // GET /api/she-answers/conversations/:conversationId

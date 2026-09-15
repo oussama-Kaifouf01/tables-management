@@ -64,12 +64,13 @@ export function useSheAnswersAvailableNumber(enabled = true) {
   })
 }
 
-export function useSheAnswersConversations(enabled = true) {
+export function useSheAnswersConversations(enabled = true, orderDate?: string) {
   return useQuery({
-    queryKey: ['she-answers-conversations'],
+    queryKey: ['she-answers-conversations', orderDate ?? 'recent'],
     queryFn: async () => {
       const res = await strapiGet<ConversationsResult>('/api/she-answers/conversations', {
-        pageSize: 30,
+        pageSize: orderDate ? 100 : 30,
+        ...(orderDate ? { orderDate } : {}),
       })
       return res.data
     },

@@ -373,7 +373,7 @@ export default function OrdersPage() {
   const allPreOrderItems = useLiveQuery(() => db.preOrderItems.toArray(), [])
 
   const hasSheAnswersOrders = (dateOrders ?? []).some((order) => order.source === 'she_answers')
-  const conversationsQuery = useSheAnswersConversations(featureSheAnswers && hasSheAnswersOrders)
+  const conversationsQuery = useSheAnswersConversations(featureSheAnswers && hasSheAnswersOrders, selectedDate)
   const conversations = conversationsQuery.data?.conversations ?? []
 
   useEffect(() => {
