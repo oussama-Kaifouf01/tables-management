@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Rosticceria</title>
+  <desc id="desc">Illustrated rotisserie item image.</desc>
+  <rect width="320" height="220" rx="24" fill="#fff0e4"/>
+  <circle cx="160" cy="119" r="74" fill="#fffaf3" stroke="#dfb486" stroke-width="8"/>
+  <path d="M105 123c19-35 58-48 91-30 30 17 37 53 11 75-34 28-82 6-102-45z" fill="#c9793b"/>
+  <path d="M130 93c17 31 42 54 77 70" stroke="#904c2d" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <circle cx="210" cy="100" r="12" fill="#6b9b55"/>
+  <circle cx="220" cy="132" r="10" fill="#d8a53d"/>
+</svg>

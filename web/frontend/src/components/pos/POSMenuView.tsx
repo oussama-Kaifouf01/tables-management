@@ -1,5 +1,5 @@
-﻿import { useMemo, useState } from 'react'
-import { Plus, Pencil, List, ScanLine, FileJson } from 'lucide-react'
+﻿import { useEffect, useMemo, useState } from 'react'
+import { Plus, Pencil, List, ScanLine, FileJson, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { MenuPhotoImportModal } from './MenuPhotoImportModal'
 import { MenuJsonImportModal } from './MenuJsonImportModal'
@@ -7,41 +7,70 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { Badge } from '@/components/ui/Badge'
 import { Modal } from '@/components/ui/Modal'
 import { MenuItemFormModal } from './MenuItemFormModal'
+import { MenuImageField } from './MenuImageField'
 import { POSVisualKeyboardField } from './POSVisualInput'
 import {
   useMenuCategories,
   useMenuItems,
   useCreateMenuCategory,
+  useUpdateMenuCategory,
   useDeleteMenuCategory,
   useSetItemAvailability,
   useDeleteMenuItem,
 } from '@/lib/queries/usePOS'
 import { useUIStore } from '@/lib/store/useUIStore'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
-import type { MenuItem } from '@/lib/types/pos'
+import { resolvePOSImageUrl } from '@/lib/pos/images'
+import type { MenuCategory, MenuItem } from '@/lib/types/pos'
 
 function CategoryFormModal({
   open,
   onClose,
+  category,
 }: {
   open: boolean
   onClose: () => void
+  category?: MenuCategory | null
 }) {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
+  const [imageUrl, setImageUrl] = useState('')
   const createCategory = useCreateMenuCategory()
+  const updateCategory = useUpdateMenuCategory()
+  const isEdit = !!category
+
+  useEffect(() => {
+    if (!open) return
+    setName(category?.name ?? '')
+    setDescription(category?.description ?? '')
+    setImageUrl(category?.imageUrl ?? '')
+  }, [open, category])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
-    await createCategory.mutateAsync({ name: name.trim(), description: description.trim() || undefined })
+    if (isEdit) {
+      await updateCategory.mutateAsync({
+        documentId: category!.documentId,
+        name: name.trim(),
+        description: description.trim() || '',
+        imageUrl: imageUrl.trim() || null,
+      })
+    } else {
+      await createCategory.mutateAsync({
+        name: name.trim(),
+        description: description.trim() || undefined,
+        imageUrl: imageUrl.trim() || null,
+      })
+    }
     setName('')
     setDescription('')
+    setImageUrl('')
     onClose()
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="New Category" size="sm">
+    <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Category' : 'New Category'} size="sm">
       <form onSubmit={handleSubmit} className="space-y-3">
         <POSVisualKeyboardField
           label="Name"
@@ -54,10 +83,21 @@ function CategoryFormModal({
           onChange={setDescription}
           multiline
         />
+        <MenuImageField
+          label="Category image"
+          value={imageUrl}
+          onChange={setImageUrl}
+          imageClassName="h-32"
+        />
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
-          <Button type="submit" size="sm" loading={createCategory.isPending} disabled={!name.trim()}>
-            Create
+          <Button
+            type="submit"
+            size="sm"
+            loading={createCategory.isPending || updateCategory.isPending}
+            disabled={!name.trim()}
+          >
+            {isEdit ? 'Save' : 'Create'}
           </Button>
         </div>
       </form>
@@ -80,6 +120,7 @@ export function POSMenuView() {
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
 
   const [showCategoryModal, setShowCategoryModal] = useState(false)
+  const [editingCategory, setEditingCategory] = useState<MenuCategory | null>(null)
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null)
   const [showItemModal, setShowItemModal] = useState(false)
   const [showPhotoImport, setShowPhotoImport] = useState(false)
@@ -91,6 +132,8 @@ export function POSMenuView() {
 
   const { data: itemsResp, isLoading: itemsLoading } = useMenuItems(selectedCategoryId)
   const items: MenuItem[] = (itemsResp as any)?.data ?? []
+  const { data: allItemsResp } = useMenuItems()
+  const allItems: MenuItem[] = (allItemsResp as any)?.data ?? []
 
   const trimmedQuery = searchQuery.trim().toLowerCase()
   const filteredItems = useMemo(() => {
@@ -130,7 +173,10 @@ export function POSMenuView() {
             Categories
           </span>
           <button
-            onClick={() => setShowCategoryModal(true)}
+            onClick={() => {
+              setEditingCategory(null)
+              setShowCategoryModal(true)
+            }}
             className="h-6 w-6 flex items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -147,6 +193,7 @@ export function POSMenuView() {
           ) : (
             <>
               <button
+                type="button"
                 onClick={() => setSelectedCategoryId(null)}
                 className={[
                   'w-full flex items-center gap-2 px-3 py-2 text-sm rounded-[var(--radius-sm)] transition-colors text-left',
@@ -157,34 +204,66 @@ export function POSMenuView() {
               >
                 <List className="h-3.5 w-3.5 shrink-0" />
                 All Items
-                <span className="ml-auto text-xs text-[var(--color-text-muted)]">{items.length}</span>
+                <span className="ml-auto text-xs text-[var(--color-text-muted)]">{allItems.length}</span>
               </button>
 
-              {categories.map((cat: any) => (
-                <button
+              {categories.map((cat: MenuCategory) => {
+                const categoryImage = resolvePOSImageUrl(cat.imageUrl)
+                return (
+                <div
                   key={cat.documentId}
-                  onClick={() => setSelectedCategoryId(cat.documentId)}
                   className={[
-                    'w-full flex items-center gap-2 px-3 py-2 text-sm rounded-[var(--radius-sm)] transition-colors text-left',
+                    'group flex w-full items-center gap-2 rounded-[var(--radius-sm)] text-sm transition-colors',
                     selectedCategoryId === cat.documentId
                       ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]'
                       : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]/50',
                   ].join(' ')}
                 >
-                  <span className="truncate flex-1">{cat.name}</span>
                   <button
+                    type="button"
+                    onClick={() => setSelectedCategoryId(cat.documentId)}
+                    className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
+                  >
+                    {categoryImage && (
+                      <img
+                        src={categoryImage}
+                        alt=""
+                        className="h-7 w-7 shrink-0 rounded-[var(--radius-sm)] object-cover"
+                      />
+                    )}
+                    <span className="block truncate">{cat.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Edit category ${cat.name}`}
+                    title="Edit category"
                     onClick={(e) => {
                       e.stopPropagation()
-                      if (confirm(`Delete category "${cat.name}"?`)) {
+                      setEditingCategory(cat)
+                      setShowCategoryModal(true)
+                    }}
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete category ${cat.name}`}
+                    title="Delete category"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (confirm(`Delete category "${cat.name}"? Items in it will move to No category.`)) {
                         deleteCategory.mutate(cat.documentId)
                         if (selectedCategoryId === cat.documentId) setSelectedCategoryId(null)
                       }
                     }}
-                    className="shrink-0 opacity-0 group-hover:opacity-100 text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-colors"
+                    className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors hover:bg-red-500/10 hover:text-[var(--color-accent-red)]"
                   >
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
-                </button>
-              ))}
+                </div>
+                )
+              })}
             </>
           )}
         </div>
@@ -259,6 +338,13 @@ export function POSMenuView() {
                   className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3 flex flex-col gap-2"
                 >
                   <div className="flex items-start justify-between gap-2">
+                    {resolvePOSImageUrl(item.imageUrl) && (
+                      <img
+                        src={resolvePOSImageUrl(item.imageUrl)!}
+                        alt=""
+                        className="h-14 w-14 shrink-0 rounded-[var(--radius-sm)] object-cover"
+                      />
+                    )}
                     <div className="min-w-0">
                       <p className={`text-sm font-medium truncate ${item.isAvailable ? 'text-[var(--color-text-primary)]' : 'text-[var(--color-text-muted)]'}`}>
                         {item.name}
@@ -270,7 +356,10 @@ export function POSMenuView() {
                       )}
                     </div>
                     <button
+                      type="button"
                       onClick={() => openEdit(item)}
+                      aria-label={`Edit ${item.name}`}
+                      title="Edit item"
                       className="shrink-0 h-6 w-6 flex items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -295,6 +384,9 @@ export function POSMenuView() {
                   <div className="flex items-center justify-between">
                     <label className="flex items-center gap-1.5 cursor-pointer">
                       <div
+                        role="switch"
+                        aria-checked={item.isAvailable}
+                        aria-label={`${item.name} availability`}
                         onClick={() => setAvailability.mutate({ documentId: item.documentId, isAvailable: !item.isAvailable })}
                         className={[
                           'relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer',
@@ -317,6 +409,17 @@ export function POSMenuView() {
                         {item.variants.length} variant{item.variants.length !== 1 ? 's' : ''}
                       </span>
                     )}
+                    <button
+                      type="button"
+                      aria-label={`Delete ${item.name}`}
+                      title="Delete item"
+                      onClick={() => {
+                        if (confirm(`Delete item "${item.name}"?`)) deleteItem.mutate(item.documentId)
+                      }}
+                      className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors hover:bg-red-500/10 hover:text-[var(--color-accent-red)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -325,11 +428,19 @@ export function POSMenuView() {
         </div>
       </div>
 
-      <CategoryFormModal open={showCategoryModal} onClose={() => setShowCategoryModal(false)} />
+      <CategoryFormModal
+        open={showCategoryModal}
+        onClose={() => {
+          setShowCategoryModal(false)
+          setEditingCategory(null)
+        }}
+        category={editingCategory}
+      />
       <MenuItemFormModal
         open={showItemModal}
         onClose={() => { setShowItemModal(false); setEditingItem(null) }}
         item={editingItem}
+        defaultCategoryDocumentId={selectedCategoryId}
       />
       <MenuPhotoImportModal open={showPhotoImport} onClose={() => setShowPhotoImport(false)} />
       <MenuJsonImportModal open={showJsonImport} onClose={() => setShowJsonImport(false)} />

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Starter item</title>
+  <desc id="desc">Illustrated starter dish.</desc>
+  <rect width="320" height="220" rx="24" fill="#fbf1df"/>
+  <circle cx="160" cy="119" r="76" fill="#fffaf3" stroke="#d9b98c" stroke-width="8"/>
+  <path d="M103 128c38-42 83-56 126-41" fill="none" stroke="#d6873f" stroke-width="22" stroke-linecap="round"/>
+  <path d="M113 143c37-24 74-31 111-21" fill="none" stroke="#f0c36e" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="132" cy="99" r="10" fill="#c94836"/>
+  <circle cx="179" cy="89" r="9" fill="#c94836"/>
+  <circle cx="209" cy="116" r="10" fill="#c94836"/>
+  <path d="M122 119c29-17 57-21 84-12" fill="none" stroke="#5a9a5a" stroke-width="7" stroke-linecap="round"/>
+</svg>

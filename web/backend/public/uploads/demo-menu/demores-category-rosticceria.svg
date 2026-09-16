@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Rosticceria e Contorni</title>
+  <desc id="desc">Illustrated sides and rotisserie category image.</desc>
+  <rect width="320" height="220" rx="24" fill="#fff0e5"/>
+  <circle cx="160" cy="119" r="73" fill="#fffaf3" stroke="#e2b990" stroke-width="8"/>
+  <path d="M101 126c18-36 56-52 91-36 37 17 47 55 21 79-32 29-91 8-112-43z" fill="#c9793b"/>
+  <path d="M126 92c16 28 47 49 87 60" stroke="#8f4b2c" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <circle cx="214" cy="93" r="13" fill="#6b9b55"/>
+  <circle cx="226" cy="124" r="10" fill="#d8a53d"/>
+  <circle cx="110" cy="154" r="11" fill="#d8a53d"/>
+  <path d="M83 75c30-19 61-23 92-12" stroke="#e2a252" stroke-width="8" stroke-linecap="round" fill="none"/>
+</svg>

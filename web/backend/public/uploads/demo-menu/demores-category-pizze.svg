@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Pizze</title>
+  <desc id="desc">Illustrated pizza category image.</desc>
+  <rect width="320" height="220" rx="24" fill="#fff4df"/>
+  <circle cx="160" cy="116" r="78" fill="#f3b454"/>
+  <circle cx="160" cy="116" r="64" fill="#f6d477"/>
+  <path d="M160 116 235 94a78 78 0 0 1-29 78z" fill="#fff4df"/>
+  <circle cx="131" cy="91" r="12" fill="#b9362c"/>
+  <circle cx="190" cy="89" r="10" fill="#b9362c"/>
+  <circle cx="121" cy="139" r="10" fill="#b9362c"/>
+  <circle cx="180" cy="144" r="12" fill="#b9362c"/>
+  <path d="M112 110c36-20 72-21 108-3" stroke="#5d9a53" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <path d="M101 58c36-20 79-24 118-10" stroke="#df8f38" stroke-width="9" stroke-linecap="round" fill="none"/>
+  <circle cx="80" cy="56" r="8" fill="#7da663"/>
+</svg>

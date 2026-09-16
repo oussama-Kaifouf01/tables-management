@@ -13,6 +13,7 @@
     "bookosId": { "type": "string", "unique": true, "required": true },
     "name": { "type": "string", "required": true },
     "description": { "type": "text" },
+    "imageUrl": { "type": "text" },
     "sortOrder": { "type": "integer", "default": 0 },
     "restaurant": {
       "type": "relation",

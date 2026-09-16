@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Bibite</title>
+  <desc id="desc">Illustrated drinks category image.</desc>
+  <rect width="320" height="220" rx="24" fill="#eaf6fb"/>
+  <rect x="89" y="72" width="58" height="103" rx="16" fill="#e04643"/>
+  <rect x="101" y="52" width="34" height="31" rx="9" fill="#b73535"/>
+  <rect x="103" y="111" width="30" height="36" rx="7" fill="#fff1b8"/>
+  <path d="M190 54h54l-9 106c-2 23-13 35-31 35s-29-12-31-35z" fill="#fffdf7" stroke="#95c5d4" stroke-width="8"/>
+  <path d="M177 107h63l-5 53c-2 23-13 33-31 33s-29-10-31-33z" fill="#6aa8ce"/>
+  <circle cx="239" cy="63" r="7" fill="#f2c65a"/>
+  <circle cx="70" cy="74" r="8" fill="#95c5d4"/>
+</svg>

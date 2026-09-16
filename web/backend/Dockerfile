@@ -12,5 +12,7 @@ RUN npm run build
 
 EXPOSE 1337
 
+VOLUME ["/app/public/uploads"]
+
 CMD ["npm", "start"]
 

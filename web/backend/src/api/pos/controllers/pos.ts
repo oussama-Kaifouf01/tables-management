@@ -666,12 +666,17 @@ export default {
     }
 
     const before = { isAvailable: item.isAvailable };
-    const updated = await strapi.documents('api::menu-item.menu-item').update({
+    await strapi.documents('api::menu-item.menu-item').update({
       documentId: ctx.params.id,
       data: { isAvailable },
     });
 
     writeAuditLog(strapi, restaurant.documentId, 'ITEM_AVAILABILITY_CHANGED', 'menu-item', ctx.params.id, before, { isAvailable });
+
+    const updated = await strapi.documents('api::menu-item.menu-item').findOne({
+      documentId: ctx.params.id,
+      populate: { category: true, variants: true, modifiers: true },
+    });
 
     return ctx.send({ data: updated });
   },

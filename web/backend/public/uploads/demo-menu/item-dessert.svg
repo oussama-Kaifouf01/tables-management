@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Dessert item</title>
+  <desc id="desc">Illustrated dessert item.</desc>
+  <rect width="320" height="220" rx="24" fill="#fff0f5"/>
+  <circle cx="160" cy="120" r="76" fill="#fffaf8" stroke="#edc1d1" stroke-width="8"/>
+  <path d="M102 137h116l-18 35h-80z" fill="#92513f"/>
+  <path d="M113 104h94l11 33H102z" fill="#f0ce9c"/>
+  <path d="M111 105c28-23 70-24 96-1" fill="#fff8e9"/>
+  <path d="M128 133h66" stroke="#6d392f" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="159" cy="86" r="13" fill="#c9485f"/>
+</svg>

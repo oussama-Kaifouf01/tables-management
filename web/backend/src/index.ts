@@ -146,6 +146,7 @@ export default {
       await migrateLegacyBookingOrders(strapi);
     }
     await seedDemoMenu(strapi);
+    await backfillDemoMenuImages(strapi);
     registerMcpMiddleware(strapi);
     attachElevenLabsWsProxy(strapi);
     attachBookingsWs(strapi);
@@ -956,6 +957,21 @@ async function configurePermissions(strapi: Core.Strapi) {
 
 // ── Demo menu seed ────────────────────────────────────────────────────────────
 
+const DEMO_MENU_IMAGES = {
+  categories: {
+    Starters: '/uploads/demo-menu/category-starters.svg',
+    Mains: '/uploads/demo-menu/category-mains.svg',
+    Desserts: '/uploads/demo-menu/category-desserts.svg',
+    Drinks: '/uploads/demo-menu/category-drinks.svg',
+  },
+  itemsByCategory: {
+    Starters: '/uploads/demo-menu/item-starter.svg',
+    Mains: '/uploads/demo-menu/item-main.svg',
+    Desserts: '/uploads/demo-menu/item-dessert.svg',
+    Drinks: '/uploads/demo-menu/item-drink.svg',
+  },
+} as const;
+
 async function seedDemoMenu(strapi: Core.Strapi) {
   const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
   const marker = await pluginStore.get({ key: 'demo_menu_v1' });
@@ -972,10 +988,10 @@ async function seedDemoMenu(strapi: Core.Strapi) {
   strapi.log.info(`Seeding demo menu for restaurant: ${target.name}`);
 
   const CATEGORIES = [
-    { name: 'Starters',  description: 'Appetisers and small plates', sortOrder: 1 },
-    { name: 'Mains',     description: 'Main courses',                sortOrder: 2 },
-    { name: 'Desserts',  description: 'Sweet endings',               sortOrder: 3 },
-    { name: 'Drinks',    description: 'Beverages',                   sortOrder: 4 },
+    { name: 'Starters',  description: 'Appetisers and small plates', sortOrder: 1, imageUrl: DEMO_MENU_IMAGES.categories.Starters },
+    { name: 'Mains',     description: 'Main courses',                sortOrder: 2, imageUrl: DEMO_MENU_IMAGES.categories.Mains },
+    { name: 'Desserts',  description: 'Sweet endings',               sortOrder: 3, imageUrl: DEMO_MENU_IMAGES.categories.Desserts },
+    { name: 'Drinks',    description: 'Beverages',                   sortOrder: 4, imageUrl: DEMO_MENU_IMAGES.categories.Drinks },
   ];
 
   const ITEMS: Record<string, { name: string; description: string; basePrice: number; taxClass: string; prepStation: string; sortOrder: number }[]> = {
@@ -1016,11 +1032,66 @@ async function seedDemoMenu(strapi: Core.Strapi) {
     });
     for (const item of ITEMS[cat.name] ?? []) {
       await (strapi as any).documents('api::menu-item.menu-item').create({
-        data: { ...item, bookosId: bId(), isAvailable: true, stockTracking: false, category: category.documentId, restaurant: target.documentId },
+        data: {
+          ...item,
+          bookosId: bId(),
+          imageUrl: DEMO_MENU_IMAGES.itemsByCategory[cat.name as keyof typeof DEMO_MENU_IMAGES.itemsByCategory],
+          isAvailable: true,
+          stockTracking: false,
+          category: category.documentId,
+          restaurant: target.documentId,
+        },
       });
     }
   }
 
   await pluginStore.set({ key: 'demo_menu_v1', value: true });
   strapi.log.info('Demo menu seeded successfully.');
+}
+
+async function backfillDemoMenuImages(strapi: Core.Strapi) {
+  const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
+  const marker = await pluginStore.get({ key: 'demo_menu_images_v1' });
+  if (marker) return;
+
+  const isSeededDemoRecord = (record: any) => String(record?.bookosId ?? '').startsWith('seed-');
+  const hasNoImage = (record: any) => !String(record?.imageUrl ?? '').trim();
+  let updated = 0;
+
+  const categories = await (strapi as any).documents('api::menu-category.menu-category').findMany({
+    fields: ['documentId', 'bookosId', 'name', 'imageUrl'],
+    pagination: { pageSize: 1000 },
+  });
+
+  for (const category of categories ?? []) {
+    const imageUrl = DEMO_MENU_IMAGES.categories[category.name as keyof typeof DEMO_MENU_IMAGES.categories];
+    if (!imageUrl || !isSeededDemoRecord(category) || !hasNoImage(category)) continue;
+
+    await (strapi as any).documents('api::menu-category.menu-category').update({
+      documentId: category.documentId,
+      data: { imageUrl },
+    });
+    updated += 1;
+  }
+
+  const items = await (strapi as any).documents('api::menu-item.menu-item').findMany({
+    fields: ['documentId', 'bookosId', 'imageUrl'],
+    populate: { category: { fields: ['name'] } },
+    pagination: { pageSize: 1000 },
+  });
+
+  for (const item of items ?? []) {
+    const categoryName = item.category?.name as keyof typeof DEMO_MENU_IMAGES.itemsByCategory;
+    const imageUrl = DEMO_MENU_IMAGES.itemsByCategory[categoryName];
+    if (!imageUrl || !isSeededDemoRecord(item) || !hasNoImage(item)) continue;
+
+    await (strapi as any).documents('api::menu-item.menu-item').update({
+      documentId: item.documentId,
+      data: { imageUrl },
+    });
+    updated += 1;
+  }
+
+  await pluginStore.set({ key: 'demo_menu_images_v1', value: true });
+  if (updated > 0) strapi.log.info(`Demo menu SVG images backfilled for ${updated} records.`);
 }

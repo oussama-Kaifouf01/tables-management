@@ -10,6 +10,64 @@ function getMarketplaceUrl() {
   return (process.env.MARKETPLACE_URL || 'https://sheanswers.com').replace(/\/+$/, '');
 }
 
+function getPublicAssetBase(ctx: any) {
+  return String(process.env.STRAPI_PUBLIC_URL || `${ctx.request.protocol}://${ctx.request.host}`).replace(/\/+$/, '');
+}
+
+function toPublicImageUrl(imageUrl: unknown, publicBase: string) {
+  const value = typeof imageUrl === 'string' ? imageUrl.trim() : '';
+  if (!value) return null;
+  if (/^(https?:|data:)/i.test(value)) return value;
+  return value.startsWith('/') ? `${publicBase}${value}` : value;
+}
+
+const DEMORES_MENU_IMAGES = {
+  categories: {
+    bibite: '/uploads/demo-menu/demores-category-bibite.svg',
+    kebab: '/uploads/demo-menu/demores-category-kebab.svg',
+    pizze: '/uploads/demo-menu/demores-category-pizze.svg',
+    rosticceria: '/uploads/demo-menu/demores-category-rosticceria.svg',
+  },
+  items: {
+    bibite: '/uploads/demo-menu/demores-item-drink.svg',
+    kebab: '/uploads/demo-menu/demores-item-kebab.svg',
+    pizze: '/uploads/demo-menu/demores-item-pizza.svg',
+    rosticceria: '/uploads/demo-menu/demores-item-rosticceria.svg',
+  },
+} as const;
+
+function getDemoresImageKey(categoryName: unknown): keyof typeof DEMORES_MENU_IMAGES.categories | null {
+  const value = typeof categoryName === 'string' ? categoryName.toLowerCase() : '';
+  if (value.includes('bibite')) return 'bibite';
+  if (value.includes('kebab') || value.includes('saltimbocca')) return 'kebab';
+  if (value.includes('pizze') || value.includes('pizza')) return 'pizze';
+  if (value.includes('rosticceria') || value.includes('contorni')) return 'rosticceria';
+  return null;
+}
+
+function getDemoMenuImageUrl(slug: string | undefined, categoryName: unknown, type: 'category' | 'item') {
+  if (String(slug ?? '').toLowerCase() !== 'demores') return null;
+  const key = getDemoresImageKey(categoryName);
+  if (!key) return null;
+  return type === 'category' ? DEMORES_MENU_IMAGES.categories[key] : DEMORES_MENU_IMAGES.items[key];
+}
+
+function toPublicMenuItem(item: any, publicBase: string, slug?: string) {
+  const categoryFallback = getDemoMenuImageUrl(slug, item?.category?.name, 'category');
+  const itemFallback = getDemoMenuImageUrl(slug, item?.category?.name, 'item');
+
+  return {
+    ...item,
+    imageUrl: toPublicImageUrl(item?.imageUrl, publicBase) ?? toPublicImageUrl(itemFallback, publicBase),
+    category: item?.category
+      ? {
+          ...item.category,
+          imageUrl: toPublicImageUrl(item.category.imageUrl, publicBase) ?? toPublicImageUrl(categoryFallback, publicBase),
+        }
+      : null,
+  };
+}
+
 function getPublicOrderStatusUrl(slug: string | null | undefined, documentId: string | null | undefined) {
   if (!slug || !documentId) return null;
   const marketplaceUrl = getMarketplaceUrl();
@@ -1813,6 +1871,7 @@ export default {
   async getPublicMenu(ctx: any) {
     const strapiInstance = strapi as any;
     const { slug } = ctx.query as { slug?: string };
+    const publicBase = getPublicAssetBase(ctx);
 
     if (!slug) return ctx.badRequest('Missing required query param: slug.');
 
@@ -1834,7 +1893,7 @@ export default {
       sort: ['sortOrder:asc', 'name:asc'],
     });
 
-    ctx.body = { data: attachChildOnlyOptions(items) };
+    ctx.body = { data: attachChildOnlyOptions(items).map((item: any) => toPublicMenuItem(item, publicBase, slug)) };
   },
 
   async getPublicAgentMenu(ctx: any) {

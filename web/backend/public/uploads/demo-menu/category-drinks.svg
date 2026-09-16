@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Drinks</title>
+  <desc id="desc">Illustrated drinks with wine glass and sparkling bottle.</desc>
+  <rect width="320" height="220" rx="24" fill="#eaf4f8"/>
+  <path d="M105 59h52l-8 73c-2 19-12 32-28 32s-26-13-28-32z" fill="#fffdf7" stroke="#aacbd8" stroke-width="7"/>
+  <path d="M98 103h56l-4 30c-2 18-12 28-29 28s-26-10-29-28z" fill="#a13b48"/>
+  <path d="M121 164v28M100 192h42" stroke="#91b6c3" stroke-width="7" stroke-linecap="round"/>
+  <rect x="187" y="58" width="43" height="124" rx="14" fill="#4e8f7b"/>
+  <rect x="196" y="39" width="25" height="27" rx="6" fill="#356c60"/>
+  <rect x="194" y="102" width="30" height="42" rx="6" fill="#f4d17f"/>
+  <circle cx="70" cy="61" r="8" fill="#f4d17f"/>
+  <circle cx="253" cy="67" r="7" fill="#a8c9d4"/>
+</svg>

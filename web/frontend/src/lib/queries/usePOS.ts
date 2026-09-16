@@ -66,7 +66,7 @@ export function useMenuCategories() {
 export function useCreateMenuCategory() {
   const restaurantId = useAppStore((s) => s.restaurantId)
   return useMutation({
-    mutationFn: (data: { name: string; description?: string; sortOrder?: number }) =>
+    mutationFn: (data: { name: string; description?: string; imageUrl?: string | null; sortOrder?: number }) =>
       strapiPost<MenuCategory>('/api/menu-categories', {
         data: { ...data, bookosId: `mcat-${Date.now()}`, restaurant: restaurantId },
       }),
@@ -81,7 +81,7 @@ export function useCreateMenuCategory() {
 
 export function useUpdateMenuCategory() {
   return useMutation({
-    mutationFn: ({ documentId, ...data }: { documentId: string; name?: string; description?: string; sortOrder?: number }) =>
+    mutationFn: ({ documentId, ...data }: { documentId: string; name?: string; description?: string; imageUrl?: string | null; sortOrder?: number }) =>
       strapiPut<MenuCategory>(`/api/menu-categories/${documentId}`, { data }),
     onSuccess: async (resp) => {
       const cat = (resp as any)?.data ?? resp
@@ -96,14 +96,37 @@ export function useDeleteMenuCategory() {
   return useMutation({
     mutationFn: (documentId: string) => strapiDelete(`/api/menu-categories/${documentId}`),
     onSuccess: async (_resp, documentId) => {
-      await db.menuCategories.delete(documentId)
-      // Also remove items in that category from Dexie
-      const toRemove = await db.menuItems.filter((i) => i.category?.documentId === documentId).primaryKeys()
-      await db.menuItems.bulkDelete(toRemove as string[])
+      await db.transaction('rw', db.menuCategories, db.menuItems, async () => {
+        await db.menuCategories.delete(documentId)
+        const itemsInCategory = await db.menuItems
+          .filter((i) => i.category?.documentId === documentId)
+          .toArray()
+        await db.menuItems.bulkPut(itemsInCategory.map((item) => ({ ...item, category: null })))
+      })
       toast.success('Category deleted')
     },
     onError: () => toast.error('Failed to delete category'),
   })
+}
+
+export async function uploadMenuImage(file: File): Promise<string> {
+  const token = (await import('@/utils/storage')).storage.getToken()
+  const form = new FormData()
+  form.append('files', file)
+
+  const res = await fetch(`${STRAPI_BASE_URL}/api/upload`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: form,
+  })
+  if (!res.ok) throw new Error('Image upload failed')
+
+  const data = await res.json()
+  const imageUrl = data?.[0]?.url
+  if (typeof imageUrl !== 'string' || !imageUrl.trim()) {
+    throw new Error('Upload did not return an image URL')
+  }
+  return imageUrl
 }
 
 // ── Menu Items ─────────────────────────────────────────────────────────────────
@@ -158,7 +181,7 @@ export function useCreateMenuItem() {
     },
     onSuccess: async (resp) => {
       const item = normalizeMenuItem((resp as any)?.data ?? resp)
-      if (item?.documentId) await db.menuItems.put(item)
+      if (item?.documentId) await refreshMenuItemInDexie(item.documentId)
       toast.success('Item created')
     },
     onError: () => toast.error('Failed to create item'),
@@ -176,7 +199,7 @@ export function useUpdateMenuItem() {
       }),
     onSuccess: async (resp) => {
       const item = normalizeMenuItem((resp as any)?.data ?? resp)
-      if (item?.documentId) await db.menuItems.put(item)
+      if (item?.documentId) await refreshMenuItemInDexie(item.documentId)
       toast.success('Item updated')
     },
     onError: () => toast.error('Failed to update item'),
@@ -199,11 +222,19 @@ export function useSetItemAvailability() {
   return useMutation({
     mutationFn: ({ documentId, isAvailable }: { documentId: string; isAvailable: boolean }) =>
       strapiPatch<MenuItem>(`/api/pos/menu-items/${documentId}/availability`, { isAvailable }),
+    onMutate: async ({ documentId, isAvailable }) => {
+      const previous = await db.menuItems.get(documentId)
+      if (previous) await db.menuItems.put({ ...previous, isAvailable })
+      return { previous }
+    },
     onSuccess: async (resp) => {
       const item = normalizeMenuItem((resp as any)?.data ?? resp)
-      if (item?.documentId) await db.menuItems.put(item)
+      if (item?.documentId) await refreshMenuItemInDexie(item.documentId)
     },
-    onError: () => toast.error('Failed to update availability'),
+    onError: async (_err, _vars, context) => {
+      if (context?.previous) await db.menuItems.put(context.previous)
+      toast.error('Failed to update availability')
+    },
   })
 }
 

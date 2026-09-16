@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Starters</title>
+  <desc id="desc">Illustrated starter plate with bread, tomato and herbs.</desc>
+  <rect width="320" height="220" rx="24" fill="#f7efe3"/>
+  <circle cx="160" cy="116" r="72" fill="#fffaf2" stroke="#ddc8aa" stroke-width="8"/>
+  <ellipse cx="142" cy="111" rx="44" ry="20" fill="#c9854a" transform="rotate(-12 142 111)"/>
+  <ellipse cx="178" cy="114" rx="44" ry="20" fill="#d89b5f" transform="rotate(13 178 114)"/>
+  <circle cx="130" cy="93" r="11" fill="#c94836"/>
+  <circle cx="169" cy="90" r="10" fill="#c94836"/>
+  <circle cx="190" cy="133" r="12" fill="#c94836"/>
+  <path d="M116 133c28-26 62-35 92-28" fill="none" stroke="#4f8b57" stroke-width="8" stroke-linecap="round"/>
+  <path d="M204 82c-18 6-31 16-39 31" fill="none" stroke="#6aa05d" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="84" cy="48" r="9" fill="#e0b35f"/>
+  <circle cx="236" cy="58" r="7" fill="#e0b35f"/>
+</svg>

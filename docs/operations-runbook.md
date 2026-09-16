@@ -7,6 +7,23 @@
 3. Let Coolify deploy the relevant service.
 4. Verify public endpoints after deploy.
 
+## Backend Upload Persistence
+
+Menu item and category pictures are uploaded through Strapi and stored in the backend container at:
+
+```text
+/app/public/uploads
+```
+
+Coolify must persist that path on the backend application (`isk0okwgw0o888440cssskwg`). In Coolify, open the backend app and add persistent storage:
+
+```text
+Name: strapi-uploads
+Mount path: /app/public/uploads
+```
+
+Keep `STRAPI_PUBLIC_URL=https://api.sheanswers.com` set on the backend environment so public ordering pages can render uploaded `/uploads/...` images after deployment.
+
 Useful checks:
 
 ```powershell

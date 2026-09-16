@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Drink item</title>
+  <desc id="desc">Illustrated drink item.</desc>
+  <rect width="320" height="220" rx="24" fill="#eaf5f8"/>
+  <path d="M111 60h76l-11 102c-3 22-16 35-37 35s-34-13-37-35z" fill="#fffdf7" stroke="#9fc5d1" stroke-width="8"/>
+  <path d="M103 112h81l-6 50c-3 22-17 33-39 33s-35-11-39-33z" fill="#bc4b5a"/>
+  <path d="M202 75c28 19 37 46 26 81" fill="none" stroke="#f0ca78" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="223" cy="74" r="9" fill="#f0ca78"/>
+  <circle cx="235" cy="102" r="6" fill="#9fc5d1"/>
+</svg>

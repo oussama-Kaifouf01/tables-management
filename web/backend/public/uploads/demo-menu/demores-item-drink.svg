@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Drink</title>
+  <desc id="desc">Illustrated bottled drink image.</desc>
+  <rect width="320" height="220" rx="24" fill="#eaf6fb"/>
+  <rect x="121" y="57" width="78" height="132" rx="22" fill="#4e99c6"/>
+  <rect x="139" y="34" width="42" height="37" rx="10" fill="#2d6f9c"/>
+  <rect x="133" y="106" width="54" height="47" rx="10" fill="#fff3bd"/>
+  <path d="M118 82c26 12 54 12 84 0" stroke="#95d0e5" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <circle cx="94" cy="75" r="8" fill="#f1c75f"/>
+  <circle cx="219" cy="63" r="10" fill="#95c5d4"/>
+</svg>

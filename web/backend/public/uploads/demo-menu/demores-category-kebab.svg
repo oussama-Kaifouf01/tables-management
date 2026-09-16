@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Saltimbocca and Kebab</title>
+  <desc id="desc">Illustrated kebab and sandwich category image.</desc>
+  <rect width="320" height="220" rx="24" fill="#f0f4e8"/>
+  <path d="M91 132c29-43 80-63 139-61 11 42-2 78-37 104-44 3-78-11-102-43z" fill="#dfb563"/>
+  <path d="M104 129c26-27 63-42 110-45" stroke="#fff3ce" stroke-width="19" stroke-linecap="round" fill="none"/>
+  <path d="M119 136c26-19 54-31 86-35" stroke="#8c4a34" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <path d="M126 114c26-12 52-18 77-17" stroke="#5f9b56" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <circle cx="202" cy="137" r="10" fill="#c94334"/>
+  <circle cx="238" cy="62" r="8" fill="#dca148"/>
+</svg>

@@ -99,6 +99,14 @@ type PersistedPublicOrder = {
   createdAt: string
 }
 
+function resolvePublicMenuImage(imageUrl?: string | null) {
+  const value = imageUrl?.trim()
+  if (!value) return null
+  if (/^(https?:|data:|blob:)/i.test(value)) return value
+  if (value.startsWith('/')) return `${STRAPI_URL.replace(/\/$/, '')}${value}`
+  return value
+}
+
 const PUBLIC_LANGUAGES = [
   { code: 'en', label: 'English' },
   { code: 'fr', label: 'Français' },
@@ -1456,20 +1464,26 @@ export default function PublicBookingPage() {
           >
             {t('publicBooking.menu.all')}
           </button>
-          {menuCategories.map((cat: any) => (
-            <button
-              key={cat.documentId}
-              type="button"
-              onClick={() => setMenuCategoryId(cat.documentId)}
-              className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                menuCategoryId === cat.documentId
-                  ? 'bg-gray-900 text-white border-gray-900'
-                  : 'border-gray-200 text-gray-600 hover:border-gray-400'
-              }`}
-            >
-              {cat.name}
-            </button>
-          ))}
+          {menuCategories.map((cat: any) => {
+            const categoryImage = resolvePublicMenuImage(cat.imageUrl)
+            return (
+              <button
+                key={cat.documentId}
+                type="button"
+                onClick={() => setMenuCategoryId(cat.documentId)}
+                className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                  menuCategoryId === cat.documentId
+                    ? 'bg-gray-900 text-white border-gray-900'
+                    : 'border-gray-200 text-gray-600 hover:border-gray-400'
+                }`}
+              >
+                {categoryImage && (
+                  <img src={categoryImage} alt="" className="h-5 w-5 rounded-full object-cover" />
+                )}
+                {cat.name}
+              </button>
+            )
+          })}
         </div>
       )}
       {menuLoading ? (
@@ -1485,25 +1499,30 @@ export default function PublicBookingPage() {
               const hasChoices = choiceGroupsForItem.length > 0
               const matchingLines = preOrderItems.filter((i) => i.menuItemDocumentId === item.documentId)
               const totalQty = matchingLines.reduce((sum, line) => sum + line.quantity, 0)
+              const itemImage = resolvePublicMenuImage(item.imageUrl)
               return (
                 <div
                   key={item.documentId}
-                  className={`rounded-xl border p-3 transition-colors ${
+                  className={`overflow-hidden rounded-xl border transition-colors ${
                     totalQty > 0 ? 'border-gray-900 bg-gray-50' : 'border-gray-200'
                   }`}
                 >
-                  <p className="text-sm font-medium text-gray-900 leading-tight mb-0.5 line-clamp-2">
-                    {item.name}
-                  </p>
-                  <p className="text-xs text-gray-400 mb-3">{formatMoney(Number(item.basePrice))}</p>
-                  {hasChoices && (
-                    <p className="text-[11px] text-gray-500 mb-3">
-                      {choiceGroupsForItem.some((group) => group.required)
-                        ? `Choose ${choiceGroupsForItem.filter((group) => group.required).length} option${choiceGroupsForItem.filter((group) => group.required).length === 1 ? '' : 's'}`
-                        : 'Options available'}
-                    </p>
+                  {itemImage && (
+                    <img src={itemImage} alt="" className="aspect-[4/3] w-full object-cover" />
                   )}
-                  <div className="flex items-center gap-2">
+                  <div className="p-3">
+                    <p className="text-sm font-medium text-gray-900 leading-tight mb-0.5 line-clamp-2">
+                      {item.name}
+                    </p>
+                    <p className="text-xs text-gray-400 mb-3">{formatMoney(Number(item.basePrice))}</p>
+                    {hasChoices && (
+                      <p className="text-[11px] text-gray-500 mb-3">
+                        {choiceGroupsForItem.some((group) => group.required)
+                          ? `Choose ${choiceGroupsForItem.filter((group) => group.required).length} option${choiceGroupsForItem.filter((group) => group.required).length === 1 ? '' : 's'}`
+                          : 'Options available'}
+                      </p>
+                    )}
+                    <div className="flex items-center gap-2">
                     {totalQty > 0 ? (
                       <>
                         <button
@@ -1536,6 +1555,7 @@ export default function PublicBookingPage() {
                         <Plus className="h-3 w-3" /> {t('publicBooking.menu.add')}
                       </button>
                     )}
+                    </div>
                   </div>
                 </div>
               )

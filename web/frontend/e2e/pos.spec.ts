@@ -133,7 +133,6 @@ async function seedApp(
       }),
     )
   }, { mode: posMode, covers: coversEnabled, restaurantPrefs: orderTypePrefs })
-  await page.goto('/pos', { waitUntil: 'domcontentloaded' })
   await page.evaluate(
     async ({ tables, categories, items }) => {
       const { db } = await import('/src/lib/db/database.ts')
@@ -148,6 +147,7 @@ async function seedApp(
     },
     { tables: qaTables, categories: qaCategories, items: qaItems },
   )
+  await page.goto('/pos', { waitUntil: 'domcontentloaded' })
 }
 
 test('counter sale keeps checkout available while sync is pending', async ({ page }) => {
@@ -192,10 +192,9 @@ test('standalone POS completes and queues a cash sale fully offline', async ({ p
 
 test('mobile POS does not create horizontal page overflow', async ({ page }) => {
   await stubApi(page, 'hybrid')
+  await page.setViewportSize({ width: 390, height: 844 })
   await seedApp(page, 'hybrid')
 
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/pos', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('button', { name: /counter sale/i })).toBeVisible()
 
   const metrics = await page.evaluate(() => ({
@@ -371,6 +370,67 @@ test('POS can expose editable order type options per restaurant', async ({ page 
   expect(orderMeta).toEqual({
     serviceMode: 'takeaway',
     notes: 'Order type: Delivery app',
+  })
+})
+
+test('menu availability toggle preserves category data locally', async ({ page }) => {
+  await stubApi(page, 'hybrid')
+  await page.route('**/api/pos/menu-items/item-burger/availability', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          ...qaItems[0],
+          isAvailable: false,
+          category: null,
+          variants: undefined,
+          modifiers: undefined,
+        },
+      },
+    }),
+  )
+  await seedApp(page, 'hybrid')
+
+  await page.getByRole('button', { name: /^Menu$/ }).click()
+  await page.getByRole('button', { name: /^Food$/ }).click()
+  await expect(page.getByText('Burger', { exact: true })).toBeVisible()
+
+  await page.getByRole('switch', { name: 'Burger availability' }).click()
+
+  await expect(page.getByText('Burger', { exact: true })).toBeVisible()
+  await expect(page.getByText('Unavailable')).toBeVisible()
+
+  const burger = await page.evaluate(async () => {
+    const { db } = await import('/src/lib/db/database.ts')
+    return db.menuItems.get('item-burger')
+  })
+  expect(burger?.isAvailable).toBe(false)
+  expect(burger?.category?.documentId).toBe('cat-food')
+})
+
+test('deleting a menu category keeps its items uncategorized', async ({ page }) => {
+  await stubApi(page, 'hybrid')
+  await page.route('**/api/menu-categories/cat-food', (route) => route.fulfill({ status: 204 }))
+  await seedApp(page, 'hybrid')
+
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: /^Menu$/ }).click()
+  await page.getByRole('button', { name: 'Delete category Food' }).click()
+
+  const state = await page.evaluate(async () => {
+    const { db } = await import('/src/lib/db/database.ts')
+    const burger = await db.menuItems.get('item-burger')
+    const category = await db.menuCategories.get('cat-food')
+    return {
+      categoryExists: !!category,
+      burgerExists: !!burger,
+      burgerCategory: burger?.category ?? null,
+    }
+  })
+
+  expect(state).toEqual({
+    categoryExists: false,
+    burgerExists: true,
+    burgerCategory: null,
   })
 })
 

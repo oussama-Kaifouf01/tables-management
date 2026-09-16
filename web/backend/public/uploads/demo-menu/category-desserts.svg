@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Desserts</title>
+  <desc id="desc">Illustrated dessert cake with cream and berry.</desc>
+  <rect width="320" height="220" rx="24" fill="#fff0f3"/>
+  <circle cx="160" cy="121" r="69" fill="#fffaf8" stroke="#efc9d4" stroke-width="8"/>
+  <path d="M103 133h114l-17 35h-80z" fill="#b46b4a"/>
+  <path d="M112 101h96l9 32H103z" fill="#f3d6a7"/>
+  <path d="M112 101c24-22 70-22 96 0" fill="#fff5df"/>
+  <path d="M124 128h72" stroke="#7b3f32" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="160" cy="82" r="13" fill="#c9485f"/>
+  <path d="M170 72c8-10 19-13 31-10" fill="none" stroke="#5f9b5f" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="72" cy="57" r="7" fill="#e3a5b5"/>
+  <circle cx="248" cy="53" r="10" fill="#efc97e"/>
+</svg>

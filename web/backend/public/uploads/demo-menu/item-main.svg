@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Main item</title>
+  <desc id="desc">Illustrated main dish.</desc>
+  <rect width="320" height="220" rx="24" fill="#eef4ea"/>
+  <circle cx="160" cy="119" r="76" fill="#fffdf7" stroke="#bad0ae" stroke-width="8"/>
+  <path d="M111 97c30-35 83-31 105 7 18 31-2 68-43 72-48 4-88-48-62-79z" fill="#954c39"/>
+  <path d="M126 99l74 23M118 120l91 27M131 145l54 18" stroke="#f2b672" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="105" cy="153" r="13" fill="#d69d28"/>
+  <circle cx="218" cy="91" r="12" fill="#629a58"/>
+  <circle cx="222" cy="138" r="11" fill="#c94836"/>
+</svg>

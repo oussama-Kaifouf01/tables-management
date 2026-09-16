@@ -12,6 +12,7 @@ export interface MenuCategory {
   bookosId: string
   name: string
   description: string
+  imageUrl?: string | null
   sortOrder: number
 }
 

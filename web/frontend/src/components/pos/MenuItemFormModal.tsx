@@ -5,9 +5,9 @@ import { z } from 'zod'
 import { Plus, Trash2 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { POSVisualKeyboardField, POSVisualNumpadField } from './POSVisualInput'
+import { MenuImageField } from './MenuImageField'
 import {
   useMenuCategories,
   useMenuItems,
@@ -43,9 +43,10 @@ interface Props {
   open: boolean
   onClose: () => void
   item?: MenuItem | null
+  defaultCategoryDocumentId?: string | null
 }
 
-export function MenuItemFormModal({ open, onClose, item }: Props) {
+export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocumentId = null }: Props) {
   const isEdit = !!item
   const currency = usePOSCurrency()
   const money = (amount: number) => formatPOSMoney(amount, currency)
@@ -102,6 +103,7 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
   const sortOrder = watch('sortOrder')
   const stockCount = watch('stockCount')
   const orderRole = watch('orderRole')
+  const imageUrl = watch('imageUrl')
 
   useEffect(() => {
     if (open && item) {
@@ -125,7 +127,7 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
       reset({
         name: '',
         description: '',
-        categoryDocumentId: '',
+        categoryDocumentId: defaultCategoryDocumentId ?? '',
         basePrice: 0,
         taxClass: 'standard',
         prepStation: 'kitchen',
@@ -139,7 +141,7 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
       setExtraCategoryIds([])
       setExtraItemIds([])
     }
-  }, [open, item, reset])
+  }, [open, item, defaultCategoryDocumentId, reset])
 
   const onSubmit = async (data: FormData) => {
     const isChildOnly = data.orderRole === 'child_only'
@@ -287,7 +289,13 @@ export function MenuItemFormModal({ open, onClose, item }: Props) {
             onChange={(value) => setValue('sortOrder', value as any, { shouldDirty: true, shouldValidate: true })}
             mode="integer"
           />
-          <Input label="Image URL" {...register('imageUrl')} />
+          <div className="col-span-2">
+            <MenuImageField
+              label="Item image"
+              value={imageUrl ?? ''}
+              onChange={(value) => setValue('imageUrl', value, { shouldDirty: true, shouldValidate: true })}
+            />
+          </div>
         </div>
 
         {/* Toggles */}

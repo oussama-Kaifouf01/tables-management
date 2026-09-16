@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+  <title id="title">Mains</title>
+  <desc id="desc">Illustrated main course with grilled food and vegetables.</desc>
+  <rect width="320" height="220" rx="24" fill="#edf4ec"/>
+  <circle cx="160" cy="116" r="72" fill="#fffdf7" stroke="#c7d8c4" stroke-width="8"/>
+  <rect x="119" y="77" width="82" height="76" rx="22" fill="#8b4637" transform="rotate(11 160 115)"/>
+  <path d="M126 95l72 14M123 116l76 14M130 137l56 10" stroke="#f0b06c" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="102" cy="135" r="13" fill="#e3a323"/>
+  <circle cx="222" cy="103" r="13" fill="#6aa05d"/>
+  <circle cx="221" cy="134" r="10" fill="#c94836"/>
+  <path d="M91 83c24-23 51-31 81-23" fill="none" stroke="#6b8f4d" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="73" cy="57" r="7" fill="#9bbd7d"/>
+  <circle cx="246" cy="51" r="9" fill="#d8a256"/>
+</svg>
