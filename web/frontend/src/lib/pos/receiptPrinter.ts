@@ -189,7 +189,7 @@ export function buildReceiptText(input: ReceiptPrintInput) {
 
   const lines = [
     center(restaurant?.name ?? 'Restaurant'),
-    restaurant?.phone ?? '',
+    ...(restaurant?.phone ? [restaurant.phone] : []),
     divider,
     row('Receipt', order.documentId.slice(-10)),
     row('Service', service),
@@ -197,8 +197,8 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     divider,
     ...totals.items.flatMap((item) => [
       row(`${item.quantity} x ${item.menuItem?.name ?? 'Item'}`, receiptMoney(item.unitPrice * item.quantity)),
-      item.variant ? `  ${item.variant.name}` : '',
-      item.notes ? `  ${item.notes}` : '',
+      ...(item.variant ? [`  ${item.variant.name}`] : []),
+      ...(item.notes ? [`  ${item.notes}`] : []),
     ]),
     divider,
     row('Subtotal', receiptMoney(totals.subtotal)),
@@ -211,9 +211,7 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     ...(payment?.tenderType ? [row('Tender', String(payment.tenderType).replace('_', ' '))] : []),
     divider,
     center('Thank you'),
-    '',
-    '',
-  ].filter((line) => line !== undefined)
+  ]
 
   return lines.join('\n')
 }
