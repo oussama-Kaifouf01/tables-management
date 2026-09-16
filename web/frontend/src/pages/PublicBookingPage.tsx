@@ -207,7 +207,7 @@ type ContactForm = {
 
 function StepIndicator({ labels, visualStep }: { labels: string[]; visualStep: number }) {
   return (
-    <div className="flex items-center justify-center gap-2 mb-8">
+    <div className="mb-4 flex items-center justify-center gap-2 lg:mb-5">
       {labels.map((label, i) => {
         const n = i + 1
         const done = visualStep > n
@@ -1491,7 +1491,7 @@ export default function PublicBookingPage() {
       ) : menuItems.length === 0 ? (
         <p className="text-sm text-gray-400 py-8 text-center">{t('publicBooking.noMenuItems')}</p>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:gap-3">
           {menuItems
             .filter((item: any) => !menuCategoryId || item.category?.documentId === menuCategoryId)
             .map((item: any) => {
@@ -1508,13 +1508,13 @@ export default function PublicBookingPage() {
                   }`}
                 >
                   {itemImage && (
-                    <img src={itemImage} alt="" className="aspect-[4/3] w-full object-cover" />
+                    <img src={itemImage} alt="" className="aspect-[5/3] w-full object-cover" />
                   )}
-                  <div className="p-3">
+                  <div className="p-2.5 lg:p-3">
                     <p className="text-sm font-medium text-gray-900 leading-tight mb-0.5 line-clamp-2">
                       {item.name}
                     </p>
-                    <p className="text-xs text-gray-400 mb-3">{formatMoney(Number(item.basePrice))}</p>
+                    <p className="mb-2 text-xs text-gray-400">{formatMoney(Number(item.basePrice))}</p>
                     {hasChoices && (
                       <p className="text-[11px] text-gray-500 mb-3">
                         {choiceGroupsForItem.some((group) => group.required)
@@ -1563,7 +1563,7 @@ export default function PublicBookingPage() {
         </div>
       )}
       {preOrderItems.length > 0 && (
-        <div className="bg-gray-50 rounded-xl p-3 mb-4 text-sm text-gray-600">
+        <div className="mt-3 rounded-xl bg-gray-50 p-3 text-sm text-gray-600">
           {preOrderItems.map((i) => (
             <div key={i.cartItemKey ?? i.menuItemDocumentId} className="flex flex-col gap-2 border-b border-gray-200/70 py-2 last:border-b-0">
               <div className="flex justify-between gap-3">
@@ -2468,7 +2468,7 @@ export default function PublicBookingPage() {
   // ── Main layout ─────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-white">
+    <div className="flex h-screen max-h-screen flex-col overflow-hidden bg-white lg:flex-row">
       {persistedOrder && !confirmed && (
         <div className="fixed bottom-5 right-5 z-40 flex max-w-[calc(100vw-2.5rem)] items-stretch rounded-2xl border border-green-200 bg-white text-left shadow-2xl shadow-green-950/10 transition hover:-translate-y-0.5 hover:shadow-green-950/20">
           <button
@@ -2525,22 +2525,22 @@ export default function PublicBookingPage() {
       </div>
 
       {/* Left — form */}
-      <div className="flex-1 flex flex-col min-h-screen lg:min-h-0 px-4 py-8 sm:px-8 lg:px-12 xl:px-16 overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 sm:py-5 lg:px-10 lg:py-6 xl:px-14">
 
         {/* Logo (centered on the left half) */}
         {logoUrl && (
-          <div className="mb-6 flex justify-center">
+          <div className="mb-3 flex shrink-0 justify-center lg:mb-4">
             <img
               src={logoUrl}
               alt={`${restaurant.name} logo`}
-              className="max-h-24 w-auto object-contain"
+              className="max-h-16 w-auto object-contain lg:max-h-20"
             />
           </div>
         )}
 
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 leading-tight">
+        <div className="mb-4 shrink-0 lg:mb-5">
+          <h1 className="text-xl font-bold leading-tight text-gray-900 sm:text-2xl lg:text-3xl">
             {effectiveMode === 'collection'
               ? t('publicBooking.header.collectionTitle', { name: restaurant.name })
               : t('publicBooking.header.reservationTitle', { name: restaurant.name })}
@@ -2618,7 +2618,7 @@ export default function PublicBookingPage() {
               visualStep={allowPreOrder ? step : step === 5 ? 4 : step}
             />
 
-            <div className="flex-1">
+            <div className="min-h-0 flex-1">
               <AnimatePresence mode="wait">
 
                 {/* STEP 1: Party size */}
@@ -2867,7 +2867,7 @@ export default function PublicBookingPage() {
 
             <FulfillmentSelector />
 
-            <div className="flex-1">
+            <div className="min-h-0 flex-1">
               <AnimatePresence mode="wait">
 
                 {/* C-STEP 1: Date */}
@@ -3025,28 +3025,29 @@ export default function PublicBookingPage() {
                 {collectionStep === 3 && (
                   <motion.div
                     key="c3"
+                    className="flex h-full min-h-0 flex-col"
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2 }}
                   >
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="mb-2 flex shrink-0 items-center gap-2">
                       <ShoppingCart className="h-5 w-5 text-gray-400" />
                       <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.collection.yourOrderTitle')}</h2>
                     </div>
-                    <p className="text-sm text-gray-500 mb-5">
+                    <p className="mb-3 shrink-0 text-sm text-gray-500">
                       {t('publicBooking.collection.yourOrderDescription')}
                     </p>
-                    <div className="mb-4 max-h-[52vh] min-h-[18rem] overflow-y-auto rounded-2xl border border-gray-100 bg-white p-3 pr-2 shadow-inner">
+                    <div className="mb-3 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-gray-100 bg-white p-3 pr-2 shadow-inner">
                       <MenuGrid />
                     </div>
                     {collectionMenuError && (
-                      <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-100 text-sm text-red-700 mb-4">
+                      <div className="mb-3 flex shrink-0 items-start gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">
                         <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
                         {collectionMenuError}
                       </div>
                     )}
-                    <div className="flex gap-3">
+                    <div className="flex shrink-0 gap-3">
                       <Button variant="ghost" className="flex-1" onClick={goBackCollection}>
                         <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
