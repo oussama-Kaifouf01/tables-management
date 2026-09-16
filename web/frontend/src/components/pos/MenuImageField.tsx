@@ -1,7 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Image as ImageIcon, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
 import { uploadMenuImage } from '@/lib/queries/usePOS'
 import { resolvePOSImageUrl } from '@/lib/pos/images'
 
@@ -97,12 +96,6 @@ export function MenuImageField({
         </button>
       )}
 
-      <Input
-        label="Image URL"
-        value={value ?? ''}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder="/uploads/item.jpg"
-      />
       {error && <p className="text-xs text-[var(--color-accent-red)]">{error}</p>}
     </div>
   )

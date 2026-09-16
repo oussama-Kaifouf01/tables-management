@@ -92,18 +92,50 @@ export function useUpdateMenuCategory() {
   })
 }
 
+type DeleteMenuCategoryInput =
+  | string
+  | {
+      documentId: string
+      reassignToCategoryDocumentId?: string | null
+    }
+
 export function useDeleteMenuCategory() {
   return useMutation({
-    mutationFn: (documentId: string) => strapiDelete(`/api/menu-categories/${documentId}`),
-    onSuccess: async (_resp, documentId) => {
+    mutationFn: async (input: DeleteMenuCategoryInput) => {
+      const documentId = typeof input === 'string' ? input : input.documentId
+      const reassignToCategoryDocumentId =
+        typeof input === 'string' ? null : input.reassignToCategoryDocumentId ?? null
+      const itemsInCategory = await db.menuItems
+        .filter((i) => i.category?.documentId === documentId)
+        .toArray()
+
+      await Promise.all(
+        itemsInCategory.map((item) =>
+          strapiPut(`/api/menu-items/${item.documentId}`, {
+            data: { category: reassignToCategoryDocumentId },
+          }),
+        ),
+      )
+      await strapiDelete(`/api/menu-categories/${documentId}`)
+
+      return { documentId, reassignToCategoryDocumentId, reassignedItemCount: itemsInCategory.length }
+    },
+    onSuccess: async ({ documentId, reassignToCategoryDocumentId, reassignedItemCount }) => {
       await db.transaction('rw', db.menuCategories, db.menuItems, async () => {
+        const targetCategory = reassignToCategoryDocumentId
+          ? (await db.menuCategories.get(reassignToCategoryDocumentId)) ?? null
+          : null
         await db.menuCategories.delete(documentId)
         const itemsInCategory = await db.menuItems
           .filter((i) => i.category?.documentId === documentId)
           .toArray()
-        await db.menuItems.bulkPut(itemsInCategory.map((item) => ({ ...item, category: null })))
+        await db.menuItems.bulkPut(itemsInCategory.map((item) => ({ ...item, category: targetCategory })))
       })
-      toast.success('Category deleted')
+      toast.success(
+        reassignedItemCount > 0
+          ? `Category deleted and ${reassignedItemCount} item${reassignedItemCount === 1 ? '' : 's'} reassigned`
+          : 'Category deleted',
+      )
     },
     onError: () => toast.error('Failed to delete category'),
   })

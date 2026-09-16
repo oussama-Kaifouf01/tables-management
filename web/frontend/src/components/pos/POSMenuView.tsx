@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+﻿import { useMemo, useState } from 'react'
 import { Plus, Pencil, List, ScanLine, FileJson, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { MenuPhotoImportModal } from './MenuPhotoImportModal'
@@ -20,31 +20,25 @@ import {
 } from '@/lib/queries/usePOS'
 import { useUIStore } from '@/lib/store/useUIStore'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
-import { resolvePOSImageUrl } from '@/lib/pos/images'
+import { resolveMenuCategoryImageUrl, resolveMenuItemImageUrl } from '@/lib/pos/images'
 import type { MenuCategory, MenuItem } from '@/lib/types/pos'
 
-function CategoryFormModal({
-  open,
+const EMPTY_MENU_CATEGORIES: MenuCategory[] = []
+const EMPTY_MENU_ITEMS: MenuItem[] = []
+
+function CategoryFormContent({
   onClose,
   category,
 }: {
-  open: boolean
   onClose: () => void
   category?: MenuCategory | null
 }) {
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [imageUrl, setImageUrl] = useState('')
+  const [name, setName] = useState(category?.name ?? '')
+  const [description, setDescription] = useState(category?.description ?? '')
+  const [imageUrl, setImageUrl] = useState(category?.imageUrl ?? '')
   const createCategory = useCreateMenuCategory()
   const updateCategory = useUpdateMenuCategory()
   const isEdit = !!category
-
-  useEffect(() => {
-    if (!open) return
-    setName(category?.name ?? '')
-    setDescription(category?.description ?? '')
-    setImageUrl(category?.imageUrl ?? '')
-  }, [open, category])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -70,37 +64,136 @@ function CategoryFormModal({
   }
 
   return (
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <POSVisualKeyboardField
+        label="Name"
+        value={name}
+        onChange={setName}
+      />
+      <POSVisualKeyboardField
+        label="Description"
+        value={description}
+        onChange={setDescription}
+        multiline
+      />
+      <MenuImageField
+        label="Category image"
+        value={imageUrl}
+        onChange={setImageUrl}
+        imageClassName="h-32"
+      />
+      <div className="flex justify-end gap-2 pt-1">
+        <Button type="button" variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
+        <Button
+          type="submit"
+          size="sm"
+          loading={createCategory.isPending || updateCategory.isPending}
+          disabled={!name.trim()}
+        >
+          {isEdit ? 'Save' : 'Create'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+function CategoryFormModal({
+  open,
+  onClose,
+  category,
+}: {
+  open: boolean
+  onClose: () => void
+  category?: MenuCategory | null
+}) {
+  const isEdit = !!category
+
+  return (
     <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Category' : 'New Category'} size="sm">
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <POSVisualKeyboardField
-          label="Name"
-          value={name}
-          onChange={setName}
-        />
-        <POSVisualKeyboardField
-          label="Description"
-          value={description}
-          onChange={setDescription}
-          multiline
-        />
-        <MenuImageField
-          label="Category image"
-          value={imageUrl}
-          onChange={setImageUrl}
-          imageClassName="h-32"
-        />
+      <CategoryFormContent
+        key={category?.documentId ?? 'new'}
+        onClose={onClose}
+        category={category}
+      />
+    </Modal>
+  )
+}
+
+function DeleteCategoryModal({
+  open,
+  category,
+  categories,
+  itemCount,
+  targetCategoryDocumentId,
+  loading,
+  onClose,
+  onTargetCategoryDocumentIdChange,
+  onConfirm,
+}: {
+  open: boolean
+  category: MenuCategory | null
+  categories: MenuCategory[]
+  itemCount: number
+  targetCategoryDocumentId: string
+  loading: boolean
+  onClose: () => void
+  onTargetCategoryDocumentIdChange: (documentId: string) => void
+  onConfirm: (targetCategoryDocumentId: string | null) => void
+}) {
+  const availableTargets = useMemo(
+    () => categories.filter((cat) => cat.documentId !== category?.documentId),
+    [categories, category?.documentId],
+  )
+
+  return (
+    <Modal open={open} onClose={onClose} title="Delete Category" size="sm">
+      <div className="space-y-4">
+        <div className="space-y-1">
+          <p className="text-sm text-[var(--color-text-primary)]">
+            Delete "{category?.name}"?
+          </p>
+          <p className="text-xs text-[var(--color-text-muted)]">
+            {itemCount > 0
+              ? `${itemCount} item${itemCount === 1 ? '' : 's'} currently use this category. Choose where they should go.`
+              : 'No items use this category.'}
+          </p>
+        </div>
+
+        {itemCount > 0 && (
+          <label className="block space-y-1">
+            <span className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-muted)]">
+              Move items to
+            </span>
+            <select
+              value={targetCategoryDocumentId}
+              onChange={(event) => onTargetCategoryDocumentIdChange(event.target.value)}
+              className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 text-sm text-[var(--color-text-primary)] outline-none transition-colors focus:border-[var(--color-accent-amber)]"
+            >
+              <option value="">Uncategorized</option>
+              {availableTargets.map((cat) => (
+                <option key={cat.documentId} value={cat.documentId}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
         <div className="flex justify-end gap-2 pt-1">
-          <Button type="button" variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={loading}>
+            Cancel
+          </Button>
           <Button
-            type="submit"
+            type="button"
             size="sm"
-            loading={createCategory.isPending || updateCategory.isPending}
-            disabled={!name.trim()}
+            loading={loading}
+            onClick={() => onConfirm(itemCount > 0 ? targetCategoryDocumentId || null : null)}
+            className="bg-[var(--color-accent-red)] text-white hover:bg-[var(--color-accent-red)]/90"
           >
-            {isEdit ? 'Save' : 'Create'}
+            Delete
           </Button>
         </div>
-      </form>
+      </div>
     </Modal>
   )
 }
@@ -122,18 +215,27 @@ export function POSMenuView() {
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [editingCategory, setEditingCategory] = useState<MenuCategory | null>(null)
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null)
+  const [deletingCategory, setDeletingCategory] = useState<MenuCategory | null>(null)
+  const [deleteTargetCategoryDocumentId, setDeleteTargetCategoryDocumentId] = useState('')
   const [showItemModal, setShowItemModal] = useState(false)
   const [showPhotoImport, setShowPhotoImport] = useState(false)
   const [showJsonImport, setShowJsonImport] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
 
   const { data: catsResp, isLoading: catsLoading } = useMenuCategories()
-  const categories = (catsResp as any)?.data ?? []
+  const categories: MenuCategory[] = (catsResp as { data?: MenuCategory[] } | undefined)?.data ?? EMPTY_MENU_CATEGORIES
 
   const { data: itemsResp, isLoading: itemsLoading } = useMenuItems(selectedCategoryId)
-  const items: MenuItem[] = (itemsResp as any)?.data ?? []
+  const items: MenuItem[] = (itemsResp as { data?: MenuItem[] } | undefined)?.data ?? EMPTY_MENU_ITEMS
   const { data: allItemsResp } = useMenuItems()
-  const allItems: MenuItem[] = (allItemsResp as any)?.data ?? []
+  const allItems: MenuItem[] = (allItemsResp as { data?: MenuItem[] } | undefined)?.data ?? EMPTY_MENU_ITEMS
+  const deletingCategoryItemCount = useMemo(
+    () =>
+      deletingCategory
+        ? allItems.filter((item) => item.category?.documentId === deletingCategory.documentId).length
+        : 0,
+    [allItems, deletingCategory],
+  )
 
   const trimmedQuery = searchQuery.trim().toLowerCase()
   const filteredItems = useMemo(() => {
@@ -162,6 +264,20 @@ export function POSMenuView() {
   const openEdit = (item: MenuItem) => {
     setEditingItem(item)
     setShowItemModal(true)
+  }
+
+  const confirmDeleteCategory = async (targetCategoryDocumentId: string | null) => {
+    if (!deletingCategory) return
+    const deletedCategoryDocumentId = deletingCategory.documentId
+    await deleteCategory.mutateAsync({
+      documentId: deletedCategoryDocumentId,
+      reassignToCategoryDocumentId: targetCategoryDocumentId,
+    })
+    if (selectedCategoryId === deletedCategoryDocumentId) {
+      setSelectedCategoryId(targetCategoryDocumentId ?? null)
+    }
+    setDeletingCategory(null)
+    setDeleteTargetCategoryDocumentId('')
   }
 
   return (
@@ -208,7 +324,7 @@ export function POSMenuView() {
               </button>
 
               {categories.map((cat: MenuCategory) => {
-                const categoryImage = resolvePOSImageUrl(cat.imageUrl)
+                const categoryImage = resolveMenuCategoryImageUrl(cat)
                 return (
                 <div
                   key={cat.documentId}
@@ -252,10 +368,8 @@ export function POSMenuView() {
                     title="Delete category"
                     onClick={(e) => {
                       e.stopPropagation()
-                      if (confirm(`Delete category "${cat.name}"? Items in it will move to No category.`)) {
-                        deleteCategory.mutate(cat.documentId)
-                        if (selectedCategoryId === cat.documentId) setSelectedCategoryId(null)
-                      }
+                      setDeleteTargetCategoryDocumentId('')
+                      setDeletingCategory(cat)
                     }}
                     className="mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors hover:bg-red-500/10 hover:text-[var(--color-accent-red)]"
                   >
@@ -274,7 +388,7 @@ export function POSMenuView() {
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border-subtle)]">
           <h3 className="text-sm font-medium text-[var(--color-text-primary)]">
             {selectedCategoryId
-              ? categories.find((c: any) => c.documentId === selectedCategoryId)?.name ?? 'Items'
+              ? categories.find((c) => c.documentId === selectedCategoryId)?.name ?? 'Items'
               : 'All Items'}
           </h3>
           <div className="flex items-center gap-2">
@@ -332,15 +446,17 @@ export function POSMenuView() {
             </div>
           ) : (
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-              {filteredItems.map((item) => (
+              {filteredItems.map((item) => {
+                const itemImage = resolveMenuItemImageUrl(item)
+                return (
                 <div
                   key={item.documentId}
                   className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3 flex flex-col gap-2"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    {resolvePOSImageUrl(item.imageUrl) && (
+                    {itemImage && (
                       <img
-                        src={resolvePOSImageUrl(item.imageUrl)!}
+                        src={itemImage}
                         alt=""
                         className="h-14 w-14 shrink-0 rounded-[var(--radius-sm)] object-cover"
                       />
@@ -422,7 +538,8 @@ export function POSMenuView() {
                     </button>
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
@@ -444,6 +561,22 @@ export function POSMenuView() {
       />
       <MenuPhotoImportModal open={showPhotoImport} onClose={() => setShowPhotoImport(false)} />
       <MenuJsonImportModal open={showJsonImport} onClose={() => setShowJsonImport(false)} />
+      <DeleteCategoryModal
+        open={!!deletingCategory}
+        category={deletingCategory}
+        categories={categories}
+        itemCount={deletingCategoryItemCount}
+        targetCategoryDocumentId={deleteTargetCategoryDocumentId}
+        loading={deleteCategory.isPending}
+        onClose={() => {
+          if (!deleteCategory.isPending) {
+            setDeletingCategory(null)
+            setDeleteTargetCategoryDocumentId('')
+          }
+        }}
+        onTargetCategoryDocumentIdChange={setDeleteTargetCategoryDocumentId}
+        onConfirm={confirmDeleteCategory}
+      />
     </div>
   )
 }
