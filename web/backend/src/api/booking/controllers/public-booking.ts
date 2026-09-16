@@ -23,16 +23,16 @@ function toPublicImageUrl(imageUrl: unknown, publicBase: string) {
 
 const DEMORES_MENU_IMAGES = {
   categories: {
-    bibite: '/uploads/demo-menu/demores-category-bibite.svg',
-    kebab: '/uploads/demo-menu/demores-category-kebab.svg',
-    pizze: '/uploads/demo-menu/demores-category-pizze.svg',
-    rosticceria: '/uploads/demo-menu/demores-category-rosticceria.svg',
+    bibite: '/demo-menu/demores-category-bibite.svg',
+    kebab: '/demo-menu/demores-category-kebab.svg',
+    pizze: '/demo-menu/demores-category-pizze.svg',
+    rosticceria: '/demo-menu/demores-category-rosticceria.svg',
   },
   items: {
-    bibite: '/uploads/demo-menu/demores-item-drink.svg',
-    kebab: '/uploads/demo-menu/demores-item-kebab.svg',
-    pizze: '/uploads/demo-menu/demores-item-pizza.svg',
-    rosticceria: '/uploads/demo-menu/demores-item-rosticceria.svg',
+    bibite: '/demo-menu/demores-item-drink.svg',
+    kebab: '/demo-menu/demores-item-kebab.svg',
+    pizze: '/demo-menu/demores-item-pizza.svg',
+    rosticceria: '/demo-menu/demores-item-rosticceria.svg',
   },
 } as const;
 

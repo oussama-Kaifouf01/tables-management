@@ -959,16 +959,16 @@ async function configurePermissions(strapi: Core.Strapi) {
 
 const DEMO_MENU_IMAGES = {
   categories: {
-    Starters: '/uploads/demo-menu/category-starters.svg',
-    Mains: '/uploads/demo-menu/category-mains.svg',
-    Desserts: '/uploads/demo-menu/category-desserts.svg',
-    Drinks: '/uploads/demo-menu/category-drinks.svg',
+    Starters: '/demo-menu/category-starters.svg',
+    Mains: '/demo-menu/category-mains.svg',
+    Desserts: '/demo-menu/category-desserts.svg',
+    Drinks: '/demo-menu/category-drinks.svg',
   },
   itemsByCategory: {
-    Starters: '/uploads/demo-menu/item-starter.svg',
-    Mains: '/uploads/demo-menu/item-main.svg',
-    Desserts: '/uploads/demo-menu/item-dessert.svg',
-    Drinks: '/uploads/demo-menu/item-drink.svg',
+    Starters: '/demo-menu/item-starter.svg',
+    Mains: '/demo-menu/item-main.svg',
+    Desserts: '/demo-menu/item-dessert.svg',
+    Drinks: '/demo-menu/item-drink.svg',
   },
 } as const;
 
