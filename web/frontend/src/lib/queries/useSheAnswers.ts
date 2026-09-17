@@ -6,6 +6,7 @@ import { useAppStore } from '@/lib/store/useAppStore'
 export interface LinkedBooking {
   documentId: string
   guestName: string
+  guestPhone?: string | null
   date: string
   time: string
   people: number
@@ -14,6 +15,7 @@ export interface LinkedBooking {
 export interface LinkedOrder {
   documentId: string
   guestName: string
+  guestPhone?: string | null
   date: string
   time: string
   fulfillmentMethod?: string
@@ -26,6 +28,7 @@ export interface SheAnswersConversation {
   call_duration_secs: number
   status: string
   call_successful: string
+  phoneNumber?: string | null
   linkedBooking?: LinkedBooking
   linkedOrder?: LinkedOrder
 }

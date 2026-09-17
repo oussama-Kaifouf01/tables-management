@@ -60,6 +60,53 @@ function normalizeWhatsappSenderList(value: unknown): string[] {
   );
 }
 
+function cleanCallerPhoneNumber(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed || /^(unknown|anonymous|restricted|private|null)$/i.test(trimmed)) return null;
+  return trimmed;
+}
+
+function getNestedString(source: any, pathParts: string[]): string | null {
+  let current = source;
+  for (const part of pathParts) {
+    if (!current || typeof current !== 'object') return null;
+    current = current[part];
+  }
+  return cleanCallerPhoneNumber(current);
+}
+
+function extractConversationPhoneNumber(conversation: any): string | null {
+  const candidatePaths = [
+    ['phoneNumber'],
+    ['phone_number'],
+    ['caller_number'],
+    ['callerNumber'],
+    ['caller_id'],
+    ['callerId'],
+    ['from_number'],
+    ['fromNumber'],
+    ['metadata', 'phoneNumber'],
+    ['metadata', 'phone_number'],
+    ['metadata', 'caller_number'],
+    ['metadata', 'caller_id'],
+    ['metadata', 'phone_call', 'caller_id'],
+    ['metadata', 'phone_call', 'caller_number'],
+    ['metadata', 'phone_call', 'external_number'],
+    ['metadata', 'conversation_initiation_client_data', 'dynamic_variables', 'system__caller_id'],
+    ['metadata', 'dynamic_variables', 'system__caller_id'],
+    ['conversation_initiation_client_data', 'dynamic_variables', 'system__caller_id'],
+    ['dynamic_variables', 'system__caller_id'],
+  ];
+
+  for (const pathParts of candidatePaths) {
+    const value = getNestedString(conversation, pathParts);
+    if (value) return value;
+  }
+
+  return null;
+}
+
 // ----------------------------------------------------------------
 // Helpers
 // ----------------------------------------------------------------
@@ -917,7 +964,12 @@ export default {
       if (Number.isFinite(oldestStartMs) && stopBeforeMs > 0 && oldestStartMs < stopBeforeMs) break;
     }
 
-    const enriched = collectedConversations.map((convo: any) => {
+    const conversationsWithPhone = collectedConversations.map((convo: any) => ({
+      ...convo,
+      phoneNumber: extractConversationPhoneNumber(convo),
+    }));
+
+    const enriched = conversationsWithPhone.map((convo: any) => {
       const startMs = convo.start_time_unix_secs * 1000 - 30_000;   // 30s before call (clock drift)
       const endMs = (convo.start_time_unix_secs + (convo.call_duration_secs ?? 0)) * 1000 + 300_000; // 5min after
       const matched = (sheBookings ?? []).find((b: any) => {
@@ -928,12 +980,14 @@ export default {
       const linkedBooking = {
         documentId: matched.documentId,
         guestName: matched.guest?.name ?? 'Guest',
+        guestPhone: matched.guest?.phone ?? null,
         date: matched.date,
         time: matched.time,
         people: matched.people,
       };
       return {
         ...convo,
+        phoneNumber: convo.phoneNumber ?? linkedBooking.guestPhone,
         linkedBooking,
       };
     }).map((convo: any) => {
@@ -949,10 +1003,12 @@ export default {
         linkedOrder: {
           documentId: matched.documentId,
           guestName: matched.guest?.name ?? 'Guest',
+          guestPhone: matched.guest?.phone ?? null,
           date: matched.date,
           time: matched.time,
           fulfillmentMethod: matched.fulfillmentMethod,
         },
+        phoneNumber: convo.phoneNumber ?? matched.guest?.phone ?? null,
       };
     });
 

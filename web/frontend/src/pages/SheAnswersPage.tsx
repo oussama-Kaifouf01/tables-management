@@ -1416,6 +1416,10 @@ function formatTimeOnly(unixSecs: number): string {
   })
 }
 
+function conversationPhoneNumber(convo: SheAnswersConversation): string | null {
+  return convo.phoneNumber ?? convo.linkedBooking?.guestPhone ?? convo.linkedOrder?.guestPhone ?? null
+}
+
 function getDateKey(unixSecs: number): string {
   const d = new Date(unixSecs * 1000)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -1512,8 +1516,9 @@ function ConversationsList({
                   {isOpen && (
                     <div className="divide-y divide-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)]">
                       {/* Column header */}
-                      <div className="grid grid-cols-[70px_80px_80px_1fr] gap-3 px-4 py-1.5">
+                      <div className="grid grid-cols-[70px_minmax(120px,1fr)_80px_80px_1fr] gap-3 px-4 py-1.5">
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Time</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Phone</span>
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Duration</span>
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Status</span>
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Booking</span>
@@ -1521,14 +1526,25 @@ function ConversationsList({
                       {convos.map((convo) => {
                         const successful =
                           convo.call_successful === 'success' || convo.call_successful === 'true'
+                        const phoneNumber = conversationPhoneNumber(convo)
                         return (
                           <button
                             key={convo.conversation_id}
                             onClick={() => onSelectConversation(convo.conversation_id)}
-                            className="w-full grid grid-cols-[70px_80px_80px_1fr] gap-3 px-4 py-2.5 text-left hover:bg-[var(--color-bg-elevated)] transition-colors"
+                            className="w-full grid grid-cols-[70px_minmax(120px,1fr)_80px_80px_1fr] gap-3 px-4 py-2.5 text-left hover:bg-[var(--color-bg-elevated)] transition-colors"
                           >
                             <span className="text-sm text-[var(--color-text-primary)]">
                               {formatTimeOnly(convo.start_time_unix_secs)}
+                            </span>
+                            <span className="min-w-0 text-sm text-[var(--color-text-primary)]">
+                              {phoneNumber ? (
+                                <span className="inline-flex min-w-0 items-center gap-1.5">
+                                  <Phone className="h-3 w-3 shrink-0 text-[var(--color-text-muted)]" />
+                                  <span className="truncate">{phoneNumber}</span>
+                                </span>
+                              ) : (
+                                <span className="text-[var(--color-text-muted)]">-</span>
+                              )}
                             </span>
                             <span className="text-sm text-[var(--color-text-muted)] flex items-center gap-1">
                               <Clock className="h-3 w-3 shrink-0" />
