@@ -1803,20 +1803,25 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
   // ── Contact form (shared) ──────────────────────────────────────────────────
 
-  const ContactForm = ({
+  const renderContactForm = ({
     summaryLine,
     submitLabel,
     onBack,
     showDeliveryFields = false,
+    contained = false,
   }: {
     summaryLine: React.ReactNode
     submitLabel: string
     onBack: () => void
     showDeliveryFields?: boolean
+    contained?: boolean
   }) => (
-    <>
-      {summaryLine}
-      <form onSubmit={form.handleSubmit(onSubmit as any)} className="space-y-4">
+      <form
+        onSubmit={form.handleSubmit(onSubmit as any)}
+        className={contained ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}
+      >
+        <div className={contained ? 'min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 pb-3' : 'space-y-4'}>
+        {summaryLine}
         <Input
           label={t('publicBooking.form.nameLabel')}
           placeholder={t('publicBooking.form.namePlaceholder')}
@@ -2024,8 +2029,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             {form.formState.errors.root.message}
           </div>
         )}
+        </div>
 
-        <div className="flex gap-3 pt-2">
+        <div className={contained ? '-mx-4 flex shrink-0 gap-3 border-t border-gray-100 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:-mx-14 xl:px-14' : 'flex gap-3 pt-2'}>
           <Button type="button" variant="ghost" className="flex-1" onClick={onBack}>
             <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
           </Button>
@@ -2034,7 +2040,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           </Button>
         </div>
       </form>
-    </>
   )
 
   // ── Loading ─────────────────────────────────────────────────────────────────
@@ -2937,8 +2942,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       <User className="h-5 w-5 text-gray-400" />
                       <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.reservation.yourDetails')}</h2>
                     </div>
-                    <ContactForm
-                      summaryLine={
+                    {renderContactForm({
+                      summaryLine: (
                         <div className="flex gap-4 text-sm text-gray-600 bg-gray-50 rounded-xl px-4 py-3 mb-6">
                           <span>
                             {people} {people === 1 ? t('publicBooking.reservation.person') : t('publicBooking.reservation.people')}
@@ -2948,10 +2953,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                           <span className="text-gray-300">·</span>
                           <span>{collectionAsap ? t('publicBooking.summary.asapWithTime', { time }) : time}</span>
                         </div>
-                      }
-                      submitLabel={t('publicBooking.reservation.submit')}
-                      onBack={goBack}
-                    />
+                      ),
+                      submitLabel: t('publicBooking.reservation.submit'),
+                      onBack: goBack,
+                    })}
                   </motion.div>
                 )}
 
@@ -3189,18 +3194,19 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 {collectionStep === 4 && (
                   <motion.div
                     key="c4"
+                    className="flex h-full min-h-0 flex-col"
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2 }}
                   >
-                    <div className="flex items-center gap-2 mb-6">
+                    <div className="mb-4 flex shrink-0 items-center gap-2">
                       <User className="h-5 w-5 text-gray-400" />
                       <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.collection.yourDetails')}</h2>
                     </div>
-                    <ContactForm
-                      summaryLine={
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600 bg-gray-50 rounded-xl px-4 py-3 mb-6">
+                    {renderContactForm({
+                      summaryLine: (
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600 bg-gray-50 rounded-xl px-4 py-3">
                           <span className="flex items-center gap-1.5">
                             {collectionFulfillment === 'delivery' ? (
                               <>
@@ -3217,11 +3223,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                           <span className="text-gray-300">·</span>
                           <span>{collectionAsap ? t('publicBooking.summary.asapWithTime', { time }) : time}</span>
                         </div>
-                      }
-                      submitLabel={t('publicBooking.collection.submit')}
-                      onBack={goBackCollection}
-                      showDeliveryFields
-                    />
+                      ),
+                      submitLabel: t('publicBooking.collection.submit'),
+                      onBack: goBackCollection,
+                      showDeliveryFields: true,
+                      contained: true,
+                    })}
                   </motion.div>
                 )}
 
