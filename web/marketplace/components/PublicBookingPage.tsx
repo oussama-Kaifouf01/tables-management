@@ -280,7 +280,7 @@ function SimpleDatePicker({ value, onChange, openDates }: DatePickerProps) {
                 disabled={isPast || !isOpen}
                 onClick={() => onChange(iso)}
                 className={`
-                  relative flex flex-col items-center justify-center h-10 rounded-lg text-sm font-medium transition-colors
+                  relative flex flex-col items-center justify-center h-9 rounded-lg text-sm font-medium transition-colors
                   ${isPast ? 'text-gray-300 cursor-not-allowed' : ''}
                   ${!isPast && !isOpen ? 'text-gray-300 cursor-not-allowed' : ''}
                   ${!isPast && isOpen && !isSelected ? 'text-gray-700 hover:bg-gray-100 cursor-pointer' : ''}
@@ -301,6 +301,28 @@ function SimpleDatePicker({ value, onChange, openDates }: DatePickerProps) {
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
+
+function PublicLanguageSelect({ className = '' }: { className?: string }) {
+  const { i18n } = useTranslation()
+
+  return (
+    <select
+      value={PUBLIC_LANGUAGES.find((l) => i18n.language?.startsWith(l.code))?.code ?? 'en'}
+      onChange={(e) => {
+        void i18next.changeLanguage(e.target.value)
+        applyRTL(e.target.value)
+      }}
+      className={`h-10 rounded-xl border border-gray-200 bg-white px-2.5 text-xs font-medium text-gray-700 shadow-sm hover:border-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10 ${className}`}
+      aria-label="Language"
+    >
+      {PUBLIC_LANGUAGES.map((lng) => (
+        <option key={lng.code} value={lng.code}>
+          {lng.label}
+        </option>
+      ))}
+    </select>
+  )
+}
 
 export default function PublicBookingPage({ slug, orderDocumentId }: { slug: string; orderDocumentId?: string }) {
   const { t, i18n } = useTranslation()
@@ -1269,7 +1291,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         disabled={!orderOpenOnPreviewDate}
       >
         <Package className="h-4 w-4" />
-        <span className="truncate">Withdraw</span>
+        <span className="truncate">Collection</span>
       </button>
       <button
         type="button"
@@ -2603,24 +2625,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         </div>
       )}
 
-      {/* Language dropdown — bottom-left of page */}
-      <div className="fixed bottom-5 left-5 z-40">
-        <select
-          value={PUBLIC_LANGUAGES.find((l) => i18n.language?.startsWith(l.code))?.code ?? 'en'}
-          onChange={(e) => {
-            void i18next.changeLanguage(e.target.value)
-            applyRTL(e.target.value)
-          }}
-          className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 shadow-sm hover:border-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
-        >
-          {PUBLIC_LANGUAGES.map((lng) => (
-            <option key={lng.code} value={lng.code}>
-              {lng.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
       {/* Left — form */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 sm:py-5 lg:px-10 lg:py-6 xl:px-14">
 
@@ -2973,83 +2977,87 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 {allowScheduledCollectionOrders && collectionStep === 1 && (
                   <motion.div
                     key="c1"
+                    className="flex h-full min-h-0 flex-col"
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2 }}
                   >
-                    <div className="flex items-center gap-2 mb-6">
+                    <div className="mb-4 flex shrink-0 items-center gap-2">
                       <Calendar className="h-5 w-5 text-gray-400" />
                       <h2 className="text-lg font-semibold text-gray-900">{t('publicBooking.collection.chooseDate')}</h2>
                     </div>
-                    {loadingOH ? (
-                      <div className="text-sm text-gray-400 mb-6">{t('publicBooking.loadingAvailability')}</div>
-                    ) : collectionOpeningHours.length === 0 ? (
-                      <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
-                        {collectionFulfillment === 'delivery'
-                          ? t('publicBooking.collection.noDeliveryHours')
-                          : t('publicBooking.collection.noOrderHours')}
-                      </div>
-                    ) : (
-                      <div className="mb-6">
-                        {/* ASAP shortcut */}
-                        {(() => {
-                          const asapSelection = getAsapSelection()
-                          const nearestSlot = asapSelection.time
-                          const asapSubtitle = acceptAsapOrders
-                            ? nearestSlot
-                              ? t('publicBooking.collection.asapSubtitleAvailableWithSlot', { slot: nearestSlot })
-                              : t('publicBooking.collection.asapSubtitleAvailable')
-                            : t('publicBooking.collection.asapSubtitleUnavailable')
-                          const isAsapSelected =
-                            collectionAsap &&
-                            date === asapSelection.date &&
-                            time === asapSelection.time
-                          return (
-                            <button
-                              type="button"
-                              disabled={!acceptAsapOrders}
-                              onClick={() => {
-                                if (!acceptAsapOrders) return
-                                void openCollectionMenu(asapSelection.date, asapSelection.time, true)
-                              }}
-                              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 mb-4 transition-colors text-left ${
-                                !acceptAsapOrders
-                                  ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
-                                  : isAsapSelected
-                                  ? 'border-gray-900 bg-gray-900 text-white'
-                                  : 'border-gray-200 hover:border-gray-400 text-gray-700'
-                              }`}
-                            >
-                              <span className="text-lg">⚡</span>
-                              <div>
-                                <p className="font-semibold text-sm">{t('publicBooking.collection.asap')}</p>
-                                <p className={`text-xs mt-0.5 ${
+                    <div className="min-h-0 flex-1 overflow-y-auto pr-1 pb-3">
+                      {loadingOH ? (
+                        <div className="text-sm text-gray-400 mb-6">{t('publicBooking.loadingAvailability')}</div>
+                      ) : collectionOpeningHours.length === 0 ? (
+                        <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
+                          {collectionFulfillment === 'delivery'
+                            ? t('publicBooking.collection.noDeliveryHours')
+                            : t('publicBooking.collection.noOrderHours')}
+                        </div>
+                      ) : (
+                        <div className="mb-6">
+                          {/* ASAP shortcut */}
+                          {(() => {
+                            const asapSelection = getAsapSelection()
+                            const nearestSlot = asapSelection.time
+                            const asapSubtitle = acceptAsapOrders
+                              ? nearestSlot
+                                ? t('publicBooking.collection.asapSubtitleAvailableWithSlot', { slot: nearestSlot })
+                                : t('publicBooking.collection.asapSubtitleAvailable')
+                              : t('publicBooking.collection.asapSubtitleUnavailable')
+                            const isAsapSelected =
+                              collectionAsap &&
+                              date === asapSelection.date &&
+                              time === asapSelection.time
+                            return (
+                              <button
+                                type="button"
+                                disabled={!acceptAsapOrders}
+                                onClick={() => {
+                                  if (!acceptAsapOrders) return
+                                  void openCollectionMenu(asapSelection.date, asapSelection.time, true)
+                                }}
+                                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 mb-4 transition-colors text-left ${
                                   !acceptAsapOrders
-                                    ? 'text-gray-400'
+                                    ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
                                     : isAsapSelected
-                                    ? 'text-gray-300'
-                                    : 'text-gray-400'
-                                }`}>
-                                  {asapSubtitle}
-                                </p>
-                              </div>
-                            </button>
-                          )
-                        })()}
-                        <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-3">{t('publicBooking.collection.orChooseDate')}</p>
-                        <SimpleDatePicker
-                          value={date}
-                          onChange={(d) => { setDate(d); setTime(''); setCollectionAsap(false) }}
-                          openDates={collectionIsOpen}
-                        />
-                        <p className="text-xs text-gray-400 mt-3 flex items-center gap-1.5">
-                          <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500" />
-                          {t('publicBooking.available')}
-                        </p>
-                      </div>
-                    )}
-                    <div className="sticky bottom-0 z-30 -mx-4 mt-6 flex gap-3 border-t border-gray-100 bg-white/95 px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-16px_30px_rgba(15,23,42,0.08)] backdrop-blur sm:-mx-8 sm:px-8 lg:-mx-12 lg:px-12 xl:-mx-16 xl:px-16">
+                                    ? 'border-gray-900 bg-gray-900 text-white'
+                                    : 'border-gray-200 hover:border-gray-400 text-gray-700'
+                                }`}
+                              >
+                                <span className="text-lg">⚡</span>
+                                <div>
+                                  <p className="font-semibold text-sm">{t('publicBooking.collection.asap')}</p>
+                                  <p className={`text-xs mt-0.5 ${
+                                    !acceptAsapOrders
+                                      ? 'text-gray-400'
+                                      : isAsapSelected
+                                      ? 'text-gray-300'
+                                      : 'text-gray-400'
+                                  }`}>
+                                    {asapSubtitle}
+                                  </p>
+                                </div>
+                              </button>
+                            )
+                          })()}
+                          <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-3">{t('publicBooking.collection.orChooseDate')}</p>
+                          <SimpleDatePicker
+                            value={date}
+                            onChange={(d) => { setDate(d); setTime(''); setCollectionAsap(false) }}
+                            openDates={collectionIsOpen}
+                          />
+                          <p className="text-xs text-gray-400 mt-3 flex items-center gap-1.5">
+                            <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500" />
+                            {t('publicBooking.available')}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                    <div className="-mx-4 flex shrink-0 items-center gap-2 border-t border-gray-100 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:-mx-14 xl:px-14">
+                      <PublicLanguageSelect className="w-24 shrink-0 sm:w-32" />
                       <Button variant="ghost" className="flex-1" onClick={goBackCollection}>
                         <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
@@ -3136,7 +3144,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
                           <span className="inline-flex items-center gap-1.5">
                             {collectionFulfillment === 'delivery' ? <Bike className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
-                            {collectionFulfillment === 'delivery' ? t('publicBooking.fulfillment.delivery') : 'Withdraw'}
+                            {collectionFulfillment === 'delivery' ? t('publicBooking.fulfillment.delivery') : 'Collection'}
                           </span>
                           {time && (
                             <span className="inline-flex items-center gap-1.5">
