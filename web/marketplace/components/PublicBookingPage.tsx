@@ -1451,7 +1451,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
   const cartItemCount = preOrderItems.reduce((sum, item) => sum + item.quantity, 0)
 
-  const OrderSummaryButton = ({ compact = false }: { compact?: boolean }) => (
+  const renderOrderSummaryButton = (compact = false) => (
     <button
       type="button"
       onClick={() => setOrderSummaryOpen(true)}
@@ -1469,7 +1469,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     </button>
   )
 
-  const OrderSummaryModal = () => {
+  const renderOrderSummaryModal = () => {
     if (!orderSummaryOpen) return null
 
     return (
@@ -1587,12 +1587,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     )
   }
 
-  const MenuGrid = ({ showOrderButton = true }: { showOrderButton?: boolean } = {}) => (
+  const renderMenuGrid = ({ showOrderButton = true }: { showOrderButton?: boolean } = {}) => (
     <>
       {showOrderButton && (
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Menu</p>
-          <OrderSummaryButton compact />
+          {renderOrderSummaryButton(true)}
         </div>
       )}
       {menuCategories.length > 0 && (
@@ -1706,7 +1706,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             })}
         </div>
       )}
-      <OrderSummaryModal />
+      {renderOrderSummaryModal()}
       {choiceItem && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 py-4 sm:items-center">
           <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
@@ -2909,7 +2909,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     <p className="text-sm text-gray-500 mb-5">
                       {t('publicBooking.reservation.preOrderDescription')}
                     </p>
-                    <MenuGrid />
+                    {renderMenuGrid()}
                     <div className="flex gap-3">
                       <Button variant="ghost" className="flex-1" onClick={goBack}>
                         <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
@@ -3155,11 +3155,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         </div>
                       </div>
                       <div className="shrink-0">
-                        <OrderSummaryButton compact />
+                        {renderOrderSummaryButton(true)}
                       </div>
                     </div>
                     <div className="mb-3 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-gray-100 bg-white p-3 pr-2 shadow-inner">
-                      <MenuGrid showOrderButton={false} />
+                      {renderMenuGrid({ showOrderButton: false })}
                     </div>
                     {collectionMenuError && (
                       <div className="mb-3 flex shrink-0 items-start gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">
