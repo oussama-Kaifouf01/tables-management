@@ -1565,12 +1565,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     )
   }
 
-  const MenuGrid = () => (
+  const MenuGrid = ({ showOrderButton = true }: { showOrderButton?: boolean } = {}) => (
     <>
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Menu</p>
-        <OrderSummaryButton compact />
-      </div>
+      {showOrderButton && (
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Menu</p>
+          <OrderSummaryButton compact />
+        </div>
+      )}
       {menuCategories.length > 0 && (
         <div className="sticky top-0 z-10 -mx-3 mb-3 flex gap-2 overflow-x-auto bg-white/95 px-3 pb-3 pt-1 backdrop-blur scrollbar-hide">
           <button
@@ -2642,11 +2644,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               </h1>
               {addressLine && <p className="mt-1 truncate text-sm text-gray-500">{addressLine}</p>}
             </div>
-            {effectiveMode === 'collection' && preOrderItems.length > 0 && (
-              <div className="hidden sm:block">
-                <OrderSummaryButton compact />
-              </div>
-            )}
           </div>
         </div>
 
@@ -2969,7 +2966,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
             <FulfillmentSelector />
 
-            <div className="min-h-0 flex-1">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               <AnimatePresence mode="wait">
 
                 {/* C-STEP 1: Date */}
@@ -3149,9 +3146,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                           )}
                         </div>
                       </div>
+                      <div className="shrink-0">
+                        <OrderSummaryButton compact />
+                      </div>
                     </div>
                     <div className="mb-3 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-gray-100 bg-white p-3 pr-2 shadow-inner">
-                      <MenuGrid />
+                      <MenuGrid showOrderButton={false} />
                     </div>
                     {collectionMenuError && (
                       <div className="mb-3 flex shrink-0 items-start gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700">
@@ -3159,7 +3159,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         {collectionMenuError}
                       </div>
                     )}
-                    <div className="flex shrink-0 gap-3">
+                    <div className="-mx-4 flex shrink-0 gap-3 border-t border-gray-100 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:-mx-14 xl:px-14">
                       <Button variant="ghost" className="flex-1" onClick={goBackCollection}>
                         <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
