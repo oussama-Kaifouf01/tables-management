@@ -1451,13 +1451,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
   const cartItemCount = preOrderItems.reduce((sum, item) => sum + item.quantity, 0)
 
-  const renderOrderSummaryButton = (compact = false) => (
+  const renderOrderSummaryButton = (compact = false, className = '') => (
     <button
       type="button"
       onClick={() => setOrderSummaryOpen(true)}
       className={`inline-flex items-center justify-between gap-3 rounded-full border border-gray-200 bg-white text-sm font-semibold text-gray-900 shadow-sm transition hover:border-gray-300 hover:shadow-md ${
         compact ? 'px-3 py-2' : 'w-full px-4 py-2.5'
-      }`}
+      } ${className}`}
     >
       <span className="inline-flex min-w-0 items-center gap-2">
         <ShoppingCart className="h-4 w-4 shrink-0" />
@@ -1467,6 +1467,82 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       </span>
       <span className="shrink-0 text-gray-500">{formatMoney(orderSubtotal)}</span>
     </button>
+  )
+
+  const renderOrderSummaryItems = (emptyClassName = 'rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center') => (
+    preOrderItems.length === 0 ? (
+      <div className={emptyClassName}>
+        <ShoppingCart className="mx-auto mb-3 h-6 w-6 text-gray-300" />
+        <p className="text-sm font-medium text-gray-900">Your order is empty</p>
+        <p className="mt-1 text-xs text-gray-500">Add something from the menu to review it here.</p>
+      </div>
+    ) : (
+      <div className="space-y-3">
+        {preOrderItems.map((item) => {
+          const itemKey = item.cartItemKey ?? item.menuItemDocumentId
+          const menuItem = menuItems.find((entry) => entry.documentId === item.menuItemDocumentId)
+          const hasOptions = (item.selectedOptions?.length ?? 0) > 0
+          const canChangeOptions = getChoiceGroups(menuItem).length > 0
+
+          return (
+            <div key={itemKey} className="rounded-2xl border border-gray-100 bg-gray-50/70 p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-900">{item.name}</p>
+                  {hasOptions && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      {item.selectedOptions!.map(formatSelectedOptionLabel).join(', ')}
+                    </p>
+                  )}
+                </div>
+                <span className="shrink-0 text-sm font-semibold text-gray-900">
+                  {formatMoney(item.price * item.quantity)}
+                </span>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => adjustCartLineQty(itemKey, -1)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400"
+                    aria-label={`Decrease ${item.name}`}
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="w-7 text-center text-sm font-bold text-gray-900">{item.quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => adjustCartLineQty(itemKey, 1)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700"
+                    aria-label={`Increase ${item.name}`}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {canChangeOptions && (
+                  <button
+                    type="button"
+                    onClick={() => startEditCartLineOptions(item)}
+                    className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900"
+                  >
+                    Change extras
+                  </button>
+                )}
+              </div>
+
+              <textarea
+                value={item.notes ?? ''}
+                onChange={(event) => updateCartLineNote(itemKey, event.target.value)}
+                rows={2}
+                placeholder={t('publicBooking.menu.itemNotePlaceholder')}
+                className="mt-3 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
+              />
+            </div>
+          )
+        })}
+      </div>
+    )
   )
 
   const renderOrderSummaryModal = () => {
@@ -1493,79 +1569,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-            {preOrderItems.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center">
-                <ShoppingCart className="mx-auto mb-3 h-6 w-6 text-gray-300" />
-                <p className="text-sm font-medium text-gray-900">Your order is empty</p>
-                <p className="mt-1 text-xs text-gray-500">Add something from the menu to review it here.</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {preOrderItems.map((item) => {
-                  const itemKey = item.cartItemKey ?? item.menuItemDocumentId
-                  const menuItem = menuItems.find((entry) => entry.documentId === item.menuItemDocumentId)
-                  const hasOptions = (item.selectedOptions?.length ?? 0) > 0
-                  const canChangeOptions = getChoiceGroups(menuItem).length > 0
-
-                  return (
-                    <div key={itemKey} className="rounded-2xl border border-gray-100 bg-gray-50/70 p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-gray-900">{item.name}</p>
-                          {hasOptions && (
-                            <p className="mt-1 text-xs text-gray-500">
-                              {item.selectedOptions!.map(formatSelectedOptionLabel).join(', ')}
-                            </p>
-                          )}
-                        </div>
-                        <span className="shrink-0 text-sm font-semibold text-gray-900">
-                          {formatMoney(item.price * item.quantity)}
-                        </span>
-                      </div>
-
-                      <div className="mt-3 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => adjustCartLineQty(itemKey, -1)}
-                            className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400"
-                            aria-label={`Decrease ${item.name}`}
-                          >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="w-7 text-center text-sm font-bold text-gray-900">{item.quantity}</span>
-                          <button
-                            type="button"
-                            onClick={() => adjustCartLineQty(itemKey, 1)}
-                            className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700"
-                            aria-label={`Increase ${item.name}`}
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                        {canChangeOptions && (
-                          <button
-                            type="button"
-                            onClick={() => startEditCartLineOptions(item)}
-                            className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900"
-                          >
-                            Change extras
-                          </button>
-                        )}
-                      </div>
-
-                      <textarea
-                        value={item.notes ?? ''}
-                        onChange={(event) => updateCartLineNote(itemKey, event.target.value)}
-                        rows={2}
-                        placeholder={t('publicBooking.menu.itemNotePlaceholder')}
-                        className="mt-3 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
-                      />
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+            {renderOrderSummaryItems()}
           </div>
 
           <div className="shrink-0 border-t border-gray-100 bg-white px-4 py-4">
@@ -1586,6 +1590,41 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       </div>
     )
   }
+
+  const renderDesktopBasket = () => (
+    <aside className="hidden h-screen min-h-0 shrink-0 border-l border-gray-100 bg-white lg:flex lg:w-[34%] xl:w-[36%]">
+      <div className="flex min-h-0 w-full flex-col px-6 py-6 xl:px-8">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-gray-100 pb-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">Basket</p>
+            <h2 className="mt-1 text-xl font-semibold text-gray-950">Your order</h2>
+          </div>
+          <div className="rounded-full bg-gray-100 px-3 py-1 text-sm font-semibold text-gray-700">
+            {cartItemCount} item{cartItemCount === 1 ? '' : 's'}
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto py-4 pr-1">
+          {renderOrderSummaryItems('rounded-2xl border border-dashed border-gray-200 px-5 py-10 text-center')}
+        </div>
+
+        <div className="shrink-0 border-t border-gray-100 pt-4">
+          <div className="mb-4 flex items-center justify-between text-sm">
+            <span className="text-gray-500">Subtotal</span>
+            <span className="text-lg font-semibold text-gray-950">{formatMoney(orderSubtotal)}</span>
+          </div>
+          <Button
+            type="button"
+            className="w-full"
+            disabled={preOrderItems.length === 0 || menuLoading}
+            onClick={continueFromOrderSummary}
+          >
+            Continue <ChevronRight className="h-4 w-4 ml-1" />
+          </Button>
+        </div>
+      </div>
+    </aside>
+  )
 
   const renderMenuGrid = ({ showOrderButton = true }: { showOrderButton?: boolean } = {}) => (
     <>
@@ -3159,7 +3198,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                           )}
                         </div>
                       </div>
-                      <div className="shrink-0">
+                      <div className="shrink-0 lg:hidden">
                         {renderOrderSummaryButton(true)}
                       </div>
                     </div>
@@ -3239,21 +3278,24 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
       </div>
 
-      {/* Right — cover image */}
-      <div className="hidden lg:block lg:w-[40%] xl:w-[45%] sticky top-0 h-screen shrink-0 bg-gray-100">
-        {coverImageUrl ? (
-          <img
-            src={coverImageUrl}
-            alt={`${restaurant.name} cover`}
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-        ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-300">
-            <div className="text-6xl mb-4">🍽️</div>
-            <p className="text-sm font-medium">{restaurant.name}</p>
-          </div>
-        )}
-      </div>
+      {effectiveMode === 'collection' && collectionStep === 3 && !confirmed ? (
+        renderDesktopBasket()
+      ) : (
+        <div className="hidden h-screen shrink-0 bg-gray-100 lg:block lg:w-[34%] xl:w-[36%]">
+          {coverImageUrl ? (
+            <img
+              src={coverImageUrl}
+              alt={`${restaurant.name} cover`}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center text-gray-300">
+              <div className="text-6xl mb-4">🍽️</div>
+              <p className="text-sm font-medium">{restaurant.name}</p>
+            </div>
+          )}
+        </div>
+      )}
 
     </div>
   )
