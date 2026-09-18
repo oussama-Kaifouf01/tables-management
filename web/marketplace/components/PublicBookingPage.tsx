@@ -1613,14 +1613,16 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             <span className="text-gray-500">Subtotal</span>
             <span className="text-lg font-semibold text-gray-950">{formatMoney(orderSubtotal)}</span>
           </div>
-          <Button
-            type="button"
-            className="w-full"
-            disabled={preOrderItems.length === 0 || menuLoading}
-            onClick={continueFromOrderSummary}
-          >
-            Continue <ChevronRight className="h-4 w-4 ml-1" />
-          </Button>
+          {collectionStep === 3 && (
+            <Button
+              type="button"
+              className="w-full"
+              disabled={preOrderItems.length === 0 || menuLoading}
+              onClick={continueFromOrderSummary}
+            >
+              Continue <ChevronRight className="h-4 w-4 ml-1" />
+            </Button>
+          )}
         </div>
       </div>
     </aside>
@@ -3278,7 +3280,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
       </div>
 
-      {effectiveMode === 'collection' && collectionStep === 3 && !confirmed ? (
+      {effectiveMode === 'collection' && collectionStep !== 1 && !confirmed ? (
         renderDesktopBasket()
       ) : (
         <div className="hidden h-screen shrink-0 bg-gray-100 lg:block lg:w-[34%] xl:w-[36%]">
