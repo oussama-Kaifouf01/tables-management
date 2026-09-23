@@ -209,7 +209,7 @@ function StepIndicator({ labels, visualStep }: { labels: string[]; visualStep: n
   const currentLabel = labels[Math.max(0, Math.min(labels.length - 1, visualStep - 1))]
 
   return (
-    <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-full border border-gray-200 bg-white px-3 py-2 text-xs text-gray-500 lg:mb-4">
+    <div className="mb-2 flex shrink-0 items-center justify-between gap-3 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-500 lg:mb-4 lg:py-2">
       <span className="font-medium text-gray-800">
         Step {visualStep} of {labels.length}
       </span>
@@ -1274,14 +1274,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }
 
   const FulfillmentSelector = () => (
-    <div className="mb-4 flex shrink-0 rounded-full border border-gray-200 bg-gray-50 p-1">
+    <div className="mb-2 flex shrink-0 rounded-full border border-gray-200 bg-gray-50 p-0.5 lg:mb-4 lg:p-1">
       <button
         type="button"
         onClick={() => {
           if (!orderOpenOnPreviewDate) return
           switchCollectionFulfillment('pickup')
         }}
-        className={`flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition-colors ${
+        className={`flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm lg:py-2 ${
           !orderOpenOnPreviewDate
             ? 'cursor-not-allowed text-gray-400'
             : collectionFulfillment === 'pickup'
@@ -1300,7 +1300,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           if (!deliveryOpenOnPreviewDate) return
           switchCollectionFulfillment('delivery')
         }}
-        className={`flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-2 text-sm font-semibold transition-colors ${
+        className={`flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm lg:py-2 ${
           !deliveryOpenOnPreviewDate
             ? 'cursor-not-allowed text-gray-400'
             : collectionFulfillment === 'delivery'
@@ -1676,7 +1676,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       ) : menuItems.length === 0 ? (
         <p className="text-sm text-gray-400 py-8 text-center">{t('publicBooking.noMenuItems')}</p>
       ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:gap-3">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3 lg:gap-3">
           {menuItems
             .filter((item: any) => !menuCategoryId || item.category?.documentId === menuCategoryId)
             .map((item: any) => {
@@ -1685,21 +1685,32 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               const matchingLines = preOrderItems.filter((i) => i.menuItemDocumentId === item.documentId)
               const totalQty = matchingLines.reduce((sum, line) => sum + line.quantity, 0)
               const itemImage = resolvePublicMenuImage(item.imageUrl)
+              const itemDescription =
+                typeof item.description === 'string' && item.description.trim()
+                  ? item.description.trim()
+                  : typeof item.shortDescription === 'string' && item.shortDescription.trim()
+                    ? item.shortDescription.trim()
+                    : ''
               return (
                 <div
                   key={item.documentId}
-                  className={`overflow-hidden rounded-xl border transition-colors ${
+                  className={`flex min-h-[112px] overflow-hidden rounded-xl border transition-colors sm:block sm:min-h-0 ${
                     totalQty > 0 ? 'border-gray-900 bg-gray-50' : 'border-gray-200'
                   }`}
                 >
                   {itemImage && (
-                    <img src={itemImage} alt="" className="aspect-[5/3] w-full object-cover" />
+                    <img src={itemImage} alt="" className="aspect-square w-28 shrink-0 object-cover sm:aspect-[5/3] sm:w-full" />
                   )}
-                  <div className="p-2.5 lg:p-3">
+                  <div className="flex min-w-0 flex-1 flex-col p-2.5 lg:p-3">
                     <p className="text-sm font-medium text-gray-900 leading-tight mb-0.5 line-clamp-2">
                       {item.name}
                     </p>
-                    <p className="mb-2 text-xs text-gray-400">{formatMoney(Number(item.basePrice))}</p>
+                    {itemDescription && (
+                      <p className="mb-1.5 line-clamp-2 text-xs leading-5 text-gray-500">
+                        {itemDescription}
+                      </p>
+                    )}
+                    <p className="mb-2 text-xs font-semibold text-gray-500">{formatMoney(Number(item.basePrice))}</p>
                     {hasChoices && (
                       <p className="text-[11px] text-gray-500 mb-3">
                         {choiceGroupsForItem.some((group) => group.required)
@@ -1707,7 +1718,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                           : 'Options available'}
                       </p>
                     )}
-                    <div className="flex items-center gap-2">
+                    <div className="mt-auto flex items-center gap-2">
                     {totalQty > 0 ? (
                       <>
                         <button
@@ -2072,7 +2083,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         )}
         </div>
 
-        <div className={contained ? '-mx-4 flex shrink-0 gap-3 border-t border-gray-100 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:-mx-14 xl:px-14' : 'flex gap-3 pt-2'}>
+        <div className={contained ? '-mx-3 flex shrink-0 gap-3 border-t border-gray-100 bg-white px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:-mx-14 xl:px-14' : 'flex gap-3 pt-2'}>
           <Button type="button" variant="ghost" className="flex-1" onClick={onBack}>
             <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
           </Button>
@@ -2633,7 +2644,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   // ── Main layout ─────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex h-screen max-h-screen flex-col overflow-hidden bg-white lg:flex-row">
+    <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-white lg:flex-row">
       {persistedOrder && !confirmed && (
         <div className="fixed bottom-5 right-5 z-40 flex max-w-[calc(100vw-2.5rem)] items-stretch rounded-2xl border border-green-200 bg-white text-left shadow-2xl shadow-green-950/10 transition hover:-translate-y-0.5 hover:shadow-green-950/20">
           <button
@@ -2672,27 +2683,27 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       )}
 
       {/* Left — form */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-4 sm:px-6 sm:py-5 lg:px-10 lg:py-6 xl:px-14">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-2 sm:px-6 sm:py-5 lg:px-10 lg:py-6 xl:px-14">
 
         {/* Logo (centered on the left half) */}
         {logoUrl && (
-          <div className="mb-2 flex shrink-0 justify-center">
+          <div className="mb-1 flex shrink-0 justify-center lg:mb-2">
             <img
               src={logoUrl}
               alt={`${restaurant.name} logo`}
-              className="max-h-12 w-auto object-contain lg:max-h-14"
+              className="max-h-8 w-auto object-contain sm:max-h-10 lg:max-h-14"
             />
           </div>
         )}
 
         {/* Header */}
-        <div className="mb-3 shrink-0 lg:mb-4">
+        <div className="mb-2 shrink-0 lg:mb-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="truncate text-2xl font-bold leading-tight text-gray-950 sm:text-3xl">
+              <h1 className="truncate text-xl font-bold leading-tight text-gray-950 sm:text-3xl">
                 {restaurant.name}
               </h1>
-              {addressLine && <p className="mt-1 truncate text-sm text-gray-500">{addressLine}</p>}
+              {addressLine && <p className="mt-0.5 truncate text-xs text-gray-500 sm:mt-1 sm:text-sm">{addressLine}</p>}
             </div>
           </div>
         </div>
@@ -3102,7 +3113,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         </div>
                       )}
                     </div>
-                    <div className="-mx-4 flex shrink-0 items-center gap-2 border-t border-gray-100 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:-mx-14 xl:px-14">
+                    <div className="-mx-3 flex shrink-0 items-center gap-2 border-t border-gray-100 bg-white px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:-mx-14 xl:px-14">
                       <PublicLanguageSelect className="w-24 shrink-0 sm:w-32" />
                       <Button variant="ghost" className="flex-1" onClick={goBackCollection}>
                         <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
@@ -3118,12 +3129,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 {allowScheduledCollectionOrders && collectionStep === 2 && (
                   <motion.div
                     key="c2"
+                    className="flex h-full min-h-0 flex-col"
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.2 }}
                   >
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="mb-2 flex shrink-0 items-center gap-2">
                       <Clock className="h-5 w-5 text-gray-400" />
                       <h2 className="text-lg font-semibold text-gray-900">
                         {collectionFulfillment === 'delivery'
@@ -3132,33 +3144,35 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       </h2>
                     </div>
                     {date && (
-                      <p className="text-sm text-gray-500 mb-6">
+                      <p className="mb-4 shrink-0 text-sm text-gray-500">
                         {format(new Date(date), 'EEEE, MMMM d')}
                       </p>
                     )}
-                    {collectionTimeSlots.length === 0 ? (
-                      <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
-                        {t('publicBooking.collection.noTimeSlots')}
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 mb-6">
-                        {collectionTimeSlots.map((slot) => (
-                          <button
-                            key={slot}
-                            type="button"
-                            onClick={() => { setTime(slot); setCollectionAsap(false) }}
-                            className={`px-3 py-2.5 rounded-xl text-sm font-medium border transition-colors ${
-                              time === slot
-                                ? 'bg-gray-900 text-white border-gray-900'
-                                : 'bg-white text-gray-700 border-gray-200 hover:border-gray-400'
-                            }`}
-                          >
-                            {slot}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    <div className="flex gap-3">
+                    <div className="min-h-0 flex-1 overflow-y-auto pr-1 pb-3">
+                      {collectionTimeSlots.length === 0 ? (
+                        <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-600">
+                          {t('publicBooking.collection.noTimeSlots')}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                          {collectionTimeSlots.map((slot) => (
+                            <button
+                              key={slot}
+                              type="button"
+                              onClick={() => { setTime(slot); setCollectionAsap(false) }}
+                              className={`px-3 py-2.5 rounded-xl text-sm font-medium border transition-colors ${
+                                time === slot
+                                  ? 'bg-gray-900 text-white border-gray-900'
+                                  : 'bg-white text-gray-700 border-gray-200 hover:border-gray-400'
+                              }`}
+                            >
+                              {slot}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="-mx-3 flex shrink-0 gap-3 border-t border-gray-100 bg-white px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:-mx-14 xl:px-14">
                       <Button variant="ghost" className="flex-1" onClick={goBackCollection}>
                         <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
@@ -3213,7 +3227,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         {collectionMenuError}
                       </div>
                     )}
-                    <div className="-mx-4 flex shrink-0 gap-3 border-t border-gray-100 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:-mx-14 xl:px-14">
+                    <div className="-mx-3 flex shrink-0 gap-3 border-t border-gray-100 bg-white px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:-mx-14 xl:px-14">
                       <Button variant="ghost" className="flex-1" onClick={goBackCollection}>
                         <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
                       </Button>
