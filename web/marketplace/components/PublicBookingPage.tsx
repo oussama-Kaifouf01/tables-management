@@ -205,15 +205,26 @@ type ContactForm = {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function StepIndicator({ labels, visualStep }: { labels: string[]; visualStep: number }) {
+function StepIndicator({
+  labels,
+  visualStep,
+  summary,
+}: {
+  labels: string[]
+  visualStep: number
+  summary?: React.ReactNode
+}) {
   const currentLabel = labels[Math.max(0, Math.min(labels.length - 1, visualStep - 1))]
 
   return (
     <div className="mb-2 flex shrink-0 items-center justify-between gap-3 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-500 lg:mb-4 lg:py-2">
-      <span className="font-medium text-gray-800">
-        Step {visualStep} of {labels.length}
-      </span>
-      <span className="hidden truncate sm:block">{currentLabel}</span>
+      <div className="min-w-0 flex-1 overflow-x-auto scrollbar-none">
+        {summary ?? (
+          <span className="block truncate font-medium text-gray-800">
+            {currentLabel}
+          </span>
+        )}
+      </div>
       <div className="ml-auto flex items-center gap-1.5">
         {labels.map((_, i) => {
         const n = i + 1
@@ -1322,26 +1333,45 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     )
   }
 
-  const CollectionSummaryBar = () => (
-    <div className="mb-2 flex shrink-0 items-center justify-between gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 lg:mb-4">
-      <span className="inline-flex min-w-0 items-center gap-1.5">
-        {collectionFulfillment === 'delivery' ? (
-          <Bike className="h-4 w-4 shrink-0 text-gray-500" />
-        ) : (
-          <Package className="h-4 w-4 shrink-0 text-gray-500" />
+  const CollectionSummaryBar = () => {
+    const firstName = String(form.watch('name') ?? '').trim().split(/\s+/)[0]
+    const labels = allowScheduledCollectionOrders ? COLLECTION_STEP_LABELS : ASAP_COLLECTION_STEP_LABELS
+    const visualStep = allowScheduledCollectionOrders ? collectionStep : Math.max(collectionStep - 2, 1)
+
+    return (
+      <StepIndicator
+        labels={labels}
+        visualStep={visualStep}
+        summary={(
+          <div className="flex min-w-max items-center gap-2 text-xs font-semibold text-gray-700">
+            <span className="inline-flex items-center gap-1.5">
+              {collectionFulfillment === 'delivery' ? (
+                <Bike className="h-4 w-4 shrink-0 text-gray-500" />
+              ) : (
+                <Package className="h-4 w-4 shrink-0 text-gray-500" />
+              )}
+              {collectionFulfillment === 'delivery' ? t('publicBooking.fulfillment.delivery') : 'Collection'}
+            </span>
+            <span className="text-gray-300">/</span>
+            <span className="inline-flex items-center gap-1.5 text-gray-500">
+              <Clock className="h-4 w-4 shrink-0" />
+              {time ? (collectionAsap ? t('publicBooking.summary.asapWithTime', { time }) : time) : t('publicBooking.stepLabels.time')}
+            </span>
+            <span className="text-gray-300">/</span>
+            <span className="inline-flex items-center gap-1.5 text-gray-500">
+              <ShoppingCart className="h-4 w-4 shrink-0" />
+              {cartItemCount > 0 ? formatMoney(orderSubtotal) : 'Cart'}
+            </span>
+            <span className="text-gray-300">/</span>
+            <span className="inline-flex items-center gap-1.5 text-gray-500">
+              <User className="h-4 w-4 shrink-0" />
+              {firstName || t('publicBooking.stepLabels.contact')}
+            </span>
+          </div>
         )}
-        <span className="truncate">
-          {collectionFulfillment === 'delivery' ? t('publicBooking.fulfillment.delivery') : 'Collection'}
-        </span>
-      </span>
-      <span className="inline-flex min-w-0 items-center gap-1.5 text-gray-500">
-        <Clock className="h-4 w-4 shrink-0" />
-        <span className="truncate">
-          {time ? (collectionAsap ? t('publicBooking.summary.asapWithTime', { time }) : time) : t('publicBooking.stepLabels.time')}
-        </span>
-      </span>
-    </div>
-  )
+      />
+    )
+  }
 
   // ── Submit ─────────────────────────────────────────────────────────────────
 
