@@ -30,7 +30,7 @@ import {
   X,
   MapPin,
 } from 'lucide-react'
-import { format, addDays } from 'date-fns'
+import { format, addDays, startOfWeek } from 'date-fns'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import {
@@ -246,7 +246,8 @@ function SimpleDatePicker({ value, onChange, openDates }: DatePickerProps) {
   const { t } = useTranslation()
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  const days: Date[] = Array.from({ length: 42 }, (_, i) => addDays(today, i))
+  const gridStart = startOfWeek(today, { weekStartsOn: 0 })
+  const days: Date[] = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i))
   const weeks: Date[][] = []
   for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7))
   const DAY_LABELS = [
@@ -466,6 +467,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [deliveryCoords, setDeliveryCoords] = useState<{ latitude: number; longitude: number } | null>(null)
   const [deliveryMapOpen, setDeliveryMapOpen] = useState(false)
   const [deliveryMapDraft, setDeliveryMapDraft] = useState<LocationSelection | null>(null)
+  const [pendingFulfillmentSwitch, setPendingFulfillmentSwitch] = useState<FulfillmentMethod | null>(null)
   const [deliveryQuote, setDeliveryQuote] = useState<{
     distanceKm: number
     deliveryFee: number
@@ -927,6 +929,20 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     }
   }
 
+  const requestCollectionFulfillmentSwitch = (nextFulfillment: FulfillmentMethod) => {
+    if (collectionFulfillment === nextFulfillment) return
+    const available =
+      nextFulfillment === 'delivery' ? deliveryOpenOnPreviewDate : orderOpenOnPreviewDate
+    if (!available) return
+    setPendingFulfillmentSwitch(nextFulfillment)
+  }
+
+  const confirmCollectionFulfillmentSwitch = () => {
+    if (!pendingFulfillmentSwitch) return
+    switchCollectionFulfillment(pendingFulfillmentSwitch)
+    setPendingFulfillmentSwitch(null)
+  }
+
   // ── Mode selection ─────────────────────────────────────────────────────────
 
   const handleSelectMode = async (selected: 'reservation' | 'collection') => {
@@ -1273,44 +1289,57 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     if (effectiveMode === 'reservation' && step === 4) setStep(5)
   }
 
-  const FulfillmentSelector = () => (
-    <div className="mb-2 flex shrink-0 rounded-full border border-gray-200 bg-gray-50 p-0.5 lg:mb-4 lg:p-1">
-      <button
-        type="button"
-        onClick={() => {
-          if (!orderOpenOnPreviewDate) return
-          switchCollectionFulfillment('pickup')
-        }}
-        className={`flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm lg:py-2 ${
-          !orderOpenOnPreviewDate
-            ? 'cursor-not-allowed text-gray-400'
-            : collectionFulfillment === 'pickup'
-              ? 'bg-white text-gray-950 shadow-sm'
-              : 'text-gray-500 hover:text-gray-900'
-        }`}
-        disabled={!orderOpenOnPreviewDate}
-      >
-        <Package className="h-4 w-4" />
-        <span className="truncate">Collection</span>
-      </button>
-      <button
-        type="button"
-        disabled={!deliveryOpenOnPreviewDate}
-        onClick={() => {
-          if (!deliveryOpenOnPreviewDate) return
-          switchCollectionFulfillment('delivery')
-        }}
-        className={`flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:text-sm lg:py-2 ${
-          !deliveryOpenOnPreviewDate
-            ? 'cursor-not-allowed text-gray-400'
-            : collectionFulfillment === 'delivery'
-              ? 'bg-white text-gray-950 shadow-sm'
-              : 'text-gray-500 hover:text-gray-900'
-        }`}
-      >
-        <Bike className="h-4 w-4" />
-        <span className="truncate">{t('publicBooking.fulfillment.delivery')}</span>
-      </button>
+  const FulfillmentSelector = ({ className = '' }: { className?: string } = {}) => {
+    const currentIsDelivery = collectionFulfillment === 'delivery'
+    const nextFulfillment: FulfillmentMethod = currentIsDelivery ? 'pickup' : 'delivery'
+    const nextAvailable = nextFulfillment === 'delivery' ? deliveryOpenOnPreviewDate : orderOpenOnPreviewDate
+    const CurrentIcon = currentIsDelivery ? Bike : Package
+    const OppositeIcon = currentIsDelivery ? Package : Bike
+    const currentLabel = currentIsDelivery ? t('publicBooking.fulfillment.delivery') : 'Collection'
+    const oppositeLabel = currentIsDelivery ? 'Collection' : t('publicBooking.fulfillment.delivery')
+
+    return (
+      <div className={`flex min-w-0 items-center rounded-full border border-gray-200 bg-gray-50 p-0.5 ${className}`}>
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-950 shadow-sm sm:text-sm">
+          <CurrentIcon className="h-4 w-4 shrink-0" />
+          <span className="truncate">{currentLabel}</span>
+        </div>
+        <button
+          type="button"
+          aria-label={`Switch to ${oppositeLabel}`}
+          title={`Switch to ${oppositeLabel}`}
+          disabled={!nextAvailable}
+          onClick={() => requestCollectionFulfillmentSwitch(nextFulfillment)}
+          className={`ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+            nextAvailable
+              ? 'text-gray-500 hover:bg-white hover:text-gray-950 hover:shadow-sm'
+              : 'cursor-not-allowed text-gray-300'
+          }`}
+        >
+          <OppositeIcon className="h-4 w-4" />
+        </button>
+      </div>
+    )
+  }
+
+  const CollectionSummaryBar = () => (
+    <div className="mb-2 flex shrink-0 items-center justify-between gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 lg:mb-4">
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        {collectionFulfillment === 'delivery' ? (
+          <Bike className="h-4 w-4 shrink-0 text-gray-500" />
+        ) : (
+          <Package className="h-4 w-4 shrink-0 text-gray-500" />
+        )}
+        <span className="truncate">
+          {collectionFulfillment === 'delivery' ? t('publicBooking.fulfillment.delivery') : 'Collection'}
+        </span>
+      </span>
+      <span className="inline-flex min-w-0 items-center gap-1.5 text-gray-500">
+        <Clock className="h-4 w-4 shrink-0" />
+        <span className="truncate">
+          {time ? (collectionAsap ? t('publicBooking.summary.asapWithTime', { time }) : time) : t('publicBooking.stepLabels.time')}
+        </span>
+      </span>
     </div>
   )
 
@@ -1455,17 +1484,22 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     <button
       type="button"
       onClick={() => setOrderSummaryOpen(true)}
-      className={`inline-flex items-center justify-between gap-3 rounded-full border border-gray-200 bg-white text-sm font-semibold text-gray-900 shadow-sm transition hover:border-gray-300 hover:shadow-md ${
-        compact ? 'px-3 py-2' : 'w-full px-4 py-2.5'
+      className={`relative inline-flex items-center justify-between rounded-full border border-gray-200 bg-white text-sm font-semibold text-gray-900 shadow-sm transition hover:border-gray-300 hover:shadow-md ${
+        compact ? 'h-9 gap-1.5 px-2.5' : 'w-full gap-3 px-4 py-2.5'
       } ${className}`}
     >
       <span className="inline-flex min-w-0 items-center gap-2">
         <ShoppingCart className="h-4 w-4 shrink-0" />
-        <span className="truncate">
+        {compact && cartItemCount > 0 && (
+          <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gray-900 px-1 text-[10px] leading-none text-white">
+            {cartItemCount}
+          </span>
+        )}
+        <span className={compact ? 'hidden truncate sm:inline' : 'truncate'}>
           {cartItemCount > 0 ? `${cartItemCount} item${cartItemCount === 1 ? '' : 's'}` : 'Your order'}
         </span>
       </span>
-      <span className="shrink-0 text-gray-500">{formatMoney(orderSubtotal)}</span>
+      <span className={compact ? 'hidden shrink-0 text-gray-500 sm:inline' : 'shrink-0 text-gray-500'}>{formatMoney(orderSubtotal)}</span>
     </button>
   )
 
@@ -1591,6 +1625,60 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     )
   }
 
+  const renderFulfillmentSwitchSheet = () => {
+    const switchingToDelivery = pendingFulfillmentSwitch === 'delivery'
+    const label = switchingToDelivery ? t('publicBooking.fulfillment.delivery') : 'Collection'
+    const Icon = switchingToDelivery ? Bike : Package
+
+    return (
+      <AnimatePresence>
+        {pendingFulfillmentSwitch && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-3"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+            <motion.div
+              className="w-full max-w-lg rounded-t-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+            >
+              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-gray-200" />
+              <div className="flex items-start gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-700">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-lg font-semibold text-gray-950">Switch to {label}?</h3>
+                  <p className="mt-1 text-sm leading-6 text-gray-500">
+                    Your selected date, time and cart will be kept when possible. If that time is not available for {label.toLowerCase()}, you will choose a new time.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-5 flex gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="flex-1"
+                  onClick={() => setPendingFulfillmentSwitch(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="button" className="flex-1" onClick={confirmCollectionFulfillmentSwitch}>
+                  Switch
+                </Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    )
+  }
+
   const renderDesktopBasket = () => (
     <aside className="hidden h-screen min-h-0 shrink-0 border-l border-gray-100 bg-white lg:flex lg:w-[34%] xl:w-[36%]">
       <div className="flex min-h-0 w-full flex-col px-6 py-6 xl:px-8">
@@ -1676,7 +1764,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       ) : menuItems.length === 0 ? (
         <p className="text-sm text-gray-400 py-8 text-center">{t('publicBooking.noMenuItems')}</p>
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3 lg:gap-3">
+        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-3 lg:gap-3">
           {menuItems
             .filter((item: any) => !menuCategoryId || item.category?.documentId === menuCategoryId)
             .map((item: any) => {
@@ -1694,19 +1782,19 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               return (
                 <div
                   key={item.documentId}
-                  className={`flex min-h-[112px] overflow-hidden rounded-xl border transition-colors sm:block sm:min-h-0 ${
+                  className={`flex min-h-0 flex-col overflow-hidden rounded-xl border transition-colors ${
                     totalQty > 0 ? 'border-gray-900 bg-gray-50' : 'border-gray-200'
                   }`}
                 >
                   {itemImage && (
-                    <img src={itemImage} alt="" className="aspect-square w-28 shrink-0 object-cover sm:aspect-[5/3] sm:w-full" />
+                    <img src={itemImage} alt="" className="aspect-[4/3] w-full shrink-0 object-cover" />
                   )}
-                  <div className="flex min-w-0 flex-1 flex-col p-2.5 lg:p-3">
-                    <p className="text-sm font-medium text-gray-900 leading-tight mb-0.5 line-clamp-2">
+                  <div className="flex min-w-0 flex-1 flex-col p-2 lg:p-3">
+                    <p className="mb-0.5 line-clamp-2 text-xs font-semibold leading-tight text-gray-900 sm:text-sm">
                       {item.name}
                     </p>
                     {itemDescription && (
-                      <p className="mb-1.5 line-clamp-2 text-xs leading-5 text-gray-500">
+                      <p className="mb-1.5 line-clamp-2 text-[11px] leading-4 text-gray-500 sm:text-xs sm:leading-5">
                         {itemDescription}
                       </p>
                     )}
@@ -1746,7 +1834,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       <button
                         type="button"
                         onClick={() => startAddMenuItem(item)}
-                        className="flex items-center gap-1 text-xs font-medium text-gray-600 border border-gray-200 rounded-full px-2.5 py-1 hover:border-gray-400 transition-colors"
+                        className="flex items-center gap-1 rounded-full border border-gray-200 px-2 py-1 text-xs font-medium text-gray-600 transition-colors hover:border-gray-400"
                       >
                         <Plus className="h-3 w-3" /> {t('publicBooking.menu.add')}
                       </button>
@@ -1759,11 +1847,24 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         </div>
       )}
       {renderOrderSummaryModal()}
-      {choiceItem && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 py-4 sm:items-center">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
+      <AnimatePresence>
+        {choiceItem && (
+          <motion.div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-3"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+          >
+          <motion.div
+            className="flex max-h-[86dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl"
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+          >
             <div className="mb-4 flex items-start justify-between gap-4">
-              <div>
+              <div className="px-5 pt-5">
                 <p className="text-lg font-semibold text-gray-900">{choiceItem.name}</p>
                 <p className="text-sm text-gray-500">{formatMoney(Number(choiceItem.basePrice ?? 0))}</p>
               </div>
@@ -1773,13 +1874,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   setChoiceItem(null)
                   setChoiceSelections({})
                 }}
-                className="rounded-full p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+                className="mr-4 mt-4 rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-3">
               {choiceGroups.map((group) => (
                 <div key={group.id} className="rounded-xl border border-gray-200 p-3">
                   <div className="mb-2 flex items-center justify-between gap-3">
@@ -1832,7 +1933,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               ))}
             </div>
 
-            <div className="mt-5 flex justify-end gap-2">
+            <div className="flex shrink-0 justify-end gap-2 border-t border-gray-100 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
               <Button
                 type="button"
                 variant="secondary"
@@ -1847,9 +1948,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 {t('publicBooking.menu.add')}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        </motion.div>
+        )}
+      </AnimatePresence>
     </>
   )
 
@@ -2683,6 +2785,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       )}
 
       {/* Left — form */}
+      {renderFulfillmentSwitchSheet()}
+
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-2 sm:px-6 sm:py-5 lg:px-10 lg:py-6 xl:px-14">
 
         {/* Logo (centered on the left half) */}
@@ -2698,13 +2802,16 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
         {/* Header */}
         <div className="mb-2 shrink-0 lg:mb-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className={`grid items-end gap-3 ${effectiveMode === 'collection' ? 'grid-cols-2' : 'grid-cols-1'}`}>
             <div className="min-w-0">
               <h1 className="truncate text-xl font-bold leading-tight text-gray-950 sm:text-3xl">
                 {restaurant.name}
               </h1>
               {addressLine && <p className="mt-0.5 truncate text-xs text-gray-500 sm:mt-1 sm:text-sm">{addressLine}</p>}
             </div>
+            {effectiveMode === 'collection' && (
+              <FulfillmentSelector className="justify-self-stretch" />
+            )}
           </div>
         </div>
 
@@ -3020,12 +3127,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         {/* ── Collection flow ─────────────────────────────────────────────── */}
         {effectiveMode === 'collection' && (
           <>
-            <StepIndicator
-              labels={allowScheduledCollectionOrders ? COLLECTION_STEP_LABELS : ASAP_COLLECTION_STEP_LABELS}
-              visualStep={allowScheduledCollectionOrders ? collectionStep : Math.max(collectionStep - 2, 1)}
-            />
-
-            <FulfillmentSelector />
+            <CollectionSummaryBar />
 
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               <AnimatePresence mode="wait">
@@ -3201,18 +3303,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
                       <div className="min-w-0">
                         <h2 className="text-lg font-semibold text-gray-900">Choose your items</h2>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
-                          <span className="inline-flex items-center gap-1.5">
-                            {collectionFulfillment === 'delivery' ? <Bike className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
-                            {collectionFulfillment === 'delivery' ? t('publicBooking.fulfillment.delivery') : 'Collection'}
-                          </span>
-                          {time && (
-                            <span className="inline-flex items-center gap-1.5">
-                              <Clock className="h-3.5 w-3.5" />
-                              {collectionAsap ? t('publicBooking.summary.asapWithTime', { time }) : time}
-                            </span>
-                          )}
-                        </div>
                       </div>
                       <div className="shrink-0 lg:hidden">
                         {renderOrderSummaryButton(true)}
