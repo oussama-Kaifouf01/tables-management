@@ -99,6 +99,25 @@ type PersistedPublicOrder = {
   createdAt: string
 }
 
+type PublicOrderDraft = {
+  version: 1
+  mode: Mode
+  step: Step
+  collectionStep: CollectionStep
+  collectionFulfillment: FulfillmentMethod
+  collectionAsap: boolean
+  people: number
+  date: string
+  time: string
+  tableDocumentIds: string
+  preOrderItems: PublicOrderCartItem[]
+  deliveryAddress?: string
+  deliveryLocation?: string
+  deliveryCoords?: { latitude: number; longitude: number } | null
+  formValues: Partial<ContactForm>
+  updatedAt: string
+}
+
 function resolvePublicMenuImage(imageUrl?: string | null) {
   const value = imageUrl?.trim()
   if (!value) return null
@@ -122,6 +141,10 @@ function getPersistedOrderKey(slug: string) {
   return `public-order-status:${slug}`
 }
 
+function getPublicOrderDraftKey(slug: string) {
+  return `public-order-draft:${slug}`
+}
+
 function readPersistedOrder(slug: string): PersistedPublicOrder | null {
   if (!slug || typeof window === 'undefined') return null
   try {
@@ -143,6 +166,30 @@ function writePersistedOrder(slug: string, order: PersistedPublicOrder | null) {
     else window.localStorage.setItem(key, JSON.stringify(order))
   } catch {
     // Storage can be unavailable in private browsing; status tracking still works in memory.
+  }
+}
+
+function readPublicOrderDraft(slug: string): PublicOrderDraft | null {
+  if (!slug || typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(getPublicOrderDraftKey(slug))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<PublicOrderDraft>
+    if (parsed.version !== 1) return null
+    return parsed as PublicOrderDraft
+  } catch {
+    return null
+  }
+}
+
+function writePublicOrderDraft(slug: string, draft: PublicOrderDraft | null) {
+  if (!slug || typeof window === 'undefined') return
+  try {
+    const key = getPublicOrderDraftKey(slug)
+    if (!draft) window.localStorage.removeItem(key)
+    else window.localStorage.setItem(key, JSON.stringify(draft))
+  } catch {
+    // Draft restore is a convenience; private browsing can continue without it.
   }
 }
 
@@ -505,6 +552,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [choiceSelections, setChoiceSelections] = useState<Record<string, string | string[]>>({})
   const [orderSummaryOpen, setOrderSummaryOpen] = useState(false)
   const [armedImageAddId, setArmedImageAddId] = useState<string | null>(null)
+  const [draftRestored, setDraftRestored] = useState(false)
 
   // Data fetching
   const { data: restaurantResp, isLoading: loadingRestaurant } = usePublicRestaurant(slug)
@@ -572,6 +620,25 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       acceptedTerms: false as any,
     },
   })
+  const watchedFormValues = form.watch()
+  const formHasDraftValue = Object.values(watchedFormValues ?? {}).some((value) => {
+    if (typeof value === 'string') return value.trim().length > 0
+    return value === true
+  })
+  const hasInProgressDraft =
+    !confirmed &&
+    !orderDocumentId &&
+    (
+      mode !== null ||
+      step > 1 ||
+      collectionStep > 1 ||
+      !!date ||
+      !!time ||
+      collectionAsap ||
+      tableDocumentIds.length > 0 ||
+      preOrderItems.length > 0 ||
+      formHasDraftValue
+    )
 
   const coverImageUrl = config?.coverImage
     ? config.coverImage.url.startsWith('http')
@@ -772,6 +839,109 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   useEffect(() => {
     setPersistedOrder(readPersistedOrder(slug))
   }, [slug])
+
+  useEffect(() => {
+    setDraftRestored(false)
+    if (orderDocumentId) {
+      writePublicOrderDraft(slug, null)
+      setDraftRestored(true)
+      return
+    }
+
+    const draft = readPublicOrderDraft(slug)
+    if (!draft) {
+      setDraftRestored(true)
+      return
+    }
+
+    setMode(draft.mode)
+    setStep(draft.step)
+    setCollectionStep(draft.collectionStep)
+    setCollectionFulfillment(draft.collectionFulfillment)
+    setCollectionAsap(draft.collectionAsap)
+    setPeople(draft.people)
+    setDate(draft.date)
+    setTime(draft.time)
+    setTableDocumentIds(draft.tableDocumentIds)
+    setPreOrderItems(
+      (draft.preOrderItems ?? []).map((item) => ({
+        ...item,
+        selectedOptions: item.selectedOptions ?? [],
+        cartItemKey: item.cartItemKey ?? getCartItemKey(item),
+      })),
+    )
+    setDeliveryCoords(draft.deliveryCoords ?? null)
+    if (draft.deliveryCoords) void requestDeliveryQuote(draft.deliveryCoords)
+    form.reset({
+      name: '',
+      phone: '',
+      email: '',
+      message: '',
+      deliveryAddress: draft.deliveryAddress ?? '',
+      deliveryLocation: draft.deliveryLocation ?? '',
+      acceptedTerms: false as any,
+      ...draft.formValues,
+    })
+    setDraftRestored(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, orderDocumentId])
+
+  useEffect(() => {
+    if (!draftRestored) return
+
+    if (confirmed || !hasInProgressDraft) {
+      writePublicOrderDraft(slug, null)
+      return
+    }
+
+    writePublicOrderDraft(slug, {
+      version: 1,
+      mode: effectiveMode,
+      step,
+      collectionStep,
+      collectionFulfillment,
+      collectionAsap,
+      people,
+      date,
+      time,
+      tableDocumentIds,
+      preOrderItems,
+      deliveryAddress: watchedFormValues.deliveryAddress,
+      deliveryLocation: watchedFormValues.deliveryLocation,
+      deliveryCoords,
+      formValues: form.getValues(),
+      updatedAt: new Date().toISOString(),
+    })
+  }, [
+    collectionAsap,
+    collectionFulfillment,
+    collectionStep,
+    confirmed,
+    date,
+    deliveryCoords,
+    draftRestored,
+    effectiveMode,
+    hasInProgressDraft,
+    people,
+    preOrderItems,
+    slug,
+    step,
+    tableDocumentIds,
+    time,
+    watchedFormValues,
+  ])
+
+  useEffect(() => {
+    if (!hasInProgressDraft) return
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [hasInProgressDraft])
 
   // Default language to restaurant's preferred languageCode (only on initial load).
   useEffect(() => {
@@ -1078,6 +1248,16 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       setMenuLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (!draftRestored) return
+    if (confirmed) return
+    if (effectiveMode !== 'collection') return
+    if (collectionStep < 3) return
+    if (menuItems.length > 0 || menuLoading) return
+    void fetchMenu()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collectionStep, confirmed, draftRestored, effectiveMode, menuItems.length, menuLoading])
 
   useEffect(() => {
     if (effectiveMode !== 'collection') return
