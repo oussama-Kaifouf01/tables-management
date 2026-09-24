@@ -1817,7 +1817,17 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   }`}
                 >
                   {itemImage && (
-                    <img src={itemImage} alt="" className="aspect-[4/3] w-full shrink-0 object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => startAddMenuItem(item)}
+                      className="group relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-gray-100 text-left"
+                      aria-label={`Add ${item.name}`}
+                    >
+                      <img src={itemImage} alt="" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
+                      <span className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-gray-900 shadow-md ring-1 ring-black/5 transition group-hover:bg-gray-900 group-hover:text-white">
+                        <Plus className="h-4 w-4" />
+                      </span>
+                    </button>
                   )}
                   <div className="flex min-w-0 flex-1 flex-col p-2 lg:p-3">
                     <p className="mb-0.5 line-clamp-2 text-xs font-semibold leading-tight text-gray-900 sm:text-sm">
@@ -3212,8 +3222,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                                   !acceptAsapOrders
                                     ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
                                     : isAsapSelected
-                                    ? 'border-gray-900 bg-gray-900 text-white'
-                                    : 'border-gray-200 hover:border-gray-400 text-gray-700'
+                                    ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)] text-[#1a1714]'
+                                    : 'border-[var(--color-accent-amber)] text-gray-700 hover:bg-[var(--color-accent-amber-dim)]'
                                 }`}
                               >
                                 <span className="text-lg">⚡</span>
@@ -3223,7 +3233,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                                     !acceptAsapOrders
                                       ? 'text-gray-400'
                                       : isAsapSelected
-                                      ? 'text-gray-300'
+                                      ? 'text-[#1a1714]/70'
                                       : 'text-gray-400'
                                   }`}>
                                     {asapSubtitle}
