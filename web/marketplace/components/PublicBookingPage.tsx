@@ -69,6 +69,8 @@ type SelectedMenuOption = {
   priceDelta?: number
 }
 
+type ChoiceSelectionMap = Record<string, string | string[]>
+
 type PublicOrderCartItem = {
   cartItemKey?: string
   menuItemDocumentId: string
@@ -607,7 +609,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [menuCategories, setMenuCategories] = useState<any[]>([])
   const [menuCategoryId, setMenuCategoryId] = useState<string | null>(null)
   const [choiceItem, setChoiceItem] = useState<any | null>(null)
-  const [choiceSelections, setChoiceSelections] = useState<Record<string, string | string[]>>({})
+  const [choiceSelections, setChoiceSelections] = useState<ChoiceSelectionMap>({})
+  const [choiceQuantity, setChoiceQuantity] = useState(1)
+  const [choicePieceSelections, setChoicePieceSelections] = useState<ChoiceSelectionMap[]>([{}])
+  const [expandedChoicePiece, setExpandedChoicePiece] = useState(0)
   const [orderSummaryOpen, setOrderSummaryOpen] = useState(false)
   const [expandedCartExtras, setExpandedCartExtras] = useState<Record<string, boolean>>({})
   const [draftRestored, setDraftRestored] = useState(false)
@@ -881,10 +886,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
   const getItemBasePrice = (item: any) => Number(item?.basePrice ?? item?.price ?? 0) || 0
 
-  const getSelectedOptionsFromChoiceState = () => {
+  const getSelectedOptionsFromChoiceState = (selections: ChoiceSelectionMap = choiceSelections) => {
     if (!choiceItem) return []
     return getChoiceGroups(choiceItem).flatMap((group) => {
-      const selected = choiceSelections[group.id]
+      const selected = selections[group.id]
       const selectedNames = Array.isArray(selected) ? selected : selected ? [selected] : []
       return selectedNames
         .map((name) => group.options.find((option) => option.name === name))
@@ -893,14 +898,21 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }
 
   const choiceGroups = choiceItem ? getChoiceGroups(choiceItem) : []
-  const choicePickerValid = choiceGroups.every((group) => {
-    if (!group.required) return true
-    const selected = choiceSelections[group.id]
-    return typeof selected === 'string' && selected.trim().length > 0
-  })
-  const choiceSelectedOptions = choiceItem ? getSelectedOptionsFromChoiceState() : []
-  const choiceOptionTotal = selectedOptionTotal(choiceSelectedOptions)
-  const choiceTotalPrice = choiceItem ? getItemBasePrice(choiceItem) + choiceOptionTotal : 0
+  const visibleChoicePieces = choicePieceSelections.slice(0, choiceQuantity)
+  const isChoicePieceValid = (selections: ChoiceSelectionMap) =>
+    choiceGroups.every((group) => {
+      if (!group.required) return true
+      const selected = selections[group.id]
+      return typeof selected === 'string' && selected.trim().length > 0
+    })
+  const choicePickerValid = visibleChoicePieces.every(isChoicePieceValid)
+  const choiceTotalPrice = choiceItem
+    ? visibleChoicePieces.reduce(
+        (sum, selections) =>
+          sum + getItemBasePrice(choiceItem) + selectedOptionTotal(getSelectedOptionsFromChoiceState(selections)),
+        0,
+      )
+    : 0
 
   const requestDeliveryQuote = async (coords: { latitude: number; longitude: number }) => {
     if (deliveryFlatFee > 0) {
@@ -1532,6 +1544,50 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     )
   }
 
+  const resetChoiceSheetState = (initialSelections: ChoiceSelectionMap = {}, quantity = 1) => {
+    const safeQuantity = Math.min(12, Math.max(1, Math.round(Number(quantity) || 1)))
+    const pieces = Array.from({ length: safeQuantity }, () => ({ ...initialSelections }))
+    setChoiceSelections({ ...initialSelections })
+    setChoiceQuantity(safeQuantity)
+    setChoicePieceSelections(pieces)
+    setExpandedChoicePiece(0)
+  }
+
+  const resizeChoicePieces = (nextQuantity: number) => {
+    const safeQuantity = Math.min(12, Math.max(1, Math.round(nextQuantity)))
+    setChoiceQuantity(safeQuantity)
+    setChoicePieceSelections((prev) => {
+      if (prev.length === safeQuantity) return prev
+      if (prev.length > safeQuantity) return prev.slice(0, safeQuantity)
+      return [
+        ...prev,
+        ...Array.from({ length: safeQuantity - prev.length }, () => ({} as ChoiceSelectionMap)),
+      ]
+    })
+    setExpandedChoicePiece((current) => Math.min(current, safeQuantity - 1))
+  }
+
+  const updateChoicePieceSelection = (
+    pieceIndex: number,
+    group: { id: string; required: boolean },
+    optionName: string,
+    checked: boolean,
+  ) => {
+    setChoicePieceSelections((prev) =>
+      prev.map((piece, index) => {
+        if (index !== pieceIndex) return piece
+        if (group.required) return { ...piece, [group.id]: optionName }
+        const current = Array.isArray(piece[group.id]) ? piece[group.id] as string[] : []
+        return {
+          ...piece,
+          [group.id]: checked
+            ? current.filter((name) => name !== optionName)
+            : [...current, optionName],
+        }
+      }),
+    )
+  }
+
   const addCartItem = (item: any, selectedOptions: SelectedMenuOption[] = []) => {
     const menuItemDocumentId = item.documentId
     const optionTotal = selectedOptions.reduce((sum, option) => sum + (Number(option.priceDelta ?? 0) || 0), 0)
@@ -1570,19 +1626,21 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     }
 
     setChoiceItem(item)
-    setChoiceSelections({})
+    resetChoiceSheetState()
   }
 
   const openMenuItemDetails = (item: any) => {
     setChoiceItem(item)
-    setChoiceSelections({})
+    resetChoiceSheetState()
   }
 
   const confirmChoiceItem = () => {
     if (!choiceItem || !choicePickerValid) return
-    addCartItem(choiceItem, getSelectedOptionsFromChoiceState())
+    for (const selections of visibleChoicePieces) {
+      addCartItem(choiceItem, getSelectedOptionsFromChoiceState(selections))
+    }
     setChoiceItem(null)
-    setChoiceSelections({})
+    resetChoiceSheetState()
   }
 
   const startEditCartLineOptions = (line: PublicOrderCartItem) => {
@@ -1606,7 +1664,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       prev.filter((item) => (item.cartItemKey ?? item.menuItemDocumentId) !== (line.cartItemKey ?? line.menuItemDocumentId)),
     )
     setChoiceItem(menuItem)
-    setChoiceSelections(nextSelections)
+    resetChoiceSheetState(nextSelections, line.quantity)
     setOrderSummaryOpen(false)
   }
 
@@ -1859,7 +1917,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       <span className="inline-flex min-w-0 items-center gap-2">
         <ShoppingCart className={compact ? 'h-5 w-5 shrink-0' : 'h-4 w-4 shrink-0'} />
         {compact && cartItemCount > 0 && (
-          <span className="absolute right-0 top-0 grid h-4 min-w-4 translate-x-1/4 -translate-y-1/4 place-items-center rounded-full bg-[var(--color-accent-amber)] px-1 text-[10px] font-bold leading-none text-[#1a1714] ring-2 ring-white">
+          <span className="absolute right-1 top-1 z-10 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--color-accent-amber)] px-1 text-[10px] font-bold leading-none text-[#1a1714] ring-2 ring-white">
             {cartItemCount}
           </span>
         )}
@@ -2103,7 +2161,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         open={!!choiceItem}
         onClose={() => {
           setChoiceItem(null)
-          setChoiceSelections({})
+          resetChoiceSheetState()
         }}
       >
         <div className="flex min-h-0 flex-1 flex-col">
@@ -2116,7 +2174,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               type="button"
               onClick={() => {
                 setChoiceItem(null)
-                setChoiceSelections({})
+                resetChoiceSheetState()
               }}
               className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
               aria-label="Close item details"
@@ -2133,6 +2191,33 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             )}
 
             <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-3">
+                <div>
+                  <p className="text-sm font-semibold text-gray-950">Quantity</p>
+                  <p className="mt-0.5 text-xs text-gray-500">Set extras separately for each piece.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => resizeChoicePieces(choiceQuantity - 1)}
+                    disabled={choiceQuantity <= 1}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400 disabled:opacity-40"
+                    aria-label="Decrease quantity"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <span className="w-8 text-center text-sm font-bold text-gray-950">{choiceQuantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => resizeChoicePieces(choiceQuantity + 1)}
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700"
+                    aria-label="Increase quantity"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
               {itemDescription && (
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Description</p>
@@ -2159,77 +2244,98 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               {choiceGroups.length > 0 && (
                 <div className="space-y-3 pt-1">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Extras</p>
-                  {choiceGroups.map((group) => (
-                    <section key={group.id} className="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
-                      <div className="mb-3 flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-semibold text-gray-950">{group.label}</p>
-                          <p className="mt-0.5 text-xs text-gray-500">
-                            {group.required ? 'Choose one option' : 'Pick any extras you like'}
-                          </p>
-                        </div>
-                        {group.required ? (
-                          <span className="rounded-full bg-gray-900 px-2.5 py-1 text-[11px] font-semibold text-white">Required</span>
-                        ) : (
-                          <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-500">Optional</span>
+                  {visibleChoicePieces.map((pieceSelections, pieceIndex) => {
+                    const expanded = expandedChoicePiece === pieceIndex
+                    const selectedLabels = getSelectedOptionsFromChoiceState(pieceSelections).map(formatSelectedOptionLabel)
+                    const pieceValid = isChoicePieceValid(pieceSelections)
+
+                    return (
+                      <section key={pieceIndex} className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedChoicePiece(expanded ? -1 : pieceIndex)}
+                          className="flex w-full items-center justify-between gap-3 p-3 text-left"
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold text-gray-950">Extras for item {pieceIndex + 1}</span>
+                            <span className={`mt-0.5 block truncate text-xs ${pieceValid ? 'text-gray-500' : 'text-amber-700'}`}>
+                              {selectedLabels.length > 0
+                                ? selectedLabels.join(', ')
+                                : pieceValid
+                                  ? 'No extras selected'
+                                  : 'Required extras missing'}
+                            </span>
+                          </span>
+                          <ChevronRight className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${expanded ? 'rotate-90' : ''}`} />
+                        </button>
+
+                        {expanded && (
+                          <div className="space-y-3 border-t border-gray-100 p-3">
+                            {choiceGroups.map((group) => (
+                              <div key={group.id}>
+                                <div className="mb-2 flex items-center justify-between gap-3">
+                                  <div>
+                                    <p className="text-sm font-semibold text-gray-950">{group.label}</p>
+                                    <p className="mt-0.5 text-xs text-gray-500">
+                                      {group.required ? 'Choose one option' : 'Pick any extras you like'}
+                                    </p>
+                                  </div>
+                                  {group.required ? (
+                                    <span className="rounded-full bg-gray-900 px-2.5 py-1 text-[11px] font-semibold text-white">Required</span>
+                                  ) : (
+                                    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-500">Optional</span>
+                                  )}
+                                </div>
+
+                                <div className="grid gap-2">
+                                  {group.options.map((option) => {
+                                    const selected = pieceSelections[group.id]
+                                    const checked = group.required
+                                      ? selected === option.name
+                                      : Array.isArray(selected) && selected.includes(option.name)
+                                    const priceDelta = Number(option.priceDelta ?? 0) || 0
+
+                                    return (
+                                      <button
+                                        key={option.name}
+                                        type="button"
+                                        role={group.required ? 'radio' : 'checkbox'}
+                                        aria-checked={checked}
+                                        onClick={() => updateChoicePieceSelection(pieceIndex, group, option.name, checked)}
+                                        className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
+                                          checked
+                                            ? 'border-gray-950 bg-gray-950 text-white shadow-md shadow-gray-900/10'
+                                            : 'border-gray-200 bg-gray-50 text-gray-900 hover:border-gray-300 hover:bg-white'
+                                        }`}
+                                      >
+                                        <span
+                                          className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-colors ${
+                                            checked
+                                              ? 'border-white/25 bg-white text-gray-950'
+                                              : 'border-gray-200 bg-white text-transparent'
+                                          }`}
+                                        >
+                                          <Check className="h-4 w-4" />
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                          <span className="block truncate text-sm font-semibold">{option.name}</span>
+                                          {priceDelta !== 0 && (
+                                            <span className={`mt-0.5 block text-xs ${checked ? 'text-white/70' : 'text-gray-500'}`}>
+                                              {priceDelta > 0 ? '+' : ''}{formatMoney(priceDelta)}
+                                            </span>
+                                          )}
+                                        </span>
+                                      </button>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         )}
-                      </div>
-
-                      <div className="grid gap-2">
-                        {group.options.map((option) => {
-                          const selected = choiceSelections[group.id]
-                          const checked = group.required
-                            ? selected === option.name
-                            : Array.isArray(selected) && selected.includes(option.name)
-                          const priceDelta = Number(option.priceDelta ?? 0) || 0
-
-                          return (
-                            <button
-                              key={option.name}
-                              type="button"
-                              role={group.required ? 'radio' : 'checkbox'}
-                              aria-checked={checked}
-                              onClick={() => {
-                                setChoiceSelections((prev) => {
-                                  if (group.required) return { ...prev, [group.id]: option.name }
-                                  const current = Array.isArray(prev[group.id]) ? prev[group.id] as string[] : []
-                                  return {
-                                    ...prev,
-                                    [group.id]: checked
-                                      ? current.filter((name) => name !== option.name)
-                                      : [...current, option.name],
-                                  }
-                                })
-                              }}
-                              className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
-                                checked
-                                  ? 'border-gray-950 bg-gray-950 text-white shadow-md shadow-gray-900/10'
-                                  : 'border-gray-200 bg-gray-50 text-gray-900 hover:border-gray-300 hover:bg-white'
-                              }`}
-                            >
-                              <span
-                                className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-colors ${
-                                  checked
-                                    ? 'border-white/25 bg-white text-gray-950'
-                                    : 'border-gray-200 bg-white text-transparent'
-                                }`}
-                              >
-                                <Check className="h-4 w-4" />
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate text-sm font-semibold">{option.name}</span>
-                                {priceDelta !== 0 && (
-                                  <span className={`mt-0.5 block text-xs ${checked ? 'text-white/70' : 'text-gray-500'}`}>
-                                    {priceDelta > 0 ? '+' : ''}{formatMoney(priceDelta)}
-                                  </span>
-                                )}
-                              </span>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </section>
-                  ))}
+                      </section>
+                    )
+                  })}
                 </div>
               )}
             </div>
@@ -2242,7 +2348,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             </div>
             <Button type="button" className="w-full" disabled={!choicePickerValid} onClick={confirmChoiceItem}>
               <Plus className="mr-1.5 h-4 w-4" />
-              {t('publicBooking.menu.add')}
+              {choiceQuantity > 1 ? `Add ${choiceQuantity} items` : t('publicBooking.menu.add')}
             </Button>
           </div>
         </div>
