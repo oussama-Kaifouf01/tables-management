@@ -504,6 +504,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [choiceItem, setChoiceItem] = useState<any | null>(null)
   const [choiceSelections, setChoiceSelections] = useState<Record<string, string | string[]>>({})
   const [orderSummaryOpen, setOrderSummaryOpen] = useState(false)
+  const [armedImageAddId, setArmedImageAddId] = useState<string | null>(null)
 
   // Data fetching
   const { data: restaurantResp, isLoading: loadingRestaurant } = usePublicRestaurant(slug)
@@ -1803,6 +1804,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               const matchingLines = preOrderItems.filter((i) => i.menuItemDocumentId === item.documentId)
               const totalQty = matchingLines.reduce((sum, line) => sum + line.quantity, 0)
               const itemImage = resolvePublicMenuImage(item.imageUrl)
+              const imageAddArmed = armedImageAddId === item.documentId
               const itemDescription =
                 typeof item.description === 'string' && item.description.trim()
                   ? item.description.trim()
@@ -1819,14 +1821,31 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   {itemImage && (
                     <button
                       type="button"
-                      onClick={() => startAddMenuItem(item)}
-                      className="group relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-gray-100 text-left"
-                      aria-label={`Add ${item.name}`}
+                      onClick={() => {
+                        if (!imageAddArmed) {
+                          setArmedImageAddId(item.documentId)
+                          return
+                        }
+                        setArmedImageAddId(null)
+                        startAddMenuItem(item)
+                      }}
+                      className={`group relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-gray-100 text-left transition ${
+                        imageAddArmed ? 'ring-2 ring-[var(--color-accent-amber)]' : ''
+                      }`}
+                      aria-label={imageAddArmed ? `Add ${item.name}` : `Show add button for ${item.name}`}
                     >
                       <img src={itemImage} alt="" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
-                      <span className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-gray-900 shadow-md ring-1 ring-black/5 transition group-hover:bg-gray-900 group-hover:text-white">
+                      <span className={`absolute inset-0 bg-black/10 transition-opacity ${imageAddArmed ? 'opacity-100' : 'opacity-0'}`} />
+                      <span className={`absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-gray-900 shadow-md ring-1 ring-black/5 transition ${
+                        imageAddArmed ? 'scale-100 opacity-100' : 'scale-90 opacity-0'
+                      }`}>
                         <Plus className="h-4 w-4" />
                       </span>
+                      {imageAddArmed && (
+                        <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2 py-1 text-[11px] font-semibold text-gray-900 shadow-sm">
+                          Tap again
+                        </span>
+                      )}
                     </button>
                   )}
                   <div className="flex min-w-0 flex-1 flex-col p-2 lg:p-3">
@@ -1864,7 +1883,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         </span>
                         <button
                           type="button"
-                          onClick={() => startAddMenuItem(item)}
+                          onClick={() => {
+                            setArmedImageAddId(null)
+                            startAddMenuItem(item)
+                          }}
                           className="h-7 w-7 rounded-full bg-gray-900 flex items-center justify-center"
                         >
                           <Plus className="h-3 w-3 text-white" />
@@ -1873,7 +1895,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     ) : (
                       <button
                         type="button"
-                        onClick={() => startAddMenuItem(item)}
+                        onClick={() => {
+                          setArmedImageAddId(null)
+                          startAddMenuItem(item)
+                        }}
                         className="flex items-center gap-1 rounded-full border border-gray-200 px-2 py-1 text-xs font-medium text-gray-600 transition-colors hover:border-gray-400"
                       >
                         <Plus className="h-3 w-3" /> {t('publicBooking.menu.add')}
