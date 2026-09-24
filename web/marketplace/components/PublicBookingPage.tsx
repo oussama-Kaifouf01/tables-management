@@ -609,6 +609,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [choiceItem, setChoiceItem] = useState<any | null>(null)
   const [choiceSelections, setChoiceSelections] = useState<Record<string, string | string[]>>({})
   const [orderSummaryOpen, setOrderSummaryOpen] = useState(false)
+  const [expandedCartExtras, setExpandedCartExtras] = useState<Record<string, boolean>>({})
   const [draftRestored, setDraftRestored] = useState(false)
 
   // Data fetching
@@ -1850,14 +1851,15 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     <button
       type="button"
       onClick={() => setOrderSummaryOpen(true)}
-      className={`relative inline-flex items-center justify-between rounded-full border border-gray-200 bg-white text-sm font-semibold text-gray-900 shadow-sm transition hover:border-gray-300 hover:shadow-md ${
-        compact ? 'h-9 gap-1.5 px-2.5' : 'w-full gap-3 px-4 py-2.5'
+      aria-label="Open cart"
+      className={`relative inline-flex items-center justify-between overflow-visible rounded-full border border-gray-200 bg-white text-sm font-semibold text-gray-900 shadow-sm transition hover:border-gray-300 hover:shadow-md ${
+        compact ? 'h-11 min-w-11 justify-center gap-1.5 px-3' : 'w-full gap-3 px-4 py-2.5'
       } ${className}`}
     >
       <span className="inline-flex min-w-0 items-center gap-2">
-        <ShoppingCart className="h-4 w-4 shrink-0" />
+        <ShoppingCart className={compact ? 'h-5 w-5 shrink-0' : 'h-4 w-4 shrink-0'} />
         {compact && cartItemCount > 0 && (
-          <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gray-900 px-1 text-[10px] leading-none text-white">
+          <span className="absolute right-0 top-0 grid h-4 min-w-4 translate-x-1/4 -translate-y-1/4 place-items-center rounded-full bg-[var(--color-accent-amber)] px-1 text-[10px] font-bold leading-none text-[#1a1714] ring-2 ring-white">
             {cartItemCount}
           </span>
         )}
@@ -1883,6 +1885,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           const menuItem = menuItems.find((entry) => entry.documentId === item.menuItemDocumentId)
           const hasOptions = (item.selectedOptions?.length ?? 0) > 0
           const canChangeOptions = getChoiceGroups(menuItem).length > 0
+          const optionLabels = (item.selectedOptions ?? []).map(formatSelectedOptionLabel)
+          const extrasExpanded = expandedCartExtras[itemKey] === true
+          const visibleOptionLabels = extrasExpanded ? optionLabels : optionLabels.slice(0, 2)
+          const hiddenExtraCount = Math.max(0, optionLabels.length - visibleOptionLabels.length)
 
           return (
             <div key={itemKey} className="rounded-2xl border border-gray-100 bg-gray-50/70 p-3">
@@ -1890,9 +1896,27 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-gray-900">{item.name}</p>
                   {hasOptions && (
-                    <p className="mt-1 text-xs text-gray-500">
-                      {item.selectedOptions!.map(formatSelectedOptionLabel).join(', ')}
-                    </p>
+                    <div className="mt-1 space-y-1">
+                      {visibleOptionLabels.map((label, index) => (
+                        <p key={`${label}-${index}`} className="text-xs leading-4 text-gray-500">
+                          {label}
+                        </p>
+                      ))}
+                      {optionLabels.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExpandedCartExtras((current) => ({
+                              ...current,
+                              [itemKey]: !extrasExpanded,
+                            }))
+                          }}
+                          className="text-xs font-semibold text-[var(--color-accent-amber)] underline underline-offset-2"
+                        >
+                          {extrasExpanded ? 'Show less' : `Show ${hiddenExtraCount} more`}
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
                 <span className="shrink-0 text-sm font-semibold text-gray-900">
@@ -2227,7 +2251,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }
 
   const renderMenuGrid = ({ showOrderButton = true }: { showOrderButton?: boolean } = {}) => (
-    <>
+    <div className="min-w-0 overflow-x-hidden">
       {showOrderButton && (
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Menu</p>
@@ -2235,7 +2259,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         </div>
       )}
       {menuCategories.length > 0 && (
-        <div className="sticky top-0 z-10 -mx-3 mb-3 flex gap-2 overflow-x-auto bg-white/95 px-3 pb-3 pt-1 backdrop-blur scrollbar-hide">
+        <div className="sticky top-0 z-10 mb-3 flex w-full max-w-full gap-2 overflow-x-auto overscroll-x-contain bg-white/95 pb-3 pt-1 backdrop-blur scrollbar-hide">
           <button
             type="button"
             onClick={() => setMenuCategoryId(null)}
@@ -2368,7 +2392,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       )}
       {renderOrderSummaryModal()}
       {renderItemChoiceSheet()}
-    </>
+    </div>
   )
 
   // ── Contact form (shared) ──────────────────────────────────────────────────
@@ -3796,7 +3820,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         {renderOrderSummaryButton(true)}
                       </div>
                     </div>
-                    <div className="mb-3 min-h-0 flex-1 overflow-y-auto rounded-2xl border border-gray-100 bg-white p-3 pr-2 shadow-inner">
+                    <div className="mb-3 min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-2xl border border-gray-100 bg-white p-3 pr-2 shadow-inner">
                       {renderMenuGrid({ showOrderButton: false })}
                     </div>
                     {collectionMenuError && (
@@ -3811,7 +3835,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       </Button>
                       <Button
                         className="flex-1"
-                        onClick={goNextCollection}
+                        onClick={() => {
+                          if (preOrderItems.length > 0) {
+                            setOrderSummaryOpen(true)
+                            return
+                          }
+                          goNextCollection()
+                        }}
                         disabled={menuLoading}
                       >
                         {preOrderItems.length > 0
