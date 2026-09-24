@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -292,6 +292,51 @@ function StepIndicator({
   )
 }
 
+function FullWidthBottomSheet({
+  open,
+  onClose,
+  children,
+  className = '',
+  contentClassName = '',
+}: {
+  open: boolean
+  onClose: () => void
+  children: ReactNode
+  className?: string
+  contentClassName?: string
+}) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className={`fixed inset-0 z-50 flex items-end bg-black/45 ${className}`}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+        >
+          <button
+            type="button"
+            aria-label="Close"
+            className="absolute inset-0 cursor-default"
+            onClick={onClose}
+          />
+          <motion.div
+            className={`relative flex h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl ${contentClassName}`}
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+          >
+            <div className="mx-auto mt-3 h-1 w-11 shrink-0 rounded-full bg-gray-200" />
+            {children}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
 // ─── Date picker ──────────────────────────────────────────────────────────────
 
 interface DatePickerProps {
@@ -551,7 +596,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [choiceItem, setChoiceItem] = useState<any | null>(null)
   const [choiceSelections, setChoiceSelections] = useState<Record<string, string | string[]>>({})
   const [orderSummaryOpen, setOrderSummaryOpen] = useState(false)
-  const [armedImageAddId, setArmedImageAddId] = useState<string | null>(null)
   const [draftRestored, setDraftRestored] = useState(false)
 
   // Data fetching
@@ -782,6 +826,34 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     return Array.from(grouped.values())
   }
 
+  const getItemDescription = (item: any) => {
+    if (typeof item?.description === 'string' && item.description.trim()) return item.description.trim()
+    if (typeof item?.shortDescription === 'string' && item.shortDescription.trim()) return item.shortDescription.trim()
+    return ''
+  }
+
+  const getItemIngredients = (item: any) => {
+    const raw = item?.ingredients ?? item?.ingredientList ?? item?.ingredient
+    if (Array.isArray(raw)) {
+      return raw
+        .map((entry) => {
+          if (typeof entry === 'string') return entry.trim()
+          if (typeof entry?.name === 'string') return entry.name.trim()
+          return ''
+        })
+        .filter(Boolean)
+    }
+    if (typeof raw === 'string') {
+      return raw
+        .split(/[,;\n]/)
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    }
+    return []
+  }
+
+  const getItemBasePrice = (item: any) => Number(item?.basePrice ?? item?.price ?? 0) || 0
+
   const getSelectedOptionsFromChoiceState = () => {
     if (!choiceItem) return []
     return getChoiceGroups(choiceItem).flatMap((group) => {
@@ -799,6 +871,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     const selected = choiceSelections[group.id]
     return typeof selected === 'string' && selected.trim().length > 0
   })
+  const choiceSelectedOptions = choiceItem ? getSelectedOptionsFromChoiceState() : []
+  const choiceOptionTotal = selectedOptionTotal(choiceSelectedOptions)
+  const choiceTotalPrice = choiceItem ? getItemBasePrice(choiceItem) + choiceOptionTotal : 0
 
   const requestDeliveryQuote = async (coords: { latitude: number; longitude: number }) => {
     if (deliveryFlatFee > 0) {
@@ -1402,7 +1477,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const addCartItem = (item: any, selectedOptions: SelectedMenuOption[] = []) => {
     const menuItemDocumentId = item.documentId
     const optionTotal = selectedOptions.reduce((sum, option) => sum + (Number(option.priceDelta ?? 0) || 0), 0)
-    const basePrice = Number(item.basePrice ?? 0)
+    const basePrice = getItemBasePrice(item)
     const price = basePrice + optionTotal
     const nextItem: PublicOrderCartItem = {
       menuItemDocumentId,
@@ -1436,6 +1511,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       return
     }
 
+    setChoiceItem(item)
+    setChoiceSelections({})
+  }
+
+  const openMenuItemDetails = (item: any) => {
     setChoiceItem(item)
     setChoiceSelections({})
   }
@@ -1794,9 +1874,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     if (!orderSummaryOpen) return null
 
     return (
-      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-3 py-3 sm:items-center">
-        <div className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-4 py-4">
+      <FullWidthBottomSheet open={orderSummaryOpen} onClose={() => setOrderSummaryOpen(false)}>
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
             <div>
               <p className="text-base font-semibold text-gray-900">Your order</p>
               <p className="text-xs text-gray-500">
@@ -1813,11 +1892,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             </button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
             {renderOrderSummaryItems()}
           </div>
 
-          <div className="shrink-0 border-t border-gray-100 bg-white px-4 py-4">
+          <div className="shrink-0 border-t border-gray-100 bg-white px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
             <div className="mb-3 flex items-center justify-between text-sm">
               <span className="text-gray-500">Subtotal</span>
               <span className="font-semibold text-gray-900">{formatMoney(orderSubtotal)}</span>
@@ -1831,8 +1910,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               </Button>
             </div>
           </div>
-        </div>
-      </div>
+      </FullWidthBottomSheet>
     )
   }
 
@@ -1842,23 +1920,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     const Icon = switchingToDelivery ? Bike : Package
 
     return (
-      <AnimatePresence>
-        {pendingFulfillmentSwitch && (
-          <motion.div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-3"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-          >
-            <motion.div
-              className="w-full max-w-lg rounded-t-2xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl"
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-            >
-              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-gray-200" />
+      <FullWidthBottomSheet
+        open={!!pendingFulfillmentSwitch}
+        onClose={() => setPendingFulfillmentSwitch(null)}
+        contentClassName="h-auto min-h-[34dvh]"
+      >
+            <div className="px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5">
               <div className="flex items-start gap-3">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-700">
                   <Icon className="h-5 w-5" />
@@ -1883,10 +1950,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   Switch
                 </Button>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </div>
+      </FullWidthBottomSheet>
     )
   }
 
@@ -1926,6 +1991,168 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       </div>
     </aside>
   )
+
+  const renderItemChoiceSheet = () => {
+    if (!choiceItem) return null
+
+    const itemImage = resolvePublicMenuImage(choiceItem.imageUrl)
+    const itemDescription = getItemDescription(choiceItem)
+    const itemIngredients = getItemIngredients(choiceItem)
+
+    return (
+      <FullWidthBottomSheet
+        open={!!choiceItem}
+        onClose={() => {
+          setChoiceItem(null)
+          setChoiceSelections({})
+        }}
+      >
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex shrink-0 items-start justify-between gap-4 px-5 pb-4 pt-4">
+            <div className="min-w-0">
+              <p className="text-xl font-semibold leading-tight text-gray-950">{choiceItem.name}</p>
+              <p className="mt-1 text-sm font-semibold text-gray-500">{formatMoney(getItemBasePrice(choiceItem))}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setChoiceItem(null)
+                setChoiceSelections({})
+              }}
+              className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+              aria-label="Close item details"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+            {itemImage && (
+              <div className="mb-5 overflow-hidden rounded-2xl bg-gray-100">
+                <img src={itemImage} alt="" className="aspect-[16/10] w-full object-cover" />
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {itemDescription && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Description</p>
+                  <p className="mt-2 text-sm leading-6 text-gray-600">{itemDescription}</p>
+                </div>
+              )}
+
+              {itemIngredients.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Ingredients</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {itemIngredients.map((ingredient) => (
+                      <span
+                        key={ingredient}
+                        className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-600"
+                      >
+                        {ingredient}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {choiceGroups.length > 0 && (
+                <div className="space-y-3 pt-1">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Extras</p>
+                  {choiceGroups.map((group) => (
+                    <section key={group.id} className="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm">
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold text-gray-950">{group.label}</p>
+                          <p className="mt-0.5 text-xs text-gray-500">
+                            {group.required ? 'Choose one option' : 'Pick any extras you like'}
+                          </p>
+                        </div>
+                        {group.required ? (
+                          <span className="rounded-full bg-gray-900 px-2.5 py-1 text-[11px] font-semibold text-white">Required</span>
+                        ) : (
+                          <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-500">Optional</span>
+                        )}
+                      </div>
+
+                      <div className="grid gap-2">
+                        {group.options.map((option) => {
+                          const selected = choiceSelections[group.id]
+                          const checked = group.required
+                            ? selected === option.name
+                            : Array.isArray(selected) && selected.includes(option.name)
+                          const priceDelta = Number(option.priceDelta ?? 0) || 0
+
+                          return (
+                            <label
+                              key={option.name}
+                              className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition-all ${
+                                checked
+                                  ? 'border-gray-950 bg-gray-950 text-white shadow-md shadow-gray-900/10'
+                                  : 'border-gray-200 bg-gray-50 text-gray-900 hover:border-gray-300 hover:bg-white'
+                              }`}
+                            >
+                              <span
+                                className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-colors ${
+                                  checked
+                                    ? 'border-white/25 bg-white text-gray-950'
+                                    : 'border-gray-200 bg-white text-transparent'
+                                }`}
+                              >
+                                <Check className="h-4 w-4" />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-semibold">{option.name}</span>
+                                {priceDelta !== 0 && (
+                                  <span className={`mt-0.5 block text-xs ${checked ? 'text-white/70' : 'text-gray-500'}`}>
+                                    {priceDelta > 0 ? '+' : ''}{formatMoney(priceDelta)}
+                                  </span>
+                                )}
+                              </span>
+                              <input
+                                type={group.required ? 'radio' : 'checkbox'}
+                                name={`choice-${group.id}`}
+                                checked={checked}
+                                onChange={(event) => {
+                                  setChoiceSelections((prev) => {
+                                    if (group.required) return { ...prev, [group.id]: option.name }
+                                    const current = Array.isArray(prev[group.id]) ? prev[group.id] as string[] : []
+                                    return {
+                                      ...prev,
+                                      [group.id]: event.target.checked
+                                        ? [...current, option.name]
+                                        : current.filter((name) => name !== option.name),
+                                    }
+                                  })
+                                }}
+                                className="sr-only"
+                              />
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="shrink-0 border-t border-gray-100 bg-white px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
+            <div className="mb-3 flex items-center justify-between text-sm">
+              <span className="text-gray-500">Total</span>
+              <span className="text-lg font-semibold text-gray-950">{formatMoney(choiceTotalPrice)}</span>
+            </div>
+            <Button type="button" className="w-full" disabled={!choicePickerValid} onClick={confirmChoiceItem}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t('publicBooking.menu.add')}
+            </Button>
+          </div>
+        </div>
+      </FullWidthBottomSheet>
+    )
+  }
 
   const renderMenuGrid = ({ showOrderButton = true }: { showOrderButton?: boolean } = {}) => (
     <>
@@ -1975,7 +2202,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       ) : menuItems.length === 0 ? (
         <p className="text-sm text-gray-400 py-8 text-center">{t('publicBooking.noMenuItems')}</p>
       ) : (
-        <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-3 lg:gap-3">
+        <div className="grid grid-cols-1 gap-3">
           {menuItems
             .filter((item: any) => !menuCategoryId || item.category?.documentId === menuCategoryId)
             .map((item: any) => {
@@ -1984,60 +2211,38 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               const matchingLines = preOrderItems.filter((i) => i.menuItemDocumentId === item.documentId)
               const totalQty = matchingLines.reduce((sum, line) => sum + line.quantity, 0)
               const itemImage = resolvePublicMenuImage(item.imageUrl)
-              const imageAddArmed = armedImageAddId === item.documentId
-              const itemDescription =
-                typeof item.description === 'string' && item.description.trim()
-                  ? item.description.trim()
-                  : typeof item.shortDescription === 'string' && item.shortDescription.trim()
-                    ? item.shortDescription.trim()
-                    : ''
+              const itemDescription = getItemDescription(item)
               return (
                 <div
                   key={item.documentId}
-                  className={`flex min-h-0 flex-col overflow-hidden rounded-xl border transition-colors ${
+                  className={`flex min-h-0 overflow-hidden rounded-xl border transition-colors ${
                     totalQty > 0 ? 'border-gray-900 bg-gray-50' : 'border-gray-200'
                   }`}
                 >
                   {itemImage && (
                     <button
                       type="button"
-                      onClick={() => {
-                        if (!imageAddArmed) {
-                          setArmedImageAddId(item.documentId)
-                          return
-                        }
-                        setArmedImageAddId(null)
-                        startAddMenuItem(item)
-                      }}
-                      className={`group relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-gray-100 text-left transition ${
-                        imageAddArmed ? 'ring-2 ring-[var(--color-accent-amber)]' : ''
-                      }`}
-                      aria-label={imageAddArmed ? `Add ${item.name}` : `Show add button for ${item.name}`}
+                      onClick={() => openMenuItemDetails(item)}
+                      className="group relative aspect-square w-[104px] shrink-0 overflow-hidden bg-gray-100 text-left sm:w-32"
+                      aria-label={`View ${item.name}`}
                     >
                       <img src={itemImage} alt="" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
-                      <span className={`absolute inset-0 bg-black/10 transition-opacity ${imageAddArmed ? 'opacity-100' : 'opacity-0'}`} />
-                      <span className={`absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-gray-900 shadow-md ring-1 ring-black/5 transition ${
-                        imageAddArmed ? 'scale-100 opacity-100' : 'scale-90 opacity-0'
-                      }`}>
+                      <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
+                      <span className="absolute right-2 top-2 grid h-8 w-8 scale-95 place-items-center rounded-full bg-white/95 text-gray-900 opacity-0 shadow-md ring-1 ring-black/5 transition group-hover:scale-100 group-hover:opacity-100">
                         <Plus className="h-4 w-4" />
                       </span>
-                      {imageAddArmed && (
-                        <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2 py-1 text-[11px] font-semibold text-gray-900 shadow-sm">
-                          Tap again
-                        </span>
-                      )}
                     </button>
                   )}
-                  <div className="flex min-w-0 flex-1 flex-col p-2 lg:p-3">
-                    <p className="mb-0.5 line-clamp-2 text-xs font-semibold leading-tight text-gray-900 sm:text-sm">
+                  <div className="flex min-w-0 flex-1 flex-col p-3">
+                    <p className="mb-0.5 line-clamp-2 text-sm font-semibold leading-tight text-gray-900">
                       {item.name}
                     </p>
                     {itemDescription && (
-                      <p className="mb-1.5 line-clamp-2 text-[11px] leading-4 text-gray-500 sm:text-xs sm:leading-5">
+                      <p className="mb-1.5 line-clamp-2 text-xs leading-5 text-gray-500">
                         {itemDescription}
                       </p>
                     )}
-                    <p className="mb-2 text-xs font-semibold text-gray-500">{formatMoney(Number(item.basePrice))}</p>
+                    <p className="mb-2 text-xs font-semibold text-gray-500">{formatMoney(getItemBasePrice(item))}</p>
                     {hasChoices && (
                       <p className="text-[11px] text-gray-500 mb-3">
                         {choiceGroupsForItem.some((group) => group.required)
@@ -2064,7 +2269,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         <button
                           type="button"
                           onClick={() => {
-                            setArmedImageAddId(null)
                             startAddMenuItem(item)
                           }}
                           className="h-7 w-7 rounded-full bg-gray-900 flex items-center justify-center"
@@ -2076,7 +2280,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       <button
                         type="button"
                         onClick={() => {
-                          setArmedImageAddId(null)
                           startAddMenuItem(item)
                         }}
                         className="flex items-center gap-1 rounded-full border border-gray-200 px-2 py-1 text-xs font-medium text-gray-600 transition-colors hover:border-gray-400"
@@ -2092,111 +2295,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         </div>
       )}
       {renderOrderSummaryModal()}
-      <AnimatePresence>
-        {choiceItem && (
-          <motion.div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-3"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-          >
-          <motion.div
-            className="flex max-h-[86dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl"
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-          >
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <div className="px-5 pt-5">
-                <p className="text-lg font-semibold text-gray-900">{choiceItem.name}</p>
-                <p className="text-sm text-gray-500">{formatMoney(Number(choiceItem.basePrice ?? 0))}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setChoiceItem(null)
-                  setChoiceSelections({})
-                }}
-                className="mr-4 mt-4 rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pb-3">
-              {choiceGroups.map((group) => (
-                <div key={group.id} className="rounded-xl border border-gray-200 p-3">
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <p className="text-sm font-semibold text-gray-900">{group.label}</p>
-                    {group.required && <span className="text-xs text-gray-500">Choose 1</span>}
-                  </div>
-                  <div className="space-y-2">
-                    {group.options.map((option) => {
-                      const selected = choiceSelections[group.id]
-                      const checked = group.required
-                        ? selected === option.name
-                        : Array.isArray(selected) && selected.includes(option.name)
-                      return (
-                        <label
-                          key={option.name}
-                          className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm transition-colors ${
-                            checked ? 'border-gray-900 bg-gray-50 text-gray-900' : 'border-gray-200 text-gray-700'
-                          }`}
-                        >
-                          <span className="min-w-0">
-                            <span>{option.name}</span>
-                            {(Number(option.priceDelta ?? 0) || 0) !== 0 && (
-                              <span className="ml-2 text-xs text-gray-500">
-                                {Number(option.priceDelta ?? 0) > 0 ? '+' : ''}{formatMoney(Number(option.priceDelta ?? 0))}
-                              </span>
-                            )}
-                          </span>
-                          <input
-                            type={group.required ? 'radio' : 'checkbox'}
-                            name={`choice-${group.id}`}
-                            checked={checked}
-                            onChange={(event) => {
-                              setChoiceSelections((prev) => {
-                                if (group.required) return { ...prev, [group.id]: option.name }
-                                const current = Array.isArray(prev[group.id]) ? prev[group.id] as string[] : []
-                                return {
-                                  ...prev,
-                                  [group.id]: event.target.checked
-                                    ? [...current, option.name]
-                                    : current.filter((name) => name !== option.name),
-                                }
-                              })
-                            }}
-                          />
-                        </label>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex shrink-0 justify-end gap-2 border-t border-gray-100 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setChoiceItem(null)
-                  setChoiceSelections({})
-                }}
-              >
-                {t('common.cancel')}
-              </Button>
-              <Button type="button" disabled={!choicePickerValid} onClick={confirmChoiceItem}>
-                {t('publicBooking.menu.add')}
-              </Button>
-            </div>
-          </motion.div>
-        </motion.div>
-        )}
-      </AnimatePresence>
+      {renderItemChoiceSheet()}
     </>
   )
 
@@ -2306,10 +2405,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 </>
               )}
             </div>
-            {deliveryMapOpen ? (
-              <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center">
-                <div className="w-full max-w-3xl rounded-2xl bg-white p-4 shadow-2xl">
-                  <div className="mb-3 flex items-center justify-between gap-3">
+            <FullWidthBottomSheet
+              open={deliveryMapOpen}
+              onClose={() => setDeliveryMapOpen(false)}
+            >
+                <div className="flex min-h-0 flex-1 flex-col px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
+                  <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
                     <div>
                       <h3 className="text-base font-semibold text-gray-900">Confirm delivery location</h3>
                       <p className="text-xs text-gray-500">Search, drag the pin, or tap the map.</p>
@@ -2322,13 +2423,15 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       <X className="h-5 w-5" />
                     </button>
                   </div>
-                  <GoogleLocationPicker
-                    value={deliveryMapDraft}
-                    onChange={setDeliveryMapDraft}
-                    searchPlaceholder="Search your delivery address"
-                    mapClassName="h-[58vh] max-h-[480px] min-h-[320px]"
-                  />
-                  <div className="mt-4 flex justify-end gap-2">
+                  <div className="min-h-0 flex-1">
+                    <GoogleLocationPicker
+                      value={deliveryMapDraft}
+                      onChange={setDeliveryMapDraft}
+                      searchPlaceholder="Search your delivery address"
+                      mapClassName="h-full min-h-[360px]"
+                    />
+                  </div>
+                  <div className="mt-4 flex shrink-0 justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={() => setDeliveryMapOpen(false)}>
                       Cancel
                     </Button>
@@ -2337,8 +2440,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     </Button>
                   </div>
                 </div>
-              </div>
-            ) : null}
+            </FullWidthBottomSheet>
           </div>
         )}
         <div>
