@@ -29,6 +29,8 @@ import {
   Phone,
   X,
   MapPin,
+  CreditCard,
+  Wallet,
 } from 'lucide-react'
 import { format, addDays, startOfWeek } from 'date-fns'
 import { Button } from '@/components/ui/Button'
@@ -57,6 +59,8 @@ type CollectionStep = 1 | 2 | 3 | 4
 type Mode = 'reservation' | 'collection' | null
 type FulfillmentMethod = 'pickup' | 'delivery'
 type CollectionOrderStatus = 'request' | 'approved' | 'arrived' | 'in_delivery' | 'left' | 'canceled'
+type PaymentMethod = 'pay_on_arrival' | 'card'
+type PaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded'
 
 type SelectedMenuOption = {
   name: string
@@ -93,6 +97,13 @@ type PersistedPublicOrder = {
   deliveryFee?: number
   deliveryChargePerKm?: number
   deliveryFlatFee?: number
+  paymentMethod?: PaymentMethod
+  paymentStatus?: PaymentStatus
+  paymentProvider?: 'none' | 'revolut' | string | null
+  paymentCheckoutUrl?: string | null
+  paymentAmount?: number
+  paymentCurrency?: string | null
+  paidAt?: string | null
   total: number
   itemCount: number
   items: PublicOrderCartItem[]
@@ -114,6 +125,7 @@ type PublicOrderDraft = {
   deliveryAddress?: string
   deliveryLocation?: string
   deliveryCoords?: { latitude: number; longitude: number } | null
+  paymentMethod?: PaymentMethod
   formValues: Partial<ContactForm>
   updatedAt: string
 }
@@ -322,7 +334,7 @@ function FullWidthBottomSheet({
             onClick={onClose}
           />
           <motion.div
-            className={`relative flex h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl ${contentClassName}`}
+            className={`relative flex h-[90dvh] max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl ${contentClassName}`}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
@@ -563,6 +575,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [collectionStep, setCollectionStep] = useState<CollectionStep>(1)
   const [collectionFulfillment, setCollectionFulfillment] = useState<FulfillmentMethod>('pickup')
   const [collectionAsap, setCollectionAsap] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('pay_on_arrival')
   const [collectionMenuError, setCollectionMenuError] = useState<string | null>(null)
   const [menuLoading, setMenuLoading] = useState(false)
   const [locationLoading, setLocationLoading] = useState(false)
@@ -608,6 +621,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const deliveryChargePerKm = Number(orderSettings?.deliveryChargePerKm ?? restaurant?.deliveryChargePerKm ?? 0) || 0
   const deliveryFlatFee = Number(orderSettings?.deliveryFlatFee ?? restaurant?.deliveryFlatFee ?? 0) || 0
   const deliveryRequiresGps = deliveryFlatFee <= 0 && deliveryChargePerKm > 0
+  const onlinePaymentsAvailable =
+    orderSettings?.onlinePaymentsEnabled === true &&
+    orderSettings?.onlinePaymentsConfigured === true &&
+    orderSettings?.onlinePaymentProvider === 'revolut'
+  const payOnArrivalAvailable = !onlinePaymentsAvailable || orderSettings?.onlinePaymentsOptional !== false
 
   const { data: ohResp, isLoading: loadingOH } = usePublicOpeningHours(
     restaurant?.documentId ?? null,
@@ -650,6 +668,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     : !allowCollectionOrders && allowReservations && mode === null
       ? 'reservation'
       : mode
+
+  useEffect(() => {
+    if (!onlinePaymentsAvailable && paymentMethod !== 'pay_on_arrival') {
+      setPaymentMethod('pay_on_arrival')
+    } else if (onlinePaymentsAvailable && !payOnArrivalAvailable && paymentMethod !== 'card') {
+      setPaymentMethod('card')
+    }
+  }, [onlinePaymentsAvailable, payOnArrivalAvailable, paymentMethod])
 
   const schema = buildContactSchema(showEmail, requireEmail, questions, termsRequired, t)
   const form = useForm<ContactForm>({
@@ -938,6 +964,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setDate(draft.date)
     setTime(draft.time)
     setTableDocumentIds(draft.tableDocumentIds)
+    setPaymentMethod(draft.paymentMethod ?? 'pay_on_arrival')
     setPreOrderItems(
       (draft.preOrderItems ?? []).map((item) => ({
         ...item,
@@ -984,6 +1011,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       deliveryAddress: watchedFormValues.deliveryAddress,
       deliveryLocation: watchedFormValues.deliveryLocation,
       deliveryCoords,
+      paymentMethod,
       formValues: form.getValues(),
       updatedAt: new Date().toISOString(),
     })
@@ -998,6 +1026,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     effectiveMode,
     hasInProgressDraft,
     people,
+    paymentMethod,
     preOrderItems,
     slug,
     step,
@@ -1039,6 +1068,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setEstimatedReadyAt(order.estimatedReadyAt)
     setCollectionFulfillment(order.fulfillmentMethod)
     setCollectionAsap(order.asap)
+    setPaymentMethod(order.paymentMethod ?? 'pay_on_arrival')
     setDate(order.date)
     setTime(order.time)
     setPreOrderItems(
@@ -1071,18 +1101,32 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         if (!res.ok) return
         const body = await res.json().catch(() => null)
         if (cancelled || !body?.data?.documentId) return
+        let payload = body.data
+        const returnedFromPayment =
+          typeof window !== 'undefined' &&
+          new URLSearchParams(window.location.search).get('payment') === 'return'
+        if (payload.paymentMethod === 'card' && (payload.paymentStatus === 'pending' || returnedFromPayment)) {
+          const paymentRes = await fetch(`${STRAPI_URL}/api/public/orders/${orderDocumentId}/payment-status`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+          })
+          const paymentBody = await paymentRes.json().catch(() => null)
+          if (!cancelled && paymentRes.ok && paymentBody?.data?.documentId) {
+            payload = paymentBody.data
+          }
+        }
 
         const status =
-          body.data.status === 'request' ||
-          body.data.status === 'approved' ||
-          body.data.status === 'arrived' ||
-          body.data.status === 'in_delivery' ||
-          body.data.status === 'left' ||
-          body.data.status === 'canceled'
-            ? body.data.status
+          payload.status === 'request' ||
+          payload.status === 'approved' ||
+          payload.status === 'arrived' ||
+          payload.status === 'in_delivery' ||
+          payload.status === 'left' ||
+          payload.status === 'canceled'
+            ? payload.status
             : 'request'
-        const items: PublicOrderCartItem[] = Array.isArray(body.data.items)
-          ? body.data.items.map((item: any) => ({
+        const items: PublicOrderCartItem[] = Array.isArray(payload.items)
+          ? payload.items.map((item: any) => ({
               menuItemDocumentId: item.menuItemDocumentId ?? item.documentId ?? '',
               quantity: Number(item.quantity ?? 1),
               name: item.name ?? 'Item',
@@ -1096,23 +1140,36 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           item.cartItemKey = getCartItemKey(item)
         })
         const restoredOrder: PersistedPublicOrder = {
-          documentId: body.data.documentId,
-          bookosId: body.data.bookosId ?? body.data.documentId,
-          statusUrl: body.data.statusUrl ?? `/restaurants/${slug}/orders/${body.data.documentId}`,
-          date: body.data.date,
-          time: body.data.time,
-          fulfillmentMethod: body.data.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
-          asap: body.data.asap === true,
+          documentId: payload.documentId,
+          bookosId: payload.bookosId ?? payload.documentId,
+          statusUrl: payload.statusUrl ?? `/restaurants/${slug}/orders/${payload.documentId}`,
+          date: payload.date,
+          time: payload.time,
+          fulfillmentMethod: payload.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
+          asap: payload.asap === true,
           status,
-          estimatedReadyMinutes: body.data.estimatedReadyMinutes ?? null,
-          estimatedReadyAt: body.data.estimatedReadyAt ?? null,
-          subtotal: Number(body.data.subtotal ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
-          deliveryDistanceKm: Number(body.data.deliveryDistanceKm ?? 0),
-          deliveryFee: Number(body.data.deliveryFee ?? 0),
-          deliveryChargePerKm: Number(body.data.deliveryChargePerKm ?? 0),
-          deliveryFlatFee: Number(body.data.deliveryFlatFee ?? 0),
-          total: Number(body.data.total ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
-          itemCount: Number(body.data.itemCount ?? items.reduce((sum, item) => sum + item.quantity, 0)),
+          estimatedReadyMinutes: payload.estimatedReadyMinutes ?? null,
+          estimatedReadyAt: payload.estimatedReadyAt ?? null,
+          subtotal: Number(payload.subtotal ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
+          deliveryDistanceKm: Number(payload.deliveryDistanceKm ?? 0),
+          deliveryFee: Number(payload.deliveryFee ?? 0),
+          deliveryChargePerKm: Number(payload.deliveryChargePerKm ?? 0),
+          deliveryFlatFee: Number(payload.deliveryFlatFee ?? 0),
+          paymentMethod: payload.paymentMethod === 'card' ? 'card' : 'pay_on_arrival',
+          paymentStatus:
+            payload.paymentStatus === 'paid' ||
+            payload.paymentStatus === 'pending' ||
+            payload.paymentStatus === 'failed' ||
+            payload.paymentStatus === 'refunded'
+              ? payload.paymentStatus
+              : 'unpaid',
+          paymentProvider: payload.paymentProvider ?? null,
+          paymentCheckoutUrl: payload.paymentCheckoutUrl ?? null,
+          paymentAmount: payload.paymentAmount == null ? undefined : Number(payload.paymentAmount),
+          paymentCurrency: payload.paymentCurrency ?? null,
+          paidAt: payload.paidAt ?? null,
+          total: Number(payload.total ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
+          itemCount: Number(payload.itemCount ?? items.reduce((sum, item) => sum + item.quantity, 0)),
           items,
           createdAt: new Date().toISOString(),
         }
@@ -1681,6 +1738,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           bookingKind: 'order',
           source: 'website',
           fulfillmentMethod: collectionFulfillment,
+          paymentMethod: onlinePaymentsAvailable ? paymentMethod : 'pay_on_arrival',
           guest: { name: data.name, phone: data.phone, email: data.email || undefined },
           message: data.message,
           deliveryAddress:
@@ -1725,6 +1783,19 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             deliveryFee,
             deliveryChargePerKm: Number(result.data.deliveryChargePerKm ?? deliveryQuote?.deliveryChargePerKm ?? 0),
             deliveryFlatFee: Number(result.data.deliveryFlatFee ?? deliveryQuote?.deliveryFlatFee ?? 0),
+            paymentMethod: result.data.paymentMethod === 'card' ? 'card' : 'pay_on_arrival',
+            paymentStatus:
+              result.data.paymentStatus === 'paid' ||
+              result.data.paymentStatus === 'pending' ||
+              result.data.paymentStatus === 'failed' ||
+              result.data.paymentStatus === 'refunded'
+                ? result.data.paymentStatus
+                : 'unpaid',
+            paymentProvider: result.data.paymentProvider ?? null,
+            paymentCheckoutUrl: result.data.paymentCheckoutUrl ?? null,
+            paymentAmount: result.data.paymentAmount == null ? undefined : Number(result.data.paymentAmount),
+            paymentCurrency: result.data.paymentCurrency ?? currency,
+            paidAt: result.data.paidAt ?? null,
             total: Number(result.data.total ?? subtotal + deliveryFee),
             itemCount: preOrderItems.reduce((sum, item) => sum + item.quantity, 0),
             items: preOrderItems,
@@ -1732,6 +1803,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           }
           setPersistedOrder(nextPersistedOrder)
           writePersistedOrder(slug, nextPersistedOrder)
+          if (nextPersistedOrder.paymentMethod === 'card' && nextPersistedOrder.paymentCheckoutUrl) {
+            window.location.assign(nextPersistedOrder.paymentCheckoutUrl)
+            return
+          }
         }
         setConfirmed(true)
       } else {
@@ -2026,7 +2101,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             </button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
             {itemImage && (
               <div className="mb-5 overflow-hidden rounded-2xl bg-gray-100">
                 <img src={itemImage} alt="" className="aspect-[16/10] w-full object-cover" />
@@ -2085,9 +2160,24 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                           const priceDelta = Number(option.priceDelta ?? 0) || 0
 
                           return (
-                            <label
+                            <button
                               key={option.name}
-                              className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition-all ${
+                              type="button"
+                              role={group.required ? 'radio' : 'checkbox'}
+                              aria-checked={checked}
+                              onClick={() => {
+                                setChoiceSelections((prev) => {
+                                  if (group.required) return { ...prev, [group.id]: option.name }
+                                  const current = Array.isArray(prev[group.id]) ? prev[group.id] as string[] : []
+                                  return {
+                                    ...prev,
+                                    [group.id]: checked
+                                      ? current.filter((name) => name !== option.name)
+                                      : [...current, option.name],
+                                  }
+                                })
+                              }}
+                              className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
                                 checked
                                   ? 'border-gray-950 bg-gray-950 text-white shadow-md shadow-gray-900/10'
                                   : 'border-gray-200 bg-gray-50 text-gray-900 hover:border-gray-300 hover:bg-white'
@@ -2110,25 +2200,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                                   </span>
                                 )}
                               </span>
-                              <input
-                                type={group.required ? 'radio' : 'checkbox'}
-                                name={`choice-${group.id}`}
-                                checked={checked}
-                                onChange={(event) => {
-                                  setChoiceSelections((prev) => {
-                                    if (group.required) return { ...prev, [group.id]: option.name }
-                                    const current = Array.isArray(prev[group.id]) ? prev[group.id] as string[] : []
-                                    return {
-                                      ...prev,
-                                      [group.id]: event.target.checked
-                                        ? [...current, option.name]
-                                        : current.filter((name) => name !== option.name),
-                                    }
-                                  })
-                                }}
-                                className="sr-only"
-                              />
-                            </label>
+                            </button>
                           )
                         })}
                       </div>
@@ -2443,6 +2515,49 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             </FullWidthBottomSheet>
           </div>
         )}
+        {effectiveMode === 'collection' && onlinePaymentsAvailable && (
+          <div className="rounded-2xl border border-gray-200 bg-white p-4">
+            <p className="mb-3 text-sm font-semibold text-gray-900">Payment</p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {payOnArrivalAvailable && (
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('pay_on_arrival')}
+                  className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                    paymentMethod === 'pay_on_arrival'
+                      ? 'border-gray-900 bg-gray-50'
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                >
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-700">
+                    <Wallet className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-gray-900">Pay on arrival</span>
+                    <span className="block text-xs text-gray-500">Settle at the restaurant</span>
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('card')}
+                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                  paymentMethod === 'card'
+                    ? 'border-gray-900 bg-gray-50'
+                    : 'border-gray-200 hover:border-gray-300'
+                }`}
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gray-900 text-white">
+                  <CreditCard className="h-4 w-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-gray-900">Pay by card</span>
+                  <span className="block text-xs text-gray-500">Secure Revolut checkout</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
             {t('publicBooking.form.messageLabel')}
@@ -2608,6 +2723,20 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       ? Number(persistedOrder?.deliveryDistanceKm ?? deliveryQuote?.distanceKm ?? 0)
       : 0
   const orderGrandTotal = orderSubtotal + orderDeliveryFee
+  const visiblePaymentMethod = persistedOrder?.paymentMethod ?? paymentMethod
+  const visiblePaymentStatus = persistedOrder?.paymentStatus ?? (visiblePaymentMethod === 'card' ? 'pending' : 'unpaid')
+  const paymentStatusLabel =
+    visiblePaymentStatus === 'paid'
+      ? 'Paid'
+      : visiblePaymentStatus === 'pending'
+        ? 'Payment pending'
+        : visiblePaymentStatus === 'failed'
+          ? 'Payment failed'
+          : visiblePaymentStatus === 'refunded'
+            ? 'Refunded'
+            : visiblePaymentMethod === 'card'
+              ? 'Card not paid'
+              : 'Pay on arrival'
   const countdownRemainingMs =
     collectionOrderStatus === 'approved' && estimatedReadyAt
       ? Math.max(0, new Date(estimatedReadyAt).getTime() - countdownNow)
@@ -2803,6 +2932,18 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       {collectionFulfillment === 'delivery'
                         ? t('publicBooking.fulfillment.delivery')
                         : t('publicBooking.fulfillment.collection')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <span className="text-gray-500">Payment</span>
+                    <span className={`font-medium ${
+                      visiblePaymentStatus === 'paid'
+                        ? 'text-green-700'
+                        : visiblePaymentStatus === 'failed'
+                          ? 'text-red-700'
+                          : 'text-gray-900'
+                    }`}>
+                      {paymentStatusLabel}
                     </span>
                   </div>
                   {confirmationId && (

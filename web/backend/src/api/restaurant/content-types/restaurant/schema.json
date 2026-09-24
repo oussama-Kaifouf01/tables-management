@@ -139,6 +139,32 @@
       "default": 0,
       "min": 0
     },
+    "onlinePaymentsEnabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "onlinePaymentsOptional": {
+      "type": "boolean",
+      "default": true
+    },
+    "onlinePaymentProvider": {
+      "type": "enumeration",
+      "enum": ["revolut"],
+      "default": "revolut"
+    },
+    "revolutEnvironment": {
+      "type": "enumeration",
+      "enum": ["sandbox", "production"],
+      "default": "sandbox"
+    },
+    "revolutSandboxApiKey": {
+      "type": "password",
+      "private": true
+    },
+    "revolutProductionApiKey": {
+      "type": "password",
+      "private": true
+    },
     "bookingPageConfig": {
       "type": "relation",
       "relation": "oneToOne",

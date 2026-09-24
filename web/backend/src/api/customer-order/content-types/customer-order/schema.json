@@ -134,6 +134,42 @@
       "default": 0,
       "min": 0
     },
+    "paymentMethod": {
+      "type": "enumeration",
+      "enum": ["pay_on_arrival", "card"],
+      "default": "pay_on_arrival"
+    },
+    "paymentStatus": {
+      "type": "enumeration",
+      "enum": ["unpaid", "pending", "paid", "failed", "refunded"],
+      "default": "unpaid"
+    },
+    "paymentProvider": {
+      "type": "enumeration",
+      "enum": ["none", "revolut"],
+      "default": "none"
+    },
+    "paymentProviderOrderId": {
+      "type": "string"
+    },
+    "paymentCheckoutUrl": {
+      "type": "text"
+    },
+    "paymentAmount": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
+    "paymentCurrency": {
+      "type": "string"
+    },
+    "paymentEnvironment": {
+      "type": "enumeration",
+      "enum": ["sandbox", "production"]
+    },
+    "paidAt": {
+      "type": "datetime"
+    },
     "languageCode": {
       "type": "string"
     },

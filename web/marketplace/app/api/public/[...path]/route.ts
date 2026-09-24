@@ -10,6 +10,7 @@ const ALLOWED = [
   /^orders$/,
   /^reservations$/,
   /^orders\/[a-zA-Z0-9_-]+\/status$/,
+  /^orders\/[a-zA-Z0-9_-]+\/payment-status$/,
   /^reservations\/[a-zA-Z0-9_-]+\/status$/,
 ]
 

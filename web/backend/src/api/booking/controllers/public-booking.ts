@@ -1,6 +1,13 @@
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
 import { getEffectiveAsapAvailability } from '../../../utils/asapAvailability';
 import { notifyOrderEvent, notifyOrderFailed } from '../../../services/ntfy';
+import {
+  createRevolutOrder,
+  getRestaurantRevolutConfig,
+  getRevolutCheckoutUrl,
+  getRevolutOrderId,
+  retrieveRevolutOrder,
+} from '../../../services/revolutMerchant';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
 type Coordinates = { latitude: number; longitude: number };
 
@@ -153,8 +160,51 @@ function orderStatusPayload(order: any) {
     deliveryChargePerKm: Number(order.deliveryChargePerKm ?? 0),
     deliveryFlatFee: Number(order.deliveryFlatFee ?? order.metadata?.deliveryFlatFee ?? 0),
     total,
+    paymentMethod: order.paymentMethod ?? 'pay_on_arrival',
+    paymentStatus: order.paymentStatus ?? 'unpaid',
+    paymentProvider: order.paymentProvider ?? 'none',
+    paymentCheckoutUrl: order.paymentCheckoutUrl ?? null,
+    paymentAmount: Number(order.paymentAmount ?? total),
+    paymentCurrency: order.paymentCurrency ?? order.restaurant?.currency ?? null,
+    paidAt: order.paidAt ?? null,
     statusUrl: getPublicOrderStatusUrl(order.restaurant?.slug, order.documentId),
   };
+}
+
+async function calculatePreOrderTotal(strapiInstance: any, preOrderItems: any[], deliveryFee = 0) {
+  let subtotal = 0;
+  for (const item of preOrderItems) {
+    const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
+      documentId: item.menuItemDocumentId,
+      fields: ['documentId', 'basePrice'],
+    });
+    const quantity = Math.max(1, Number(item.quantity) || 1);
+    const basePrice = Number(menuItem?.basePrice ?? 0);
+    const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
+    subtotal += (basePrice + optionUnitTotal) * quantity;
+  }
+
+  return {
+    subtotal: roundMoney(subtotal),
+    total: roundMoney(subtotal + Math.max(0, Number(deliveryFee ?? 0) || 0)),
+  };
+}
+
+function mapRevolutPaymentStatus(revolutOrder: any): 'pending' | 'paid' | 'failed' | 'refunded' {
+  const candidates = [
+    revolutOrder?.state,
+    revolutOrder?.status,
+    ...(Array.isArray(revolutOrder?.payments)
+      ? revolutOrder.payments.flatMap((payment: any) => [payment?.state, payment?.status])
+      : []),
+  ]
+    .map((value) => String(value ?? '').trim().toLowerCase())
+    .filter(Boolean);
+
+  if (candidates.some((value) => ['refunded', 'partially_refunded'].includes(value))) return 'refunded';
+  if (candidates.some((value) => ['completed', 'paid', 'captured', 'authorised', 'authorized'].includes(value))) return 'paid';
+  if (candidates.some((value) => ['failed', 'cancelled', 'canceled', 'declined', 'expired'].includes(value))) return 'failed';
+  return 'pending';
 }
 
 function roundMoney(value: number) {
@@ -796,10 +846,17 @@ export default {
         'deliveryFee',
         'deliveryChargePerKm',
         'deliveryFlatFee',
+        'paymentMethod',
+        'paymentStatus',
+        'paymentProvider',
+        'paymentCheckoutUrl',
+        'paymentAmount',
+        'paymentCurrency',
+        'paidAt',
         'updatedAt',
       ],
       populate: {
-        restaurant: { fields: ['name', 'slug', 'timezoneId'] },
+        restaurant: { fields: ['name', 'slug', 'timezoneId', 'currency'] },
         preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
       },
     });
@@ -825,7 +882,7 @@ export default {
         'metadata',
       ],
       populate: {
-        restaurant: { fields: ['name', 'slug', 'timezoneId'] },
+        restaurant: { fields: ['name', 'slug', 'timezoneId', 'currency'] },
         preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
       },
     });
@@ -840,6 +897,102 @@ export default {
     }
 
     ctx.body = { data: orderStatusPayload(legacyBooking) };
+  },
+
+  async refreshOrderPaymentStatus(ctx: any) {
+    const strapiInstance = strapi as any;
+    const { documentId } = ctx.params as { documentId?: string };
+    if (!documentId) return ctx.badRequest('Missing order documentId.');
+
+    const order = await strapiInstance.documents('api::customer-order.customer-order').findOne({
+      documentId,
+      fields: [
+        'documentId',
+        'bookosId',
+        'status',
+        'date',
+        'time',
+        'dateTime',
+        'fulfillmentMethod',
+        'asap',
+        'estimatedReadyMinutes',
+        'deliveryDistanceKm',
+        'deliveryFee',
+        'deliveryChargePerKm',
+        'deliveryFlatFee',
+        'paymentMethod',
+        'paymentStatus',
+        'paymentProvider',
+        'paymentProviderOrderId',
+        'paymentCheckoutUrl',
+        'paymentAmount',
+        'paymentCurrency',
+        'paymentEnvironment',
+        'paidAt',
+        'metadata',
+        'updatedAt',
+      ],
+      populate: {
+        restaurant: {
+          fields: [
+            'name',
+            'slug',
+            'timezoneId',
+            'currency',
+            'onlinePaymentsEnabled',
+            'onlinePaymentsOptional',
+            'onlinePaymentProvider',
+            'revolutEnvironment',
+            'revolutSandboxApiKey',
+            'revolutProductionApiKey',
+          ],
+        },
+        preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
+      },
+    });
+
+    if (!order) return ctx.notFound('Order not found.');
+    if (order.paymentMethod !== 'card' || order.paymentProvider !== 'revolut' || !order.paymentProviderOrderId) {
+      ctx.body = { data: orderStatusPayload(order) };
+      return;
+    }
+
+    const revolutConfig = getRestaurantRevolutConfig(order.restaurant);
+    if (!revolutConfig.configured) {
+      ctx.body = { data: orderStatusPayload(order) };
+      return;
+    }
+
+    const revolutOrder = await retrieveRevolutOrder({
+      apiKey: revolutConfig.apiKey,
+      environment: revolutConfig.environment,
+      orderId: order.paymentProviderOrderId,
+    });
+    const nextPaymentStatus = mapRevolutPaymentStatus(revolutOrder);
+    const updated = await strapiInstance.documents('api::customer-order.customer-order').update({
+      documentId: order.documentId,
+      data: {
+        paymentStatus: nextPaymentStatus,
+        ...(nextPaymentStatus === 'paid' && !order.paidAt ? { paidAt: new Date().toISOString() } : {}),
+        metadata: {
+          ...(order.metadata ?? {}),
+          revolut: {
+            ...((order.metadata ?? {}) as any).revolut,
+            lastStatus: revolutOrder?.state ?? revolutOrder?.status ?? null,
+            lastCheckedAt: new Date().toISOString(),
+          },
+        },
+      },
+    });
+
+    const hydrated = await strapiInstance.documents('api::customer-order.customer-order').findOne({
+      documentId: updated.documentId,
+      populate: {
+        restaurant: { fields: ['name', 'slug', 'timezoneId', 'currency'] },
+        preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
+      },
+    });
+    ctx.body = { data: orderStatusPayload(hydrated ?? updated) };
   },
 
   async checkAvailability(ctx: any) {
@@ -1255,7 +1408,23 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'asapAvailabilityMode', 'asapManualUntil', 'timezoneId', 'deliveryChargePerKm', 'deliveryFlatFee'],
+        fields: [
+          'documentId',
+          'name',
+          'slug',
+          'acceptAsapOrders',
+          'asapAvailabilityMode',
+          'asapManualUntil',
+          'timezoneId',
+          'deliveryChargePerKm',
+          'deliveryFlatFee',
+          'onlinePaymentsEnabled',
+          'onlinePaymentsOptional',
+          'onlinePaymentProvider',
+          'revolutEnvironment',
+          'revolutSandboxApiKey',
+          'revolutProductionApiKey',
+        ],
         populate: { bookingPageConfig: true, address: true },
       });
     const restaurant = restaurants?.[0];
@@ -1268,6 +1437,7 @@ export default {
         pagination: { pageSize: 1000 },
       });
     const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours);
+    const revolutConfig = getRestaurantRevolutConfig(restaurant);
     const now = getLocalDateTimeParts(restaurant.timezoneId);
     ctx.body = {
       data: {
@@ -1283,6 +1453,11 @@ export default {
         deliveryChargePerKm: Number(restaurant.deliveryChargePerKm ?? 0),
         deliveryFlatFee: Number(restaurant.deliveryFlatFee ?? 0),
         deliveryOriginConfigured: isValidCoordinates(coordinatesFromAddress(restaurant.address)),
+        onlinePaymentsEnabled: revolutConfig.enabled,
+        onlinePaymentsOptional: revolutConfig.optional,
+        onlinePaymentProvider: revolutConfig.provider,
+        revolutEnvironment: revolutConfig.environment,
+        onlinePaymentsConfigured: revolutConfig.configured,
         currentDate: now.date,
         currentTime: now.time,
       },
@@ -1387,6 +1562,7 @@ export default {
           ? 'delivery'
           : 'pickup'
         : undefined;
+    const paymentMethod = bookingKind === 'order' && body.paymentMethod === 'card' ? 'card' : 'pay_on_arrival';
     const source = isLegacyCollectionSource ? 'website' : inputSource;
     let resolvedRestaurantForNtfy: any = null;
 
@@ -1450,6 +1626,13 @@ export default {
         'sheAnswersAllowOrders',
         'deliveryChargePerKm',
         'deliveryFlatFee',
+        'currency',
+        'onlinePaymentsEnabled',
+        'onlinePaymentsOptional',
+        'onlinePaymentProvider',
+        'revolutEnvironment',
+        'revolutSandboxApiKey',
+        'revolutProductionApiKey',
       ],
       populate: { bookingPageConfig: true, address: true },
     });
@@ -1459,6 +1642,13 @@ export default {
     if (!restaurant) {
       await notifyOrderRequestFailed('Restaurant not found.', { status: 404 });
       return ctx.notFound('Restaurant not found.');
+    }
+    const revolutConfig = getRestaurantRevolutConfig(restaurant);
+    if (bookingKind === 'order' && paymentMethod === 'card' && !revolutConfig.configured) {
+      return badOrderRequest('Online card payment is not configured for this restaurant.');
+    }
+    if (bookingKind === 'order' && revolutConfig.configured && !revolutConfig.optional && paymentMethod !== 'card') {
+      return badOrderRequest('Online card payment is required for this restaurant.');
     }
     // Internal agent sources bypass the bookingPageConfig gate — always authorised
     const internalSources = ['phone', 'she_answers', 'admin_app'];
@@ -1650,6 +1840,7 @@ export default {
             } : {}),
             ...(deliveryAddress?.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
             ...(deliveryLocation?.trim() ? { deliveryLocation: deliveryLocation.trim() } : {}),
+            paymentMethod,
           }
         : {}),
     };
@@ -1663,8 +1854,14 @@ export default {
       if (optionValidationError) {
         return badOrderRequest(optionValidationError, { preOrderItems });
       }
+      const currency = String(restaurant.currency ?? 'EUR').trim().toUpperCase() || 'EUR';
+      const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryQuote?.deliveryFee ?? 0);
+      const paymentProvider = paymentMethod === 'card' ? 'revolut' : 'none';
+      const paymentStatus = paymentMethod === 'card' ? 'pending' : 'unpaid';
 
       let order: any;
+      let paymentCheckoutUrl: string | null = null;
+      let paymentProviderOrderId: string | null = null;
       try {
         order = await strapiInstance.documents('api::customer-order.customer-order').create({
           data: {
@@ -1698,6 +1895,12 @@ export default {
               notificationEmail: false,
             },
             metadata,
+            paymentMethod,
+            paymentStatus,
+            paymentProvider,
+            paymentAmount: totals.total,
+            paymentCurrency: currency,
+            paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
             sendNotification: true,
             seenByRestaurant: false,
             activityAt: new Date().toISOString(),
@@ -1728,6 +1931,68 @@ export default {
         throw err;
       }
 
+      if (paymentMethod === 'card') {
+        try {
+          const statusUrl = getPublicOrderStatusUrl(restaurant.slug, order.documentId);
+          const revolutOrder = await createRevolutOrder({
+            apiKey: revolutConfig.apiKey,
+            environment: revolutConfig.environment,
+            amount: totals.total,
+            currency,
+            description: `${restaurant.name ?? 'Restaurant'} order ${String(order.bookosId ?? order.documentId).slice(-8)}`,
+            redirectUrl: statusUrl ? `${statusUrl}?payment=return` : getMarketplaceUrl(),
+            metadata: {
+              restaurantDocumentId: restaurant.documentId,
+              orderDocumentId: order.documentId,
+              bookosId: order.bookosId,
+              fulfillmentMethod,
+              source,
+            },
+          });
+          paymentProviderOrderId = getRevolutOrderId(revolutOrder);
+          paymentCheckoutUrl = getRevolutCheckoutUrl(revolutOrder);
+          if (!paymentProviderOrderId || !paymentCheckoutUrl) {
+            throw new Error('Revolut did not return a checkout URL.');
+          }
+          order = await strapiInstance.documents('api::customer-order.customer-order').update({
+            documentId: order.documentId,
+            data: {
+              paymentProviderOrderId,
+              paymentCheckoutUrl,
+              metadata: {
+                ...metadata,
+                revolut: {
+                  id: paymentProviderOrderId,
+                  environment: revolutConfig.environment,
+                  checkoutCreatedAt: new Date().toISOString(),
+                },
+              },
+            },
+          });
+        } catch (err: any) {
+          await strapiInstance.documents('api::customer-order.customer-order').update({
+            documentId: order.documentId,
+            data: {
+              paymentStatus: 'failed',
+              metadata: {
+                ...metadata,
+                revolut: {
+                  environment: revolutConfig.environment,
+                  error: err?.message ?? String(err),
+                  failedAt: new Date().toISOString(),
+                },
+              },
+            },
+          });
+          await notifyOrderRequestFailed('Payment setup failed.', {
+            status: 502,
+            error: err?.message ?? String(err),
+            orderDocumentId: order.documentId,
+          });
+          return ctx.internalServerError('Payment setup failed. Please try again or choose pay on arrival.');
+        }
+      }
+
       await notifyOrderEvent({
         eventType: 'public_order_created',
         title: `Order succeeded - ${restaurant.name ?? restaurant.slug}`,
@@ -1746,6 +2011,9 @@ export default {
           guestPhone,
           preOrderItems,
           deliveryFee: deliveryQuote?.deliveryFee ?? 0,
+          paymentMethod,
+          paymentStatus,
+          paymentProvider,
           statusUrl: getPublicOrderStatusUrl(restaurant.slug, order.documentId),
         },
       });
@@ -1764,6 +2032,15 @@ export default {
           deliveryFee: deliveryQuote?.deliveryFee ?? 0,
           deliveryChargePerKm: deliveryQuote?.deliveryChargePerKm ?? 0,
           deliveryFlatFee: deliveryQuote?.deliveryFlatFee ?? 0,
+          paymentMethod,
+          paymentStatus,
+          paymentProvider,
+          paymentProviderOrderId,
+          paymentCheckoutUrl,
+          paymentAmount: totals.total,
+          paymentCurrency: currency,
+          paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
+          total: totals.total,
           statusUrl: getPublicOrderStatusUrl(restaurant.slug, order.documentId),
         },
       };

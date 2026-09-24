@@ -26,6 +26,14 @@ export interface Restaurant {
   asapManualUntil?: string | null
   deliveryChargePerKm?: number | string
   deliveryFlatFee?: number | string
+  onlinePaymentsEnabled?: boolean
+  onlinePaymentsOptional?: boolean
+  onlinePaymentProvider?: 'revolut'
+  revolutEnvironment?: 'sandbox' | 'production'
+  revolutSandboxApiKey?: string
+  revolutProductionApiKey?: string
+  revolutSandboxConfigured?: boolean
+  revolutProductionConfigured?: boolean
   elevenlabsAgentId?: string
   elevenlabsPhoneNumberId?: string
   sheAnswersPhoneNumber?: string

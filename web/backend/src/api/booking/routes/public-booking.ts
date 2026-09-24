@@ -46,6 +46,15 @@ export default {
       },
     },
     {
+      method: 'POST',
+      path: '/public/orders/:documentId/payment-status',
+      handler: 'public-booking.refreshOrderPaymentStatus',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
       method: 'GET',
       path: '/public/reservations/:documentId/status',
       handler: 'public-booking.getPublicStatus',

@@ -38,7 +38,16 @@ export function usePublicOpeningHours(restaurantDocumentId: string | null) {
   }, enabled: !!restaurantDocumentId, staleTime: 10 * 60_000 })
 }
 
-export interface PublicOrderSettings { acceptAsapOrders: boolean; deliveryChargePerKm: number; deliveryFlatFee: number }
+export interface PublicOrderSettings {
+  acceptAsapOrders: boolean
+  deliveryChargePerKm: number
+  deliveryFlatFee: number
+  onlinePaymentsEnabled?: boolean
+  onlinePaymentsOptional?: boolean
+  onlinePaymentProvider?: 'revolut'
+  revolutEnvironment?: 'sandbox' | 'production'
+  onlinePaymentsConfigured?: boolean
+}
 export function usePublicOrderSettings(slug: string) {
   return useQuery({ queryKey: ['publicOrderSettings', slug], queryFn: () => json<PublicOrderSettings>(`/api/public/order-settings?slug=${encodeURIComponent(slug)}`), enabled: !!slug, staleTime: 60_000 })
 }

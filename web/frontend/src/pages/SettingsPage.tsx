@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { motion } from 'framer-motion'
-import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin, Printer, Usb, Cable, Monitor, Sun, Moon, Laptop, Tablet } from 'lucide-react'
+import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin, Printer, Usb, Cable, Monitor, Sun, Moon, Laptop, Tablet, CreditCard } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
@@ -30,7 +30,7 @@ import { usePOSPreferencesStore, getPOSRestaurantPreferences, type POSOrderTypeK
 import type { POSOrder } from '@/lib/types/pos'
 
 type SettingsTab = 'identity' | 'features' | 'appearance' | 'api-keys' | 'notifications' | 'usage'
-type RestaurantSettingsTab = 'profile' | 'location' | 'delivery' | 'public-link' | 'receipt'
+type RestaurantSettingsTab = 'profile' | 'location' | 'delivery' | 'payments' | 'public-link' | 'receipt'
 
 function normalizeDeliveryPricing(flatFee?: number, chargePerKm?: number) {
   const deliveryFlatFee = Math.max(0, Number(flatFee ?? 0) || 0)
@@ -99,6 +99,11 @@ const identitySchema = z.object({
   timezoneId: z.string().trim().min(1, 'Timezone is required'),
   deliveryFlatFee: z.string().optional(),
   deliveryChargePerKm: z.string().optional(),
+  onlinePaymentsEnabled: z.boolean().optional(),
+  onlinePaymentsOptional: z.boolean().optional(),
+  revolutEnvironment: z.enum(['sandbox', 'production']).optional(),
+  revolutSandboxApiKey: z.string().optional(),
+  revolutProductionApiKey: z.string().optional(),
   address1: z.string().optional(),
   address2: z.string().optional(),
   city: z.string().optional(),
@@ -181,6 +186,7 @@ function IdentityTab() {
     { id: 'profile', label: 'Profile', icon: Building2 },
     { id: 'location', label: 'Location', icon: MapPin },
     { id: 'delivery', label: 'Delivery', icon: ShoppingCart },
+    { id: 'payments', label: 'Payments', icon: CreditCard },
     { id: 'public-link', label: 'Public link', icon: Link2 },
     { id: 'receipt', label: 'Receipt', icon: Receipt },
   ]
@@ -192,6 +198,11 @@ function IdentityTab() {
       timezoneId: DEFAULT_TIMEZONE,
       deliveryFlatFee: '',
       deliveryChargePerKm: '',
+      onlinePaymentsEnabled: false,
+      onlinePaymentsOptional: true,
+      revolutEnvironment: 'sandbox',
+      revolutSandboxApiKey: '',
+      revolutProductionApiKey: '',
       address1: '', address2: '', city: '', postalCode: '', country: '', countryCode: '',
       latitude: '', longitude: '',
     },
@@ -216,6 +227,11 @@ function IdentityTab() {
           restaurant.deliveryFlatFee != null ? String(restaurant.deliveryFlatFee) : '',
         deliveryChargePerKm:
           restaurant.deliveryChargePerKm != null ? String(restaurant.deliveryChargePerKm) : '',
+        onlinePaymentsEnabled: restaurant.onlinePaymentsEnabled === true,
+        onlinePaymentsOptional: restaurant.onlinePaymentsOptional !== false,
+        revolutEnvironment: restaurant.revolutEnvironment === 'production' ? 'production' : 'sandbox',
+        revolutSandboxApiKey: '',
+        revolutProductionApiKey: '',
         address1: restaurant.address?.address1 ?? '',
         address2: restaurant.address?.address2 ?? '',
         city: restaurant.address?.city ?? '',
@@ -234,7 +250,7 @@ function IdentityTab() {
       optionalNumber(data.deliveryFlatFee),
       optionalNumber(data.deliveryChargePerKm),
     )
-    updateRestaurant.mutate({
+    const payload: Record<string, unknown> = {
       documentId: restaurant.documentId,
       name: data.name,
       email: data.email || undefined,
@@ -244,6 +260,10 @@ function IdentityTab() {
       timezoneId: data.timezoneId || 'UTC',
       deliveryFlatFee: deliveryPricing.deliveryFlatFee,
       deliveryChargePerKm: deliveryPricing.deliveryChargePerKm,
+      onlinePaymentsEnabled: data.onlinePaymentsEnabled === true,
+      onlinePaymentsOptional: data.onlinePaymentsOptional !== false,
+      onlinePaymentProvider: 'revolut',
+      revolutEnvironment: data.revolutEnvironment === 'production' ? 'production' : 'sandbox',
       address: {
         address1: data.address1 || undefined,
         address2: data.address2 || undefined,
@@ -254,7 +274,14 @@ function IdentityTab() {
         latitude: optionalNumber(data.latitude),
         longitude: optionalNumber(data.longitude),
       },
-    } as any, {
+    }
+    if (data.revolutSandboxApiKey?.trim()) {
+      payload.revolutSandboxApiKey = data.revolutSandboxApiKey.trim()
+    }
+    if (data.revolutProductionApiKey?.trim()) {
+      payload.revolutProductionApiKey = data.revolutProductionApiKey.trim()
+    }
+    updateRestaurant.mutate(payload as any, {
       onSuccess: () => {
         toast.success(t('settings.identity.saved'))
         const lang = data.languageCode || 'en'
@@ -324,9 +351,11 @@ function IdentityTab() {
             <CardTitle>
               {restaurantTab === 'profile'
                 ? t('settings.identity.title')
-                : restaurantTab === 'location'
-                  ? 'Restaurant location'
-                  : 'Delivery pricing'}
+                  : restaurantTab === 'location'
+                    ? 'Restaurant location'
+                    : restaurantTab === 'delivery'
+                      ? 'Delivery pricing'
+                      : 'Online payments'}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -456,6 +485,60 @@ function IdentityTab() {
                   <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-xs text-[var(--color-text-secondary)]">
                     Delivery distance is calculated from the restaurant GPS in the Location tab to the customer's pinned delivery location.
                   </div>
+                </div>
+              )}
+
+              {restaurantTab === 'payments' && (
+                <div className="space-y-4">
+                  <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-sm text-[var(--color-text-secondary)]">
+                    Revolut card payments are optional and disabled by default. Sandbox mode lets the restaurant test checkout without changing today&apos;s pay-on-arrival flow.
+                  </div>
+                  <label className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1 h-4 w-4 rounded border-[var(--color-border-default)] accent-[var(--color-accent-amber)]"
+                      {...form.register('onlinePaymentsEnabled')}
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-[var(--color-text-primary)]">Enable online card payments</span>
+                      <span className="block text-xs text-[var(--color-text-muted)]">Customers will see a card payment option only after a Revolut key is configured.</span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1 h-4 w-4 rounded border-[var(--color-border-default)] accent-[var(--color-accent-amber)]"
+                      {...form.register('onlinePaymentsOptional')}
+                    />
+                    <span>
+                      <span className="block text-sm font-medium text-[var(--color-text-primary)]">Keep pay on arrival available</span>
+                      <span className="block text-xs text-[var(--color-text-muted)]">When disabled, customers must pay by card once online payments are configured.</span>
+                    </span>
+                  </label>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">Revolut environment</label>
+                    <select
+                      {...form.register('revolutEnvironment')}
+                      className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
+                    >
+                      <option value="sandbox">Sandbox</option>
+                      <option value="production">Production</option>
+                    </select>
+                  </div>
+                  <Input
+                    label={`Sandbox API key${restaurant?.revolutSandboxConfigured ? ' (configured)' : ''}`}
+                    type="password"
+                    placeholder={restaurant?.revolutSandboxConfigured ? 'Leave blank to keep existing key' : 'Paste Revolut sandbox API key'}
+                    autoComplete="off"
+                    {...form.register('revolutSandboxApiKey')}
+                  />
+                  <Input
+                    label={`Production API key${restaurant?.revolutProductionConfigured ? ' (configured)' : ''}`}
+                    type="password"
+                    placeholder={restaurant?.revolutProductionConfigured ? 'Leave blank to keep existing key' : 'Paste Revolut production API key'}
+                    autoComplete="off"
+                    {...form.register('revolutProductionApiKey')}
+                  />
                 </div>
               )}
 
