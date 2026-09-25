@@ -513,7 +513,7 @@ function IdentityTab() {
                     />
                     <span>
                       <span className="block text-sm font-medium text-[var(--color-text-primary)]">Enable online card payments</span>
-                      <span className="block text-xs text-[var(--color-text-muted)]">Customers will see a card payment option only after the selected Revolut public and secret keys are configured.</span>
+                      <span className="block text-xs text-[var(--color-text-muted)]">Customers will see a card payment option after the selected Revolut secret key is configured. Public keys are optional for broader Revolut widgets.</span>
                     </span>
                   </label>
                   <label className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">

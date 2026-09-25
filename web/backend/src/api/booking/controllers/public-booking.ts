@@ -2001,7 +2001,9 @@ export default {
             error: err?.message ?? String(err),
             orderDocumentId: order.documentId,
           });
-          return ctx.internalServerError('Payment setup failed. Please try again or choose pay on arrival.');
+          return ctx.badGateway(
+            `Payment setup failed${err?.message ? `: ${err.message}` : ''}. Please try again or choose pay on arrival.`,
+          );
         }
       }
 

@@ -371,76 +371,122 @@ function FullWidthBottomSheet({
 
 // ─── Date picker ──────────────────────────────────────────────────────────────
 
-function RevolutEmbeddedCheckout({
-  publicToken,
+function RevolutCardFieldCheckout({
   orderToken,
   environment,
+  name,
   email,
+  phone,
+  amountLabel,
   onSuccess,
   onError,
-  onCancel,
 }: {
-  publicToken: string
   orderToken: string
   environment: 'sandbox' | 'production'
+  name?: string
   email?: string
+  phone?: string
+  amountLabel: string
   onSuccess: (orderId?: string) => void
   onError: (message: string) => void
-  onCancel: () => void
 }) {
   const targetRef = useRef<HTMLDivElement | null>(null)
+  const cardFieldRef = useRef<{ submit: (meta?: any) => void; validate: () => void; destroy: () => void } | null>(null)
   const onSuccessRef = useRef(onSuccess)
   const onErrorRef = useRef(onError)
-  const onCancelRef = useRef(onCancel)
+  const [ready, setReady] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [validationMessage, setValidationMessage] = useState<string | null>(null)
 
   useEffect(() => {
     onSuccessRef.current = onSuccess
     onErrorRef.current = onError
-    onCancelRef.current = onCancel
-  }, [onCancel, onError, onSuccess])
+  }, [onError, onSuccess])
 
   useEffect(() => {
-    if (!targetRef.current || !publicToken || !orderToken) return
+    if (!targetRef.current || !orderToken) return
 
     let destroyed = false
     let checkoutInstance: { destroy: () => void } | null = null
     const mode: RevolutMode = environment === 'production' ? 'prod' : 'sandbox'
 
-    RevolutCheckout.embeddedCheckout({
-      publicToken,
-      mode,
-      locale: 'auto',
-      target: targetRef.current,
-      email: email?.trim() || undefined,
-      createOrder: async () => ({ publicId: orderToken }),
-      onSuccess: ({ orderId }) => {
-        onSuccessRef.current(orderId)
-      },
-      onError: ({ error }) => {
-        onErrorRef.current(error?.message || 'Payment failed. Please try again.')
-      },
-      onCancel: () => {
-        onCancelRef.current()
-      },
-    })
+    RevolutCheckout(orderToken, mode)
       .then((instance) => {
         if (destroyed) {
           instance.destroy()
           return
         }
         checkoutInstance = instance
+        cardFieldRef.current = instance.createCardField({
+          target: targetRef.current!,
+          locale: 'auto',
+          theme: 'light',
+          name: name?.trim() || undefined,
+          email: email?.trim() || undefined,
+          phone: phone?.trim() || undefined,
+          showLoadingIndicator: true,
+          onStatusChange: (status) => {
+            if (status.completed) setValidationMessage(null)
+            setReady(!status.empty && !status.invalid)
+          },
+          onValidation: (errors) => {
+            setValidationMessage(errors[0]?.message ?? null)
+          },
+          onSuccess: () => {
+            setSubmitting(false)
+            onSuccessRef.current()
+          },
+          onError: (error) => {
+            setSubmitting(false)
+            onErrorRef.current(error?.message || 'Payment failed. Please try again.')
+          },
+          onCancel: () => {
+            setSubmitting(false)
+          },
+        })
       })
       .catch((error) => {
-        onErrorRef.current(error instanceof Error ? error.message : 'Unable to load Revolut checkout.')
+        onErrorRef.current(error instanceof Error ? error.message : 'Unable to load Revolut card field.')
       })
 
     return () => {
       destroyed = true
+      cardFieldRef.current?.destroy()
+      cardFieldRef.current = null
       checkoutInstance?.destroy()
     }
-  }, [email, environment, orderToken, publicToken])
+  }, [email, environment, name, orderToken, phone])
 
-  return <div ref={targetRef} className="min-h-[360px] w-full" />
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl border border-gray-200 bg-white p-3">
+        <div ref={targetRef} className="min-h-[54px] w-full" />
+      </div>
+      {validationMessage && (
+        <p className="text-xs text-red-600">{validationMessage}</p>
+      )}
+      <Button
+        type="button"
+        className="w-full"
+        loading={submitting}
+        disabled={!ready || submitting}
+        onClick={() => {
+          setSubmitting(true)
+          setValidationMessage(null)
+          cardFieldRef.current?.submit({
+            name: name?.trim() || undefined,
+            email: email?.trim() || undefined,
+            phone: phone?.trim() || undefined,
+          })
+        }}
+      >
+        Pay {amountLabel} <CreditCard className="ml-1 h-4 w-4" />
+      </Button>
+      <p className="text-center text-[11px] leading-5 text-gray-500">
+        Card details are handled securely by Revolut. We never store or process the card number.
+      </p>
+    </div>
+  )
 }
 
 interface DatePickerProps {
@@ -2076,7 +2122,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           setPersistedOrder(nextPersistedOrder)
           writePersistedOrder(slug, nextPersistedOrder)
           if (nextPersistedOrder.paymentMethod === 'card') {
-            if (nextPersistedOrder.paymentCheckoutToken && nextPersistedOrder.paymentPublicToken) {
+            if (nextPersistedOrder.paymentCheckoutToken) {
               setPaymentCheckoutError(null)
               setPaymentCheckoutOpen(true)
               return
@@ -2384,9 +2430,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const renderPaymentCheckoutModal = () => {
     if (!paymentCheckoutOpen || !persistedOrder) return null
 
-    const publicToken = persistedOrder.paymentPublicToken ?? orderSettings?.revolutPublicToken ?? null
     const orderToken = persistedOrder.paymentCheckoutToken ?? null
-    const canEmbedCheckout = Boolean(publicToken && orderToken)
+    const canShowCardField = Boolean(orderToken)
+    const paymentAmountLabel = formatMoney(Number(persistedOrder.paymentAmount ?? persistedOrder.total ?? orderGrandTotal))
 
     return (
       <FullWidthBottomSheet open={paymentCheckoutOpen} onClose={() => setPaymentCheckoutOpen(false)}>
@@ -2394,7 +2440,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           <div>
             <p className="text-base font-semibold text-gray-900">Card payment</p>
             <p className="text-xs text-gray-500">
-              {formatMoney(Number(persistedOrder.paymentAmount ?? persistedOrder.total ?? orderGrandTotal))}
+              {paymentAmountLabel}
             </p>
           </div>
           <button
@@ -2420,12 +2466,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               <span>{paymentCheckoutError}</span>
             </div>
           )}
-          {canEmbedCheckout ? (
-            <RevolutEmbeddedCheckout
-              publicToken={publicToken!}
+          {canShowCardField ? (
+            <RevolutCardFieldCheckout
               orderToken={orderToken!}
               environment={orderSettings?.revolutEnvironment ?? 'sandbox'}
+              name={form.getValues('name') || undefined}
               email={form.getValues('email') || undefined}
+              phone={form.getValues('phone') || undefined}
+              amountLabel={paymentAmountLabel}
               onSuccess={async () => {
                 setPaymentCheckoutLoading(true)
                 setPaymentCheckoutError(null)
@@ -2441,16 +2489,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               onError={(message) => {
                 setPaymentCheckoutError(message)
               }}
-              onCancel={() => {
-                setPaymentCheckoutError('Payment was cancelled. You can try again or choose pay on arrival before submitting a new order.')
-              }}
             />
           ) : (
             <div className="rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center">
               <CreditCard className="mx-auto mb-3 h-6 w-6 text-gray-300" />
-              <p className="text-sm font-semibold text-gray-900">Embedded payment is not available</p>
+              <p className="text-sm font-semibold text-gray-900">Card payment is not available</p>
               <p className="mt-1 text-xs text-gray-500">
-                The restaurant needs both Revolut public and secret keys configured for this environment.
+                Revolut did not return the order token needed to render the secure card field.
               </p>
               {persistedOrder.paymentCheckoutUrl && (
                 <Button

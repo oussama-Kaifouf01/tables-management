@@ -36,7 +36,7 @@ export function getRestaurantRevolutConfig(restaurant: any) {
     environment,
     apiKey,
     publicKey,
-    configured: enabled && apiKey.length > 0 && publicKey.length > 0,
+    configured: enabled && apiKey.length > 0,
   };
 }
 
