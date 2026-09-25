@@ -31,6 +31,7 @@ import {
   MapPin,
   CreditCard,
   Wallet,
+  Trash2,
 } from 'lucide-react'
 import { format, addDays, startOfWeek } from 'date-fns'
 import { Button } from '@/components/ui/Button'
@@ -1626,7 +1627,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     })
   }
 
-  const buildCartItem = (item: any, selectedOptions: SelectedMenuOption[] = []) => {
+  const buildCartItem = (item: any, selectedOptions: SelectedMenuOption[] = [], uniqueLine = false) => {
     const menuItemDocumentId = item.documentId
     const optionTotal = selectedOptions.reduce((sum, option) => sum + (Number(option.priceDelta ?? 0) || 0), 0)
     const basePrice = getItemBasePrice(item)
@@ -1640,7 +1641,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       optionTotal,
       selectedOptions,
     }
-    nextItem.cartItemKey = getCartItemKey(nextItem)
+    const baseKey = getCartItemKey(nextItem)
+    nextItem.cartItemKey = uniqueLine
+      ? `${baseKey}::${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+      : baseKey
     return nextItem
   }
 
@@ -1662,6 +1666,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setCollectionMenuError(null)
   }
 
+  const removeCartLine = (cartItemKey: string) => {
+    setPreOrderItems((prev) =>
+      prev.filter((line) => (line.cartItemKey ?? line.menuItemDocumentId) !== cartItemKey),
+    )
+  }
+
   const closeChoiceSheet = () => {
     setChoiceItem(null)
     resetChoiceSheetState()
@@ -1671,14 +1681,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const commitChoiceItems = () => {
     if (!choiceItem || !choicePickerValid) return
     const nextItems = visibleChoicePieces.map((selections) =>
-      buildCartItem(choiceItem, getSelectedOptionsFromChoiceState(selections)),
+      buildCartItem(choiceItem, getSelectedOptionsFromChoiceState(selections), true),
     )
     setPreOrderItems((prev) => {
       let next = editingCartLineKey
         ? prev.filter((line) => (line.cartItemKey ?? line.menuItemDocumentId) !== editingCartLineKey)
         : prev
       for (const item of nextItems) {
-        next = mergeCartItemInto(next, item)
+        next = [...next, item]
       }
       return next
     })
@@ -2070,33 +2080,62 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           </div>
 
           <div className="mt-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => adjustCartLineQty(itemKey, -1)}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400"
-                aria-label={`Decrease ${item.name}`}
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <span className="w-7 text-center text-sm font-bold text-gray-900">{item.quantity}</span>
-              <button
-                type="button"
-                onClick={() => adjustCartLineQty(itemKey, 1)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700"
-                aria-label={`Increase ${item.name}`}
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            {canChangeOptions && (
-              <button
-                type="button"
-                onClick={() => startEditCartLineOptions(item)}
-                className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900"
-              >
-                Change extras
-              </button>
+            {grouped ? (
+              <>
+                <span className="text-xs font-semibold text-gray-500">
+                  {item.quantity > 1 ? `${item.quantity} pieces` : '1 piece'}
+                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  {canChangeOptions && (
+                    <button
+                      type="button"
+                      onClick={() => startEditCartLineOptions(item)}
+                      className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900"
+                    >
+                      Change extras
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeCartLine(itemKey)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-red-100 bg-white text-red-500 transition hover:border-red-200 hover:bg-red-50"
+                    aria-label={`Remove ${item.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => adjustCartLineQty(itemKey, -1)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400"
+                    aria-label={`Decrease ${item.name}`}
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="w-7 text-center text-sm font-bold text-gray-900">{item.quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => adjustCartLineQty(itemKey, 1)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700"
+                    aria-label={`Increase ${item.name}`}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                {canChangeOptions && (
+                  <button
+                    type="button"
+                    onClick={() => startEditCartLineOptions(item)}
+                    className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900"
+                  >
+                    Change extras
+                  </button>
+                )}
+              </>
             )}
           </div>
 
@@ -2118,17 +2157,46 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
           const groupQty = group.items.reduce((sum, item) => sum + item.quantity, 0)
           const groupTotal = group.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+          const menuItem = menuItems.find((entry) => entry.documentId === group.key)
+          const latestLine = group.items[group.items.length - 1]
+          const latestLineKey = latestLine?.cartItemKey ?? latestLine?.menuItemDocumentId
 
           return (
             <section key={group.key} className="rounded-2xl border border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] p-2">
-              <div className="mb-2 flex items-center justify-between gap-3 px-1">
-                <div className="min-w-0">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+                <div className="min-w-[8rem] flex-1">
                   <p className="truncate text-sm font-semibold text-gray-950">{group.name}</p>
                   <p className="text-xs text-gray-500">
                     {group.items.length} variation{group.items.length === 1 ? '' : 's'} - {groupQty} item{groupQty === 1 ? '' : 's'}
                   </p>
                 </div>
-                <span className="shrink-0 text-sm font-semibold text-gray-950">{formatMoney(groupTotal)}</span>
+                <div className="ml-auto flex shrink-0 items-center gap-3">
+                  <div className="flex items-center gap-2 rounded-full bg-white px-1.5 py-1 shadow-sm">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (latestLineKey) adjustCartLineQty(latestLineKey, -1)
+                      }}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400"
+                      aria-label={`Decrease ${group.name}`}
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="w-7 text-center text-sm font-bold text-gray-950">{groupQty}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (menuItem) startAddMenuItem(menuItem)
+                      }}
+                      disabled={!menuItem}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                      aria-label={`Add another ${group.name}`}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <span className="text-sm font-semibold text-gray-950">{formatMoney(groupTotal)}</span>
+                </div>
               </div>
               <div className="space-y-2">
                 {group.items.map((item) => renderCartLine(item, true))}
@@ -2378,12 +2446,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       <section
                         key={pieceIndex}
                         id={`choice-piece-${pieceIndex}`}
-                        className="scroll-mt-3 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+                        className="scroll-mt-3 rounded-2xl border border-gray-200 bg-white shadow-sm"
                       >
                         <button
                           type="button"
                           onClick={() => toggleChoicePiece(pieceIndex, expanded)}
-                          className="flex w-full items-center justify-between gap-3 p-3 text-left"
+                          className="sticky top-0 z-10 flex w-full items-center justify-between gap-3 rounded-2xl bg-white p-3 text-left"
                         >
                           <span className="min-w-0">
                             <span className="block text-sm font-semibold text-gray-950">Extras for item {pieceIndex + 1}</span>
@@ -2583,20 +2651,30 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     )}
                     <div className="mt-auto flex items-center gap-2">
                     {totalQty > 0 ? (
-                      <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
-                          {totalQty} in cart
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const target = matchingLines[matchingLines.length - 1]
+                            if (target) adjustCartLineQty(target.cartItemKey ?? target.menuItemDocumentId, -1)
+                          }}
+                          className="h-7 w-7 rounded-full border border-gray-200 flex items-center justify-center hover:border-gray-400 transition-colors"
+                        >
+                          <Minus className="h-3 w-3 text-gray-600" />
+                        </button>
+                        <span className="text-sm font-bold text-gray-900 min-w-[1.25rem] text-center">
+                          {totalQty}
                         </span>
                         <button
                           type="button"
                           onClick={() => {
                             startAddMenuItem(item)
                           }}
-                          className="flex items-center gap-1 rounded-full bg-gray-900 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-gray-700"
+                          className="h-7 w-7 rounded-full bg-gray-900 flex items-center justify-center"
                         >
-                          <Plus className="h-3 w-3" /> Add another
+                          <Plus className="h-3 w-3 text-white" />
                         </button>
-                      </div>
+                      </>
                     ) : (
                       <button
                         type="button"
