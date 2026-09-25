@@ -127,6 +127,8 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         asapManualExpiredToday: asap.asapManualExpiredToday,
         revolutSandboxConfigured: Boolean(String(restaurant.revolutSandboxApiKey ?? '').trim()),
         revolutProductionConfigured: Boolean(String(restaurant.revolutProductionApiKey ?? '').trim()),
+        revolutSandboxPublicConfigured: Boolean(String(restaurant.revolutSandboxPublicKey ?? '').trim()),
+        revolutProductionPublicConfigured: Boolean(String(restaurant.revolutProductionPublicKey ?? '').trim()),
       };
     });
 
@@ -144,6 +146,12 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
             ),
             revolutProductionConfigured: (withEffectiveAsap as any[]).some(
               (entity) => entity.documentId === restaurant.documentId && entity.revolutProductionConfigured,
+            ),
+            revolutSandboxPublicConfigured: (withEffectiveAsap as any[]).some(
+              (entity) => entity.documentId === restaurant.documentId && entity.revolutSandboxPublicConfigured,
+            ),
+            revolutProductionPublicConfigured: (withEffectiveAsap as any[]).some(
+              (entity) => entity.documentId === restaurant.documentId && entity.revolutProductionPublicConfigured,
             ),
           }
         : restaurant;

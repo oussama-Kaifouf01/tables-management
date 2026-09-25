@@ -161,9 +161,15 @@
       "type": "password",
       "private": true
     },
+    "revolutSandboxPublicKey": {
+      "type": "string"
+    },
     "revolutProductionApiKey": {
       "type": "password",
       "private": true
+    },
+    "revolutProductionPublicKey": {
+      "type": "string"
     },
     "bookingPageConfig": {
       "type": "relation",

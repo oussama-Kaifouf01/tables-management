@@ -103,7 +103,9 @@ const identitySchema = z.object({
   onlinePaymentsOptional: z.boolean().optional(),
   revolutEnvironment: z.enum(['sandbox', 'production']).optional(),
   revolutSandboxApiKey: z.string().optional(),
+  revolutSandboxPublicKey: z.string().optional(),
   revolutProductionApiKey: z.string().optional(),
+  revolutProductionPublicKey: z.string().optional(),
   address1: z.string().optional(),
   address2: z.string().optional(),
   city: z.string().optional(),
@@ -202,7 +204,9 @@ function IdentityTab() {
       onlinePaymentsOptional: true,
       revolutEnvironment: 'sandbox',
       revolutSandboxApiKey: '',
+      revolutSandboxPublicKey: '',
       revolutProductionApiKey: '',
+      revolutProductionPublicKey: '',
       address1: '', address2: '', city: '', postalCode: '', country: '', countryCode: '',
       latitude: '', longitude: '',
     },
@@ -231,7 +235,9 @@ function IdentityTab() {
         onlinePaymentsOptional: restaurant.onlinePaymentsOptional !== false,
         revolutEnvironment: restaurant.revolutEnvironment === 'production' ? 'production' : 'sandbox',
         revolutSandboxApiKey: '',
+        revolutSandboxPublicKey: '',
         revolutProductionApiKey: '',
+        revolutProductionPublicKey: '',
         address1: restaurant.address?.address1 ?? '',
         address2: restaurant.address?.address2 ?? '',
         city: restaurant.address?.city ?? '',
@@ -278,8 +284,14 @@ function IdentityTab() {
     if (data.revolutSandboxApiKey?.trim()) {
       payload.revolutSandboxApiKey = data.revolutSandboxApiKey.trim()
     }
+    if (data.revolutSandboxPublicKey?.trim()) {
+      payload.revolutSandboxPublicKey = data.revolutSandboxPublicKey.trim()
+    }
     if (data.revolutProductionApiKey?.trim()) {
       payload.revolutProductionApiKey = data.revolutProductionApiKey.trim()
+    }
+    if (data.revolutProductionPublicKey?.trim()) {
+      payload.revolutProductionPublicKey = data.revolutProductionPublicKey.trim()
     }
     updateRestaurant.mutate(payload as any, {
       onSuccess: () => {
@@ -501,7 +513,7 @@ function IdentityTab() {
                     />
                     <span>
                       <span className="block text-sm font-medium text-[var(--color-text-primary)]">Enable online card payments</span>
-                      <span className="block text-xs text-[var(--color-text-muted)]">Customers will see a card payment option only after a Revolut key is configured.</span>
+                      <span className="block text-xs text-[var(--color-text-muted)]">Customers will see a card payment option only after the selected Revolut public and secret keys are configured.</span>
                     </span>
                   </label>
                   <label className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">
@@ -526,16 +538,28 @@ function IdentityTab() {
                     </select>
                   </div>
                   <Input
-                    label={`Sandbox API key${restaurant?.revolutSandboxConfigured ? ' (configured)' : ''}`}
+                    label={`Sandbox public key${restaurant?.revolutSandboxPublicConfigured ? ' (configured)' : ''}`}
+                    placeholder={restaurant?.revolutSandboxPublicConfigured ? 'Leave blank to keep existing public key' : 'Paste Revolut sandbox public key'}
+                    autoComplete="off"
+                    {...form.register('revolutSandboxPublicKey')}
+                  />
+                  <Input
+                    label={`Sandbox secret key${restaurant?.revolutSandboxConfigured ? ' (configured)' : ''}`}
                     type="password"
-                    placeholder={restaurant?.revolutSandboxConfigured ? 'Leave blank to keep existing key' : 'Paste Revolut sandbox API key'}
+                    placeholder={restaurant?.revolutSandboxConfigured ? 'Leave blank to keep existing secret key' : 'Paste Revolut sandbox secret key'}
                     autoComplete="off"
                     {...form.register('revolutSandboxApiKey')}
                   />
                   <Input
-                    label={`Production API key${restaurant?.revolutProductionConfigured ? ' (configured)' : ''}`}
+                    label={`Production public key${restaurant?.revolutProductionPublicConfigured ? ' (configured)' : ''}`}
+                    placeholder={restaurant?.revolutProductionPublicConfigured ? 'Leave blank to keep existing public key' : 'Paste Revolut production public key'}
+                    autoComplete="off"
+                    {...form.register('revolutProductionPublicKey')}
+                  />
+                  <Input
+                    label={`Production secret key${restaurant?.revolutProductionConfigured ? ' (configured)' : ''}`}
                     type="password"
-                    placeholder={restaurant?.revolutProductionConfigured ? 'Leave blank to keep existing key' : 'Paste Revolut production API key'}
+                    placeholder={restaurant?.revolutProductionConfigured ? 'Leave blank to keep existing secret key' : 'Paste Revolut production secret key'}
                     autoComplete="off"
                     {...form.register('revolutProductionApiKey')}
                   />

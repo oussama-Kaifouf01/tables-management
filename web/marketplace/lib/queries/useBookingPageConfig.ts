@@ -46,6 +46,7 @@ export interface PublicOrderSettings {
   onlinePaymentsOptional?: boolean
   onlinePaymentProvider?: 'revolut'
   revolutEnvironment?: 'sandbox' | 'production'
+  revolutPublicToken?: string | null
   onlinePaymentsConfigured?: boolean
 }
 export function usePublicOrderSettings(slug: string) {

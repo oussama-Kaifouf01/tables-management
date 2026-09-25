@@ -13,6 +13,7 @@
     "@fontsource/plus-jakarta-sans": "^5.2.8",
     "@googlemaps/js-api-loader": "^2.0.2",
     "@hookform/resolvers": "^5.2.2",
+    "@revolut/checkout": "^1.1.25",
     "@tanstack/react-query": "^5.90.21",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

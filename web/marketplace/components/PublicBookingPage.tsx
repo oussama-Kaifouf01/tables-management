@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { motion, AnimatePresence } from 'framer-motion'
+import RevolutCheckout from '@revolut/checkout'
+import type { Mode as RevolutMode } from '@revolut/checkout'
 import { useTranslation } from 'react-i18next'
 import i18next, { applyRTL } from '@/lib/i18n'
 import {
@@ -104,6 +106,8 @@ type PersistedPublicOrder = {
   paymentStatus?: PaymentStatus
   paymentProvider?: 'none' | 'revolut' | string | null
   paymentCheckoutUrl?: string | null
+  paymentCheckoutToken?: string | null
+  paymentPublicToken?: string | null
   paymentAmount?: number
   paymentCurrency?: string | null
   paidAt?: string | null
@@ -366,6 +370,78 @@ function FullWidthBottomSheet({
 }
 
 // ─── Date picker ──────────────────────────────────────────────────────────────
+
+function RevolutEmbeddedCheckout({
+  publicToken,
+  orderToken,
+  environment,
+  email,
+  onSuccess,
+  onError,
+  onCancel,
+}: {
+  publicToken: string
+  orderToken: string
+  environment: 'sandbox' | 'production'
+  email?: string
+  onSuccess: (orderId?: string) => void
+  onError: (message: string) => void
+  onCancel: () => void
+}) {
+  const targetRef = useRef<HTMLDivElement | null>(null)
+  const onSuccessRef = useRef(onSuccess)
+  const onErrorRef = useRef(onError)
+  const onCancelRef = useRef(onCancel)
+
+  useEffect(() => {
+    onSuccessRef.current = onSuccess
+    onErrorRef.current = onError
+    onCancelRef.current = onCancel
+  }, [onCancel, onError, onSuccess])
+
+  useEffect(() => {
+    if (!targetRef.current || !publicToken || !orderToken) return
+
+    let destroyed = false
+    let checkoutInstance: { destroy: () => void } | null = null
+    const mode: RevolutMode = environment === 'production' ? 'prod' : 'sandbox'
+
+    RevolutCheckout.embeddedCheckout({
+      publicToken,
+      mode,
+      locale: 'auto',
+      target: targetRef.current,
+      email: email?.trim() || undefined,
+      createOrder: async () => ({ publicId: orderToken }),
+      onSuccess: ({ orderId }) => {
+        onSuccessRef.current(orderId)
+      },
+      onError: ({ error }) => {
+        onErrorRef.current(error?.message || 'Payment failed. Please try again.')
+      },
+      onCancel: () => {
+        onCancelRef.current()
+      },
+    })
+      .then((instance) => {
+        if (destroyed) {
+          instance.destroy()
+          return
+        }
+        checkoutInstance = instance
+      })
+      .catch((error) => {
+        onErrorRef.current(error instanceof Error ? error.message : 'Unable to load Revolut checkout.')
+      })
+
+    return () => {
+      destroyed = true
+      checkoutInstance?.destroy()
+    }
+  }, [email, environment, orderToken, publicToken])
+
+  return <div ref={targetRef} className="min-h-[360px] w-full" />
+}
 
 interface DatePickerProps {
   value: string
@@ -630,6 +706,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [editingCartLineKey, setEditingCartLineKey] = useState<string | null>(null)
   const [orderSummaryOpen, setOrderSummaryOpen] = useState(false)
   const [expandedCartExtras, setExpandedCartExtras] = useState<Record<string, boolean>>({})
+  const [paymentCheckoutOpen, setPaymentCheckoutOpen] = useState(false)
+  const [paymentCheckoutError, setPaymentCheckoutError] = useState<string | null>(null)
+  const [paymentCheckoutLoading, setPaymentCheckoutLoading] = useState(false)
   const [draftRestored, setDraftRestored] = useState(false)
   const [isDesktopViewport, setIsDesktopViewport] = useState(false)
 
@@ -1128,6 +1207,41 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     }
   }
 
+  const refreshPersistedPaymentStatus = useCallback(async () => {
+    if (!persistedOrder?.documentId) return null
+
+    const paymentRes = await fetch(`${STRAPI_URL}/api/public/orders/${persistedOrder.documentId}/payment-status`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+    })
+    const paymentBody = await paymentRes.json().catch(() => null)
+    if (!paymentRes.ok || !paymentBody?.data?.documentId) return null
+
+    const payload = paymentBody.data
+    const nextOrder: PersistedPublicOrder = {
+      ...persistedOrder,
+      paymentMethod: payload.paymentMethod === 'card' ? 'card' : 'pay_on_arrival',
+      paymentStatus:
+        payload.paymentStatus === 'paid' ||
+        payload.paymentStatus === 'pending' ||
+        payload.paymentStatus === 'failed' ||
+        payload.paymentStatus === 'refunded'
+          ? payload.paymentStatus
+          : persistedOrder.paymentStatus,
+      paymentProvider: payload.paymentProvider ?? persistedOrder.paymentProvider,
+      paymentCheckoutUrl: payload.paymentCheckoutUrl ?? persistedOrder.paymentCheckoutUrl,
+      paymentCheckoutToken: payload.paymentCheckoutToken ?? persistedOrder.paymentCheckoutToken,
+      paymentAmount: payload.paymentAmount == null ? persistedOrder.paymentAmount : Number(payload.paymentAmount),
+      paymentCurrency: payload.paymentCurrency ?? persistedOrder.paymentCurrency,
+      paidAt: payload.paidAt ?? persistedOrder.paidAt,
+      total: Number(payload.total ?? persistedOrder.total),
+    }
+
+    setPersistedOrder(nextOrder)
+    writePersistedOrder(slug, nextOrder)
+    return nextOrder
+  }, [persistedOrder, slug])
+
   useEffect(() => {
     if (!orderDocumentId) return
 
@@ -1203,6 +1317,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               : 'unpaid',
           paymentProvider: payload.paymentProvider ?? null,
           paymentCheckoutUrl: payload.paymentCheckoutUrl ?? null,
+          paymentCheckoutToken: payload.paymentCheckoutToken ?? null,
+          paymentPublicToken: orderSettings?.revolutPublicToken ?? null,
           paymentAmount: payload.paymentAmount == null ? undefined : Number(payload.paymentAmount),
           paymentCurrency: payload.paymentCurrency ?? null,
           paidAt: payload.paidAt ?? null,
@@ -1947,6 +2063,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 : 'unpaid',
             paymentProvider: result.data.paymentProvider ?? null,
             paymentCheckoutUrl: result.data.paymentCheckoutUrl ?? null,
+            paymentCheckoutToken: result.data.paymentCheckoutToken ?? null,
+            paymentPublicToken: result.data.paymentPublicToken ?? orderSettings?.revolutPublicToken ?? null,
             paymentAmount: result.data.paymentAmount == null ? undefined : Number(result.data.paymentAmount),
             paymentCurrency: result.data.paymentCurrency ?? currency,
             paidAt: result.data.paidAt ?? null,
@@ -1957,8 +2075,19 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           }
           setPersistedOrder(nextPersistedOrder)
           writePersistedOrder(slug, nextPersistedOrder)
-          if (nextPersistedOrder.paymentMethod === 'card' && nextPersistedOrder.paymentCheckoutUrl) {
-            window.location.assign(nextPersistedOrder.paymentCheckoutUrl)
+          if (nextPersistedOrder.paymentMethod === 'card') {
+            if (nextPersistedOrder.paymentCheckoutToken && nextPersistedOrder.paymentPublicToken) {
+              setPaymentCheckoutError(null)
+              setPaymentCheckoutOpen(true)
+              return
+            }
+            if (nextPersistedOrder.paymentCheckoutUrl) {
+              window.location.assign(nextPersistedOrder.paymentCheckoutUrl)
+              return
+            }
+            form.setError('root', {
+              message: 'Card payment was created, but Revolut checkout is not available. Please contact the restaurant.',
+            })
             return
           }
         }
@@ -2248,6 +2377,93 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               </Button>
             </div>
           </div>
+      </FullWidthBottomSheet>
+    )
+  }
+
+  const renderPaymentCheckoutModal = () => {
+    if (!paymentCheckoutOpen || !persistedOrder) return null
+
+    const publicToken = persistedOrder.paymentPublicToken ?? orderSettings?.revolutPublicToken ?? null
+    const orderToken = persistedOrder.paymentCheckoutToken ?? null
+    const canEmbedCheckout = Boolean(publicToken && orderToken)
+
+    return (
+      <FullWidthBottomSheet open={paymentCheckoutOpen} onClose={() => setPaymentCheckoutOpen(false)}>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
+          <div>
+            <p className="text-base font-semibold text-gray-900">Card payment</p>
+            <p className="text-xs text-gray-500">
+              {formatMoney(Number(persistedOrder.paymentAmount ?? persistedOrder.total ?? orderGrandTotal))}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPaymentCheckoutOpen(false)}
+            className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+            aria-label="Close payment"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          {paymentCheckoutLoading && (
+            <div className="mb-3 flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2 text-xs font-medium text-gray-600">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Checking payment status...
+            </div>
+          )}
+          {paymentCheckoutError && (
+            <div className="mb-3 flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{paymentCheckoutError}</span>
+            </div>
+          )}
+          {canEmbedCheckout ? (
+            <RevolutEmbeddedCheckout
+              publicToken={publicToken!}
+              orderToken={orderToken!}
+              environment={orderSettings?.revolutEnvironment ?? 'sandbox'}
+              email={form.getValues('email') || undefined}
+              onSuccess={async () => {
+                setPaymentCheckoutLoading(true)
+                setPaymentCheckoutError(null)
+                const updatedOrder = await refreshPersistedPaymentStatus().catch(() => null)
+                setPaymentCheckoutLoading(false)
+                setPaymentCheckoutOpen(false)
+                if (updatedOrder) {
+                  restorePersistedOrder(updatedOrder)
+                  return
+                }
+                setConfirmed(true)
+              }}
+              onError={(message) => {
+                setPaymentCheckoutError(message)
+              }}
+              onCancel={() => {
+                setPaymentCheckoutError('Payment was cancelled. You can try again or choose pay on arrival before submitting a new order.')
+              }}
+            />
+          ) : (
+            <div className="rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center">
+              <CreditCard className="mx-auto mb-3 h-6 w-6 text-gray-300" />
+              <p className="text-sm font-semibold text-gray-900">Embedded payment is not available</p>
+              <p className="mt-1 text-xs text-gray-500">
+                The restaurant needs both Revolut public and secret keys configured for this environment.
+              </p>
+              {persistedOrder.paymentCheckoutUrl && (
+                <Button
+                  type="button"
+                  className="mt-4"
+                  onClick={() => window.location.assign(persistedOrder.paymentCheckoutUrl!)}
+                >
+                  Open Revolut checkout <ChevronRight className="ml-1 h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
       </FullWidthBottomSheet>
     )
   }
@@ -2849,40 +3065,71 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               {payOnArrivalAvailable && (
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={paymentMethod === 'pay_on_arrival'}
                   onClick={() => setPaymentMethod('pay_on_arrival')}
-                  className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                  className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
                     paymentMethod === 'pay_on_arrival'
-                      ? 'border-gray-900 bg-gray-50'
-                      : 'border-gray-200 hover:border-gray-300'
+                      ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] shadow-sm ring-1 ring-[var(--color-accent-amber)]'
+                      : 'border-gray-200 bg-white hover:border-gray-300'
                   }`}
                 >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-700">
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                    paymentMethod === 'pay_on_arrival'
+                      ? 'bg-[var(--color-accent-amber)] text-[#1a1714]'
+                      : 'bg-gray-100 text-gray-700'
+                  }`}>
                     <Wallet className="h-4 w-4" />
                   </span>
-                  <span className="min-w-0">
+                  <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold text-gray-900">Pay on arrival</span>
                     <span className="block text-xs text-gray-500">Settle at the restaurant</span>
+                  </span>
+                  <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
+                    paymentMethod === 'pay_on_arrival'
+                      ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)] text-[#1a1714]'
+                      : 'border-gray-200 text-transparent'
+                  }`}>
+                    <Check className="h-3 w-3" />
                   </span>
                 </button>
               )}
               <button
                 type="button"
+                role="radio"
+                aria-checked={paymentMethod === 'card'}
                 onClick={() => setPaymentMethod('card')}
-                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-all ${
                   paymentMethod === 'card'
-                    ? 'border-gray-900 bg-gray-50'
-                    : 'border-gray-200 hover:border-gray-300'
+                    ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] shadow-sm ring-1 ring-[var(--color-accent-amber)]'
+                    : 'border-gray-200 bg-white hover:border-gray-300'
                 }`}
               >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gray-900 text-white">
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${
+                  paymentMethod === 'card'
+                    ? 'bg-[var(--color-accent-amber)] text-[#1a1714]'
+                    : 'bg-gray-900 text-white'
+                }`}>
                   <CreditCard className="h-4 w-4" />
                 </span>
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-gray-900">Pay by card</span>
                   <span className="block text-xs text-gray-500">Secure Revolut checkout</span>
                 </span>
+                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
+                  paymentMethod === 'card'
+                    ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)] text-[#1a1714]'
+                    : 'border-gray-200 text-transparent'
+                }`}>
+                  <Check className="h-3 w-3" />
+                </span>
               </button>
             </div>
+            {paymentMethod === 'card' && (
+              <p className="mt-3 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                After submitting, secure Revolut checkout will open here to complete the payment.
+              </p>
+            )}
           </div>
         )}
         <div>
@@ -3601,6 +3848,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
       {/* Left — form */}
       {renderFulfillmentSwitchSheet()}
+      {renderPaymentCheckoutModal()}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-3 py-2 sm:px-6 sm:py-5 lg:px-10 lg:py-6 xl:px-14">
 
@@ -4190,7 +4438,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                           <span>{collectionAsap ? t('publicBooking.summary.asapWithTime', { time }) : time}</span>
                         </div>
                       ),
-                      submitLabel: t('publicBooking.collection.submit'),
+                      submitLabel:
+                        onlinePaymentsAvailable && paymentMethod === 'card'
+                          ? 'Continue to card payment'
+                          : t('publicBooking.collection.submit'),
                       onBack: goBackCollection,
                       showDeliveryFields: true,
                       contained: true,

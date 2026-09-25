@@ -31,9 +31,13 @@ export interface Restaurant {
   onlinePaymentProvider?: 'revolut'
   revolutEnvironment?: 'sandbox' | 'production'
   revolutSandboxApiKey?: string
+  revolutSandboxPublicKey?: string
   revolutProductionApiKey?: string
+  revolutProductionPublicKey?: string
   revolutSandboxConfigured?: boolean
   revolutProductionConfigured?: boolean
+  revolutSandboxPublicConfigured?: boolean
+  revolutProductionPublicConfigured?: boolean
   elevenlabsAgentId?: string
   elevenlabsPhoneNumberId?: string
   sheAnswersPhoneNumber?: string

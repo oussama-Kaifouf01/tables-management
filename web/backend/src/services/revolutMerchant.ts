@@ -25,6 +25,9 @@ export function getRestaurantRevolutConfig(restaurant: any) {
   const apiKey = environment === 'production'
     ? String(restaurant?.revolutProductionApiKey ?? '').trim()
     : String(restaurant?.revolutSandboxApiKey ?? '').trim();
+  const publicKey = environment === 'production'
+    ? String(restaurant?.revolutProductionPublicKey ?? '').trim()
+    : String(restaurant?.revolutSandboxPublicKey ?? '').trim();
 
   return {
     enabled,
@@ -32,7 +35,8 @@ export function getRestaurantRevolutConfig(restaurant: any) {
     provider: 'revolut' as const,
     environment,
     apiKey,
-    configured: enabled && apiKey.length > 0,
+    publicKey,
+    configured: enabled && apiKey.length > 0 && publicKey.length > 0,
   };
 }
 
@@ -69,6 +73,10 @@ export function getRevolutOrderId(order: any) {
 
 export function getRevolutCheckoutUrl(order: any) {
   return String(order?.checkout_url ?? order?.checkoutUrl ?? order?.hosted_checkout_url ?? '').trim();
+}
+
+export function getRevolutOrderToken(order: any) {
+  return String(order?.token ?? order?.public_id ?? order?.publicId ?? '').trim();
 }
 
 export async function createRevolutOrder(input: CreateRevolutOrderInput) {

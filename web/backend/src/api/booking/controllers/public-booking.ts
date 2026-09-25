@@ -6,6 +6,7 @@ import {
   getRestaurantRevolutConfig,
   getRevolutCheckoutUrl,
   getRevolutOrderId,
+  getRevolutOrderToken,
   retrieveRevolutOrder,
 } from '../../../services/revolutMerchant';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
@@ -164,6 +165,7 @@ function orderStatusPayload(order: any) {
     paymentStatus: order.paymentStatus ?? 'unpaid',
     paymentProvider: order.paymentProvider ?? 'none',
     paymentCheckoutUrl: order.paymentCheckoutUrl ?? null,
+    paymentCheckoutToken: order.metadata?.revolut?.token ?? null,
     paymentAmount: Number(order.paymentAmount ?? total),
     paymentCurrency: order.paymentCurrency ?? order.restaurant?.currency ?? null,
     paidAt: order.paidAt ?? null,
@@ -944,7 +946,9 @@ export default {
             'onlinePaymentProvider',
             'revolutEnvironment',
             'revolutSandboxApiKey',
+            'revolutSandboxPublicKey',
             'revolutProductionApiKey',
+            'revolutProductionPublicKey',
           ],
         },
         preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
@@ -1423,7 +1427,9 @@ export default {
           'onlinePaymentProvider',
           'revolutEnvironment',
           'revolutSandboxApiKey',
+          'revolutSandboxPublicKey',
           'revolutProductionApiKey',
+          'revolutProductionPublicKey',
         ],
         populate: { bookingPageConfig: true, address: true },
       });
@@ -1457,6 +1463,7 @@ export default {
         onlinePaymentsOptional: revolutConfig.optional,
         onlinePaymentProvider: revolutConfig.provider,
         revolutEnvironment: revolutConfig.environment,
+        revolutPublicToken: revolutConfig.configured ? revolutConfig.publicKey : null,
         onlinePaymentsConfigured: revolutConfig.configured,
         currentDate: now.date,
         currentTime: now.time,
@@ -1632,7 +1639,9 @@ export default {
         'onlinePaymentProvider',
         'revolutEnvironment',
         'revolutSandboxApiKey',
+        'revolutSandboxPublicKey',
         'revolutProductionApiKey',
+        'revolutProductionPublicKey',
       ],
       populate: { bookingPageConfig: true, address: true },
     });
@@ -1862,6 +1871,7 @@ export default {
       let order: any;
       let paymentCheckoutUrl: string | null = null;
       let paymentProviderOrderId: string | null = null;
+      let paymentCheckoutToken: string | null = null;
       try {
         order = await strapiInstance.documents('api::customer-order.customer-order').create({
           data: {
@@ -1951,8 +1961,9 @@ export default {
           });
           paymentProviderOrderId = getRevolutOrderId(revolutOrder);
           paymentCheckoutUrl = getRevolutCheckoutUrl(revolutOrder);
-          if (!paymentProviderOrderId || !paymentCheckoutUrl) {
-            throw new Error('Revolut did not return a checkout URL.');
+          paymentCheckoutToken = getRevolutOrderToken(revolutOrder);
+          if (!paymentProviderOrderId || !paymentCheckoutToken) {
+            throw new Error('Revolut did not return a checkout token.');
           }
           order = await strapiInstance.documents('api::customer-order.customer-order').update({
             documentId: order.documentId,
@@ -1963,6 +1974,7 @@ export default {
                 ...metadata,
                 revolut: {
                   id: paymentProviderOrderId,
+                  token: paymentCheckoutToken,
                   environment: revolutConfig.environment,
                   checkoutCreatedAt: new Date().toISOString(),
                 },
@@ -2037,6 +2049,8 @@ export default {
           paymentProvider,
           paymentProviderOrderId,
           paymentCheckoutUrl,
+          paymentCheckoutToken,
+          paymentPublicToken: paymentMethod === 'card' ? revolutConfig.publicKey : null,
           paymentAmount: totals.total,
           paymentCurrency: currency,
           paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
