@@ -1714,6 +1714,27 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     if (effectiveMode === 'reservation' && step === 4) setStep(5)
   }
 
+  const getCartItemGroups = (items: PublicOrderCartItem[] = preOrderItems) => {
+    const groups: Array<{ key: string; name: string; items: PublicOrderCartItem[] }> = []
+    const indexByKey = new Map<string, number>()
+
+    for (const item of items) {
+      const key = item.menuItemDocumentId || item.name
+      const existingIndex = indexByKey.get(key)
+      if (existingIndex == null) {
+        indexByKey.set(key, groups.length)
+        groups.push({ key, name: item.name, items: [item] })
+      } else {
+        groups[existingIndex].items.push(item)
+      }
+    }
+
+    return groups
+  }
+
+  const getOrderedCartItems = (items: PublicOrderCartItem[] = preOrderItems) =>
+    getCartItemGroups(items).flatMap((group) => group.items)
+
   const FulfillmentSelector = ({ className = '' }: { className?: string } = {}) => {
     const currentIsDelivery = collectionFulfillment === 'delivery'
     const nextFulfillment: FulfillmentMethod = currentIsDelivery ? 'pickup' : 'delivery'
@@ -1824,6 +1845,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     }
 
     try {
+      const orderedCartItems = getOrderedCartItems()
       if (effectiveMode === 'collection') {
         const result = await createPublicRequest.mutateAsync({
           restaurantSlug: slug,
@@ -1847,7 +1869,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             collectionFulfillment === 'delivery' && deliveryCoords ? deliveryCoords.longitude : undefined,
           customAnswers,
           acceptedTerms: true,
-          preOrderItems: preOrderItems.map((i) => ({
+          preOrderItems: orderedCartItems.map((i) => ({
             menuItemDocumentId: i.menuItemDocumentId,
             quantity: i.quantity,
             notes: i.notes?.trim() || undefined,
@@ -1894,7 +1916,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             paidAt: result.data.paidAt ?? null,
             total: Number(result.data.total ?? subtotal + deliveryFee),
             itemCount: preOrderItems.reduce((sum, item) => sum + item.quantity, 0),
-            items: preOrderItems,
+            items: orderedCartItems,
             createdAt: new Date().toISOString(),
           }
           setPersistedOrder(nextPersistedOrder)
@@ -1920,7 +1942,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           tableDocumentIds: tableDocumentIds || undefined,
           preOrderItems:
             preOrderItems.length > 0
-              ? preOrderItems.map((i) => ({
+              ? orderedCartItems.map((i) => ({
                   menuItemDocumentId: i.menuItemDocumentId,
                   quantity: i.quantity,
                   notes: i.notes?.trim() || undefined,
@@ -1966,103 +1988,131 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     </button>
   )
 
-  const renderOrderSummaryItems = (emptyClassName = 'rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center') => (
-    preOrderItems.length === 0 ? (
-      <div className={emptyClassName}>
-        <ShoppingCart className="mx-auto mb-3 h-6 w-6 text-gray-300" />
-        <p className="text-sm font-medium text-gray-900">Your order is empty</p>
-        <p className="mt-1 text-xs text-gray-500">Add something from the menu to review it here.</p>
-      </div>
-    ) : (
-      <div className="space-y-3">
-        {preOrderItems.map((item) => {
-          const itemKey = item.cartItemKey ?? item.menuItemDocumentId
-          const menuItem = menuItems.find((entry) => entry.documentId === item.menuItemDocumentId)
-          const hasOptions = (item.selectedOptions?.length ?? 0) > 0
-          const canChangeOptions = getChoiceGroups(menuItem).length > 0
-          const optionLabels = (item.selectedOptions ?? []).map(formatSelectedOptionLabel)
-          const extrasExpanded = expandedCartExtras[itemKey] === true
-          const visibleOptionLabels = extrasExpanded ? optionLabels : optionLabels.slice(0, 2)
-          const hiddenExtraCount = Math.max(0, optionLabels.length - visibleOptionLabels.length)
+  const renderOrderSummaryItems = (emptyClassName = 'rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center') => {
+    if (preOrderItems.length === 0) {
+      return (
+        <div className={emptyClassName}>
+          <ShoppingCart className="mx-auto mb-3 h-6 w-6 text-gray-300" />
+          <p className="text-sm font-medium text-gray-900">Your order is empty</p>
+          <p className="mt-1 text-xs text-gray-500">Add something from the menu to review it here.</p>
+        </div>
+      )
+    }
 
-          return (
-            <div key={itemKey} className="rounded-2xl border border-gray-100 bg-gray-50/70 p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">{item.name}</p>
-                  {hasOptions && (
-                    <div className="mt-1 space-y-1">
-                      {visibleOptionLabels.map((label, index) => (
-                        <p key={`${label}-${index}`} className="text-xs leading-4 text-gray-500">
-                          {label}
-                        </p>
-                      ))}
-                      {optionLabels.length > 2 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setExpandedCartExtras((current) => ({
-                              ...current,
-                              [itemKey]: !extrasExpanded,
-                            }))
-                          }}
-                          className="text-xs font-semibold text-[var(--color-accent-amber)] underline underline-offset-2"
-                        >
-                          {extrasExpanded ? 'Show less' : `Show ${hiddenExtraCount} more`}
-                        </button>
-                      )}
-                    </div>
+    const renderCartLine = (item: PublicOrderCartItem, grouped = false) => {
+      const itemKey = item.cartItemKey ?? item.menuItemDocumentId
+      const menuItem = menuItems.find((entry) => entry.documentId === item.menuItemDocumentId)
+      const hasOptions = (item.selectedOptions?.length ?? 0) > 0
+      const canChangeOptions = getChoiceGroups(menuItem).length > 0
+      const optionLabels = (item.selectedOptions ?? []).map(formatSelectedOptionLabel)
+      const extrasExpanded = expandedCartExtras[itemKey] === true
+      const visibleOptionLabels = extrasExpanded ? optionLabels : optionLabels.slice(0, 2)
+      const hiddenExtraCount = Math.max(0, optionLabels.length - visibleOptionLabels.length)
+
+      return (
+        <div key={itemKey} className={`rounded-2xl border bg-gray-50/70 p-3 ${grouped ? 'border-[var(--color-accent-amber)]' : 'border-gray-100'}`}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-gray-900">{item.name}</p>
+              {hasOptions && (
+                <div className="mt-1 space-y-1">
+                  {visibleOptionLabels.map((label, index) => (
+                    <p key={`${label}-${index}`} className="text-xs leading-4 text-gray-500">
+                      {label}
+                    </p>
+                  ))}
+                  {optionLabels.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExpandedCartExtras((current) => ({
+                          ...current,
+                          [itemKey]: !extrasExpanded,
+                        }))
+                      }}
+                      className="text-xs font-semibold text-[var(--color-accent-amber)] underline underline-offset-2"
+                    >
+                      {extrasExpanded ? 'Show less' : `Show ${hiddenExtraCount} more`}
+                    </button>
                   )}
                 </div>
-                <span className="shrink-0 text-sm font-semibold text-gray-900">
-                  {formatMoney(item.price * item.quantity)}
-                </span>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => adjustCartLineQty(itemKey, -1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400"
-                    aria-label={`Decrease ${item.name}`}
-                  >
-                    <Minus className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="w-7 text-center text-sm font-bold text-gray-900">{item.quantity}</span>
-                  <button
-                    type="button"
-                    onClick={() => adjustCartLineQty(itemKey, 1)}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700"
-                    aria-label={`Increase ${item.name}`}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                {canChangeOptions && (
-                  <button
-                    type="button"
-                    onClick={() => startEditCartLineOptions(item)}
-                    className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900"
-                  >
-                    Change extras
-                  </button>
-                )}
-              </div>
-
-              <textarea
-                value={item.notes ?? ''}
-                onChange={(event) => updateCartLineNote(itemKey, event.target.value)}
-                rows={2}
-                placeholder={t('publicBooking.menu.itemNotePlaceholder')}
-                className="mt-3 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
-              />
+              )}
             </div>
+            <span className="shrink-0 text-sm font-semibold text-gray-900">
+              {formatMoney(item.price * item.quantity)}
+            </span>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => adjustCartLineQty(itemKey, -1)}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400"
+                aria-label={`Decrease ${item.name}`}
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="w-7 text-center text-sm font-bold text-gray-900">{item.quantity}</span>
+              <button
+                type="button"
+                onClick={() => adjustCartLineQty(itemKey, 1)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700"
+                aria-label={`Increase ${item.name}`}
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {canChangeOptions && (
+              <button
+                type="button"
+                onClick={() => startEditCartLineOptions(item)}
+                className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900"
+              >
+                Change extras
+              </button>
+            )}
+          </div>
+
+          <textarea
+            value={item.notes ?? ''}
+            onChange={(event) => updateCartLineNote(itemKey, event.target.value)}
+            rows={2}
+            placeholder={t('publicBooking.menu.itemNotePlaceholder')}
+            className="mt-3 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
+          />
+        </div>
+      )
+    }
+
+    return (
+      <div className="space-y-3">
+        {getCartItemGroups().map((group) => {
+          if (group.items.length === 1) return renderCartLine(group.items[0])
+
+          const groupQty = group.items.reduce((sum, item) => sum + item.quantity, 0)
+          const groupTotal = group.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+
+          return (
+            <section key={group.key} className="rounded-2xl border border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] p-2">
+              <div className="mb-2 flex items-center justify-between gap-3 px-1">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-gray-950">{group.name}</p>
+                  <p className="text-xs text-gray-500">
+                    {group.items.length} variation{group.items.length === 1 ? '' : 's'} - {groupQty} item{groupQty === 1 ? '' : 's'}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-semibold text-gray-950">{formatMoney(groupTotal)}</span>
+              </div>
+              <div className="space-y-2">
+                {group.items.map((item) => renderCartLine(item, true))}
+              </div>
+            </section>
           )
         })}
       </div>
     )
-  )
+  }
 
   const renderOrderSummaryModal = () => {
     if (!orderSummaryOpen) return null
