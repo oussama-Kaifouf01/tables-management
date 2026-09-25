@@ -319,11 +319,22 @@ function FullWidthBottomSheet({
   className?: string
   contentClassName?: string
 }) {
+  const [desktopSheet, setDesktopSheet] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const query = window.matchMedia('(min-width: 1024px)')
+    const update = () => setDesktopSheet(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
   return (
     <AnimatePresence>
       {open && (
         <motion.div
-          className={`fixed inset-0 z-50 flex items-end bg-black/45 ${className}`}
+          className={`fixed inset-0 z-50 flex items-end bg-black/45 lg:items-stretch lg:justify-end ${className}`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -336,13 +347,13 @@ function FullWidthBottomSheet({
             onClick={onClose}
           />
           <motion.div
-            className={`relative flex h-[90dvh] max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl ${contentClassName}`}
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
+            className={`relative flex h-[90dvh] max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl lg:h-dvh lg:max-h-dvh lg:w-[min(480px,42vw)] lg:rounded-l-[28px] lg:rounded-tr-none ${contentClassName}`}
+            initial={desktopSheet ? { x: '100%' } : { y: '100%' }}
+            animate={desktopSheet ? { x: 0 } : { y: 0 }}
+            exit={desktopSheet ? { x: '100%' } : { y: '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 260 }}
           >
-            <div className="mx-auto mt-3 h-1 w-11 shrink-0 rounded-full bg-gray-200" />
+            <div className="mx-auto mt-3 h-1 w-11 shrink-0 rounded-full bg-gray-200 lg:hidden" />
             {children}
           </motion.div>
         </motion.div>
