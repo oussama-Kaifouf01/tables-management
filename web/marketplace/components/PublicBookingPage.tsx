@@ -627,6 +627,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [orderSummaryOpen, setOrderSummaryOpen] = useState(false)
   const [expandedCartExtras, setExpandedCartExtras] = useState<Record<string, boolean>>({})
   const [draftRestored, setDraftRestored] = useState(false)
+  const [isDesktopViewport, setIsDesktopViewport] = useState(false)
 
   // Data fetching
   const { data: restaurantResp, isLoading: loadingRestaurant } = usePublicRestaurant(slug)
@@ -643,6 +644,15 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     orderSettings?.onlinePaymentsConfigured === true &&
     orderSettings?.onlinePaymentProvider === 'revolut'
   const payOnArrivalAvailable = !onlinePaymentsAvailable || orderSettings?.onlinePaymentsOptional !== false
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const query = window.matchMedia('(min-width: 1024px)')
+    const update = () => setIsDesktopViewport(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
 
   const { data: ohResp, isLoading: loadingOH } = usePublicOpeningHours(
     restaurant?.documentId ?? null,
@@ -2073,7 +2083,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               <Button type="button" variant="secondary" className="flex-1" onClick={() => setOrderSummaryOpen(false)}>
                 Add more
               </Button>
-              <Button type="button" className="flex-1" disabled={preOrderItems.length === 0} onClick={continueFromOrderSummary}>
+              <Button type="button" className="flex-1 lg:hidden" disabled={preOrderItems.length === 0} onClick={continueFromOrderSummary}>
                 Continue
               </Button>
             </div>
@@ -2415,7 +2425,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       ) : menuItems.length === 0 ? (
         <p className="text-sm text-gray-400 py-8 text-center">{t('publicBooking.noMenuItems')}</p>
       ) : (
-        <div className="grid grid-cols-1 gap-3">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {menuItems
             .filter((item: any) => !menuCategoryId || item.category?.documentId === menuCategoryId)
             .map((item: any) => {
@@ -3953,7 +3963,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       <Button
                         className="flex-1"
                         onClick={() => {
-                          if (preOrderItems.length > 0) {
+                          if (preOrderItems.length > 0 && !isDesktopViewport) {
                             setOrderSummaryOpen(true)
                             return
                           }
