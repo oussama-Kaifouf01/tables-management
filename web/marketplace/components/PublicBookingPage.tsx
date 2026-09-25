@@ -1611,6 +1611,20 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     )
   }
 
+  const toggleChoicePiece = (pieceIndex: number, expanded: boolean) => {
+    const nextExpanded = expanded ? -1 : pieceIndex
+    setExpandedChoicePiece(nextExpanded)
+    if (nextExpanded < 0) return
+
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document
+          .getElementById(`choice-piece-${pieceIndex}`)
+          ?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      })
+    })
+  }
+
   const addCartItem = (item: any, selectedOptions: SelectedMenuOption[] = []) => {
     const menuItemDocumentId = item.documentId
     const optionTotal = selectedOptions.reduce((sum, option) => sum + (Number(option.priceDelta ?? 0) || 0), 0)
@@ -2274,10 +2288,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     const pieceValid = isChoicePieceValid(pieceSelections)
 
                     return (
-                      <section key={pieceIndex} className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+                      <section
+                        key={pieceIndex}
+                        id={`choice-piece-${pieceIndex}`}
+                        className="scroll-mt-3 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+                      >
                         <button
                           type="button"
-                          onClick={() => setExpandedChoicePiece(expanded ? -1 : pieceIndex)}
+                          onClick={() => toggleChoicePiece(pieceIndex, expanded)}
                           className="flex w-full items-center justify-between gap-3 p-3 text-left"
                         >
                           <span className="min-w-0">
