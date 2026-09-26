@@ -2826,16 +2826,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             <span className="text-gray-500">Subtotal</span>
             <span className="text-lg font-semibold text-gray-950">{formatMoney(orderSubtotal)}</span>
           </div>
-          {collectionStep === 3 && (
-            <Button
-              type="button"
-              className="w-full"
-              disabled={preOrderItems.length === 0 || menuLoading}
-              onClick={continueFromOrderSummary}
-            >
-              Continue <ChevronRight className="h-4 w-4 ml-1" />
-            </Button>
-          )}
         </div>
       </div>
     </aside>
