@@ -225,32 +225,6 @@ function formatCountdown(ms: number) {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-const ZERO_DECIMAL_CURRENCIES = new Set([
-  'BIF',
-  'CLP',
-  'DJF',
-  'GNF',
-  'JPY',
-  'KMF',
-  'KRW',
-  'MGA',
-  'PYG',
-  'RWF',
-  'UGX',
-  'VND',
-  'VUV',
-  'XAF',
-  'XOF',
-  'XPF',
-])
-
-function toRevolutMinorUnits(amount: number, currencyCode: string) {
-  const safeAmount = Number.isFinite(amount) ? Math.max(0, amount) : 0
-  return ZERO_DECIMAL_CURRENCIES.has(currencyCode.toUpperCase())
-    ? Math.round(safeAmount)
-    : Math.round(safeAmount * 100)
-}
-
 function normalizeMenuCategoryName(value: unknown) {
   return String(value ?? '')
     .toLowerCase()
@@ -436,42 +410,27 @@ function FullWidthBottomSheet({
 
 // ─── Date picker ──────────────────────────────────────────────────────────────
 
-function RevolutCardFieldCheckout({
+function RevolutEmbeddedCheckout({
   orderToken,
   publicToken,
   environment,
-  name,
   email,
-  phone,
   amountLabel,
-  amountMinor,
-  currencyCode,
   onSuccess,
   onError,
 }: {
   orderToken: string
-  publicToken?: string | null
+  publicToken: string
   environment: 'sandbox' | 'production'
-  name?: string
   email?: string
-  phone?: string
   amountLabel: string
-  amountMinor: number
-  currencyCode: string
   onSuccess: (orderId?: string) => void
   onError: (message: string) => void
 }) {
   const targetRef = useRef<HTMLDivElement | null>(null)
-  const walletTargetRef = useRef<HTMLDivElement | null>(null)
-  const cardFieldRef = useRef<{ submit: (meta?: any) => void; validate: () => void; destroy: () => void } | null>(null)
   const onSuccessRef = useRef(onSuccess)
   const onErrorRef = useRef(onError)
-  const [ready, setReady] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [cardLoading, setCardLoading] = useState(true)
-  const [walletLoading, setWalletLoading] = useState(Boolean(publicToken))
-  const [walletMethod, setWalletMethod] = useState<'applePay' | 'googlePay' | null>(null)
-  const [validationMessage, setValidationMessage] = useState<string | null>(null)
+  const [checkoutLoading, setCheckoutLoading] = useState(true)
 
   useEffect(() => {
     onSuccessRef.current = onSuccess
@@ -479,244 +438,76 @@ function RevolutCardFieldCheckout({
   }, [onError, onSuccess])
 
   useEffect(() => {
-    if (!targetRef.current || !orderToken) return
+    if (!targetRef.current || !orderToken || !publicToken) return
 
     let destroyed = false
     let checkoutInstance: { destroy: () => void } | null = null
     const mode: RevolutMode = environment === 'production' ? 'prod' : 'sandbox'
 
-    setCardLoading(true)
-    setReady(false)
+    setCheckoutLoading(true)
 
-    RevolutCheckout(orderToken, mode)
+    RevolutCheckout.embeddedCheckout({
+      publicToken,
+      mode,
+      locale: 'auto',
+      target: targetRef.current,
+      email: email?.trim() || undefined,
+      createOrder: async () => ({ publicId: orderToken }),
+      onSuccess: (payload) => {
+        onSuccessRef.current(payload?.orderId)
+      },
+      onError: (payload) => {
+        const message =
+          payload?.error?.message ||
+          'Payment failed. Please try again or choose pay on arrival.'
+        onErrorRef.current(message)
+      },
+      onCancel: () => {
+        onErrorRef.current('Payment was cancelled. You can try again or choose pay on arrival.')
+      },
+    })
       .then((instance) => {
         if (destroyed) {
           instance.destroy()
           return
         }
         checkoutInstance = instance
-        cardFieldRef.current = instance.createCardField({
-          target: targetRef.current!,
-          locale: 'auto',
-          theme: 'light',
-          name: name?.trim() || undefined,
-          email: email?.trim() || undefined,
-          phone: phone?.trim() || undefined,
-          showLoadingIndicator: true,
-          styles: {
-            default: {
-              color: '#111827',
-              fontSize: '16px',
-              fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
-            },
-            focused: {
-              color: '#111827',
-            },
-            invalid: {
-              color: '#b91c1c',
-            },
-          },
-          onStatusChange: (status) => {
-            setCardLoading(false)
-            if (status.completed) setValidationMessage(null)
-            setReady(!status.empty && !status.invalid)
-          },
-          onValidation: (errors) => {
-            setValidationMessage(errors[0]?.message ?? null)
-          },
-          onSuccess: () => {
-            setSubmitting(false)
-            onSuccessRef.current()
-          },
-          onError: (error) => {
-            setSubmitting(false)
-            onErrorRef.current(error?.message || 'Payment failed. Please try again.')
-          },
-          onCancel: () => {
-            setSubmitting(false)
-          },
-        })
-        setCardLoading(false)
+        setCheckoutLoading(false)
       })
       .catch((error) => {
-        setCardLoading(false)
-        onErrorRef.current(error instanceof Error ? error.message : 'Unable to load Revolut card field.')
+        setCheckoutLoading(false)
+        onErrorRef.current(error instanceof Error ? error.message : 'Unable to load Revolut checkout.')
       })
 
     return () => {
       destroyed = true
-      cardFieldRef.current?.destroy()
-      cardFieldRef.current = null
       checkoutInstance?.destroy()
     }
-  }, [email, environment, name, orderToken, phone])
-
-  useEffect(() => {
-    if (!walletTargetRef.current || !publicToken || !orderToken || amountMinor <= 0) {
-      setWalletLoading(false)
-      setWalletMethod(null)
-      return
-    }
-
-    let destroyed = false
-    let walletRequest: { render: () => Promise<void>; canMakePayment: () => Promise<'applePay' | 'googlePay' | null>; destroy: () => void } | null = null
-    let paymentsInstance: { destroy: () => void } | null = null
-    const mode: RevolutMode = environment === 'production' ? 'prod' : 'sandbox'
-
-    setWalletLoading(true)
-    setWalletMethod(null)
-
-    RevolutCheckout.payments({
-      publicToken,
-      mode,
-      locale: 'auto',
-    })
-      .then(async (payments) => {
-        if (destroyed) {
-          payments.destroy()
-          return
-        }
-
-        paymentsInstance = payments
-        walletRequest = payments.paymentRequest(walletTargetRef.current!, {
-          amount: amountMinor,
-          currency: currencyCode.toUpperCase(),
-          preferredPaymentMethod: ['applePay', 'googlePay'],
-          requestPayerName: true,
-          requestPayerEmail: true,
-          requestPayerPhone: true,
-          buttonStyle: {
-            height: '48px',
-            radius: 'large',
-            variant: 'dark',
-            action: 'pay',
-          },
-          createOrder: async () => ({ publicId: orderToken }),
-          onSuccess: () => {
-            onSuccessRef.current()
-          },
-          onError: (error) => {
-            onErrorRef.current(error?.message || 'Wallet payment failed. Please try again.')
-          },
-        })
-
-        const method = await walletRequest.canMakePayment()
-        if (destroyed) return
-
-        if (method) {
-          setWalletMethod(method)
-          await new Promise((resolve) => window.requestAnimationFrame(resolve))
-          await walletRequest.render()
-        } else {
-          setWalletMethod(null)
-          walletRequest.destroy()
-          walletRequest = null
-        }
-      })
-      .catch(() => {
-        if (!destroyed) setWalletMethod(null)
-      })
-      .finally(() => {
-        if (!destroyed) setWalletLoading(false)
-      })
-
-    return () => {
-      destroyed = true
-      walletRequest?.destroy()
-      paymentsInstance?.destroy()
-    }
-  }, [amountMinor, currencyCode, environment, orderToken, publicToken])
-
-  const walletLabel = walletMethod === 'applePay' ? 'Apple Pay' : walletMethod === 'googlePay' ? 'Google Pay' : 'wallet'
+  }, [email, environment, orderToken, publicToken])
 
   return (
     <div className="space-y-4">
-      {(publicToken || walletLoading || walletMethod) && (
-        <div className="rounded-2xl border border-gray-200 bg-gradient-to-br from-gray-950 to-gray-800 p-4 text-white shadow-sm">
-          <div className="mb-3 flex items-center gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10">
-              <Wallet className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold">Fast checkout</p>
-              <p className="text-xs text-white/65">
-                {walletLoading
-                  ? 'Checking Apple Pay and Google Pay...'
-                  : walletMethod
-                    ? `Pay instantly with ${walletLabel}.`
-                    : 'Apple Pay or Google Pay will appear here when available.'}
-              </p>
-            </div>
-          </div>
-          <div className={walletMethod ? 'block' : 'h-0 overflow-hidden'}>
-            <div ref={walletTargetRef} />
-          </div>
-          {walletLoading && (
-            <div className="flex h-12 items-center justify-center rounded-xl bg-white/10 text-xs font-medium text-white/75">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Loading wallet options...
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-gray-200" />
-        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">Pay by card</span>
-        <span className="h-px flex-1 bg-gray-200" />
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-gray-50 px-4 py-3">
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900">
+          <CreditCard className="h-4 w-4 text-amber-700" />
+          Revolut Checkout
+        </span>
+        <span className="shrink-0 text-sm font-semibold text-gray-900">{amountLabel}</span>
       </div>
-
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-gray-50 px-4 py-3">
-          <span className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900">
-            <CreditCard className="h-4 w-4 text-amber-700" />
-            Secure card payment
-          </span>
-          <span className="shrink-0 text-sm font-semibold text-gray-900">{amountLabel}</span>
-        </div>
-        <div className="relative overflow-hidden rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm transition focus-within:border-amber-500 focus-within:ring-4 focus-within:ring-amber-500/10">
-          <div ref={targetRef} className="min-h-[54px] w-full" />
-          {cardLoading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-white text-xs font-medium text-gray-500">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Loading secure card form...
+      <div className="relative min-h-[420px] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <div ref={targetRef} className="min-h-[420px] w-full" />
+        {checkoutLoading && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white px-6 text-center text-sm text-gray-500">
+            <Loader2 className="h-5 w-5 animate-spin text-amber-700" />
+            <div>
+              <p className="font-semibold text-gray-900">Loading Revolut Checkout...</p>
+              <p className="mt-1 text-xs text-gray-500">Available payment methods are loaded from Revolut.</p>
             </div>
-          )}
-        </div>
-        {validationMessage && (
-          <p className="mt-2 text-xs text-red-600">{validationMessage}</p>
+          </div>
         )}
-        <div className="grid grid-cols-2 gap-2 text-[11px] text-gray-500">
-          <div className="rounded-xl bg-gray-50 px-3 py-2">
-            <span className="block font-semibold text-gray-800">Encrypted</span>
-            Revolut handles card details.
-          </div>
-          <div className="rounded-xl bg-gray-50 px-3 py-2">
-            <span className="block font-semibold text-gray-800">No card storage</span>
-            We never see the card number.
-          </div>
-        </div>
       </div>
-
-      <Button
-        type="button"
-        className="w-full"
-        loading={submitting}
-        disabled={!ready || submitting || cardLoading}
-        onClick={() => {
-          setSubmitting(true)
-          setValidationMessage(null)
-          cardFieldRef.current?.submit({
-            name: name?.trim() || undefined,
-            email: email?.trim() || undefined,
-            phone: phone?.trim() || undefined,
-          })
-        }}
-      >
-        Pay {amountLabel} <CreditCard className="ml-1 h-4 w-4" />
-      </Button>
       <p className="px-2 text-center text-[11px] leading-5 text-gray-500">
-        Card details are handled securely by Revolut. We never store or process the card number.
+        Payments are handled securely by Revolut. We never store or process card details.
       </p>
     </div>
   )
@@ -2675,17 +2466,16 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     if (!paymentCheckoutOpen || !persistedOrder) return null
 
     const orderToken = persistedOrder.paymentCheckoutToken ?? null
-    const canShowCardField = Boolean(orderToken)
+    const publicToken = persistedOrder.paymentPublicToken ?? orderSettings?.revolutPublicToken ?? null
+    const canShowRevolutCheckout = Boolean(orderToken && publicToken)
     const paymentAmount = Number(persistedOrder.paymentAmount ?? persistedOrder.total ?? orderGrandTotal)
-    const paymentCurrencyCode = String(persistedOrder.paymentCurrency ?? currency).toUpperCase()
     const paymentAmountLabel = formatMoney(paymentAmount)
-    const paymentAmountMinor = toRevolutMinorUnits(paymentAmount, paymentCurrencyCode)
 
     return (
       <FullWidthBottomSheet open={paymentCheckoutOpen} onClose={() => setPaymentCheckoutOpen(false)}>
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
           <div>
-            <p className="text-base font-semibold text-gray-900">Card payment</p>
+            <p className="text-base font-semibold text-gray-900">Revolut Checkout</p>
             <p className="text-xs text-gray-500">
               {paymentAmountLabel}
             </p>
@@ -2713,17 +2503,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               <span>{paymentCheckoutError}</span>
             </div>
           )}
-          {canShowCardField ? (
-            <RevolutCardFieldCheckout
+          {canShowRevolutCheckout ? (
+            <RevolutEmbeddedCheckout
               orderToken={orderToken!}
-              publicToken={persistedOrder.paymentPublicToken ?? orderSettings?.revolutPublicToken ?? null}
+              publicToken={publicToken!}
               environment={orderSettings?.revolutEnvironment ?? 'sandbox'}
-              name={form.getValues('name') || undefined}
               email={form.getValues('email') || undefined}
-              phone={form.getValues('phone') || undefined}
               amountLabel={paymentAmountLabel}
-              amountMinor={paymentAmountMinor}
-              currencyCode={paymentCurrencyCode}
               onSuccess={async () => {
                 setPaymentCheckoutLoading(true)
                 setPaymentCheckoutError(null)
@@ -2743,9 +2529,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           ) : (
             <div className="rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center">
               <CreditCard className="mx-auto mb-3 h-6 w-6 text-gray-300" />
-              <p className="text-sm font-semibold text-gray-900">Card payment is not available</p>
+              <p className="text-sm font-semibold text-gray-900">Revolut Checkout is not available</p>
               <p className="mt-1 text-xs text-gray-500">
-                Revolut did not return the order token needed to render the secure card field.
+                Revolut did not return the credentials needed to render the checkout widget.
               </p>
               {persistedOrder.paymentCheckoutUrl && (
                 <Button
