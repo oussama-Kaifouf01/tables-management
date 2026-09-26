@@ -251,6 +251,45 @@ function toRevolutMinorUnits(amount: number, currencyCode: string) {
     : Math.round(safeAmount * 100)
 }
 
+function normalizeMenuCategoryName(value: unknown) {
+  return String(value ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
+function getPublicMenuCategoryPriority(category: any) {
+  const name = normalizeMenuCategoryName(category?.name)
+  if (/(starter|appet|antipast|entree|tapas|small|rosticceria|salad|salade|insalat|soup|zupp)/.test(name)) return 10
+  if (/(breakfast|brunch)/.test(name)) return 20
+  if (/(main|plat|pasta|pizza|pizze|burger|kebab|sandwich|wrap|grill|meat|fish|seafood)/.test(name)) return 40
+  if (/(side|contorni|extra|sauce|dip)/.test(name)) return 60
+  if (/(dessert|sweet|dolci|cake|ice cream|gelato)/.test(name)) return 80
+  if (/(drink|drinks|beverage|bibite|boisson|wine|beer|cocktail|coffee|cafe|tea|juice|water|soda|soft)/.test(name)) return 100
+  return 50
+}
+
+function sortPublicMenuCategories(categories: any[]) {
+  return categories.slice().sort((a, b) => {
+    const priorityDiff = getPublicMenuCategoryPriority(a) - getPublicMenuCategoryPriority(b)
+    if (priorityDiff !== 0) return priorityDiff
+    const sortDiff = Number(a?.sortOrder ?? 0) - Number(b?.sortOrder ?? 0)
+    if (sortDiff !== 0) return sortDiff
+    return String(a?.name ?? '').localeCompare(String(b?.name ?? ''))
+  })
+}
+
+function buildPublicMenuCategories(items: any[]) {
+  const categories = Array.from(
+    new Map(
+      items
+        .filter((item: any) => item.category)
+        .map((item: any) => [item.category.documentId, item.category]),
+    ).values(),
+  )
+  return sortPublicMenuCategories(categories as any[])
+}
+
 // ─── Form schema ──────────────────────────────────────────────────────────────
 
 function buildContactSchema(
@@ -1663,6 +1702,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setPreOrderItems([])
     setMenuItems([])
     setMenuCategories([])
+    setMenuCategoryId(null)
     setSeatCheckError(null)
     setCollectionMenuError(null)
     setLocationError(null)
@@ -1716,15 +1756,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         if (allowPreOrder && menuRes?.ok) {
           const menuJson = await menuRes.json()
           const items = menuJson?.data ?? []
+          const cats = buildPublicMenuCategories(items)
           setMenuItems(items)
-          const cats = Array.from(
-            new Map(
-              items
-                .filter((i: any) => i.category)
-                .map((i: any) => [i.category.documentId, i.category]),
-            ).values(),
+          setMenuCategories(cats)
+          setMenuCategoryId((current) =>
+            current && cats.some((category: any) => category.documentId === current)
+              ? current
+              : cats[0]?.documentId ?? null,
           )
-          setMenuCategories(cats as any[])
           setStep(4)
         } else {
           setStep(5)
@@ -1758,15 +1797,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       if (res.ok) {
         const json = await res.json()
         const items = json?.data ?? []
+        const cats = buildPublicMenuCategories(items)
         setMenuItems(items)
-        const cats = Array.from(
-          new Map(
-            items
-              .filter((i: any) => i.category)
-              .map((i: any) => [i.category.documentId, i.category]),
-          ).values(),
+        setMenuCategories(cats)
+        setMenuCategoryId((current) =>
+          current && cats.some((category: any) => category.documentId === current)
+            ? current
+            : cats[0]?.documentId ?? null,
         )
-        setMenuCategories(cats as any[])
       }
     } catch {
       // ignore — empty menu shown
@@ -3026,7 +3064,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     )
   }
 
-  const renderMenuGrid = ({ showOrderButton = true }: { showOrderButton?: boolean } = {}) => (
+  const renderMenuGrid = ({ showOrderButton = true }: { showOrderButton?: boolean } = {}) => {
+    const activeMenuCategoryId = menuCategoryId ?? menuCategories[0]?.documentId ?? null
+
+    return (
     <div className="min-w-0 overflow-x-hidden">
       {showOrderButton && (
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -3036,17 +3077,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       )}
       {menuCategories.length > 0 && (
         <div className="sticky top-0 z-10 mb-3 flex w-full max-w-full gap-2 overflow-x-auto overscroll-x-contain bg-white/95 pb-3 pt-1 backdrop-blur scrollbar-hide">
-          <button
-            type="button"
-            onClick={() => setMenuCategoryId(null)}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-              menuCategoryId === null
-                ? 'bg-gray-900 text-white border-gray-900'
-                : 'border-gray-200 text-gray-600 hover:border-gray-400'
-            }`}
-          >
-            {t('publicBooking.menu.all')}
-          </button>
           {menuCategories.map((cat: any) => {
             const categoryImage = resolvePublicMenuImage(cat.imageUrl)
             return (
@@ -3055,7 +3085,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 type="button"
                 onClick={() => setMenuCategoryId(cat.documentId)}
                 className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                  menuCategoryId === cat.documentId
+                  activeMenuCategoryId === cat.documentId
                     ? 'bg-gray-900 text-white border-gray-900'
                     : 'border-gray-200 text-gray-600 hover:border-gray-400'
                 }`}
@@ -3076,7 +3106,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       ) : (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {menuItems
-            .filter((item: any) => !menuCategoryId || item.category?.documentId === menuCategoryId)
+            .filter((item: any) => !activeMenuCategoryId || item.category?.documentId === activeMenuCategoryId)
             .map((item: any) => {
               const choiceGroupsForItem = getChoiceGroups(item)
               const hasChoices = choiceGroupsForItem.length > 0
@@ -3169,7 +3199,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       {renderOrderSummaryModal()}
       {renderItemChoiceSheet()}
     </div>
-  )
+    )
+  }
 
   // ── Contact form (shared) ──────────────────────────────────────────────────
 
