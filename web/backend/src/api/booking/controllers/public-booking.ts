@@ -977,7 +977,13 @@ export default {
       documentId: order.documentId,
       data: {
         paymentStatus: nextPaymentStatus,
-        ...(nextPaymentStatus === 'paid' && !order.paidAt ? { paidAt: new Date().toISOString() } : {}),
+        ...(nextPaymentStatus === 'paid'
+          ? {
+              ...(order.paidAt ? {} : { paidAt: new Date().toISOString() }),
+              sendNotification: true,
+              seenByRestaurant: false,
+            }
+          : {}),
         metadata: {
           ...(order.metadata ?? {}),
           revolut: {
@@ -1911,7 +1917,7 @@ export default {
             paymentAmount: totals.total,
             paymentCurrency: currency,
             paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
-            sendNotification: true,
+            sendNotification: paymentMethod !== 'card',
             seenByRestaurant: false,
             activityAt: new Date().toISOString(),
           },
@@ -2007,30 +2013,32 @@ export default {
         }
       }
 
-      await notifyOrderEvent({
-        eventType: 'public_order_created',
-        title: `Order succeeded - ${restaurant.name ?? restaurant.slug}`,
-        message: `${fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'} order created successfully.`,
-        restaurant,
-        orderDocumentId: order.documentId,
-        priority: 'high',
-        tags: ['white_check_mark'],
-        details: {
-          source,
-          fulfillmentMethod,
-          asap: isAsapCollectionOrder,
-          date,
-          time,
-          guestName,
-          guestPhone,
-          preOrderItems,
-          deliveryFee: deliveryQuote?.deliveryFee ?? 0,
-          paymentMethod,
-          paymentStatus,
-          paymentProvider,
-          statusUrl: getPublicOrderStatusUrl(restaurant.slug, order.documentId),
-        },
-      });
+      if (paymentMethod !== 'card') {
+        await notifyOrderEvent({
+          eventType: 'public_order_created',
+          title: `Order succeeded - ${restaurant.name ?? restaurant.slug}`,
+          message: `${fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'} order created successfully.`,
+          restaurant,
+          orderDocumentId: order.documentId,
+          priority: 'high',
+          tags: ['white_check_mark'],
+          details: {
+            source,
+            fulfillmentMethod,
+            asap: isAsapCollectionOrder,
+            date,
+            time,
+            guestName,
+            guestPhone,
+            preOrderItems,
+            deliveryFee: deliveryQuote?.deliveryFee ?? 0,
+            paymentMethod,
+            paymentStatus,
+            paymentProvider,
+            statusUrl: getPublicOrderStatusUrl(restaurant.slug, order.documentId),
+          },
+        });
+      }
 
       ctx.status = 201;
       return {

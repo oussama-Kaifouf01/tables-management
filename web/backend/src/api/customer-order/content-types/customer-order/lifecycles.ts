@@ -581,6 +581,22 @@ async function dispatchPushForNewOrder(orderDocumentId: string) {
   }
 }
 
+function isCardOrderAwaitingPayment(order: any) {
+  return order?.paymentMethod === 'card' && order?.paymentStatus !== 'paid'
+}
+
+async function releaseOrderToRestaurant(order: any) {
+  if (!order?.documentId) return
+  emitOrderNew(order)
+  await broadcastReceiverEvent(order, 'booking:new')
+  await notifyOrderCreated(order)
+  await dispatchPushForNewOrder(order.documentId)
+  await recordReadyTimeSmsWaitingForApproval({
+    orderDocumentId: order.documentId,
+    contentTypeUid: 'api::customer-order.customer-order',
+  })
+}
+
 export default {
   async beforeCreate(event: any) {
     const { data } = event.params
@@ -592,7 +608,7 @@ export default {
     const { data } = event.params
     const existing = await (strapi as any).documents('api::customer-order.customer-order').findOne({
       documentId: event.params.where.documentId,
-      fields: ['status', 'date', 'time', 'duration', 'metadata'],
+      fields: ['status', 'date', 'time', 'duration', 'metadata', 'paymentStatus'],
     })
 
     if (data.date || data.time || data.duration) {
@@ -609,26 +625,31 @@ export default {
       event.state.previousStatus = existing?.status
       data.metadata = getPreviousStatusMetadata(existing, data.status)
     }
+    if (data.paymentStatus) {
+      event.state.previousPaymentStatus = existing?.paymentStatus
+    }
   },
 
   async afterCreate(event: any) {
     emitOrdersChanged(event.result)
-    emitOrderNew(event.result)
-    await broadcastReceiverEvent(event.result, 'booking:new')
-    await notifyOrderCreated(event.result)
-
-    if (event.result?.documentId) {
-      await dispatchPushForNewOrder(event.result.documentId)
-      await recordReadyTimeSmsWaitingForApproval({
-        orderDocumentId: event.result.documentId,
-        contentTypeUid: 'api::customer-order.customer-order',
-      })
+    if (!isCardOrderAwaitingPayment(event.result)) {
+      await releaseOrderToRestaurant(event.result)
     }
   },
 
   async afterUpdate(event: any) {
     emitOrdersChanged(event.result)
     await broadcastReceiverEvent(event.result, 'bookings:changed')
+
+    const previousPaymentStatus = event.state?.previousPaymentStatus
+    if (
+      event.result?.paymentMethod === 'card' &&
+      event.result?.paymentStatus === 'paid' &&
+      previousPaymentStatus &&
+      previousPaymentStatus !== 'paid'
+    ) {
+      await releaseOrderToRestaurant(event.result)
+    }
 
     const newStatus = event.result?.status
     const prevStatus = event.state?.previousStatus
