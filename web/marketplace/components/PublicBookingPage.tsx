@@ -1916,6 +1916,15 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     const groups: Array<{ key: string; name: string; items: PublicOrderCartItem[] }> = []
     const indexByKey = new Map<string, number>()
 
+    const sortByMostExtras = (groupItems: PublicOrderCartItem[]) =>
+      [...groupItems].sort((a, b) => {
+        const optionDiff = (b.selectedOptions?.length ?? 0) - (a.selectedOptions?.length ?? 0)
+        if (optionDiff !== 0) return optionDiff
+        const priceDiff = Number(b.price ?? 0) - Number(a.price ?? 0)
+        if (priceDiff !== 0) return priceDiff
+        return String(a.cartItemKey ?? a.menuItemDocumentId).localeCompare(String(b.cartItemKey ?? b.menuItemDocumentId))
+      })
+
     for (const item of items) {
       const key = item.menuItemDocumentId || item.name
       const existingIndex = indexByKey.get(key)
@@ -1927,7 +1936,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       }
     }
 
-    return groups
+    return groups.map((group) => ({
+      ...group,
+      items: sortByMostExtras(group.items),
+    }))
   }
 
   const getOrderedCartItems = (items: PublicOrderCartItem[] = preOrderItems) =>
