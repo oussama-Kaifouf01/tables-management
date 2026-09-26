@@ -2845,34 +2845,38 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
     return (
     <div className="min-w-0 overflow-x-hidden">
-      {showOrderButton && (
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Menu</p>
-          {renderOrderSummaryButton(true)}
-        </div>
-      )}
-      {menuCategories.length > 0 && (
-        <div className="sticky top-0 z-10 mb-3 flex w-full max-w-full gap-2 overflow-x-auto overscroll-x-contain bg-white/95 pb-3 pt-1 backdrop-blur scrollbar-hide">
-          {menuCategories.map((cat: any) => {
-            const categoryImage = resolvePublicMenuImage(cat.imageUrl)
-            return (
-              <button
-                key={cat.documentId}
-                type="button"
-                onClick={() => setMenuCategoryId(cat.documentId)}
-                className={`flex shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                  activeMenuCategoryId === cat.documentId
-                    ? 'bg-gray-900 text-white border-gray-900'
-                    : 'border-gray-200 text-gray-600 hover:border-gray-400'
-                }`}
-              >
-                {categoryImage && (
-                  <img src={categoryImage} alt="" className="h-5 w-5 rounded-full object-cover" />
-                )}
-                {cat.name}
-              </button>
-            )
-          })}
+      {(showOrderButton || menuCategories.length > 0) && (
+        <div className="sticky top-0 z-20 mb-3 border-b border-gray-100 bg-white/95 px-3 pb-3 pt-3 backdrop-blur">
+          {showOrderButton && (
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Menu</p>
+              {renderOrderSummaryButton(true)}
+            </div>
+          )}
+          {menuCategories.length > 0 && (
+            <div className="flex w-full max-w-full gap-2 overflow-x-auto overscroll-x-contain scrollbar-hide">
+              {menuCategories.map((cat: any) => {
+                const categoryImage = resolvePublicMenuImage(cat.imageUrl)
+                return (
+                  <button
+                    key={cat.documentId}
+                    type="button"
+                    onClick={() => setMenuCategoryId(cat.documentId)}
+                    className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                      activeMenuCategoryId === cat.documentId
+                        ? 'bg-gray-900 text-white border-gray-900'
+                        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-400'
+                    }`}
+                  >
+                    {categoryImage && (
+                      <img src={categoryImage} alt="" className="h-5 w-5 rounded-full object-cover" />
+                    )}
+                    {cat.name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
       )}
       {menuLoading ? (
@@ -2880,7 +2884,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       ) : menuItems.length === 0 ? (
         <p className="text-sm text-gray-400 py-8 text-center">{t('publicBooking.noMenuItems')}</p>
       ) : (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 px-3 pb-3 lg:grid-cols-2">
           {menuItems
             .filter((item: any) => !activeMenuCategoryId || item.category?.documentId === activeMenuCategoryId)
             .map((item: any) => {
@@ -4435,7 +4439,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         {renderOrderSummaryButton(true)}
                       </div>
                     </div>
-                    <div className="mb-3 min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-2xl border border-gray-100 bg-white p-3 pr-2 shadow-inner">
+                    <div className="mb-3 min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden rounded-2xl border border-gray-100 bg-white shadow-inner">
                       {renderMenuGrid({ showOrderButton: false })}
                     </div>
                     {collectionMenuError && (
