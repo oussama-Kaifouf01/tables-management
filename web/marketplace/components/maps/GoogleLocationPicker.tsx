@@ -22,10 +22,26 @@ const DEFAULT_CENTER = { latitude: 33.57311, longitude: -7.589843 }
 const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 let googleMapsPromise: Promise<typeof google> | null = null
 let optionsConfigured = false
+const MAP_LOAD_TIMEOUT_MS = 12000
+
+function withMapLoadTimeout<T>(promise: Promise<T>) {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => {
+      window.setTimeout(() => {
+        reject(
+          new Error(
+            'Google Maps took too long to load. Check the API key, referrer restrictions, and enabled Google Maps APIs.',
+          ),
+        )
+      }, MAP_LOAD_TIMEOUT_MS)
+    }),
+  ])
+}
 
 function loadGoogleMaps() {
   if (!apiKey) {
-    return Promise.reject(new Error('Missing VITE_GOOGLE_MAPS_API_KEY.'))
+    return Promise.reject(new Error('Missing NEXT_PUBLIC_GOOGLE_MAPS_API_KEY.'))
   }
 
   if (!googleMapsPromise) {
@@ -34,12 +50,17 @@ function loadGoogleMaps() {
       optionsConfigured = true
     }
 
-    googleMapsPromise = Promise.all([
-      importLibrary('maps'),
-      importLibrary('places'),
-      importLibrary('geocoding'),
-      importLibrary('marker'),
-    ]).then(() => google)
+    googleMapsPromise = withMapLoadTimeout(
+      Promise.all([
+        importLibrary('maps'),
+        importLibrary('places'),
+        importLibrary('geocoding'),
+        importLibrary('marker'),
+      ]).then(() => google),
+    ).catch((error) => {
+      googleMapsPromise = null
+      throw error
+    })
   }
 
   return googleMapsPromise

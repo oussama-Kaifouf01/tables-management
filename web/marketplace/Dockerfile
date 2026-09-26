@@ -7,7 +7,10 @@ FROM node:24-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+ARG NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+ARG VITE_GOOGLE_MAPS_API_KEY
+ENV NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=$NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+RUN if [ -z "$NEXT_PUBLIC_GOOGLE_MAPS_API_KEY" ] && [ -n "$VITE_GOOGLE_MAPS_API_KEY" ]; then export NEXT_PUBLIC_GOOGLE_MAPS_API_KEY="$VITE_GOOGLE_MAPS_API_KEY"; fi && npm run build
 
 FROM node:24-alpine AS runner
 WORKDIR /app
