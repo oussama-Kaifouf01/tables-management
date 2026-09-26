@@ -158,14 +158,14 @@
       "default": "sandbox"
     },
     "revolutSandboxApiKey": {
-      "type": "password",
+      "type": "string",
       "private": true
     },
     "revolutSandboxPublicKey": {
       "type": "string"
     },
     "revolutProductionApiKey": {
-      "type": "password",
+      "type": "string",
       "private": true
     },
     "revolutProductionPublicKey": {
