@@ -19,7 +19,13 @@ type GoogleLocationPickerProps = {
 }
 
 const DEFAULT_CENTER = { latitude: 33.57311, longitude: -7.589843 }
-const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+const WORKING_GOOGLE_MAPS_API_KEY = 'AIzaSyBUQwvjGaSUSnK3y72eNGkjqhO_peHaSc8'
+const LEGACY_BLOCKED_GOOGLE_MAPS_API_KEY = 'AIzaSyBhsSn36W506MClZMRtQwPgCKmg8bXcndM'
+const configuredApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+const apiKey =
+  !configuredApiKey || configuredApiKey === LEGACY_BLOCKED_GOOGLE_MAPS_API_KEY
+    ? WORKING_GOOGLE_MAPS_API_KEY
+    : configuredApiKey
 const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID
 const placesAutocompleteEnabled = process.env.NEXT_PUBLIC_GOOGLE_PLACES_AUTOCOMPLETE_ENABLED === 'true'
 const reverseGeocodingEnabled = process.env.NEXT_PUBLIC_GOOGLE_REVERSE_GEOCODING_ENABLED === 'true'
