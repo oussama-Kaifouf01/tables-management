@@ -3,6 +3,7 @@ import { buildEndOfDayReport, buildShiftReport, buildItemSalesReport } from '../
 
 // ── PAN guard: reject if gatewayRef looks like a raw card number ──────────────
 const PAN_PATTERN = /^\d{13,19}$/;
+const DIETARY_TAG_UID = 'api::dietary-tag.dietary-tag' as any;
 
 // ── State machine: valid transitions ─────────────────────────────────────────
 const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -675,10 +676,91 @@ export default {
 
     const updated = await strapi.documents('api::menu-item.menu-item').findOne({
       documentId: ctx.params.id,
-      populate: { category: true, variants: true, modifiers: true },
+      populate: { category: true, variants: true, modifiers: true, dietaryTags: true },
     });
 
     return ctx.send({ data: updated });
+  },
+
+  // GET /pos/dietary-tags
+  async listDietaryTags(ctx: any) {
+    const restaurant = await assertMenuAccess(ctx, strapi);
+    if (!restaurant) return;
+
+    const tags = await strapi.documents(DIETARY_TAG_UID).findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      sort: ['sortOrder:asc', 'name:asc'],
+      pagination: { pageSize: 100 },
+    });
+
+    return ctx.send({ data: tags });
+  },
+
+  // POST /pos/dietary-tags
+  async createDietaryTag(ctx: any) {
+    const restaurant = await assertMenuAccess(ctx, strapi);
+    if (!restaurant) return;
+
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const name = String(body.name ?? '').trim();
+    if (!name) return ctx.badRequest('name is required');
+
+    const tag = await strapi.documents(DIETARY_TAG_UID).create({
+      data: {
+        bookosId: String(body.bookosId ?? `diet-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),
+        name,
+        icon: String(body.icon ?? 'AlertTriangle').trim() || 'AlertTriangle',
+        color: String(body.color ?? '#B7791F').trim() || '#B7791F',
+        sortOrder: Number(body.sortOrder ?? 0) || 0,
+        restaurant: restaurant.documentId,
+      },
+    });
+
+    return ctx.created({ data: tag });
+  },
+
+  // PUT /pos/dietary-tags/:id
+  async updateDietaryTag(ctx: any) {
+    const restaurant = await assertMenuAccess(ctx, strapi);
+    if (!restaurant) return;
+
+    const tag = await strapi.documents(DIETARY_TAG_UID).findOne({
+      documentId: ctx.params.id,
+      populate: { restaurant: { fields: ['documentId'] } },
+    }) as any;
+    if (!tag) return ctx.notFound('Dietary tag not found');
+    if (tag.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const data: any = {};
+    if (body.name !== undefined) data.name = String(body.name).trim();
+    if (body.icon !== undefined) data.icon = String(body.icon).trim() || 'AlertTriangle';
+    if (body.color !== undefined) data.color = String(body.color).trim() || '#B7791F';
+    if (body.sortOrder !== undefined) data.sortOrder = Number(body.sortOrder) || 0;
+    if (data.name === '') return ctx.badRequest('name is required');
+
+    const updated = await strapi.documents(DIETARY_TAG_UID).update({
+      documentId: ctx.params.id,
+      data,
+    });
+
+    return ctx.send({ data: updated });
+  },
+
+  // DELETE /pos/dietary-tags/:id
+  async deleteDietaryTag(ctx: any) {
+    const restaurant = await assertMenuAccess(ctx, strapi);
+    if (!restaurant) return;
+
+    const tag = await strapi.documents(DIETARY_TAG_UID).findOne({
+      documentId: ctx.params.id,
+      populate: { restaurant: { fields: ['documentId'] } },
+    }) as any;
+    if (!tag) return ctx.notFound('Dietary tag not found');
+    if (tag.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+
+    await strapi.documents(DIETARY_TAG_UID).delete({ documentId: ctx.params.id });
+    return ctx.send({ data: { documentId: ctx.params.id } });
   },
 
   // GET /pos/reports/end-of-day

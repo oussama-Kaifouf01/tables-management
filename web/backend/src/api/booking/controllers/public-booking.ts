@@ -63,10 +63,21 @@ function getDemoMenuImageUrl(slug: string | undefined, categoryName: unknown, ty
 function toPublicMenuItem(item: any, publicBase: string, slug?: string) {
   const categoryFallback = getDemoMenuImageUrl(slug, item?.category?.name, 'category');
   const itemFallback = getDemoMenuImageUrl(slug, item?.category?.name, 'item');
+  const dietaryTags = (Array.isArray(item?.dietaryTags) ? item.dietaryTags : [])
+    .map((tag: any) => ({
+      documentId: tag.documentId,
+      name: tag.name,
+      icon: tag.icon ?? 'AlertTriangle',
+      color: tag.color ?? '#B7791F',
+      sortOrder: Number(tag.sortOrder ?? 0),
+    }))
+    .filter((tag: any) => tag.documentId && tag.name)
+    .sort((a: any, b: any) => a.sortOrder - b.sortOrder || String(a.name).localeCompare(String(b.name)));
 
   return {
     ...item,
     imageUrl: toPublicImageUrl(item?.imageUrl, publicBase) ?? toPublicImageUrl(itemFallback, publicBase),
+    dietaryTags,
     category: item?.category
       ? {
           ...item.category,
@@ -2189,7 +2200,7 @@ export default {
         isAvailable: { $eq: true },
         deleted: { $ne: true },
       },
-      populate: { category: true, variants: true, modifiers: true },
+      populate: { category: true, variants: true, modifiers: true, dietaryTags: true },
       pagination: { pageSize: 200 },
       sort: ['sortOrder:asc', 'name:asc'],
     });
@@ -2221,6 +2232,7 @@ export default {
         category: { fields: ['documentId', 'name'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
         modifiers: { fields: ['name', 'priceDelta'] },
+        dietaryTags: { fields: ['documentId', 'name', 'icon', 'color', 'sortOrder'] },
       },
       pagination: { pageSize: 200 },
       sort: ['sortOrder:asc', 'name:asc'],

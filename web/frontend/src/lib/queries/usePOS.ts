@@ -11,6 +11,7 @@ import type {
   MenuItem,
   MenuItemVariant,
   MenuModifier,
+  DietaryTag,
   POSOrder,
   POSOrderItem,
   POSPayment,
@@ -29,6 +30,16 @@ export const TAX_CLASS_RATE: Record<string, number> = {
   reduced: 0.1,
   zero: 0.0,
 }
+
+export const DEFAULT_DIETARY_TAGS: Array<{ name: string; icon: string; color: string; sortOrder: number }> = [
+  { name: 'Milk', icon: 'Milk', color: '#2563EB', sortOrder: 10 },
+  { name: 'Gluten', icon: 'Wheat', color: '#B7791F', sortOrder: 20 },
+  { name: 'Sulphites', icon: 'Wine', color: '#7C3AED', sortOrder: 30 },
+  { name: 'Soy', icon: 'Sprout', color: '#16A34A', sortOrder: 40 },
+  { name: 'Sesame', icon: 'CircleDot', color: '#D97706', sortOrder: 50 },
+  { name: 'Lupin', icon: 'Flower2', color: '#DB2777', sortOrder: 60 },
+  { name: 'Nuts', icon: 'Nut', color: '#92400E', sortOrder: 70 },
+]
 
 function selectedOptionTotal(selectedOptions: unknown): number {
   if (!Array.isArray(selectedOptions)) return 0
@@ -161,6 +172,92 @@ export async function uploadMenuImage(file: File): Promise<string> {
   return imageUrl
 }
 
+// Dietary / allergy tags
+
+export function useDietaryTags() {
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  return useQuery({
+    queryKey: ['dietary-tags', restaurantId],
+    queryFn: () =>
+      strapiGet<DietaryTag[]>('/api/pos/dietary-tags'),
+    enabled: !!restaurantId,
+    staleTime: 30_000,
+  })
+}
+
+export function useEnsureDefaultDietaryTags() {
+  const qc = useQueryClient()
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  return useMutation({
+    mutationFn: async (existingTags: DietaryTag[] = []) => {
+      if (!restaurantId) return []
+      const existingNames = new Set(existingTags.map((tag) => tag.name.trim().toLowerCase()))
+      const missing = DEFAULT_DIETARY_TAGS.filter((tag) => !existingNames.has(tag.name.toLowerCase()))
+      const created: DietaryTag[] = []
+      for (const tag of missing) {
+        const response = await strapiPost<DietaryTag>('/api/pos/dietary-tags', {
+          data: {
+            ...tag,
+            bookosId: `diet-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          },
+        })
+        created.push((response as any)?.data ?? response)
+      }
+      return created
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['dietary-tags', restaurantId] })
+    },
+    onError: () => toast.error('Failed to create default dietary tags'),
+  })
+}
+
+export function useCreateDietaryTag() {
+  const qc = useQueryClient()
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  return useMutation({
+    mutationFn: (data: { name: string; icon: string; color: string; sortOrder?: number }) =>
+      strapiPost<DietaryTag>('/api/pos/dietary-tags', {
+        data: {
+          ...data,
+          bookosId: `diet-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        },
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['dietary-tags', restaurantId] })
+      toast.success('Dietary tag created')
+    },
+    onError: () => toast.error('Failed to create dietary tag'),
+  })
+}
+
+export function useUpdateDietaryTag() {
+  const qc = useQueryClient()
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  return useMutation({
+    mutationFn: ({ documentId, ...data }: { documentId: string; name?: string; icon?: string; color?: string; sortOrder?: number }) =>
+      strapiPut<DietaryTag>(`/api/pos/dietary-tags/${documentId}`, { data }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['dietary-tags', restaurantId] })
+      toast.success('Dietary tag updated')
+    },
+    onError: () => toast.error('Failed to update dietary tag'),
+  })
+}
+
+export function useDeleteDietaryTag() {
+  const qc = useQueryClient()
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  return useMutation({
+    mutationFn: (documentId: string) => strapiDelete(`/api/pos/dietary-tags/${documentId}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['dietary-tags', restaurantId] })
+      toast.success('Dietary tag deleted')
+    },
+    onError: () => toast.error('Failed to delete dietary tag'),
+  })
+}
+
 // ── Menu Items ─────────────────────────────────────────────────────────────────
 
 export function useMenuItems(categoryId?: string | null) {
@@ -184,7 +281,7 @@ async function refreshMenuStores(restaurantId: string | null) {
     }),
     strapiGet<MenuItem[]>('/api/menu-items', {
       filters: { restaurant: { documentId: { $eq: restaurantId } }, deleted: { $ne: true } },
-      populate: { category: true, variants: true, modifiers: true },
+      populate: { category: true, variants: true, modifiers: true, dietaryTags: true },
       sort: ['sortOrder:asc', 'name:asc'],
       pagination: { pageSize: 500 },
     }),
@@ -200,14 +297,15 @@ async function refreshMenuStores(restaurantId: string | null) {
 export function useCreateMenuItem() {
   const restaurantId = useAppStore((s) => s.restaurantId)
   return useMutation({
-    mutationFn: (data: Partial<MenuItem> & { categoryDocumentId?: string }) => {
-      const { categoryDocumentId, ...rest } = data
+    mutationFn: (data: Partial<MenuItem> & { categoryDocumentId?: string; dietaryTagDocumentIds?: string[] }) => {
+      const { categoryDocumentId, dietaryTagDocumentIds, ...rest } = data
       return strapiPost<MenuItem>('/api/menu-items', {
         data: {
           ...rest,
           bookosId: `mitem-${Date.now()}`,
           restaurant: restaurantId,
           category: categoryDocumentId ?? null,
+          dietaryTags: dietaryTagDocumentIds ?? [],
         },
       })
     },
@@ -222,11 +320,17 @@ export function useCreateMenuItem() {
 
 export function useUpdateMenuItem() {
   return useMutation({
-    mutationFn: ({ documentId, categoryDocumentId, ...data }: { documentId: string; categoryDocumentId?: string | null } & Partial<MenuItem>) =>
+    mutationFn: ({
+      documentId,
+      categoryDocumentId,
+      dietaryTagDocumentIds,
+      ...data
+    }: { documentId: string; categoryDocumentId?: string | null; dietaryTagDocumentIds?: string[] } & Partial<MenuItem>) =>
       strapiPut<MenuItem>(`/api/menu-items/${documentId}`, {
         data: {
           ...data,
           category: categoryDocumentId !== undefined ? categoryDocumentId : undefined,
+          dietaryTags: dietaryTagDocumentIds !== undefined ? dietaryTagDocumentIds : undefined,
         },
       }),
     onSuccess: async (resp) => {
@@ -275,7 +379,7 @@ export function useSetItemAvailability() {
 async function refreshMenuItemInDexie(menuItemDocumentId: string) {
   try {
     const resp = await strapiGet<MenuItem>(`/api/menu-items/${menuItemDocumentId}`, {
-      populate: { category: true, variants: true, modifiers: true },
+      populate: { category: true, variants: true, modifiers: true, dietaryTags: true },
     })
     const item = normalizeMenuItem((resp as any)?.data ?? resp)
     if (item?.documentId) await db.menuItems.put(item)

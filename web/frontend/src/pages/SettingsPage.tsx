@@ -967,6 +967,7 @@ function PrinterSetupCard({ restaurant }: { restaurant: any }) {
             category: null,
             variants: [],
             modifiers: [],
+            dietaryTags: [],
           },
           variant: null,
         },

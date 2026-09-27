@@ -63,6 +63,12 @@
       "relation": "oneToMany",
       "target": "api::menu-modifier.menu-modifier",
       "mappedBy": "menuItem"
+    },
+    "dietaryTags": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::dietary-tag.dietary-tag",
+      "inversedBy": "menuItems"
     }
   }
 }

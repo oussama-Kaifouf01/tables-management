@@ -34,6 +34,15 @@ import {
   CreditCard,
   Wallet,
   Trash2,
+  Milk,
+  Wheat,
+  Wine,
+  Sprout,
+  CircleDot,
+  Flower2,
+  Nut,
+  AlertTriangle,
+  type LucideIcon,
 } from 'lucide-react'
 import { format, addDays, startOfWeek } from 'date-fns'
 import { Button } from '@/components/ui/Button'
@@ -64,6 +73,17 @@ type FulfillmentMethod = 'pickup' | 'delivery'
 type CollectionOrderStatus = 'request' | 'approved' | 'arrived' | 'in_delivery' | 'left' | 'canceled'
 type PaymentMethod = 'pay_on_arrival' | 'card'
 type PaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded'
+
+const DIETARY_ICON_MAP: Record<string, LucideIcon> = {
+  Milk,
+  Wheat,
+  Wine,
+  Sprout,
+  CircleDot,
+  Flower2,
+  Nut,
+  AlertTriangle,
+}
 
 type SelectedMenuOption = {
   name: string
@@ -2623,6 +2643,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     const itemImage = resolvePublicMenuImage(choiceItem.imageUrl)
     const itemDescription = getItemDescription(choiceItem)
     const itemIngredients = getItemIngredients(choiceItem)
+    const dietaryTags = Array.isArray(choiceItem.dietaryTags) ? choiceItem.dietaryTags : []
     const existingChoiceQty = preOrderItems
       .filter((item) => item.menuItemDocumentId === choiceItem.documentId)
       .reduce((sum, item) => sum + item.quantity, 0)
@@ -2717,6 +2738,29 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         {ingredient}
                       </span>
                     ))}
+                  </div>
+                </div>
+              )}
+
+              {dietaryTags.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">
+                    Dietary and Allergy information
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {dietaryTags.map((tag: any) => {
+                      const Icon = DIETARY_ICON_MAP[tag.icon as string] ?? AlertTriangle
+                      const color = tag.color || '#B7791F'
+                      return (
+                        <span
+                          key={tag.documentId ?? tag.name}
+                          className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-700"
+                        >
+                          <Icon className="h-3.5 w-3.5" style={{ color }} aria-hidden="true" />
+                          {tag.name}
+                        </span>
+                      )
+                    })}
                   </div>
                 </div>
               )}
@@ -2844,9 +2888,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     const activeMenuCategoryId = menuCategoryId ?? menuCategories[0]?.documentId ?? null
 
     return (
-    <div className="min-w-0 overflow-x-hidden">
+    <div className="relative min-w-0 max-w-full">
       {(showOrderButton || menuCategories.length > 0) && (
-        <div className="sticky top-0 z-20 mb-3 border-b border-gray-100 bg-white/95 px-3 pb-3 pt-3 backdrop-blur">
+        <div className="sticky top-0 z-30 mb-3 max-w-full border-b border-gray-100 bg-white/95 px-3 pb-3 pt-3 backdrop-blur">
           {showOrderButton && (
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Menu</p>
@@ -2854,7 +2898,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             </div>
           )}
           {menuCategories.length > 0 && (
-            <div className="flex w-full max-w-full gap-2 overflow-x-auto overscroll-x-contain scrollbar-hide">
+            <div className="min-w-0 max-w-full overflow-hidden">
+              <div className="flex w-full max-w-full gap-2 overflow-x-auto overscroll-x-contain whitespace-nowrap pb-0.5 scrollbar-hide">
               {menuCategories.map((cat: any) => {
                 const categoryImage = resolvePublicMenuImage(cat.imageUrl)
                 return (
@@ -2875,6 +2920,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   </button>
                 )
               })}
+              </div>
             </div>
           )}
         </div>
@@ -2884,7 +2930,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       ) : menuItems.length === 0 ? (
         <p className="text-sm text-gray-400 py-8 text-center">{t('publicBooking.noMenuItems')}</p>
       ) : (
-        <div className="grid grid-cols-1 gap-3 px-3 pb-3 lg:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-3 overflow-x-hidden px-3 pb-3 lg:grid-cols-2">
           {menuItems
             .filter((item: any) => !activeMenuCategoryId || item.category?.documentId === activeMenuCategoryId)
             .map((item: any) => {

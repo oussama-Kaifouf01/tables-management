@@ -89,6 +89,30 @@ export default {
       handler: 'pos.setItemAvailability',
       config: { policies: [] },
     },
+    {
+      method: 'GET',
+      path: '/pos/dietary-tags',
+      handler: 'pos.listDietaryTags',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/dietary-tags',
+      handler: 'pos.createDietaryTag',
+      config: { policies: [] },
+    },
+    {
+      method: 'PUT',
+      path: '/pos/dietary-tags/:id',
+      handler: 'pos.updateDietaryTag',
+      config: { policies: [] },
+    },
+    {
+      method: 'DELETE',
+      path: '/pos/dietary-tags/:id',
+      handler: 'pos.deleteDietaryTag',
+      config: { policies: [] },
+    },
     // ── Day Sessions ─────────────────────────────────────────────────────────
     {
       method: 'GET',

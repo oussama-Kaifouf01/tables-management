@@ -1,0 +1,49 @@
+{
+  "kind": "collectionType",
+  "collectionName": "dietary_tags",
+  "info": {
+    "singularName": "dietary-tag",
+    "pluralName": "dietary-tags",
+    "displayName": "Dietary Tag",
+    "description": "Restaurant-specific dietary and allergy information assignable to menu items"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "icon": {
+      "type": "string",
+      "default": "AlertTriangle"
+    },
+    "color": {
+      "type": "string",
+      "default": "#B7791F"
+    },
+    "sortOrder": {
+      "type": "integer",
+      "default": 0
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "dietaryTags"
+    },
+    "menuItems": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::menu-item.menu-item",
+      "mappedBy": "dietaryTags"
+    }
+  }
+}

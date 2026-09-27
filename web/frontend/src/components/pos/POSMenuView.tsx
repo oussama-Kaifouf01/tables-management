@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import { Plus, Pencil, List, ScanLine, FileJson, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { MenuPhotoImportModal } from './MenuPhotoImportModal'
@@ -17,11 +17,16 @@ import {
   useDeleteMenuCategory,
   useSetItemAvailability,
   useDeleteMenuItem,
+  useCreateDietaryTag,
+  useDeleteDietaryTag,
+  useDietaryTags,
+  useEnsureDefaultDietaryTags,
+  useUpdateDietaryTag,
 } from '@/lib/queries/usePOS'
 import { useUIStore } from '@/lib/store/useUIStore'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import { resolveMenuCategoryImageUrl, resolveMenuItemImageUrl } from '@/lib/pos/images'
-import type { MenuCategory, MenuItem } from '@/lib/types/pos'
+import type { DietaryTag, MenuCategory, MenuItem } from '@/lib/types/pos'
 
 const EMPTY_MENU_CATEGORIES: MenuCategory[] = []
 const EMPTY_MENU_ITEMS: MenuItem[] = []
@@ -198,6 +203,151 @@ function DeleteCategoryModal({
   )
 }
 
+function DietaryTagsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { data: tagsResp, isLoading } = useDietaryTags()
+  const tags: DietaryTag[] = (tagsResp as any)?.data ?? []
+  const ensureDefaults = useEnsureDefaultDietaryTags()
+  const createTag = useCreateDietaryTag()
+  const updateTag = useUpdateDietaryTag()
+  const deleteTag = useDeleteDietaryTag()
+
+  const [name, setName] = useState('')
+  const [icon, setIcon] = useState('AlertTriangle')
+  const [color, setColor] = useState('#B7791F')
+  const [defaultsRequested, setDefaultsRequested] = useState(false)
+
+  useEffect(() => {
+    if (!open) {
+      setDefaultsRequested(false)
+      return
+    }
+    if (!defaultsRequested && !isLoading && tags.length === 0 && !ensureDefaults.isPending) {
+      setDefaultsRequested(true)
+      ensureDefaults.mutate(tags)
+    }
+  }, [open, defaultsRequested, isLoading, tags, ensureDefaults])
+
+  const resetForm = () => {
+    setName('')
+    setIcon('AlertTriangle')
+    setColor('#B7791F')
+  }
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!name.trim()) return
+    await createTag.mutateAsync({
+      name: name.trim(),
+      icon: icon.trim() || 'AlertTriangle',
+      color: color.trim() || '#B7791F',
+      sortOrder: tags.length * 10 + 100,
+    })
+    resetForm()
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Dietary & allergies" size="lg">
+      <div className="space-y-4">
+        <p className="text-sm text-[var(--color-text-muted)]">
+          Create reusable allergy or dietary tags, then assign them to menu items from the item editor.
+        </p>
+
+        <form onSubmit={submit} className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 md:grid-cols-[1fr_160px_96px_auto]">
+          <POSVisualKeyboardField
+            label="Name"
+            value={name}
+            onChange={setName}
+            placeholder="e.g. Egg"
+            inputClassName="h-9 text-sm"
+          />
+          <POSVisualKeyboardField
+            label="Icon"
+            value={icon}
+            onChange={setIcon}
+            placeholder="e.g. Egg"
+            inputClassName="h-9 text-sm"
+          />
+          <label className="space-y-1 text-xs font-medium text-[var(--color-text-muted)]">
+            <span>Color</span>
+            <input
+              type="color"
+              value={color}
+              onChange={(event) => setColor(event.target.value)}
+              className="h-9 w-full rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-transparent"
+            />
+          </label>
+          <div className="flex items-end">
+            <Button type="submit" size="sm" loading={createTag.isPending} disabled={!name.trim()}>
+              <Plus className="h-4 w-4" />
+              Add
+            </Button>
+          </div>
+        </form>
+
+        <div className="space-y-2">
+          {isLoading || ensureDefaults.isPending ? (
+            <div className="space-y-2">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <Skeleton key={index} variant="text" />
+              ))}
+            </div>
+          ) : tags.length === 0 ? (
+            <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-default)] p-5 text-center">
+              <p className="text-sm text-[var(--color-text-muted)]">No dietary tags yet.</p>
+              <Button type="button" size="sm" className="mt-3" onClick={() => ensureDefaults.mutate(tags)}>
+                Create defaults
+              </Button>
+            </div>
+          ) : (
+            tags.map((tag) => (
+              <div
+                key={tag.documentId}
+                className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3 md:grid-cols-[1fr_160px_96px_auto]"
+              >
+                <POSVisualKeyboardField
+                  value={tag.name}
+                  onChange={(value) => updateTag.mutate({ documentId: tag.documentId, name: value })}
+                  inputClassName="h-8 text-sm"
+                />
+                <POSVisualKeyboardField
+                  value={tag.icon}
+                  onChange={(value) => updateTag.mutate({ documentId: tag.documentId, icon: value || 'AlertTriangle' })}
+                  inputClassName="h-8 text-sm"
+                />
+                <input
+                  type="color"
+                  value={tag.color || '#B7791F'}
+                  onChange={(event) => updateTag.mutate({ documentId: tag.documentId, color: event.target.value })}
+                  className="h-8 w-full rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-transparent"
+                  aria-label={`${tag.name} color`}
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold text-white"
+                    style={{ backgroundColor: tag.color || '#B7791F' }}
+                  >
+                    {tag.name}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${tag.name}`}
+                    onClick={() => {
+                      if (confirm(`Delete dietary tag "${tag.name}"?`)) deleteTag.mutate(tag.documentId)
+                    }}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors hover:bg-red-500/10 hover:text-[var(--color-accent-red)]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
 const STATION_COLOR: Record<string, string> = {
   kitchen: 'bg-orange-500/10 text-orange-400',
   bar: 'bg-blue-500/10 text-blue-400',
@@ -220,6 +370,7 @@ export function POSMenuView() {
   const [showItemModal, setShowItemModal] = useState(false)
   const [showPhotoImport, setShowPhotoImport] = useState(false)
   const [showJsonImport, setShowJsonImport] = useState(false)
+  const [showDietaryTags, setShowDietaryTags] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
 
   const { data: catsResp, isLoading: catsLoading } = useMenuCategories()
@@ -405,6 +556,10 @@ export function POSMenuView() {
               <FileJson className="h-4 w-4 mr-1" />
               Import from JSON
             </Button>
+            <Button size="sm" variant="secondary" onClick={() => setShowDietaryTags(true)}>
+              <List className="h-4 w-4 mr-1" />
+              Dietary & allergies
+            </Button>
             <Button size="sm" variant="secondary" onClick={() => setShowPhotoImport(true)}>
               <ScanLine className="h-4 w-4 mr-1" />
               Import from photos
@@ -492,6 +647,15 @@ export function POSMenuView() {
                     {item.orderRole === 'child_only' && (
                       <Badge variant="amber">Extra only</Badge>
                     )}
+                    {(item.dietaryTags ?? []).map((tag) => (
+                      <span
+                        key={tag.documentId}
+                        className="rounded-full px-1.5 py-0.5 text-xs font-medium text-white"
+                        style={{ backgroundColor: tag.color || '#B7791F' }}
+                      >
+                        {tag.name}
+                      </span>
+                    ))}
                     <span className={`text-xs px-1.5 py-0.5 rounded-full ${STATION_COLOR[item.prepStation]}`}>
                       {item.prepStation}
                     </span>
@@ -561,6 +725,7 @@ export function POSMenuView() {
       />
       <MenuPhotoImportModal open={showPhotoImport} onClose={() => setShowPhotoImport(false)} />
       <MenuJsonImportModal open={showJsonImport} onClose={() => setShowJsonImport(false)} />
+      <DietaryTagsModal open={showDietaryTags} onClose={() => setShowDietaryTags(false)} />
       <DeleteCategoryModal
         open={!!deletingCategory}
         category={deletingCategory}

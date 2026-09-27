@@ -17,6 +17,7 @@ import {
   useDeleteMenuItemVariant,
   useCreateMenuModifier,
   useDeleteMenuModifier,
+  useDietaryTags,
 } from '@/lib/queries/usePOS'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { MenuItem } from '@/lib/types/pos'
@@ -55,6 +56,8 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
   const categories = (catsResp as any)?.data ?? []
   const { data: allItemsResp } = useMenuItems()
   const allItems: MenuItem[] = (allItemsResp as any)?.data ?? []
+  const { data: dietaryTagsResp } = useDietaryTags()
+  const dietaryTags = (dietaryTagsResp as any)?.data ?? []
 
   const createItem = useCreateMenuItem()
   const updateItem = useUpdateMenuItem()
@@ -70,6 +73,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
   const [newModifierDelta, setNewModifierDelta] = useState('')
   const [extraCategoryIds, setExtraCategoryIds] = useState<string[]>([])
   const [extraItemIds, setExtraItemIds] = useState<string[]>([])
+  const [dietaryTagIds, setDietaryTagIds] = useState<string[]>([])
 
   const {
     register,
@@ -123,6 +127,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
       })
       setExtraCategoryIds(item.extraAppliesToCategories ?? [])
       setExtraItemIds(item.extraAppliesToItems ?? [])
+      setDietaryTagIds((item.dietaryTags ?? []).map((tag) => tag.documentId))
     } else if (open && !item) {
       reset({
         name: '',
@@ -140,6 +145,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
       })
       setExtraCategoryIds([])
       setExtraItemIds([])
+      setDietaryTagIds([])
     }
   }, [open, item, defaultCategoryDocumentId, reset])
 
@@ -161,6 +167,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         orderRole: data.orderRole,
         extraAppliesToCategories: isChildOnly ? extraCategoryIds : [],
         extraAppliesToItems: isChildOnly ? extraItemIds : [],
+        dietaryTagDocumentIds: dietaryTagIds,
         categoryDocumentId: data.categoryDocumentId || null,
       })
     } else {
@@ -178,6 +185,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         orderRole: data.orderRole,
         extraAppliesToCategories: isChildOnly ? extraCategoryIds : [],
         extraAppliesToItems: isChildOnly ? extraItemIds : [],
+        dietaryTagDocumentIds: dietaryTagIds,
         categoryDocumentId: data.categoryDocumentId || undefined,
       })
     }
@@ -296,6 +304,45 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
               onChange={(value) => setValue('imageUrl', value, { shouldDirty: true, shouldValidate: true })}
             />
           </div>
+        </div>
+
+        <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+          <div>
+            <p className="text-sm font-medium text-[var(--color-text-primary)]">Dietary and allergy information</p>
+            <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+              Optional. Assign existing allergy or dietary tags to this item.
+            </p>
+          </div>
+          {dietaryTags.length === 0 ? (
+            <p className="text-xs text-[var(--color-text-muted)]">
+              Create dietary tags from the menu's Dietary & allergies panel first.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {dietaryTags.map((tag: any) => {
+                const checked = dietaryTagIds.includes(tag.documentId)
+                return (
+                  <button
+                    key={tag.documentId}
+                    type="button"
+                    onClick={() => toggleArrayValue(tag.documentId, dietaryTagIds, setDietaryTagIds)}
+                    className={`inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors ${
+                      checked
+                        ? 'border-transparent text-white'
+                        : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-accent-amber)]'
+                    }`}
+                    style={checked ? { backgroundColor: tag.color || '#B7791F' } : undefined}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: checked ? 'rgba(255,255,255,.85)' : tag.color || '#B7791F' }}
+                    />
+                    {tag.name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         {/* Toggles */}

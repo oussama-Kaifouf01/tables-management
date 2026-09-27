@@ -2,6 +2,7 @@ import type {
   MenuItem,
   MenuItemVariant,
   MenuModifier,
+  DietaryTag,
   PrepStation,
   TaxClass,
 } from '@/lib/types/pos'
@@ -50,6 +51,19 @@ export function normalizeMenuModifier(value: unknown): MenuModifier {
   }
 }
 
+export function normalizeDietaryTag(value: unknown): DietaryTag {
+  const tag = (value ?? {}) as Partial<DietaryTag>
+  return {
+    id: tag.id ?? 0,
+    documentId: tag.documentId ?? '',
+    bookosId: tag.bookosId ?? '',
+    name: tag.name ?? '',
+    icon: tag.icon ?? 'AlertTriangle',
+    color: tag.color ?? '#B7791F',
+    sortOrder: Number(tag.sortOrder ?? 0),
+  }
+}
+
 export function normalizeMenuItem(value: unknown): MenuItem {
   const item = (value ?? {}) as Partial<MenuItem>
   return {
@@ -72,6 +86,7 @@ export function normalizeMenuItem(value: unknown): MenuItem {
     category: item.category ?? null,
     variants: asArray<MenuItemVariant>(item.variants).map(normalizeMenuItemVariant),
     modifiers: asArray<MenuModifier>(item.modifiers).map(normalizeMenuModifier),
+    dietaryTags: asArray<DietaryTag>(item.dietaryTags).map(normalizeDietaryTag),
   }
 }
 

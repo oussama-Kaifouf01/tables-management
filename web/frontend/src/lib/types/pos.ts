@@ -33,6 +33,16 @@ export interface MenuModifier {
   priceDelta: number
 }
 
+export interface DietaryTag {
+  id: number
+  documentId: string
+  bookosId: string
+  name: string
+  icon: string
+  color: string
+  sortOrder: number
+}
+
 export interface MenuItem {
   id: number
   documentId: string
@@ -54,6 +64,7 @@ export interface MenuItem {
   category: MenuCategory | null
   variants: MenuItemVariant[]
   modifiers: MenuModifier[]
+  dietaryTags: DietaryTag[]
 }
 
 export interface POSOrderItem {
