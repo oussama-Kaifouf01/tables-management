@@ -21,6 +21,8 @@ type GoogleLocationPickerProps = {
 const DEFAULT_CENTER = { latitude: 33.57311, longitude: -7.589843 }
 const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID'
+const placesAutocompleteEnabled = process.env.NEXT_PUBLIC_GOOGLE_PLACES_AUTOCOMPLETE_ENABLED === 'true'
+const reverseGeocodingEnabled = process.env.NEXT_PUBLIC_GOOGLE_REVERSE_GEOCODING_ENABLED === 'true'
 let googleMapsPromise: Promise<typeof google> | null = null
 let optionsConfigured = false
 const MAP_LOAD_TIMEOUT_MS = 12000
@@ -134,7 +136,9 @@ export function GoogleLocationPicker({
         const fallbackInput = document.createElement('input')
         fallbackInput.type = 'search'
         fallbackInput.disabled = true
-        fallbackInput.placeholder = searchPlaceholder
+        fallbackInput.placeholder = placesAutocompleteEnabled
+          ? searchPlaceholder
+          : 'Click the map to choose delivery location'
         fallbackInput.className = 'h-9 min-w-0 w-full bg-transparent text-sm text-gray-400 focus:outline-none'
         autocompleteContainer.replaceChildren(fallbackInput)
 
@@ -173,46 +177,50 @@ export function GoogleLocationPicker({
           })
         }
 
-        void importLibrary('geocoding')
-          .then(() => {
-            if (!cancelled) geocoderRef.current = new google.maps.Geocoder()
-          })
-          .catch(() => undefined)
-
-        void importLibrary('places')
-          .then(() => {
-            if (cancelled || !autocompleteElementRef.current) return
-            const autocomplete = new google.maps.places.PlaceAutocompleteElement({})
-            autocomplete.placeholder = searchPlaceholder
-            autocomplete.className = 'block w-full'
-            autocompleteElementRef.current.replaceChildren(autocomplete)
-            autocomplete.addEventListener('gmp-select', async (event: Event) => {
-              const selectEvent = event as Event & {
-                place?: any
-                placePrediction?: { toPlace: () => any }
-              }
-              const place = selectEvent.place ?? selectEvent.placePrediction?.toPlace()
-              if (!place) return
-
-              if (typeof place.fetchFields === 'function') {
-                await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] })
-              }
-
-              const location = place.location ?? place.geometry?.location
-              if (!location) return
-
-              const selected = normalizeLatLng(location)
-              const address = place.formattedAddress || place.formatted_address || place.displayName || place.name || undefined
-              commitLocation({
-                ...selected,
-                address,
-                placeName: place.displayName || place.name || address,
-              })
-              map.setZoom(16)
+        if (reverseGeocodingEnabled) {
+          void importLibrary('geocoding')
+            .then(() => {
+              if (!cancelled) geocoderRef.current = new google.maps.Geocoder()
             })
-            autocompleteRef.current = autocomplete
-          })
-          .catch(() => undefined)
+            .catch(() => undefined)
+        }
+
+        if (placesAutocompleteEnabled) {
+          void importLibrary('places')
+            .then(() => {
+              if (cancelled || !autocompleteElementRef.current) return
+              const autocomplete = new google.maps.places.PlaceAutocompleteElement({})
+              autocomplete.placeholder = searchPlaceholder
+              autocomplete.className = 'block w-full'
+              autocompleteElementRef.current.replaceChildren(autocomplete)
+              autocomplete.addEventListener('gmp-select', async (event: Event) => {
+                const selectEvent = event as Event & {
+                  place?: any
+                  placePrediction?: { toPlace: () => any }
+                }
+                const place = selectEvent.place ?? selectEvent.placePrediction?.toPlace()
+                if (!place) return
+
+                if (typeof place.fetchFields === 'function') {
+                  await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] })
+                }
+
+                const location = place.location ?? place.geometry?.location
+                if (!location) return
+
+                const selected = normalizeLatLng(location)
+                const address = place.formattedAddress || place.formatted_address || place.displayName || place.name || undefined
+                commitLocation({
+                  ...selected,
+                  address,
+                  placeName: place.displayName || place.name || address,
+                })
+                map.setZoom(16)
+              })
+              autocompleteRef.current = autocomplete
+            })
+            .catch(() => undefined)
+        }
 
         mapRef.current = map
         markerRef.current = marker
