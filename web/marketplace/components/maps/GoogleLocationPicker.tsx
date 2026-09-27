@@ -365,7 +365,7 @@ export function GoogleLocationPicker({
       </div>
 
       <div className={`relative overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 ${mapClassName}`}>
-        <div ref={mapElementRef} className="h-full w-full" />
+        <div ref={mapElementRef} className="absolute inset-0 h-full w-full" />
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center bg-white/80 text-sm text-gray-600">
             Loading map...
