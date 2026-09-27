@@ -166,7 +166,7 @@ export function GoogleLocationPicker({
         })
 
         if (marker) {
-          marker.addListener('dragend', () => {
+          marker.addEventListener('gmp-dragend', () => {
             const position = marker?.position
             if (!position) return
             commitLocation(normalizeLatLng(position as google.maps.LatLng | google.maps.LatLngLiteral), true)
