@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'ordevo-ordering-v1'
+const CACHE_VERSION = 'ordevo-ordering-v2'
 const STATIC_CACHE = `${CACHE_VERSION}-static`
 const PAGE_CACHE = `${CACHE_VERSION}-pages`
 
@@ -70,7 +70,7 @@ async function networkFirst(request, cacheName, fallbackPath) {
     }
     return response
   } catch {
-    return (await cache.match(request)) || (await cache.match(fallbackPath)) || Response.error()
+    return (await cache.match(request)) || (await cache.match(fallbackPath)) || offlineFallbackResponse()
   }
 }
 
@@ -99,5 +99,16 @@ async function staleWhileRevalidate(request, cacheName) {
     })
     .catch(() => undefined)
 
-  return cached || (await fresh) || Response.error()
+  return cached || (await fresh) || offlineFallbackResponse()
+}
+
+function offlineFallbackResponse() {
+  return new Response(
+    '<!doctype html><title>Offline</title><main style="font-family:system-ui;padding:24px"><h1>You are offline</h1><p>Please reconnect and refresh this page.</p></main>',
+    {
+      status: 503,
+      statusText: 'Service Unavailable',
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    },
+  )
 }
