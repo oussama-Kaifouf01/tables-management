@@ -19,35 +19,10 @@ type GoogleLocationPickerProps = {
 }
 
 const DEFAULT_CENTER = { latitude: 33.57311, longitude: -7.589843 }
-const WORKING_GOOGLE_MAPS_API_KEY = 'AIzaSyBUQwvjGaSUSnK3y72eNGkjqhO_peHaSc8'
-const LEGACY_BLOCKED_GOOGLE_MAPS_API_KEY = 'AIzaSyBhsSn36W506MClZMRtQwPgCKmg8bXcndM'
-const configuredApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
-const apiKey =
-  !configuredApiKey || configuredApiKey === LEGACY_BLOCKED_GOOGLE_MAPS_API_KEY
-    ? WORKING_GOOGLE_MAPS_API_KEY
-    : configuredApiKey
-const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID
-const placesAutocompleteEnabled = process.env.NEXT_PUBLIC_GOOGLE_PLACES_AUTOCOMPLETE_ENABLED === 'true'
-const reverseGeocodingEnabled = process.env.NEXT_PUBLIC_GOOGLE_REVERSE_GEOCODING_ENABLED === 'true'
-const advancedMarkerEnabled = process.env.NEXT_PUBLIC_GOOGLE_ADVANCED_MARKER_ENABLED === 'true' && !!mapId
+const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
+const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID'
 let googleMapsPromise: Promise<typeof google> | null = null
 let optionsConfigured = false
-const MAP_LOAD_TIMEOUT_MS = 12000
-
-function withMapLoadTimeout<T>(promise: Promise<T>) {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) => {
-      window.setTimeout(() => {
-        reject(
-          new Error(
-            'Google Maps took too long to load. Check the API key, referrer restrictions, and enabled Google Maps APIs.',
-          ),
-        )
-      }, MAP_LOAD_TIMEOUT_MS)
-    }),
-  ])
-}
 
 function loadGoogleMaps() {
   if (!apiKey) {
@@ -60,12 +35,7 @@ function loadGoogleMaps() {
       optionsConfigured = true
     }
 
-    googleMapsPromise = withMapLoadTimeout(
-      importLibrary('maps').then(() => google),
-    ).catch((error) => {
-      googleMapsPromise = null
-      throw error
-    })
+    googleMapsPromise = importLibrary('maps').then(() => google)
   }
 
   return googleMapsPromise
@@ -99,10 +69,9 @@ export function GoogleLocationPicker({
   const mapElementRef = useRef<HTMLDivElement | null>(null)
   const autocompleteElementRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<google.maps.Map | null>(null)
-  const markerRef = useRef<google.maps.Marker | google.maps.marker.AdvancedMarkerElement | null>(null)
+  const markerRef = useRef<google.maps.marker.AdvancedMarkerElement | null>(null)
   const geocoderRef = useRef<google.maps.Geocoder | null>(null)
   const autocompleteRef = useRef<HTMLElement | null>(null)
-  const resizeObserverRef = useRef<ResizeObserver | null>(null)
   const latestOnChange = useRef(onChange)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -119,27 +88,17 @@ export function GoogleLocationPicker({
         const mapElement = mapElementRef.current
         const autocompleteContainer = autocompleteElementRef.current
         const center = toLatLngLiteral(value ?? initialCenter ?? DEFAULT_CENTER)
-        const mapOptions: google.maps.MapOptions = {
+        const map = new google.maps.Map(mapElement, {
           center,
           zoom: value ? 16 : 13,
+          mapId,
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
           clickableIcons: false,
-        }
-        if (mapId) mapOptions.mapId = mapId
-        const map = new google.maps.Map(mapElement, mapOptions)
-        const refreshMapSize = () => {
-          google.maps.event.trigger(map, 'resize')
-          map.setCenter(center)
-        }
-        requestAnimationFrame(refreshMapSize)
-        window.setTimeout(refreshMapSize, 300)
-        window.setTimeout(refreshMapSize, 900)
-        resizeObserverRef.current = new ResizeObserver(refreshMapSize)
-        resizeObserverRef.current.observe(mapElement)
-        let marker: google.maps.Marker | google.maps.marker.AdvancedMarkerElement | null = null
-        if (advancedMarkerEnabled) {
+        })
+        let marker: google.maps.marker.AdvancedMarkerElement | null = null
+        try {
           await importLibrary('marker')
           if (cancelled) return
           marker = new google.maps.marker.AdvancedMarkerElement({
@@ -147,31 +106,19 @@ export function GoogleLocationPicker({
             position: center,
             gmpDraggable: true,
           })
-        } else {
-          marker = new google.maps.Marker({
-            map,
-            position: center,
-            draggable: true,
-          })
+        } catch {
+          marker = null
         }
 
         const fallbackInput = document.createElement('input')
         fallbackInput.type = 'search'
         fallbackInput.disabled = true
-        fallbackInput.placeholder = placesAutocompleteEnabled
-          ? searchPlaceholder
-          : 'Click the map to choose delivery location'
+        fallbackInput.placeholder = searchPlaceholder
         fallbackInput.className = 'h-9 min-w-0 w-full bg-transparent text-sm text-gray-400 focus:outline-none'
         autocompleteContainer.replaceChildren(fallbackInput)
 
         const commitLocation = (location: LocationSelection, reverseGeocode = false) => {
-          if (marker) {
-            if (marker instanceof google.maps.Marker) {
-              marker.setPosition(toLatLngLiteral(location))
-            } else {
-              marker.position = toLatLngLiteral(location)
-            }
-          }
+          if (marker) marker.position = toLatLngLiteral(location)
           map.panTo(toLatLngLiteral(location))
 
           if (!reverseGeocode || !geocoderRef.current) {
@@ -198,65 +145,53 @@ export function GoogleLocationPicker({
         })
 
         if (marker) {
-          if (marker instanceof google.maps.Marker) {
-            marker.addListener('dragend', () => {
-              const position = marker?.getPosition()
-              if (!position) return
-              commitLocation(normalizeLatLng(position), true)
-            })
-          } else {
-            marker.addEventListener('gmp-dragend', () => {
-              const position = marker?.position
-              if (!position) return
-              commitLocation(normalizeLatLng(position as google.maps.LatLng | google.maps.LatLngLiteral), true)
-            })
-          }
+          marker.addEventListener('gmp-dragend', () => {
+            const position = marker?.position
+            if (!position) return
+            commitLocation(normalizeLatLng(position as google.maps.LatLng | google.maps.LatLngLiteral), true)
+          })
         }
 
-        if (reverseGeocodingEnabled) {
-          void importLibrary('geocoding')
-            .then(() => {
-              if (!cancelled) geocoderRef.current = new google.maps.Geocoder()
-            })
-            .catch(() => undefined)
-        }
+        void importLibrary('geocoding')
+          .then(() => {
+            if (!cancelled) geocoderRef.current = new google.maps.Geocoder()
+          })
+          .catch(() => undefined)
 
-        if (placesAutocompleteEnabled) {
-          void importLibrary('places')
-            .then(() => {
-              if (cancelled || !autocompleteElementRef.current) return
-              const autocomplete = new google.maps.places.PlaceAutocompleteElement({})
-              autocomplete.placeholder = searchPlaceholder
-              autocomplete.className = 'block w-full'
-              autocompleteElementRef.current.replaceChildren(autocomplete)
-              autocomplete.addEventListener('gmp-select', async (event: Event) => {
-                const selectEvent = event as Event & {
-                  place?: any
-                  placePrediction?: { toPlace: () => any }
-                }
-                const place = selectEvent.place ?? selectEvent.placePrediction?.toPlace()
-                if (!place) return
+        void importLibrary('places')
+          .then(() => {
+            if (cancelled || !autocompleteElementRef.current) return
+            const autocomplete = new google.maps.places.PlaceAutocompleteElement({})
+            autocomplete.placeholder = searchPlaceholder
+            autocomplete.className = 'block w-full'
+            autocompleteElementRef.current.replaceChildren(autocomplete)
+            autocomplete.addEventListener('gmp-select', async (event: Event) => {
+              const selectEvent = event as Event & {
+                place?: any
+                placePrediction?: { toPlace: () => any }
+              }
+              const place = selectEvent.place ?? selectEvent.placePrediction?.toPlace()
+              if (!place) return
 
-                if (typeof place.fetchFields === 'function') {
-                  await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] })
-                }
+              if (typeof place.fetchFields === 'function') {
+                await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] })
+              }
 
-                const location = place.location ?? place.geometry?.location
-                if (!location) return
+              const location = place.location ?? place.geometry?.location
+              if (!location) return
 
-                const selected = normalizeLatLng(location)
-                const address = place.formattedAddress || place.formatted_address || place.displayName || place.name || undefined
-                commitLocation({
-                  ...selected,
-                  address,
-                  placeName: place.displayName || place.name || address,
-                })
-                map.setZoom(16)
+              const selected = normalizeLatLng(location)
+              const address = place.formattedAddress || place.formatted_address || place.displayName || place.name || undefined
+              commitLocation({
+                ...selected,
+                address,
+                placeName: place.displayName || place.name || address,
               })
-              autocompleteRef.current = autocomplete
+              map.setZoom(16)
             })
-            .catch(() => undefined)
-        }
+            autocompleteRef.current = autocomplete
+          })
+          .catch(() => undefined)
 
         mapRef.current = map
         markerRef.current = marker
@@ -270,8 +205,6 @@ export function GoogleLocationPicker({
 
     return () => {
       cancelled = true
-      resizeObserverRef.current?.disconnect()
-      resizeObserverRef.current = null
       autocompleteRef.current = null
       geocoderRef.current = null
       markerRef.current = null
@@ -282,11 +215,7 @@ export function GoogleLocationPicker({
   useEffect(() => {
     if (!value || !mapRef.current || !markerRef.current) return
     const position = toLatLngLiteral(value)
-    if (markerRef.current instanceof google.maps.Marker) {
-      markerRef.current.setPosition(position)
-    } else {
-      markerRef.current.position = position
-    }
+    markerRef.current.position = position
     mapRef.current.panTo(position)
   }, [value?.latitude, value?.longitude])
 
