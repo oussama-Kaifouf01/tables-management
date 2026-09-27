@@ -55,13 +55,13 @@ export function Modal({ open, onClose, title, children, className, size = 'md' }
             aria-modal="true"
             aria-labelledby={titleId}
             className={cn(
-              'relative w-full max-h-[calc(100vh-1rem)] rounded-[var(--radius-lg)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] shadow-2xl overflow-hidden',
+              'relative flex w-full max-h-[calc(100vh-1rem)] flex-col rounded-[var(--radius-lg)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] shadow-2xl overflow-hidden',
               sizeClasses[size],
               className,
             )}
           >
             {title && (
-              <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--color-border-subtle)]">
+              <div className="flex shrink-0 items-center justify-between px-6 py-4 border-b border-[var(--color-border-subtle)]">
                 <h2 id={titleId} className="font-display text-lg font-semibold text-[var(--color-text-primary)]">
                   {title}
                 </h2>
