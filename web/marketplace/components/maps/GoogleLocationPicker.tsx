@@ -20,9 +20,10 @@ type GoogleLocationPickerProps = {
 
 const DEFAULT_CENTER = { latitude: 33.57311, longitude: -7.589843 }
 const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
-const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID'
+const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID
 const placesAutocompleteEnabled = process.env.NEXT_PUBLIC_GOOGLE_PLACES_AUTOCOMPLETE_ENABLED === 'true'
 const reverseGeocodingEnabled = process.env.NEXT_PUBLIC_GOOGLE_REVERSE_GEOCODING_ENABLED === 'true'
+const advancedMarkerEnabled = process.env.NEXT_PUBLIC_GOOGLE_ADVANCED_MARKER_ENABLED === 'true' && !!mapId
 let googleMapsPromise: Promise<typeof google> | null = null
 let optionsConfigured = false
 const MAP_LOAD_TIMEOUT_MS = 12000
@@ -92,7 +93,7 @@ export function GoogleLocationPicker({
   const mapElementRef = useRef<HTMLDivElement | null>(null)
   const autocompleteElementRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<google.maps.Map | null>(null)
-  const markerRef = useRef<google.maps.marker.AdvancedMarkerElement | null>(null)
+  const markerRef = useRef<google.maps.Marker | google.maps.marker.AdvancedMarkerElement | null>(null)
   const geocoderRef = useRef<google.maps.Geocoder | null>(null)
   const autocompleteRef = useRef<HTMLElement | null>(null)
   const latestOnChange = useRef(onChange)
@@ -111,17 +112,18 @@ export function GoogleLocationPicker({
         const mapElement = mapElementRef.current
         const autocompleteContainer = autocompleteElementRef.current
         const center = toLatLngLiteral(value ?? initialCenter ?? DEFAULT_CENTER)
-        const map = new google.maps.Map(mapElement, {
+        const mapOptions: google.maps.MapOptions = {
           center,
           zoom: value ? 16 : 13,
-          mapId,
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
           clickableIcons: false,
-        })
-        let marker: google.maps.marker.AdvancedMarkerElement | null = null
-        try {
+        }
+        if (mapId) mapOptions.mapId = mapId
+        const map = new google.maps.Map(mapElement, mapOptions)
+        let marker: google.maps.Marker | google.maps.marker.AdvancedMarkerElement | null = null
+        if (advancedMarkerEnabled) {
           await importLibrary('marker')
           if (cancelled) return
           marker = new google.maps.marker.AdvancedMarkerElement({
@@ -129,8 +131,12 @@ export function GoogleLocationPicker({
             position: center,
             gmpDraggable: true,
           })
-        } catch {
-          marker = null
+        } else {
+          marker = new google.maps.Marker({
+            map,
+            position: center,
+            draggable: true,
+          })
         }
 
         const fallbackInput = document.createElement('input')
@@ -143,7 +149,13 @@ export function GoogleLocationPicker({
         autocompleteContainer.replaceChildren(fallbackInput)
 
         const commitLocation = (location: LocationSelection, reverseGeocode = false) => {
-          if (marker) marker.position = toLatLngLiteral(location)
+          if (marker) {
+            if (marker instanceof google.maps.Marker) {
+              marker.setPosition(toLatLngLiteral(location))
+            } else {
+              marker.position = toLatLngLiteral(location)
+            }
+          }
           map.panTo(toLatLngLiteral(location))
 
           if (!reverseGeocode || !geocoderRef.current) {
@@ -170,11 +182,19 @@ export function GoogleLocationPicker({
         })
 
         if (marker) {
-          marker.addEventListener('gmp-dragend', () => {
-            const position = marker?.position
-            if (!position) return
-            commitLocation(normalizeLatLng(position as google.maps.LatLng | google.maps.LatLngLiteral), true)
-          })
+          if (marker instanceof google.maps.Marker) {
+            marker.addListener('dragend', () => {
+              const position = marker?.getPosition()
+              if (!position) return
+              commitLocation(normalizeLatLng(position), true)
+            })
+          } else {
+            marker.addEventListener('gmp-dragend', () => {
+              const position = marker?.position
+              if (!position) return
+              commitLocation(normalizeLatLng(position as google.maps.LatLng | google.maps.LatLngLiteral), true)
+            })
+          }
         }
 
         if (reverseGeocodingEnabled) {
@@ -244,7 +264,11 @@ export function GoogleLocationPicker({
   useEffect(() => {
     if (!value || !mapRef.current || !markerRef.current) return
     const position = toLatLngLiteral(value)
-    markerRef.current.position = position
+    if (markerRef.current instanceof google.maps.Marker) {
+      markerRef.current.setPosition(position)
+    } else {
+      markerRef.current.position = position
+    }
     mapRef.current.panTo(position)
   }, [value?.latitude, value?.longitude])
 
