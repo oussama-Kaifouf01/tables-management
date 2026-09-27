@@ -20,9 +20,19 @@ type GoogleLocationPickerProps = {
 
 const DEFAULT_CENTER = { latitude: 33.57311, longitude: -7.589843 }
 const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
-const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID'
 let googleMapsPromise: Promise<typeof google> | null = null
 let optionsConfigured = false
+
+const MUTED_MAP_STYLES: google.maps.MapTypeStyle[] = [
+  { featureType: 'all', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#5f6670' }] },
+  { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#eef0f2' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
+  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#667085' }] },
+  { featureType: 'landscape', elementType: 'geometry', stylers: [{ color: '#f3f4f6' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#d8dee8' }] },
+  { featureType: 'transit', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+]
 
 function loadGoogleMaps() {
   if (!apiKey) {
@@ -69,7 +79,6 @@ export function GoogleLocationPicker({
   const mapElementRef = useRef<HTMLDivElement | null>(null)
   const autocompleteElementRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<google.maps.Map | null>(null)
-  const markerRef = useRef<google.maps.marker.AdvancedMarkerElement | null>(null)
   const geocoderRef = useRef<google.maps.Geocoder | null>(null)
   const autocompleteRef = useRef<HTMLElement | null>(null)
   const resizeObserverRef = useRef<ResizeObserver | null>(null)
@@ -92,11 +101,12 @@ export function GoogleLocationPicker({
         const map = new google.maps.Map(mapElement, {
           center,
           zoom: value ? 16 : 13,
-          mapId,
+          styles: MUTED_MAP_STYLES,
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
           clickableIcons: false,
+          gestureHandling: 'greedy',
         })
         const refreshMapLayout = () => {
           google.maps.event.trigger(map, 'resize')
@@ -109,19 +119,6 @@ export function GoogleLocationPicker({
         resizeObserverRef.current = new ResizeObserver(refreshMapLayout)
         resizeObserverRef.current.observe(mapElement)
 
-        let marker: google.maps.marker.AdvancedMarkerElement | null = null
-        try {
-          await importLibrary('marker')
-          if (cancelled) return
-          marker = new google.maps.marker.AdvancedMarkerElement({
-            map,
-            position: center,
-            gmpDraggable: true,
-          })
-        } catch {
-          marker = null
-        }
-
         const fallbackInput = document.createElement('input')
         fallbackInput.type = 'search'
         fallbackInput.disabled = true
@@ -129,10 +126,8 @@ export function GoogleLocationPicker({
         fallbackInput.className = 'h-9 min-w-0 w-full bg-transparent text-sm text-gray-400 focus:outline-none'
         autocompleteContainer.replaceChildren(fallbackInput)
 
-        const commitLocation = (location: LocationSelection, reverseGeocode = false) => {
-          if (marker) marker.position = toLatLngLiteral(location)
-          map.panTo(toLatLngLiteral(location))
-
+        const commitLocation = (location: LocationSelection, reverseGeocode = false, panMap = false) => {
+          if (panMap) map.panTo(toLatLngLiteral(location))
           if (!reverseGeocode || !geocoderRef.current) {
             latestOnChange.current(location)
             return
@@ -151,18 +146,11 @@ export function GoogleLocationPicker({
           })
         }
 
-        map.addListener('click', (event: google.maps.MapMouseEvent) => {
-          if (!event.latLng) return
-          commitLocation(normalizeLatLng(event.latLng), true)
+        map.addListener('idle', () => {
+          const position = map.getCenter()
+          if (!position) return
+          commitLocation(normalizeLatLng(position), true)
         })
-
-        if (marker) {
-          marker.addEventListener('gmp-dragend', () => {
-            const position = marker?.position
-            if (!position) return
-            commitLocation(normalizeLatLng(position as google.maps.LatLng | google.maps.LatLngLiteral), true)
-          })
-        }
 
         void importLibrary('geocoding')
           .then(() => {
@@ -198,7 +186,7 @@ export function GoogleLocationPicker({
                 ...selected,
                 address,
                 placeName: place.displayName || place.name || address,
-              })
+              }, false, true)
               map.setZoom(16)
             })
             autocompleteRef.current = autocomplete
@@ -206,7 +194,6 @@ export function GoogleLocationPicker({
           .catch(() => undefined)
 
         mapRef.current = map
-        markerRef.current = marker
         setLoading(false)
       })
       .catch((error) => {
@@ -221,15 +208,13 @@ export function GoogleLocationPicker({
       resizeObserverRef.current = null
       autocompleteRef.current = null
       geocoderRef.current = null
-      markerRef.current = null
       mapRef.current = null
     }
   }, [])
 
   useEffect(() => {
-    if (!value || !mapRef.current || !markerRef.current) return
+    if (!value || !mapRef.current) return
     const position = toLatLngLiteral(value)
-    markerRef.current.position = position
     mapRef.current.panTo(position)
   }, [value?.latitude, value?.longitude])
 
@@ -242,6 +227,15 @@ export function GoogleLocationPicker({
 
       <div className={`relative overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 ${mapClassName}`}>
         <div ref={mapElementRef} className="absolute inset-0 h-full w-full" />
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+          <div className="relative -mt-7">
+            <MapPin className="h-10 w-10 fill-white text-gray-950 drop-shadow-lg" strokeWidth={2.4} />
+            <span className="absolute left-1/2 top-[34px] h-2 w-2 -translate-x-1/2 rounded-full bg-gray-950/25 blur-[1px]" />
+          </div>
+        </div>
+        <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm ring-1 ring-black/5">
+          Move the map to adjust
+        </div>
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center bg-white/80 text-sm text-gray-600">
             Loading map...
@@ -255,7 +249,7 @@ export function GoogleLocationPicker({
       </div>
 
       <p className="mt-2 text-xs text-gray-500">
-        Search for a place, click the map, or drag the pin to set the exact GPS location.
+        Search for a place, then move the map until the pin is exactly on the delivery location.
       </p>
     </div>
   )
