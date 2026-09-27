@@ -29,6 +29,7 @@ const CONTENT_TYPES = [
   // POS
   'menu-category',
   'menu-item',
+  'dietary-tag',
   'menu-item-variant',
   'menu-modifier',
   'pos-order',
@@ -91,6 +92,10 @@ const POS_ACTIONS = [
   'closeCashSession',
   'currentCashSession',
   'setItemAvailability',
+  'listDietaryTags',
+  'createDietaryTag',
+  'updateDietaryTag',
+  'deleteDietaryTag',
   'endOfDayReport',
   'shiftReport',
   'itemSalesReport',
@@ -784,7 +789,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v41' });
+  const marker = await pluginStore.get({ key: 'permissions_v42' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -951,7 +956,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v41', value: true });
+  await pluginStore.set({ key: 'permissions_v42', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 
