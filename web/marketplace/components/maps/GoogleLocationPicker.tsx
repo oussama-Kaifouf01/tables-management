@@ -72,6 +72,7 @@ export function GoogleLocationPicker({
   const markerRef = useRef<google.maps.marker.AdvancedMarkerElement | null>(null)
   const geocoderRef = useRef<google.maps.Geocoder | null>(null)
   const autocompleteRef = useRef<HTMLElement | null>(null)
+  const resizeObserverRef = useRef<ResizeObserver | null>(null)
   const latestOnChange = useRef(onChange)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -97,6 +98,17 @@ export function GoogleLocationPicker({
           fullscreenControl: false,
           clickableIcons: false,
         })
+        const refreshMapLayout = () => {
+          google.maps.event.trigger(map, 'resize')
+          map.setCenter(center)
+        }
+        requestAnimationFrame(refreshMapLayout)
+        window.setTimeout(refreshMapLayout, 250)
+        window.setTimeout(refreshMapLayout, 750)
+        window.setTimeout(refreshMapLayout, 1400)
+        resizeObserverRef.current = new ResizeObserver(refreshMapLayout)
+        resizeObserverRef.current.observe(mapElement)
+
         let marker: google.maps.marker.AdvancedMarkerElement | null = null
         try {
           await importLibrary('marker')
@@ -205,6 +217,8 @@ export function GoogleLocationPicker({
 
     return () => {
       cancelled = true
+      resizeObserverRef.current?.disconnect()
+      resizeObserverRef.current = null
       autocompleteRef.current = null
       geocoderRef.current = null
       markerRef.current = null
