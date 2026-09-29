@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { importLibrary, setOptions } from '@googlemaps/js-api-loader'
-import { MapPin } from 'lucide-react'
+import { MapPin, Search } from 'lucide-react'
 
 export type LocationSelection = {
   latitude: number
@@ -19,19 +19,25 @@ type GoogleLocationPickerProps = {
 }
 
 const DEFAULT_CENTER = { latitude: 33.57311, longitude: -7.589843 }
+const PRIMARY_GOLD = '#b77a12'
 const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY
 let googleMapsPromise: Promise<typeof google> | null = null
 let optionsConfigured = false
 
-const MUTED_MAP_STYLES: google.maps.MapTypeStyle[] = [
-  { featureType: 'all', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
-  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#5f6670' }] },
-  { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#eef0f2' }] },
+const READABLE_MAP_STYLES: google.maps.MapTypeStyle[] = [
+  { elementType: 'geometry', stylers: [{ color: '#f5f3ef' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#2f343b' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#ffffff' }, { weight: 3 }] },
+  { featureType: 'poi', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#3f4650' }] },
+  { featureType: 'poi.business', elementType: 'labels.text', stylers: [{ visibility: 'on' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#dfe9dd' }] },
   { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#ffffff' }] },
-  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#667085' }] },
-  { featureType: 'landscape', elementType: 'geometry', stylers: [{ color: '#f3f4f6' }] },
-  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#d8dee8' }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#d8d2c8' }] },
+  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#323841' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#efe2c5' }] },
   { featureType: 'transit', elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#c9d8e8' }] },
 ]
 
 function loadGoogleMaps() {
@@ -64,6 +70,10 @@ function normalizeLatLng(latLng: google.maps.LatLng | google.maps.LatLngLiteral)
   }
 }
 
+function fallbackLocationLabel(location: Pick<LocationSelection, 'latitude' | 'longitude'>) {
+  return `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`
+}
+
 export function googleMapsUrl(location: Pick<LocationSelection, 'latitude' | 'longitude'>) {
   return `https://www.google.com/maps?q=${location.latitude.toFixed(6)},${location.longitude.toFixed(6)}`
 }
@@ -77,14 +87,19 @@ export function GoogleLocationPicker({
   mapClassName = 'h-80',
 }: GoogleLocationPickerProps) {
   const mapElementRef = useRef<HTMLDivElement | null>(null)
-  const autocompleteElementRef = useRef<HTMLDivElement | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
   const mapRef = useRef<google.maps.Map | null>(null)
   const geocoderRef = useRef<google.maps.Geocoder | null>(null)
-  const autocompleteRef = useRef<HTMLElement | null>(null)
+  const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null)
   const resizeObserverRef = useRef<ResizeObserver | null>(null)
   const latestOnChange = useRef(onChange)
+  const geocodeRequestRef = useRef(0)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [settling, setSettling] = useState(false)
+  const [locationLabel, setLocationLabel] = useState(
+    value ? (value.address || value.placeName || fallbackLocationLabel(value)) : 'Move the map to adjust',
+  )
 
   latestOnChange.current = onChange
 
@@ -93,15 +108,14 @@ export function GoogleLocationPicker({
 
     loadGoogleMaps()
       .then(async () => {
-        if (cancelled || !mapElementRef.current || !autocompleteElementRef.current) return
+        if (cancelled || !mapElementRef.current) return
 
         const mapElement = mapElementRef.current
-        const autocompleteContainer = autocompleteElementRef.current
         const center = toLatLngLiteral(value ?? initialCenter ?? DEFAULT_CENTER)
         const map = new google.maps.Map(mapElement, {
           center,
-          zoom: value ? 16 : 13,
-          styles: MUTED_MAP_STYLES,
+          zoom: value ? 17 : 15,
+          styles: READABLE_MAP_STYLES,
           mapTypeControl: false,
           streetViewControl: false,
           fullscreenControl: false,
@@ -119,29 +133,34 @@ export function GoogleLocationPicker({
         resizeObserverRef.current = new ResizeObserver(refreshMapLayout)
         resizeObserverRef.current.observe(mapElement)
 
-        const fallbackInput = document.createElement('input')
-        fallbackInput.type = 'search'
-        fallbackInput.disabled = true
-        fallbackInput.placeholder = searchPlaceholder
-        fallbackInput.className = 'h-9 min-w-0 w-full bg-transparent text-sm text-gray-400 focus:outline-none'
-        autocompleteContainer.replaceChildren(fallbackInput)
-
         const commitLocation = (location: LocationSelection, reverseGeocode = false, panMap = false) => {
           if (panMap) map.panTo(toLatLngLiteral(location))
           if (!reverseGeocode || !geocoderRef.current) {
+            setSettling(false)
+            setLocationLabel(location.address || location.placeName || fallbackLocationLabel(location))
             latestOnChange.current(location)
             return
           }
 
+          const requestId = geocodeRequestRef.current + 1
+          geocodeRequestRef.current = requestId
+          setSettling(true)
+          setLocationLabel('Finding address...')
           geocoderRef.current.geocode({ location: toLatLngLiteral(location) }, (results, status) => {
+            if (requestId !== geocodeRequestRef.current) return
             if (status === 'OK' && results?.[0]?.formatted_address) {
-              latestOnChange.current({
+              const nextLocation = {
                 ...location,
                 address: results[0].formatted_address,
                 placeName: results[0].formatted_address,
-              })
+              }
+              setLocationLabel(nextLocation.address)
+              setSettling(false)
+              latestOnChange.current(nextLocation)
               return
             }
+            setLocationLabel(fallbackLocationLabel(location))
+            setSettling(false)
             latestOnChange.current(location)
           })
         }
@@ -154,40 +173,35 @@ export function GoogleLocationPicker({
 
         void importLibrary('geocoding')
           .then(() => {
-            if (!cancelled) geocoderRef.current = new google.maps.Geocoder()
+            if (!cancelled) {
+              geocoderRef.current = new google.maps.Geocoder()
+              const position = map.getCenter()
+              if (position) commitLocation(normalizeLatLng(position), true)
+            }
           })
           .catch(() => undefined)
 
         void importLibrary('places')
           .then(() => {
-            if (cancelled || !autocompleteElementRef.current) return
-            const autocomplete = new google.maps.places.PlaceAutocompleteElement({})
-            autocomplete.placeholder = searchPlaceholder
-            autocomplete.className = 'block w-full'
-            autocompleteElementRef.current.replaceChildren(autocomplete)
-            autocomplete.addEventListener('gmp-select', async (event: Event) => {
-              const selectEvent = event as Event & {
-                place?: any
-                placePrediction?: { toPlace: () => any }
-              }
-              const place = selectEvent.place ?? selectEvent.placePrediction?.toPlace()
-              if (!place) return
+            if (cancelled || !searchInputRef.current) return
+            const autocomplete = new google.maps.places.Autocomplete(searchInputRef.current, {
+              fields: ['formatted_address', 'geometry', 'name'],
+            })
+            autocomplete.addListener('place_changed', () => {
+              const place = autocomplete.getPlace()
 
-              if (typeof place.fetchFields === 'function') {
-                await place.fetchFields({ fields: ['displayName', 'formattedAddress', 'location'] })
-              }
-
-              const location = place.location ?? place.geometry?.location
+              const location = place.geometry?.location
               if (!location) return
 
               const selected = normalizeLatLng(location)
-              const address = place.formattedAddress || place.formatted_address || place.displayName || place.name || undefined
+              const address = place.formatted_address || place.name || undefined
+              if (searchInputRef.current && address) searchInputRef.current.value = address
               commitLocation({
                 ...selected,
                 address,
-                placeName: place.displayName || place.name || address,
+                placeName: place.name || address,
               }, false, true)
-              map.setZoom(16)
+              map.setZoom(17)
             })
             autocompleteRef.current = autocomplete
           })
@@ -216,21 +230,35 @@ export function GoogleLocationPicker({
     if (!value || !mapRef.current) return
     const position = toLatLngLiteral(value)
     mapRef.current.panTo(position)
+    setLocationLabel(value.address || value.placeName || fallbackLocationLabel(value))
   }, [value?.latitude, value?.longitude])
 
   return (
     <div className={className}>
       <div className="mb-3 flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm">
-        <MapPin className="h-4 w-4 shrink-0 text-gray-500" />
-        <div ref={autocompleteElementRef} className="min-w-0 flex-1" />
+        <Search className="h-4 w-4 shrink-0 text-gray-500" />
+        <input
+          ref={searchInputRef}
+          type="search"
+          placeholder={searchPlaceholder}
+          className="h-10 min-w-0 flex-1 bg-white text-sm text-gray-900 outline-none placeholder:text-gray-400"
+        />
       </div>
 
       <div className={`relative overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 ${mapClassName}`}>
         <div ref={mapElementRef} className="absolute inset-0 h-full w-full" />
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-          <div className="relative -mt-7">
-            <MapPin className="h-10 w-10 fill-white text-gray-950 drop-shadow-lg" strokeWidth={2.4} />
-            <span className="absolute left-1/2 top-[34px] h-2 w-2 -translate-x-1/2 rounded-full bg-gray-950/25 blur-[1px]" />
+          <div className="relative -mt-16 flex flex-col items-center">
+            <div className="mb-2 max-w-[260px] rounded-2xl bg-white/95 px-3 py-2 text-center text-xs font-semibold leading-snug text-gray-900 shadow-lg ring-1 ring-black/10">
+              <span className="line-clamp-2">{locationLabel}</span>
+              <span className="mt-1 block text-[11px] font-medium text-gray-500">
+                {settling ? 'Updating location' : 'This address will be submitted'}
+              </span>
+            </div>
+            <div className="relative">
+              <MapPin className="h-9 w-9 fill-white drop-shadow-lg" color={PRIMARY_GOLD} strokeWidth={2.5} />
+              <span className="absolute left-1/2 top-[31px] h-2 w-2 -translate-x-1/2 rounded-full bg-black/25 blur-[1px]" />
+            </div>
           </div>
         </div>
         <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm ring-1 ring-black/5">
