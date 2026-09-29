@@ -9,7 +9,7 @@ const STATIC_ASSETS = [
   '/icons/apple-touch-icon.png',
 ]
 
-const PAGE_ASSETS = ['/', '/restaurants', '/history', '/offline']
+const PAGE_ASSETS = ['/', '/history', '/offline']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

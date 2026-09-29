@@ -17,10 +17,10 @@ export default function OfflinePage() {
         </div>
 
         <Link
-          href="/restaurants"
+          href="/"
           className="inline-flex h-12 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-5 text-sm font-semibold text-[#1a1714] transition hover:bg-[var(--color-accent-amber)]/90"
         >
-          Back to restaurants
+          Back home
         </Link>
       </div>
     </main>
