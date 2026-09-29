@@ -3152,6 +3152,21 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       <X className="h-5 w-5" />
                     </button>
                   </div>
+                  <div className="mb-3 shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={useCurrentLocation}
+                      loading={locationLoading}
+                      className="w-full justify-center border border-gray-200 bg-white text-gray-800 hover:border-[var(--color-accent-amber)] hover:bg-[var(--color-accent-amber-dim)]"
+                    >
+                      <LocateFixed className="mr-1.5 h-4 w-4" />
+                      {t('publicBooking.form.useGps')}
+                    </Button>
+                    {locationError ? (
+                      <p className="mt-2 text-xs text-red-600">{locationError}</p>
+                    ) : null}
+                  </div>
                   <div className="min-h-0 flex-1">
                     <GoogleLocationPicker
                       value={deliveryMapDraft}
