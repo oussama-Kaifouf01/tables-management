@@ -3,6 +3,10 @@ import { marketplaceHeaders, STRAPI_URL } from '@/lib/server-api'
 
 type ManifestRestaurant = {
   name?: string | null
+  logo?: {
+    url?: string | null
+    formats?: Record<string, { url?: string | null }>
+  } | null
 }
 
 function humanizeSlug(slug: string) {
@@ -38,21 +42,26 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const restaurantName = restaurant?.name?.trim() || humanizeSlug(slug)
   const encodedSlug = encodeURIComponent(slug)
   const restaurantUrl = `/restaurants/${encodedSlug}`
-
-  return NextResponse.json(
-    {
-      id: restaurantUrl,
-      name: `${restaurantName} Ordering`,
-      short_name: shortName(restaurantName),
-      description: `Order collection or delivery from ${restaurantName}.`,
-      start_url: restaurantUrl,
-      scope: restaurantUrl,
-      display: 'standalone',
-      background_color: '#0f0d0b',
-      theme_color: '#0f0d0b',
-      orientation: 'portrait-primary',
-      categories: ['food', 'shopping'],
-      icons: [
+  const restaurantIcon =
+    restaurant?.logo?.formats?.small?.url ||
+    restaurant?.logo?.formats?.thumbnail?.url ||
+    restaurant?.logo?.url ||
+    null
+  const icons = restaurantIcon
+    ? [
+        {
+          src: restaurantIcon,
+          sizes: 'any',
+          purpose: 'any',
+        },
+        {
+          src: '/icons/icon-maskable-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'maskable',
+        },
+      ]
+    : [
         {
           src: '/icons/icon-192.png',
           sizes: '192x192',
@@ -69,7 +78,22 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
           type: 'image/png',
           purpose: 'maskable',
         },
-      ],
+      ]
+
+  return NextResponse.json(
+    {
+      id: restaurantUrl,
+      name: `${restaurantName} Ordering`,
+      short_name: shortName(restaurantName),
+      description: `Order collection or delivery from ${restaurantName}.`,
+      start_url: restaurantUrl,
+      scope: restaurantUrl,
+      display: 'standalone',
+      background_color: '#0f0d0b',
+      theme_color: '#0f0d0b',
+      orientation: 'portrait-primary',
+      categories: ['food', 'shopping'],
+      icons,
       shortcuts: [
         {
           name: 'Order now',
@@ -78,9 +102,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
           url: restaurantUrl,
           icons: [
             {
-              src: '/icons/icon-192.png',
-              sizes: '192x192',
-              type: 'image/png',
+              src: restaurantIcon || '/icons/icon-192.png',
+              sizes: restaurantIcon ? 'any' : '192x192',
+              ...(restaurantIcon ? {} : { type: 'image/png' }),
             },
           ],
         },
