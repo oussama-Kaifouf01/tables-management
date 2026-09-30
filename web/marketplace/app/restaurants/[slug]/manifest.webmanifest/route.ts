@@ -43,22 +43,23 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const encodedSlug = encodeURIComponent(slug)
   const restaurantUrl = `/restaurants/${encodedSlug}`
   const restaurantIcon =
+    restaurant?.logo?.url ||
     restaurant?.logo?.formats?.small?.url ||
     restaurant?.logo?.formats?.thumbnail?.url ||
-    restaurant?.logo?.url ||
     null
   const icons = restaurantIcon
     ? [
         {
           src: restaurantIcon,
-          sizes: 'any',
+          sizes: '192x192',
+          type: 'image/png',
           purpose: 'any',
         },
         {
-          src: '/icons/icon-maskable-512.png',
+          src: restaurantIcon,
           sizes: '512x512',
           type: 'image/png',
-          purpose: 'maskable',
+          purpose: 'any maskable',
         },
       ]
     : [
