@@ -464,6 +464,7 @@
       "asapSubtitleAvailableWithSlot": "Sofort bestellen · {{slot}}",
       "asapSubtitleUnavailable": "Sofortbestellung derzeit nicht verfügbar",
       "orChooseDate": "Oder Datum wählen",
+      "orChooseTime": "Oder Uhrzeit wählen",
       "noDeliveryHours": "Keine Lieferzeiten konfiguriert. Bitte kontaktieren Sie das Restaurant direkt.",
       "noOrderHours": "Keine Bestellzeiten konfiguriert. Bitte kontaktieren Sie das Restaurant direkt.",
       "noTimeSlots": "Keine Zeitfenster für dieses Datum verfügbar. Bitte wählen Sie einen anderen Tag.",

@@ -1695,6 +1695,52 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     await fetchMenu()
   }
 
+  const renderAsapShortcut = (className = 'mb-4') => {
+    const asapSelection = getAsapSelection()
+    const nearestSlot = asapSelection.time
+    const asapSubtitle = acceptAsapOrders
+      ? nearestSlot
+        ? t('publicBooking.collection.asapSubtitleAvailableWithSlot', { slot: nearestSlot })
+        : t('publicBooking.collection.asapSubtitleAvailable')
+      : t('publicBooking.collection.asapSubtitleUnavailable')
+    const isAsapSelected =
+      collectionAsap &&
+      date === asapSelection.date &&
+      time === asapSelection.time
+
+    return (
+      <button
+        type="button"
+        disabled={!acceptAsapOrders}
+        onClick={() => {
+          if (!acceptAsapOrders) return
+          void openCollectionMenu(asapSelection.date, asapSelection.time, true)
+        }}
+        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-colors text-left ${className} ${
+          !acceptAsapOrders
+            ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
+            : isAsapSelected
+            ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)] text-[#1a1714]'
+            : 'border-[var(--color-accent-amber)] text-gray-700 hover:bg-[var(--color-accent-amber-dim)]'
+        }`}
+      >
+        <Timer className="h-5 w-5 shrink-0" />
+        <div>
+          <p className="font-semibold text-sm">{t('publicBooking.collection.asap')}</p>
+          <p className={`text-xs mt-0.5 ${
+            !acceptAsapOrders
+              ? 'text-gray-400'
+              : isAsapSelected
+              ? 'text-[#1a1714]/70'
+              : 'text-gray-400'
+          }`}>
+            {asapSubtitle}
+          </p>
+        </div>
+      </button>
+    )
+  }
+
   const goNextCollection = async () => {
     if (collectionStep === 1) {
       if (!date) return
@@ -4563,51 +4609,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         </div>
                       ) : (
                         <div className="mb-6">
-                          {/* ASAP shortcut */}
-                          {(() => {
-                            const asapSelection = getAsapSelection()
-                            const nearestSlot = asapSelection.time
-                            const asapSubtitle = acceptAsapOrders
-                              ? nearestSlot
-                                ? t('publicBooking.collection.asapSubtitleAvailableWithSlot', { slot: nearestSlot })
-                                : t('publicBooking.collection.asapSubtitleAvailable')
-                              : t('publicBooking.collection.asapSubtitleUnavailable')
-                            const isAsapSelected =
-                              collectionAsap &&
-                              date === asapSelection.date &&
-                              time === asapSelection.time
-                            return (
-                              <button
-                                type="button"
-                                disabled={!acceptAsapOrders}
-                                onClick={() => {
-                                  if (!acceptAsapOrders) return
-                                  void openCollectionMenu(asapSelection.date, asapSelection.time, true)
-                                }}
-                                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border-2 mb-4 transition-colors text-left ${
-                                  !acceptAsapOrders
-                                    ? 'border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed'
-                                    : isAsapSelected
-                                    ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)] text-[#1a1714]'
-                                    : 'border-[var(--color-accent-amber)] text-gray-700 hover:bg-[var(--color-accent-amber-dim)]'
-                                }`}
-                              >
-                                <span className="text-lg">⚡</span>
-                                <div>
-                                  <p className="font-semibold text-sm">{t('publicBooking.collection.asap')}</p>
-                                  <p className={`text-xs mt-0.5 ${
-                                    !acceptAsapOrders
-                                      ? 'text-gray-400'
-                                      : isAsapSelected
-                                      ? 'text-[#1a1714]/70'
-                                      : 'text-gray-400'
-                                  }`}>
-                                    {asapSubtitle}
-                                  </p>
-                                </div>
-                              </button>
-                            )
-                          })()}
+                          {renderAsapShortcut()}
                           <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-3">{t('publicBooking.collection.orChooseDate')}</p>
                           <SimpleDatePicker
                             value={date}
@@ -4657,6 +4659,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       </p>
                     )}
                     <div className="min-h-0 flex-1 overflow-y-auto pr-1 pb-3">
+                      {renderAsapShortcut()}
+                      {collectionTimeSlots.length > 0 && (
+                        <p className="mb-3 text-xs font-medium uppercase tracking-wide text-gray-400">
+                          {t('publicBooking.collection.orChooseTime')}
+                        </p>
+                      )}
                       {collectionTimeSlots.length === 0 ? (
                         <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-600">
                           {t('publicBooking.collection.noTimeSlots')}

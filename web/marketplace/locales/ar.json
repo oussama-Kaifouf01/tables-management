@@ -464,6 +464,7 @@
       "asapSubtitleAvailableWithSlot": "اطلب الآن · {{slot}}",
       "asapSubtitleUnavailable": "الطلب الفوري غير متاح حالياً",
       "orChooseDate": "أو اختر تاريخاً",
+      "orChooseTime": "أو اختر وقتاً",
       "noDeliveryHours": "لم يتم تكوين أوقات توصيل. يرجى التواصل مع المطعم مباشرة.",
       "noOrderHours": "لم يتم تكوين أوقات طلب. يرجى التواصل مع المطعم مباشرة.",
       "noTimeSlots": "لا توجد مواعيد متاحة لهذا التاريخ. يرجى اختيار يوم آخر.",

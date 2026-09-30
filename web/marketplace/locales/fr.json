@@ -464,6 +464,7 @@
       "asapSubtitleAvailableWithSlot": "Commander immédiatement · {{slot}}",
       "asapSubtitleUnavailable": "Commande immédiate indisponible pour le moment",
       "orChooseDate": "Ou choisissez une date",
+      "orChooseTime": "Ou choisissez une heure",
       "noDeliveryHours": "Aucun horaire de livraison configuré. Veuillez contacter le restaurant directement.",
       "noOrderHours": "Aucun horaire de commande configuré. Veuillez contacter le restaurant directement.",
       "noTimeSlots": "Aucun créneau disponible pour cette date. Veuillez choisir un autre jour.",
