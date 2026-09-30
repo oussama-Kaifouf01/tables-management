@@ -7,6 +7,7 @@ const ALLOWED = [
   /^order-availability$/,
   /^order-settings$/,
   /^delivery-quote$/,
+  /^coupons\/validate$/,
   /^orders$/,
   /^reservations$/,
   /^orders\/[a-zA-Z0-9_-]+\/status$/,
