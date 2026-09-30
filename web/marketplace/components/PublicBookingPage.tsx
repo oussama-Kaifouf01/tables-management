@@ -2263,32 +2263,21 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   )
   const couponScopeRef = useRef('')
 
-  useEffect(() => {
-    if (!couponScopeRef.current) {
-      couponScopeRef.current = couponScopeKey
-      return
-    }
-    if (couponScopeRef.current !== couponScopeKey) {
-      couponScopeRef.current = couponScopeKey
-      setCouponPreview(null)
-      setCouponError(null)
-    }
-  }, [couponScopeKey])
-
   const removeCoupon = () => {
     setCouponPreview(null)
     setCouponError(null)
   }
 
-  const applyCoupon = async () => {
-    const code = couponCode.trim()
+  const validateCouponCode = async (rawCode: string, options: { showEmptyErrors?: boolean } = {}) => {
+    const code = rawCode.trim()
     if (!code) {
-      setCouponError('Enter a coupon code.')
+      if (options.showEmptyErrors !== false) setCouponError('Enter a coupon code.')
       return
     }
     const orderedCartItems = getOrderedCartItems()
     if (orderedCartItems.length === 0) {
-      setCouponError('Add items before applying a coupon.')
+      setCouponPreview(null)
+      if (options.showEmptyErrors !== false) setCouponError('Add items before applying a coupon.')
       return
     }
 
@@ -2316,6 +2305,23 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       setCouponLoading(false)
     }
   }
+
+  const applyCoupon = async () => validateCouponCode(couponCode, { showEmptyErrors: true })
+
+  useEffect(() => {
+    if (!couponScopeRef.current) {
+      couponScopeRef.current = couponScopeKey
+      return
+    }
+    if (couponScopeRef.current !== couponScopeKey) {
+      couponScopeRef.current = couponScopeKey
+      if (couponPreview?.code) {
+        void validateCouponCode(couponPreview.code, { showEmptyErrors: false })
+      } else {
+        setCouponError(null)
+      }
+    }
+  }, [couponScopeKey, couponPreview?.code])
 
   const renderOrderSummaryButton = (compact = false, className = '') => (
     <button
