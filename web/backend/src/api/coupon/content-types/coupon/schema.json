@@ -1,0 +1,73 @@
+{
+  "kind": "collectionType",
+  "collectionName": "coupons",
+  "info": {
+    "singularName": "coupon",
+    "pluralName": "coupons",
+    "displayName": "Coupon",
+    "description": "Restaurant-specific customer-page discount codes"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "bookosId": {
+      "type": "string",
+      "unique": true,
+      "required": true
+    },
+    "code": {
+      "type": "string",
+      "required": true
+    },
+    "name": {
+      "type": "string"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true
+    },
+    "discountType": {
+      "type": "enumeration",
+      "enum": ["percentage", "fixed_amount", "free_delivery"],
+      "default": "percentage",
+      "required": true
+    },
+    "discountValue": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
+    "minimumSubtotal": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
+    "maximumDiscount": {
+      "type": "decimal",
+      "min": 0
+    },
+    "startsAt": {
+      "type": "datetime"
+    },
+    "endsAt": {
+      "type": "datetime"
+    },
+    "usageLimit": {
+      "type": "integer",
+      "min": 0
+    },
+    "appliesToFulfillment": {
+      "type": "enumeration",
+      "enum": ["all", "pickup", "delivery"],
+      "default": "all"
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "coupons"
+    }
+  }
+}

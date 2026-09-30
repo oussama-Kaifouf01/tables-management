@@ -55,6 +55,38 @@ export function usePublicOrderSettings(slug: string) {
 export function fetchPublicDeliveryQuote(slug: string, latitude: number, longitude: number) {
   return json<any>(`/api/public/delivery-quote?slug=${encodeURIComponent(slug)}&latitude=${latitude}&longitude=${longitude}`)
 }
+
+export interface PublicCouponPreview {
+  valid: true
+  code: string
+  label: string
+  discountType: 'percentage' | 'fixed_amount' | 'free_delivery'
+  discountValue: number
+  discountAmount: number
+  subtotal: number
+  deliveryFee: number
+  total: number
+  currency?: string
+}
+
+export function validatePublicCoupon(payload: {
+  restaurantSlug: string
+  code: string
+  fulfillmentMethod: 'pickup' | 'delivery'
+  deliveryFee?: number
+  preOrderItems: Array<{
+    menuItemDocumentId: string
+    quantity: number
+    notes?: string
+    selectedOptions?: Array<{ name: string; quantity?: number; group?: string; priceDelta?: number }>
+  }>
+}) {
+  return json<{ data: PublicCouponPreview }>('/api/public/coupons/validate', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function useCreatePublicRequest() {
   return useMutation({ mutationFn: (payload: any) => json<any>(`/api/public/${payload.bookingKind === 'order' ? 'orders' : 'reservations'}`, { method: 'POST', body: JSON.stringify(payload) }) })
 }

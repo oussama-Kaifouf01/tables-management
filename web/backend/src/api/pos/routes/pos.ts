@@ -116,6 +116,30 @@ export default {
     // ── Day Sessions ─────────────────────────────────────────────────────────
     {
       method: 'GET',
+      path: '/pos/coupons',
+      handler: 'pos.listCoupons',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos/coupons',
+      handler: 'pos.createCoupon',
+      config: { policies: [] },
+    },
+    {
+      method: 'PUT',
+      path: '/pos/coupons/:id',
+      handler: 'pos.updateCoupon',
+      config: { policies: [] },
+    },
+    {
+      method: 'DELETE',
+      path: '/pos/coupons/:id',
+      handler: 'pos.deleteCoupon',
+      config: { policies: [] },
+    },
+    {
+      method: 'GET',
       path: '/pos/day-sessions/:date',
       handler: 'pos.getDaySession',
       config: { policies: [] },

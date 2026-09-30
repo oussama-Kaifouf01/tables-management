@@ -260,6 +260,12 @@
       "target": "api::dietary-tag.dietary-tag",
       "mappedBy": "restaurant"
     },
+    "coupons": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::coupon.coupon",
+      "mappedBy": "restaurant"
+    },
     "posOrders": {
       "type": "relation",
       "relation": "oneToMany",

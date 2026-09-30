@@ -100,6 +100,15 @@ export default {
       },
     },
     {
+      method: 'POST',
+      path: '/public/coupons/validate',
+      handler: 'public-booking.validateCoupon',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
       method: 'GET',
       path: '/public/menu',
       handler: 'public-booking.getPublicMenu',

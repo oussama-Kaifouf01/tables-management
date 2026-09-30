@@ -134,6 +134,19 @@
       "default": 0,
       "min": 0
     },
+    "subtotal": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
+    "discountAmount": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
+    "discountCode": {
+      "type": "string"
+    },
     "paymentMethod": {
       "type": "enumeration",
       "enum": ["pay_on_arrival", "card"],

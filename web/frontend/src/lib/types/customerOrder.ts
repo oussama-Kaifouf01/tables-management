@@ -34,6 +34,9 @@ export interface CustomerOrder {
   deliveryFee?: number | string | null
   deliveryChargePerKm?: number | string | null
   deliveryFlatFee?: number | string | null
+  subtotal?: number | string | null
+  discountAmount?: number | string | null
+  discountCode?: string | null
   languageCode?: string
   comment?: string
   note?: string

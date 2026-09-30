@@ -42,6 +42,7 @@ import {
   Flower2,
   Nut,
   AlertTriangle,
+  TicketPercent,
   type LucideIcon,
 } from 'lucide-react'
 import { format, addDays, startOfWeek } from 'date-fns'
@@ -58,6 +59,8 @@ import {
   usePublicOrderSettings,
   useCreatePublicRequest,
   fetchPublicDeliveryQuote,
+  validatePublicCoupon,
+  type PublicCouponPreview,
   type CustomQuestion,
 } from '@/lib/queries/useBookingPageConfig'
 import { openingHourMatchesSchedule, type OpeningHourSchedule } from '@/lib/types/openingHour'
@@ -131,6 +134,9 @@ type PersistedPublicOrder = {
   paymentAmount?: number
   paymentCurrency?: string | null
   paidAt?: string | null
+  discountAmount?: number
+  discountCode?: string | null
+  coupon?: { code: string; label?: string; discountAmount: number } | null
   total: number
   itemCount: number
   items: PublicOrderCartItem[]
@@ -799,6 +805,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [paymentCheckoutOpen, setPaymentCheckoutOpen] = useState(false)
   const [paymentCheckoutError, setPaymentCheckoutError] = useState<string | null>(null)
   const [paymentCheckoutLoading, setPaymentCheckoutLoading] = useState(false)
+  const [couponCode, setCouponCode] = useState('')
+  const [couponPreview, setCouponPreview] = useState<PublicCouponPreview | null>(null)
+  const [couponError, setCouponError] = useState<string | null>(null)
+  const [couponLoading, setCouponLoading] = useState(false)
   const [draftRestored, setDraftRestored] = useState(false)
   const [isDesktopViewport, setIsDesktopViewport] = useState(false)
 
@@ -1324,6 +1334,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       paymentAmount: payload.paymentAmount == null ? persistedOrder.paymentAmount : Number(payload.paymentAmount),
       paymentCurrency: payload.paymentCurrency ?? persistedOrder.paymentCurrency,
       paidAt: payload.paidAt ?? persistedOrder.paidAt,
+      discountAmount: payload.discountAmount == null ? persistedOrder.discountAmount : Number(payload.discountAmount),
+      discountCode: payload.discountCode ?? persistedOrder.discountCode ?? null,
+      coupon: payload.coupon ?? persistedOrder.coupon ?? null,
       total: Number(payload.total ?? persistedOrder.total),
     }
 
@@ -1412,6 +1425,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           paymentAmount: payload.paymentAmount == null ? undefined : Number(payload.paymentAmount),
           paymentCurrency: payload.paymentCurrency ?? null,
           paidAt: payload.paidAt ?? null,
+          discountAmount: payload.discountAmount == null ? undefined : Number(payload.discountAmount),
+          discountCode: payload.discountCode ?? null,
+          coupon: payload.coupon ?? null,
           total: Number(payload.total ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
           itemCount: Number(payload.itemCount ?? items.reduce((sum, item) => sum + item.quantity, 0)),
           items,
@@ -2048,7 +2064,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             <span className="text-gray-300">/</span>
             <span className="inline-flex items-center gap-1.5 text-gray-500">
               <ShoppingCart className="h-4 w-4 shrink-0" />
-              {cartItemCount > 0 ? formatMoney(orderSubtotal) : 'Cart'}
+              {cartItemCount > 0 ? formatMoney(orderGrandTotal) : 'Cart'}
             </span>
             <span className="text-gray-300">/</span>
             <span className="inline-flex items-center gap-1.5 text-gray-500">
@@ -2120,6 +2136,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             collectionFulfillment === 'delivery' && deliveryCoords ? deliveryCoords.latitude : undefined,
           deliveryLongitude:
             collectionFulfillment === 'delivery' && deliveryCoords ? deliveryCoords.longitude : undefined,
+          couponCode: couponPreview?.code ?? undefined,
           customAnswers,
           acceptedTerms: true,
           preOrderItems: orderedCartItems.map((i) => ({
@@ -2169,6 +2186,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             paymentAmount: result.data.paymentAmount == null ? undefined : Number(result.data.paymentAmount),
             paymentCurrency: result.data.paymentCurrency ?? currency,
             paidAt: result.data.paidAt ?? null,
+            discountAmount: result.data.discountAmount == null ? undefined : Number(result.data.discountAmount),
+            discountCode: result.data.discountCode ?? null,
+            coupon: result.data.coupon ?? null,
             total: Number(result.data.total ?? subtotal + deliveryFee),
             itemCount: preOrderItems.reduce((sum, item) => sum + item.quantity, 0),
             items: orderedCartItems,
@@ -2229,6 +2249,73 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   // ── Menu grid (shared between pre-order and collection) ────────────────────
 
   const cartItemCount = preOrderItems.reduce((sum, item) => sum + item.quantity, 0)
+  const couponScopeKey = useMemo(
+    () => JSON.stringify({
+      fulfillment: collectionFulfillment,
+      deliveryFee: collectionFulfillment === 'delivery' ? Number(deliveryQuote?.deliveryFee ?? deliveryFlatFee) : 0,
+      items: preOrderItems.map((item) => ({
+        id: item.menuItemDocumentId,
+        qty: item.quantity,
+        options: item.selectedOptions ?? [],
+      })),
+    }),
+    [collectionFulfillment, deliveryFlatFee, deliveryQuote?.deliveryFee, preOrderItems],
+  )
+  const couponScopeRef = useRef('')
+
+  useEffect(() => {
+    if (!couponScopeRef.current) {
+      couponScopeRef.current = couponScopeKey
+      return
+    }
+    if (couponScopeRef.current !== couponScopeKey) {
+      couponScopeRef.current = couponScopeKey
+      setCouponPreview(null)
+      setCouponError(null)
+    }
+  }, [couponScopeKey])
+
+  const removeCoupon = () => {
+    setCouponPreview(null)
+    setCouponError(null)
+  }
+
+  const applyCoupon = async () => {
+    const code = couponCode.trim()
+    if (!code) {
+      setCouponError('Enter a coupon code.')
+      return
+    }
+    const orderedCartItems = getOrderedCartItems()
+    if (orderedCartItems.length === 0) {
+      setCouponError('Add items before applying a coupon.')
+      return
+    }
+
+    setCouponLoading(true)
+    setCouponError(null)
+    try {
+      const result = await validatePublicCoupon({
+        restaurantSlug: slug,
+        code,
+        fulfillmentMethod: collectionFulfillment,
+        deliveryFee: collectionFulfillment === 'delivery' ? Number(deliveryQuote?.deliveryFee ?? deliveryFlatFee) : 0,
+        preOrderItems: orderedCartItems.map((i) => ({
+          menuItemDocumentId: i.menuItemDocumentId,
+          quantity: i.quantity,
+          notes: i.notes?.trim() || undefined,
+          selectedOptions: i.selectedOptions?.length ? i.selectedOptions : undefined,
+        })),
+      })
+      setCouponPreview(result.data)
+      setCouponCode(result.data.code)
+    } catch (err) {
+      setCouponPreview(null)
+      setCouponError(err instanceof Error ? err.message : 'Coupon code is not valid.')
+    } finally {
+      setCouponLoading(false)
+    }
+  }
 
   const renderOrderSummaryButton = (compact = false, className = '') => (
     <button
@@ -2250,7 +2337,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           {cartItemCount > 0 ? `${cartItemCount} item${cartItemCount === 1 ? '' : 's'}` : 'Your order'}
         </span>
       </span>
-      <span className={compact ? 'hidden shrink-0 text-gray-500 sm:inline' : 'shrink-0 text-gray-500'}>{formatMoney(orderSubtotal)}</span>
+      <span className={compact ? 'hidden shrink-0 text-gray-500 sm:inline' : 'shrink-0 text-gray-500'}>{formatMoney(orderGrandTotal)}</span>
     </button>
   )
 
@@ -2438,6 +2525,56 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     )
   }
 
+  const renderCouponBox = () => (
+    <div className="rounded-2xl border border-gray-200 bg-white p-4">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]">
+            <TicketPercent className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-sm font-semibold text-gray-900">Coupon code</p>
+            <p className="text-xs text-gray-500">Apply a restaurant discount.</p>
+          </div>
+        </div>
+        {couponPreview && (
+          <button type="button" onClick={removeCoupon} className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900">
+            Remove
+          </button>
+        )}
+      </div>
+
+      <div className="flex gap-2">
+        <input
+          value={couponCode}
+          onChange={(event) => {
+            setCouponCode(event.target.value.toUpperCase())
+            setCouponError(null)
+            setCouponPreview(null)
+          }}
+          placeholder="WELCOME10"
+          className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold uppercase tracking-[0.12em] text-gray-900 placeholder:font-normal placeholder:tracking-normal placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
+        />
+        <Button type="button" variant="secondary" onClick={applyCoupon} loading={couponLoading} disabled={preOrderItems.length === 0}>
+          Apply
+        </Button>
+      </div>
+
+      {couponPreview && (
+        <div className="mt-3 flex items-center justify-between rounded-xl bg-green-50 px-3 py-2 text-sm">
+          <span className="font-medium text-green-800">{couponPreview.label || couponPreview.code}</span>
+          <span className="font-bold text-green-800">-{formatMoney(couponPreview.discountAmount)}</span>
+        </div>
+      )}
+      {couponError && (
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{couponError}</span>
+        </div>
+      )}
+    </div>
+  )
+
   const renderOrderSummaryModal = () => {
     if (!orderSummaryOpen) return null
 
@@ -2461,13 +2598,32 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
-            {renderOrderSummaryItems()}
+            <div className="space-y-4">
+              {renderOrderSummaryItems()}
+              {preOrderItems.length > 0 && renderCouponBox()}
+            </div>
           </div>
 
           <div className="shrink-0 border-t border-gray-100 bg-white px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
             <div className="mb-3 flex items-center justify-between text-sm">
               <span className="text-gray-500">Subtotal</span>
               <span className="font-semibold text-gray-900">{formatMoney(orderSubtotal)}</span>
+            </div>
+            {orderDeliveryFee > 0 && (
+              <div className="mb-3 flex items-center justify-between text-sm">
+                <span className="text-gray-500">Delivery</span>
+                <span className="font-semibold text-gray-900">{formatMoney(orderDeliveryFee)}</span>
+              </div>
+            )}
+            {orderDiscountAmount > 0 && (
+              <div className="mb-3 flex items-center justify-between text-sm">
+                <span className="text-green-700">Discount{orderDiscountCode ? ` (${orderDiscountCode})` : ''}</span>
+                <span className="font-semibold text-green-700">-{formatMoney(orderDiscountAmount)}</span>
+              </div>
+            )}
+            <div className="mb-3 flex items-center justify-between border-t border-gray-100 pt-3 text-sm">
+              <span className="font-semibold text-gray-900">Total</span>
+              <span className="font-bold text-gray-950">{formatMoney(orderGrandTotal)}</span>
             </div>
             <div className="flex gap-2">
               <Button type="button" variant="secondary" className="flex-1" onClick={() => setOrderSummaryOpen(false)}>
@@ -2624,13 +2780,32 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto py-4 pr-1">
-          {renderOrderSummaryItems('rounded-2xl border border-dashed border-gray-200 px-5 py-10 text-center')}
+          <div className="space-y-4">
+            {renderOrderSummaryItems('rounded-2xl border border-dashed border-gray-200 px-5 py-10 text-center')}
+            {preOrderItems.length > 0 && renderCouponBox()}
+          </div>
         </div>
 
         <div className="shrink-0 border-t border-gray-100 pt-4">
           <div className="mb-4 flex items-center justify-between text-sm">
             <span className="text-gray-500">Subtotal</span>
             <span className="text-lg font-semibold text-gray-950">{formatMoney(orderSubtotal)}</span>
+          </div>
+          {orderDeliveryFee > 0 && (
+            <div className="mb-4 flex items-center justify-between text-sm">
+              <span className="text-gray-500">Delivery</span>
+              <span className="text-lg font-semibold text-gray-950">{formatMoney(orderDeliveryFee)}</span>
+            </div>
+          )}
+          {orderDiscountAmount > 0 && (
+            <div className="mb-4 flex items-center justify-between text-sm">
+              <span className="text-green-700">Discount{orderDiscountCode ? ` (${orderDiscountCode})` : ''}</span>
+              <span className="text-lg font-semibold text-green-700">-{formatMoney(orderDiscountAmount)}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between border-t border-gray-100 pt-4 text-sm">
+            <span className="font-semibold text-gray-900">Total</span>
+            <span className="text-xl font-bold text-gray-950">{formatMoney(orderGrandTotal)}</span>
           </div>
         </div>
       </div>
@@ -3187,6 +3362,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             </FullWidthBottomSheet>
           </div>
         )}
+        {effectiveMode === 'collection' && preOrderItems.length > 0 && renderCouponBox()}
         {effectiveMode === 'collection' && onlinePaymentsAvailable && (
           <div className="rounded-2xl border border-gray-200 bg-white p-4">
             <p className="mb-3 text-sm font-semibold text-gray-900">Payment</p>
@@ -3425,7 +3601,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     collectionFulfillment === 'delivery'
       ? Number(persistedOrder?.deliveryDistanceKm ?? deliveryQuote?.distanceKm ?? 0)
       : 0
-  const orderGrandTotal = orderSubtotal + orderDeliveryFee
+  const orderDiscountAmount = Math.max(0, Number(persistedOrder?.discountAmount ?? couponPreview?.discountAmount ?? 0) || 0)
+  const orderDiscountCode = persistedOrder?.discountCode ?? couponPreview?.code ?? null
+  const orderGrandTotal = Math.max(0, orderSubtotal + orderDeliveryFee - orderDiscountAmount)
   const visiblePaymentMethod = persistedOrder?.paymentMethod ?? paymentMethod
   const visiblePaymentStatus = persistedOrder?.paymentStatus ?? (visiblePaymentMethod === 'card' ? 'pending' : 'unpaid')
   const paymentStatusLabel =
@@ -3672,7 +3850,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       </div>
                       <div className="text-right">
                         <p className="text-xs uppercase tracking-[0.18em] text-gray-500">{t('publicBooking.collectionConfirmation.total')}</p>
-                        <p className="text-3xl font-bold text-gray-900">{formatMoney(orderSubtotal)}</p>
+                        <p className="text-3xl font-bold text-gray-900">{formatMoney(orderGrandTotal)}</p>
                       </div>
                     </div>
 
@@ -3715,6 +3893,17 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                             {orderDeliveryDistanceKm > 0 ? ` (${orderDeliveryDistanceKm.toFixed(2)} km)` : ''}
                           </span>
                           <span className="text-lg font-semibold text-gray-900">{formatMoney(orderDeliveryFee)}</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {orderDiscountAmount > 0 && (
+                      <div className="space-y-2 border-t border-gray-200 pt-4 mt-1">
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="text-sm text-green-700">
+                            Discount{orderDiscountCode ? ` (${orderDiscountCode})` : ''}
+                          </span>
+                          <span className="text-lg font-semibold text-green-700">-{formatMoney(orderDiscountAmount)}</span>
                         </div>
                       </div>
                     )}

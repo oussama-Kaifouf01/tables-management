@@ -26,6 +26,7 @@ const CONTENT_TYPES = [
   'floor-plan-layout',
   'booking-page-config',
   'booking-pre-order-item',
+  'coupon',
   // POS
   'menu-category',
   'menu-item',
@@ -96,6 +97,10 @@ const POS_ACTIONS = [
   'createDietaryTag',
   'updateDietaryTag',
   'deleteDietaryTag',
+  'listCoupons',
+  'createCoupon',
+  'updateCoupon',
+  'deleteCoupon',
   'endOfDayReport',
   'shiftReport',
   'itemSalesReport',
@@ -789,7 +794,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v42' });
+  const marker = await pluginStore.get({ key: 'permissions_v43' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -956,7 +961,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v42', value: true });
+  await pluginStore.set({ key: 'permissions_v43', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

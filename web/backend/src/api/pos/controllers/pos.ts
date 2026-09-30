@@ -4,6 +4,7 @@ import { buildEndOfDayReport, buildShiftReport, buildItemSalesReport } from '../
 // ── PAN guard: reject if gatewayRef looks like a raw card number ──────────────
 const PAN_PATTERN = /^\d{13,19}$/;
 const DIETARY_TAG_UID = 'api::dietary-tag.dietary-tag' as any;
+const COUPON_UID = 'api::coupon.coupon' as any;
 
 // ── State machine: valid transitions ─────────────────────────────────────────
 const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -119,6 +120,45 @@ function computeOrderTotals(order: any) {
     tipTotal: round(tipTotal),
     totalPaid: round(totalPaid),
     balance: round(subtotal + taxTotal - totalPaid),
+  };
+}
+
+function normalizeCouponCode(input: unknown) {
+  return String(input ?? '').trim().replace(/\s+/g, '').toUpperCase();
+}
+
+function nullableDate(value: unknown) {
+  const text = String(value ?? '').trim();
+  return text ? text : null;
+}
+
+function couponPayload(body: any) {
+  const code = normalizeCouponCode(body.code);
+  const discountType = ['percentage', 'fixed_amount', 'free_delivery'].includes(body.discountType)
+    ? body.discountType
+    : 'percentage';
+  const appliesToFulfillment = ['all', 'pickup', 'delivery'].includes(body.appliesToFulfillment)
+    ? body.appliesToFulfillment
+    : 'all';
+
+  return {
+    code,
+    name: String(body.name ?? '').trim() || code,
+    active: body.active !== false,
+    discountType,
+    discountValue: Math.max(0, Number(body.discountValue ?? 0) || 0),
+    minimumSubtotal: Math.max(0, Number(body.minimumSubtotal ?? 0) || 0),
+    maximumDiscount:
+      body.maximumDiscount === '' || body.maximumDiscount == null
+        ? null
+        : Math.max(0, Number(body.maximumDiscount) || 0),
+    startsAt: nullableDate(body.startsAt),
+    endsAt: nullableDate(body.endsAt),
+    usageLimit:
+      body.usageLimit === '' || body.usageLimit == null
+        ? null
+        : Math.max(0, Math.floor(Number(body.usageLimit) || 0)),
+    appliesToFulfillment,
   };
 }
 
@@ -760,6 +800,110 @@ export default {
     if (tag.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
 
     await strapi.documents(DIETARY_TAG_UID).delete({ documentId: ctx.params.id });
+    return ctx.send({ data: { documentId: ctx.params.id } });
+  },
+
+  // GET /pos/coupons
+  async listCoupons(ctx: any) {
+    const restaurant = await assertMenuAccess(ctx, strapi);
+    if (!restaurant) return;
+
+    const coupons = await strapi.documents(COUPON_UID).findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      sort: ['active:desc', 'createdAt:desc'],
+      pagination: { pageSize: 200 },
+    });
+
+    return ctx.send({ data: coupons });
+  },
+
+  // POST /pos/coupons
+  async createCoupon(ctx: any) {
+    const restaurant = await assertMenuAccess(ctx, strapi);
+    if (!restaurant) return;
+
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const data = couponPayload(body);
+    if (!data.code) return ctx.badRequest('code is required');
+    if (data.discountType !== 'free_delivery' && data.discountValue <= 0) {
+      return ctx.badRequest('discountValue must be greater than 0');
+    }
+
+    const existing = await strapi.documents(COUPON_UID).findMany({
+      filters: {
+        code: { $eq: data.code },
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+      },
+      fields: ['documentId'],
+      pagination: { pageSize: 1 },
+    });
+    if (existing?.length) return ctx.badRequest('A coupon with this code already exists');
+
+    const coupon = await strapi.documents(COUPON_UID).create({
+      data: {
+        ...data,
+        bookosId: String(body.bookosId ?? `coup-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),
+        restaurant: restaurant.documentId,
+      },
+    });
+
+    return ctx.created({ data: coupon });
+  },
+
+  // PUT /pos/coupons/:id
+  async updateCoupon(ctx: any) {
+    const restaurant = await assertMenuAccess(ctx, strapi);
+    if (!restaurant) return;
+
+    const coupon = await strapi.documents(COUPON_UID).findOne({
+      documentId: ctx.params.id,
+      populate: { restaurant: { fields: ['documentId'] } },
+    }) as any;
+    if (!coupon) return ctx.notFound('Coupon not found');
+    if (coupon.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const data = couponPayload({ ...coupon, ...body });
+    if (!data.code) return ctx.badRequest('code is required');
+    if (data.discountType !== 'free_delivery' && data.discountValue <= 0) {
+      return ctx.badRequest('discountValue must be greater than 0');
+    }
+
+    if (data.code !== coupon.code) {
+      const existing = await strapi.documents(COUPON_UID).findMany({
+        filters: {
+          code: { $eq: data.code },
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+        },
+        fields: ['documentId'],
+        pagination: { pageSize: 5 },
+      });
+      if (existing?.some((entry: any) => entry.documentId !== ctx.params.id)) {
+        return ctx.badRequest('A coupon with this code already exists');
+      }
+    }
+
+    const updated = await strapi.documents(COUPON_UID).update({
+      documentId: ctx.params.id,
+      data: data as any,
+    });
+
+    return ctx.send({ data: updated });
+  },
+
+  // DELETE /pos/coupons/:id
+  async deleteCoupon(ctx: any) {
+    const restaurant = await assertMenuAccess(ctx, strapi);
+    if (!restaurant) return;
+
+    const coupon = await strapi.documents(COUPON_UID).findOne({
+      documentId: ctx.params.id,
+      populate: { restaurant: { fields: ['documentId'] } },
+    }) as any;
+    if (!coupon) return ctx.notFound('Coupon not found');
+    if (coupon.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+
+    await strapi.documents(COUPON_UID).delete({ documentId: ctx.params.id });
     return ctx.send({ data: { documentId: ctx.params.id } });
   },
 

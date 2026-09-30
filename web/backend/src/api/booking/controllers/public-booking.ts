@@ -151,7 +151,8 @@ function orderStatusPayload(order: any) {
   const items = summarizePreOrderItems(order.preOrderItems);
   const subtotal = items.reduce((sum, item) => sum + item.total, 0);
   const deliveryFee = Number(order.deliveryFee ?? 0);
-  const total = subtotal + deliveryFee;
+  const discountAmount = Math.max(0, Number(order.discountAmount ?? order.metadata?.coupon?.discountAmount ?? 0) || 0);
+  const total = roundMoney(Math.max(0, subtotal + deliveryFee - discountAmount));
   return {
     documentId: order.documentId,
     bookosId: order.bookosId ?? order.documentId,
@@ -169,6 +170,9 @@ function orderStatusPayload(order: any) {
     subtotal,
     deliveryDistanceKm: Number(order.deliveryDistanceKm ?? 0),
     deliveryFee,
+    discountAmount,
+    discountCode: order.discountCode ?? order.metadata?.coupon?.code ?? null,
+    coupon: order.metadata?.coupon ?? null,
     deliveryChargePerKm: Number(order.deliveryChargePerKm ?? 0),
     deliveryFlatFee: Number(order.deliveryFlatFee ?? order.metadata?.deliveryFlatFee ?? 0),
     total,
@@ -200,6 +204,131 @@ async function calculatePreOrderTotal(strapiInstance: any, preOrderItems: any[],
   return {
     subtotal: roundMoney(subtotal),
     total: roundMoney(subtotal + Math.max(0, Number(deliveryFee ?? 0) || 0)),
+  };
+}
+
+function normalizeCouponCode(input: unknown) {
+  return String(input ?? '').trim().replace(/\s+/g, '').toUpperCase();
+}
+
+function couponLabel(coupon: any) {
+  const code = normalizeCouponCode(coupon?.code);
+  return String(coupon?.name ?? '').trim() || code;
+}
+
+async function countCouponUses(strapiInstance: any, restaurantDocumentId: string, code: string) {
+  const orders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+    filters: { restaurant: { documentId: { $eq: restaurantDocumentId } } },
+    fields: ['documentId', 'discountCode', 'metadata', 'status', 'paymentStatus'],
+    pagination: { pageSize: 5000 },
+  });
+
+  return (orders ?? []).filter((order: any) => {
+    if (order?.status === 'canceled' || order?.paymentStatus === 'failed') return false;
+    const direct = normalizeCouponCode(order?.discountCode);
+    const metadata = order?.metadata && typeof order.metadata === 'object' && !Array.isArray(order.metadata)
+      ? order.metadata
+      : {};
+    const metaCode = normalizeCouponCode((metadata as any)?.coupon?.code);
+    return direct === code || metaCode === code;
+  }).length;
+}
+
+function calculateCouponDiscount(coupon: any, subtotal: number, deliveryFee: number) {
+  const type = String(coupon?.discountType ?? 'percentage');
+  const value = Math.max(0, Number(coupon?.discountValue ?? 0) || 0);
+  const maxDiscount = coupon?.maximumDiscount == null ? null : Math.max(0, Number(coupon.maximumDiscount) || 0);
+  let discount = 0;
+
+  if (type === 'percentage') {
+    discount = subtotal * Math.min(value, 100) / 100;
+    if (maxDiscount != null && maxDiscount > 0) discount = Math.min(discount, maxDiscount);
+  } else if (type === 'fixed_amount') {
+    discount = value;
+  } else if (type === 'free_delivery') {
+    discount = deliveryFee;
+  }
+
+  return roundMoney(Math.min(Math.max(0, discount), subtotal + deliveryFee));
+}
+
+async function getCouponPreview(
+  strapiInstance: any,
+  restaurant: any,
+  rawCode: unknown,
+  totals: { subtotal: number; total: number },
+  deliveryFee: number,
+  fulfillmentMethod: 'pickup' | 'delivery',
+) {
+  const code = normalizeCouponCode(rawCode);
+  if (!code) return null;
+
+  const coupons = await strapiInstance.documents('api::coupon.coupon').findMany({
+    filters: {
+      code: { $eq: code },
+      restaurant: { documentId: { $eq: restaurant.documentId } },
+    },
+    pagination: { pageSize: 1 },
+  });
+  const coupon = coupons?.[0];
+  if (!coupon) {
+    return { valid: false, message: 'Coupon code was not found.' };
+  }
+  if (coupon.active === false) {
+    return { valid: false, message: 'This coupon is not active.' };
+  }
+
+  const now = Date.now();
+  const startsAt = coupon.startsAt ? new Date(coupon.startsAt).getTime() : null;
+  const endsAt = coupon.endsAt ? new Date(coupon.endsAt).getTime() : null;
+  if (startsAt && Number.isFinite(startsAt) && now < startsAt) {
+    return { valid: false, message: 'This coupon is not available yet.' };
+  }
+  if (endsAt && Number.isFinite(endsAt) && now > endsAt) {
+    return { valid: false, message: 'This coupon has expired.' };
+  }
+
+  const appliesToFulfillment = String(coupon.appliesToFulfillment ?? 'all');
+  if (appliesToFulfillment !== 'all' && appliesToFulfillment !== fulfillmentMethod) {
+    return {
+      valid: false,
+      message: appliesToFulfillment === 'delivery'
+        ? 'This coupon is only valid for delivery orders.'
+        : 'This coupon is only valid for collection orders.',
+    };
+  }
+
+  const minimumSubtotal = Math.max(0, Number(coupon.minimumSubtotal ?? 0) || 0);
+  if (minimumSubtotal > 0 && totals.subtotal < minimumSubtotal) {
+    return {
+      valid: false,
+      message: `This coupon requires a subtotal of at least ${minimumSubtotal.toFixed(2)}.`,
+    };
+  }
+
+  const usageLimit = coupon.usageLimit == null ? null : Math.max(0, Number(coupon.usageLimit) || 0);
+  if (usageLimit != null && usageLimit > 0) {
+    const used = await countCouponUses(strapiInstance, restaurant.documentId, code);
+    if (used >= usageLimit) {
+      return { valid: false, message: 'This coupon has reached its usage limit.' };
+    }
+  }
+
+  const discountAmount = calculateCouponDiscount(coupon, totals.subtotal, Math.max(0, Number(deliveryFee ?? 0) || 0));
+  if (discountAmount <= 0) {
+    return { valid: false, message: 'This coupon does not apply to the current order.' };
+  }
+
+  return {
+    valid: true,
+    code,
+    label: couponLabel(coupon),
+    discountType: coupon.discountType,
+    discountValue: Number(coupon.discountValue ?? 0) || 0,
+    discountAmount,
+    subtotal: totals.subtotal,
+    deliveryFee: Math.max(0, Number(deliveryFee ?? 0) || 0),
+    total: roundMoney(Math.max(0, totals.total - discountAmount)),
   };
 }
 
@@ -1530,6 +1659,46 @@ export default {
     }
   },
 
+  async validateCoupon(ctx: any) {
+    const strapiInstance = strapi as any;
+    const body = ctx.request.body as Record<string, unknown>;
+    const restaurantSlug = String(body.restaurantSlug ?? '').trim();
+    const code = normalizeCouponCode(body.code);
+    const fulfillmentMethod = body.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup';
+    const deliveryFee = fulfillmentMethod === 'delivery'
+      ? Math.max(0, Number(body.deliveryFee ?? 0) || 0)
+      : 0;
+
+    if (!restaurantSlug) return ctx.badRequest('restaurantSlug is required.');
+    if (!code) return ctx.badRequest('Coupon code is required.');
+
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      filters: { slug: { $eq: restaurantSlug } },
+      fields: ['documentId', 'name', 'slug', 'currency'],
+    });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const preOrderItems = parsePreOrderItems(body.preOrderItems);
+    if (preOrderItems.length === 0) return ctx.badRequest('At least one menu item is required.');
+
+    const optionValidationError = await validateAndNormalizePreOrderOptions(strapiInstance, preOrderItems);
+    if (optionValidationError) return ctx.badRequest(optionValidationError);
+
+    const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryFee);
+    const preview = await getCouponPreview(strapiInstance, restaurant, code, totals, deliveryFee, fulfillmentMethod);
+    if (!preview?.valid) {
+      return ctx.badRequest(preview?.message ?? 'Coupon code is not valid.');
+    }
+
+    ctx.body = {
+      data: {
+        ...preview,
+        currency: restaurant.currency ?? 'EUR',
+      },
+    };
+  },
+
   async createPublic(ctx: any) {
     const strapiInstance = strapi as any;
     const body = ctx.request.body as Record<string, unknown>;
@@ -1882,6 +2051,33 @@ export default {
       }
       const currency = String(restaurant.currency ?? 'EUR').trim().toUpperCase() || 'EUR';
       const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryQuote?.deliveryFee ?? 0);
+      const couponPreview = await getCouponPreview(
+        strapiInstance,
+        restaurant,
+        body.couponCode ?? body.discountCode,
+        totals,
+        deliveryQuote?.deliveryFee ?? 0,
+        fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
+      );
+      if (couponPreview && !couponPreview.valid) {
+        return badOrderRequest(couponPreview.message ?? 'Coupon code is not valid.');
+      }
+      const discountAmount = couponPreview?.valid ? Number(couponPreview.discountAmount ?? 0) : 0;
+      const orderTotal = roundMoney(Math.max(0, totals.total - discountAmount));
+      const orderMetadata = {
+        ...metadata,
+        ...(couponPreview?.valid
+          ? {
+              coupon: {
+                code: couponPreview.code,
+                label: couponPreview.label,
+                discountType: couponPreview.discountType,
+                discountValue: couponPreview.discountValue,
+                discountAmount,
+              },
+            }
+          : {}),
+      };
       const paymentProvider = paymentMethod === 'card' ? 'revolut' : 'none';
       const paymentStatus = paymentMethod === 'card' ? 'pending' : 'unpaid';
 
@@ -1921,11 +2117,14 @@ export default {
               notificationSms: false,
               notificationEmail: false,
             },
-            metadata,
+            metadata: orderMetadata,
+            subtotal: totals.subtotal,
+            discountAmount,
+            discountCode: couponPreview?.valid ? couponPreview.code : null,
             paymentMethod,
             paymentStatus,
             paymentProvider,
-            paymentAmount: totals.total,
+            paymentAmount: orderTotal,
             paymentCurrency: currency,
             paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
             sendNotification: paymentMethod !== 'card',
@@ -1964,7 +2163,7 @@ export default {
           const revolutOrder = await createRevolutOrder({
             apiKey: revolutConfig.apiKey,
             environment: revolutConfig.environment,
-            amount: totals.total,
+            amount: orderTotal,
             currency,
             description: `${restaurant.name ?? 'Restaurant'} order ${String(order.bookosId ?? order.documentId).slice(-8)}`,
             redirectUrl: statusUrl ? `${statusUrl}?payment=return` : getMarketplaceUrl(),
@@ -1988,7 +2187,7 @@ export default {
               paymentProviderOrderId,
               paymentCheckoutUrl,
               metadata: {
-                ...metadata,
+                ...orderMetadata,
                 revolut: {
                   id: paymentProviderOrderId,
                   token: paymentCheckoutToken,
@@ -2004,7 +2203,7 @@ export default {
             data: {
               paymentStatus: 'failed',
               metadata: {
-                ...metadata,
+                ...orderMetadata,
                 revolut: {
                   environment: revolutConfig.environment,
                   error: err?.message ?? String(err),
@@ -2043,6 +2242,8 @@ export default {
             guestPhone,
             preOrderItems,
             deliveryFee: deliveryQuote?.deliveryFee ?? 0,
+            discountAmount,
+            discountCode: couponPreview?.valid ? couponPreview.code : null,
             paymentMethod,
             paymentStatus,
             paymentProvider,
@@ -2072,10 +2273,18 @@ export default {
           paymentCheckoutUrl,
           paymentCheckoutToken,
           paymentPublicToken: paymentMethod === 'card' ? revolutConfig.publicKey : null,
-          paymentAmount: totals.total,
+          subtotal: totals.subtotal,
+          discountAmount,
+          discountCode: couponPreview?.valid ? couponPreview.code : null,
+          coupon: couponPreview?.valid ? {
+            code: couponPreview.code,
+            label: couponPreview.label,
+            discountAmount,
+          } : null,
+          paymentAmount: orderTotal,
           paymentCurrency: currency,
           paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
-          total: totals.total,
+          total: orderTotal,
           statusUrl: getPublicOrderStatusUrl(restaurant.slug, order.documentId),
         },
       };
