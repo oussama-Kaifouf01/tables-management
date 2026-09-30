@@ -159,6 +159,7 @@ type PublicOrderDraft = {
   deliveryLocation?: string
   deliveryCoords?: { latitude: number; longitude: number } | null
   paymentMethod?: PaymentMethod
+  couponCode?: string
   formValues: Partial<ContactForm>
   updatedAt: string
 }
@@ -811,6 +812,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [couponLoading, setCouponLoading] = useState(false)
   const [draftRestored, setDraftRestored] = useState(false)
   const [isDesktopViewport, setIsDesktopViewport] = useState(false)
+  const restoredCouponCodeRef = useRef<string | null>(null)
 
   // Data fetching
   const { data: restaurantResp, isLoading: loadingRestaurant } = usePublicRestaurant(slug)
@@ -1182,6 +1184,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setTime(draft.time)
     setTableDocumentIds(draft.tableDocumentIds)
     setPaymentMethod(draft.paymentMethod ?? 'pay_on_arrival')
+    const restoredCouponCode = draft.couponCode?.trim() ?? ''
+    setCouponCode(restoredCouponCode)
+    setCouponPreview(null)
+    setCouponError(null)
+    restoredCouponCodeRef.current = restoredCouponCode || null
     setPreOrderItems(
       (draft.preOrderItems ?? []).map((item) => ({
         ...item,
@@ -1229,6 +1236,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       deliveryLocation: watchedFormValues.deliveryLocation,
       deliveryCoords,
       paymentMethod,
+      couponCode: (couponPreview?.code ?? couponCode.trim()) || undefined,
       formValues: form.getValues(),
       updatedAt: new Date().toISOString(),
     })
@@ -1244,6 +1252,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     hasInProgressDraft,
     people,
     paymentMethod,
+    couponCode,
+    couponPreview?.code,
     preOrderItems,
     slug,
     step,
@@ -2264,8 +2274,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const couponScopeRef = useRef('')
 
   const removeCoupon = () => {
+    setCouponCode('')
     setCouponPreview(null)
     setCouponError(null)
+    restoredCouponCodeRef.current = null
   }
 
   const validateCouponCode = async (rawCode: string, options: { showEmptyErrors?: boolean } = {}) => {
@@ -2307,6 +2319,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }
 
   const applyCoupon = async () => validateCouponCode(couponCode, { showEmptyErrors: true })
+
+  useEffect(() => {
+    const restoredCouponCode = restoredCouponCodeRef.current
+    if (!draftRestored || !restoredCouponCode || preOrderItems.length === 0) return
+    restoredCouponCodeRef.current = null
+    void validateCouponCode(restoredCouponCode, { showEmptyErrors: false })
+  }, [draftRestored, preOrderItems.length])
 
   useEffect(() => {
     if (!couponScopeRef.current) {
