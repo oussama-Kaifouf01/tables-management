@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { TicketPercent, Plus, Trash2, ToggleLeft, ToggleRight } from 'lucide-react'
+import { TicketPercent, Plus, Trash2, ToggleLeft, ToggleRight, ChevronDown, Check } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -84,8 +84,34 @@ function CouponForm({
   const [appliesToMenu, setAppliesToMenu] = useState<CouponMenuRule>(coupon?.appliesToMenu ?? 'all')
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>((coupon?.menuCategories ?? []).map((entry) => entry.documentId))
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>((coupon?.menuItems ?? []).map((entry) => entry.documentId))
+  const [expandedItemCategoryIds, setExpandedItemCategoryIds] = useState<string[]>([])
   const [startsAt, setStartsAt] = useState(toLocalDatetimeValue(coupon?.startsAt))
   const [endsAt, setEndsAt] = useState(toLocalDatetimeValue(coupon?.endsAt))
+
+  const itemGroups = useMemo(() => {
+    const categoryOrder = new Map(categories.map((category, index) => [category.documentId, index]))
+    const groups = new Map<string, { id: string; name: string; items: MenuItem[]; sortOrder: number }>()
+
+    for (const item of menuItems) {
+      const categoryId = item.category?.documentId ?? '__uncategorised'
+      const categoryName = item.category?.name ?? 'Uncategorised'
+      const group = groups.get(categoryId) ?? {
+        id: categoryId,
+        name: categoryName,
+        items: [],
+        sortOrder: categoryId === '__uncategorised' ? Number.MAX_SAFE_INTEGER : categoryOrder.get(categoryId) ?? Number.MAX_SAFE_INTEGER - 1,
+      }
+      group.items.push(item)
+      groups.set(categoryId, group)
+    }
+
+    return Array.from(groups.values())
+      .map((group) => ({
+        ...group,
+        items: group.items.slice().sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name)),
+      }))
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+  }, [categories, menuItems])
 
   useEffect(() => {
     setCode(coupon?.code ?? '')
@@ -100,9 +126,18 @@ function CouponForm({
     setAppliesToMenu(coupon?.appliesToMenu ?? 'all')
     setSelectedCategoryIds((coupon?.menuCategories ?? []).map((entry) => entry.documentId))
     setSelectedItemIds((coupon?.menuItems ?? []).map((entry) => entry.documentId))
+    setExpandedItemCategoryIds([])
     setStartsAt(toLocalDatetimeValue(coupon?.startsAt))
     setEndsAt(toLocalDatetimeValue(coupon?.endsAt))
   }, [coupon])
+
+  useEffect(() => {
+    if (appliesToMenu !== 'items' || itemGroups.length === 0 || expandedItemCategoryIds.length > 0) return
+    const selectedGroups = itemGroups
+      .filter((group) => group.items.some((item) => selectedItemIds.includes(item.documentId)))
+      .map((group) => group.id)
+    setExpandedItemCategoryIds(selectedGroups.length > 0 ? selectedGroups : [itemGroups[0].id])
+  }, [appliesToMenu, expandedItemCategoryIds.length, itemGroups, selectedItemIds])
 
   const loading = createCoupon.isPending || updateCoupon.isPending
   const isFreeDelivery = discountType === 'free_delivery'
@@ -149,6 +184,12 @@ function CouponForm({
 
   const toggleId = (id: string, values: string[], setter: (next: string[]) => void) => {
     setter(values.includes(id) ? values.filter((entry) => entry !== id) : [...values, id])
+  }
+
+  const toggleItemCategory = (id: string) => {
+    setExpandedItemCategoryIds((current) =>
+      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id],
+    )
   }
 
   return (
@@ -206,26 +247,59 @@ function CouponForm({
         )}
 
         {appliesToMenu === 'items' && (
-          <div className="grid max-h-72 gap-2 overflow-y-auto pr-1">
+          <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
             {menuItems.length === 0 ? (
               <p className="text-sm text-[var(--color-text-muted)]">No menu items found.</p>
-            ) : menuItems.map((item) => {
-              const checked = selectedItemIds.includes(item.documentId)
-              return (
-                <button
-                  key={item.documentId}
-                  type="button"
-                  onClick={() => toggleId(item.documentId, selectedItemIds, setSelectedItemIds)}
-                  className={cn('flex items-center justify-between gap-3 rounded-[var(--radius-md)] border px-3 py-2 text-left text-sm transition-colors', checked ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]' : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]')}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{item.name}</span>
-                    <span className="block truncate text-xs opacity-70">{item.category?.name ?? 'Uncategorised'}</span>
-                  </span>
-                  <span className="shrink-0 text-xs">{checked ? 'Selected' : ''}</span>
-                </button>
-              )
-            })}
+            ) : (
+              itemGroups.map((group) => {
+                const selectedCount = group.items.filter((item) => selectedItemIds.includes(item.documentId)).length
+                const expanded = expandedItemCategoryIds.includes(group.id)
+                return (
+                  <section key={group.id} className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]">
+                    <button
+                      type="button"
+                      onClick={() => toggleItemCategory(group.id)}
+                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{group.name}</span>
+                        <span className="block text-xs text-[var(--color-text-muted)]">
+                          {selectedCount} selected of {group.items.length}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {selectedCount > 0 && (
+                          <span className="rounded-full bg-[var(--color-accent-amber-dim)] px-2 py-0.5 text-xs font-bold text-[var(--color-accent-amber)]">
+                            {selectedCount}
+                          </span>
+                        )}
+                        <ChevronDown className={cn('h-4 w-4 text-[var(--color-text-muted)] transition-transform', expanded && 'rotate-180')} />
+                      </span>
+                    </button>
+                    {expanded && (
+                      <div className="grid gap-1 border-t border-[var(--color-border-subtle)] p-2">
+                        {group.items.map((item) => {
+                          const checked = selectedItemIds.includes(item.documentId)
+                          return (
+                            <button
+                              key={item.documentId}
+                              type="button"
+                              onClick={() => toggleId(item.documentId, selectedItemIds, setSelectedItemIds)}
+                              className={cn('flex items-center justify-between gap-3 rounded-[var(--radius-sm)] px-3 py-2 text-left text-sm transition-colors', checked ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]' : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]')}
+                            >
+                              <span className="min-w-0 truncate font-medium">{item.name}</span>
+                              <span className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[10px]', checked ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)] text-white' : 'border-[var(--color-border-default)] text-transparent')}>
+                                <Check className="h-3 w-3" />
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </section>
+                )
+              })
+            )}
           </div>
         )}
       </div>
