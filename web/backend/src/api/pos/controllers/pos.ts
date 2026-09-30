@@ -140,6 +140,15 @@ function couponPayload(body: any) {
   const appliesToFulfillment = ['all', 'pickup', 'delivery'].includes(body.appliesToFulfillment)
     ? body.appliesToFulfillment
     : 'all';
+  const appliesToMenu = ['all', 'categories', 'items'].includes(body.appliesToMenu)
+    ? body.appliesToMenu
+    : 'all';
+  const menuCategoryDocumentIds = Array.isArray(body.menuCategoryDocumentIds)
+    ? body.menuCategoryDocumentIds.map((id: unknown) => String(id).trim()).filter(Boolean)
+    : [];
+  const menuItemDocumentIds = Array.isArray(body.menuItemDocumentIds)
+    ? body.menuItemDocumentIds.map((id: unknown) => String(id).trim()).filter(Boolean)
+    : [];
 
   return {
     code,
@@ -159,7 +168,53 @@ function couponPayload(body: any) {
         ? null
         : Math.max(0, Math.floor(Number(body.usageLimit) || 0)),
     appliesToFulfillment,
+    appliesToMenu,
+    menuCategoryDocumentIds,
+    menuItemDocumentIds,
   };
+}
+
+async function assertCouponTargets(
+  strapiInstance: any,
+  restaurantDocumentId: string,
+  appliesToMenu: string,
+  categoryIds: string[],
+  itemIds: string[],
+) {
+  if (appliesToMenu === 'categories') {
+    if (categoryIds.length === 0) return { error: 'Select at least one category.' };
+    const categories = await strapiInstance.documents('api::menu-category.menu-category').findMany({
+      filters: {
+        documentId: { $in: categoryIds },
+        restaurant: { documentId: { $eq: restaurantDocumentId } },
+      },
+      fields: ['documentId'],
+      pagination: { pageSize: 500 },
+    });
+    if ((categories ?? []).length !== new Set(categoryIds).size) {
+      return { error: 'One or more categories do not belong to your restaurant.' };
+    }
+    return { menuCategories: categoryIds, menuItems: [] };
+  }
+
+  if (appliesToMenu === 'items') {
+    if (itemIds.length === 0) return { error: 'Select at least one item.' };
+    const items = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+      filters: {
+        documentId: { $in: itemIds },
+        restaurant: { documentId: { $eq: restaurantDocumentId } },
+        deleted: { $ne: true },
+      },
+      fields: ['documentId'],
+      pagination: { pageSize: 500 },
+    });
+    if ((items ?? []).length !== new Set(itemIds).size) {
+      return { error: 'One or more items do not belong to your restaurant.' };
+    }
+    return { menuCategories: [], menuItems: itemIds };
+  }
+
+  return { menuCategories: [], menuItems: [] };
 }
 
 // ── Handlers ─────────────────────────────────────────────────────────────────
@@ -810,6 +865,7 @@ export default {
 
     const coupons = await strapi.documents(COUPON_UID).findMany({
       filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      populate: { menuCategories: true, menuItems: { populate: { category: true } } },
       sort: ['active:desc', 'createdAt:desc'],
       pagination: { pageSize: 200 },
     });
@@ -823,11 +879,19 @@ export default {
     if (!restaurant) return;
 
     const body = ctx.request.body?.data ?? ctx.request.body ?? {};
-    const data = couponPayload(body);
+    const { menuCategoryDocumentIds, menuItemDocumentIds, ...data } = couponPayload(body);
     if (!data.code) return ctx.badRequest('code is required');
     if (data.discountType !== 'free_delivery' && data.discountValue <= 0) {
       return ctx.badRequest('discountValue must be greater than 0');
     }
+    const targets = await assertCouponTargets(
+      strapi,
+      restaurant.documentId,
+      data.appliesToMenu,
+      menuCategoryDocumentIds,
+      menuItemDocumentIds,
+    );
+    if (targets.error) return ctx.badRequest(targets.error);
 
     const existing = await strapi.documents(COUPON_UID).findMany({
       filters: {
@@ -844,7 +908,10 @@ export default {
         ...data,
         bookosId: String(body.bookosId ?? `coup-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),
         restaurant: restaurant.documentId,
+        menuCategories: targets.menuCategories,
+        menuItems: targets.menuItems,
       },
+      populate: { menuCategories: true, menuItems: true },
     });
 
     return ctx.created({ data: coupon });
@@ -857,17 +924,30 @@ export default {
 
     const coupon = await strapi.documents(COUPON_UID).findOne({
       documentId: ctx.params.id,
-      populate: { restaurant: { fields: ['documentId'] } },
+      populate: { restaurant: { fields: ['documentId'] }, menuCategories: true, menuItems: true },
     }) as any;
     if (!coupon) return ctx.notFound('Coupon not found');
     if (coupon.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
 
     const body = ctx.request.body?.data ?? ctx.request.body ?? {};
-    const data = couponPayload({ ...coupon, ...body });
+    const { menuCategoryDocumentIds, menuItemDocumentIds, ...data } = couponPayload({
+      ...coupon,
+      ...body,
+      menuCategoryDocumentIds: body.menuCategoryDocumentIds ?? (coupon.menuCategories ?? []).map((entry: any) => entry.documentId),
+      menuItemDocumentIds: body.menuItemDocumentIds ?? (coupon.menuItems ?? []).map((entry: any) => entry.documentId),
+    });
     if (!data.code) return ctx.badRequest('code is required');
     if (data.discountType !== 'free_delivery' && data.discountValue <= 0) {
       return ctx.badRequest('discountValue must be greater than 0');
     }
+    const targets = await assertCouponTargets(
+      strapi,
+      restaurant.documentId,
+      data.appliesToMenu,
+      menuCategoryDocumentIds,
+      menuItemDocumentIds,
+    );
+    if (targets.error) return ctx.badRequest(targets.error);
 
     if (data.code !== coupon.code) {
       const existing = await strapi.documents(COUPON_UID).findMany({
@@ -885,7 +965,12 @@ export default {
 
     const updated = await strapi.documents(COUPON_UID).update({
       documentId: ctx.params.id,
-      data: data as any,
+      data: {
+        ...data,
+        menuCategories: targets.menuCategories,
+        menuItems: targets.menuItems,
+      } as any,
+      populate: { menuCategories: true, menuItems: true },
     });
 
     return ctx.send({ data: updated });

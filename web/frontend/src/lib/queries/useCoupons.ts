@@ -5,6 +5,7 @@ import { useAppStore } from '@/lib/store/useAppStore'
 
 export type CouponDiscountType = 'percentage' | 'fixed_amount' | 'free_delivery'
 export type CouponFulfillmentRule = 'all' | 'pickup' | 'delivery'
+export type CouponMenuRule = 'all' | 'categories' | 'items'
 
 export interface Coupon {
   id?: number
@@ -21,6 +22,9 @@ export interface Coupon {
   endsAt?: string | null
   usageLimit?: number | null
   appliesToFulfillment?: CouponFulfillmentRule
+  appliesToMenu?: CouponMenuRule
+  menuCategories?: Array<{ documentId: string; name: string }>
+  menuItems?: Array<{ documentId: string; name: string; category?: { documentId: string; name: string } | null }>
   createdAt?: string
   updatedAt?: string
 }
@@ -37,6 +41,9 @@ export interface CouponInput {
   endsAt?: string | null
   usageLimit?: number | null
   appliesToFulfillment?: CouponFulfillmentRule
+  appliesToMenu?: CouponMenuRule
+  menuCategoryDocumentIds?: string[]
+  menuItemDocumentIds?: string[]
 }
 
 export function useCoupons() {

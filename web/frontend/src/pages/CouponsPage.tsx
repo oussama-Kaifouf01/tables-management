@@ -13,7 +13,10 @@ import {
   type Coupon,
   type CouponDiscountType,
   type CouponFulfillmentRule,
+  type CouponMenuRule,
 } from '@/lib/queries/useCoupons'
+import { useMenuCategories, useMenuItems, usePOSMenuSync } from '@/lib/queries/usePOS'
+import type { MenuCategory, MenuItem } from '@/lib/types/pos'
 
 const DISCOUNT_TYPES: Array<{ value: CouponDiscountType; label: string }> = [
   { value: 'percentage', label: 'Percentage' },
@@ -25,6 +28,12 @@ const FULFILLMENT_RULES: Array<{ value: CouponFulfillmentRule; label: string }> 
   { value: 'all', label: 'All orders' },
   { value: 'pickup', label: 'Collection only' },
   { value: 'delivery', label: 'Delivery only' },
+]
+
+const MENU_RULES: Array<{ value: CouponMenuRule; label: string; hint: string }> = [
+  { value: 'all', label: 'All menu items', hint: 'Discount any item in the basket.' },
+  { value: 'categories', label: 'Selected categories', hint: 'Discount items inside chosen categories.' },
+  { value: 'items', label: 'Selected items', hint: 'Discount only the exact chosen items.' },
 ]
 
 function normalizeCode(value: string) {
@@ -53,9 +62,13 @@ function formatRule(coupon: Coupon) {
 function CouponForm({
   coupon,
   onCancel,
+  categories,
+  menuItems,
 }: {
   coupon?: Coupon | null
   onCancel?: () => void
+  categories: MenuCategory[]
+  menuItems: MenuItem[]
 }) {
   const createCoupon = useCreateCoupon()
   const updateCoupon = useUpdateCoupon()
@@ -68,6 +81,9 @@ function CouponForm({
   const [maximumDiscount, setMaximumDiscount] = useState(String(coupon?.maximumDiscount ?? ''))
   const [usageLimit, setUsageLimit] = useState(coupon?.usageLimit == null ? '' : String(coupon.usageLimit))
   const [appliesToFulfillment, setAppliesToFulfillment] = useState<CouponFulfillmentRule>(coupon?.appliesToFulfillment ?? 'all')
+  const [appliesToMenu, setAppliesToMenu] = useState<CouponMenuRule>(coupon?.appliesToMenu ?? 'all')
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>((coupon?.menuCategories ?? []).map((entry) => entry.documentId))
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>((coupon?.menuItems ?? []).map((entry) => entry.documentId))
   const [startsAt, setStartsAt] = useState(toLocalDatetimeValue(coupon?.startsAt))
   const [endsAt, setEndsAt] = useState(toLocalDatetimeValue(coupon?.endsAt))
 
@@ -81,6 +97,9 @@ function CouponForm({
     setMaximumDiscount(String(coupon?.maximumDiscount ?? ''))
     setUsageLimit(coupon?.usageLimit == null ? '' : String(coupon.usageLimit))
     setAppliesToFulfillment(coupon?.appliesToFulfillment ?? 'all')
+    setAppliesToMenu(coupon?.appliesToMenu ?? 'all')
+    setSelectedCategoryIds((coupon?.menuCategories ?? []).map((entry) => entry.documentId))
+    setSelectedItemIds((coupon?.menuItems ?? []).map((entry) => entry.documentId))
     setStartsAt(toLocalDatetimeValue(coupon?.startsAt))
     setEndsAt(toLocalDatetimeValue(coupon?.endsAt))
   }, [coupon])
@@ -100,6 +119,9 @@ function CouponForm({
       maximumDiscount: maximumDiscount.trim() ? Math.max(0, Number(maximumDiscount) || 0) : null,
       usageLimit: usageLimit.trim() ? Math.max(0, Math.floor(Number(usageLimit) || 0)) : null,
       appliesToFulfillment,
+      appliesToMenu,
+      menuCategoryDocumentIds: appliesToMenu === 'categories' ? selectedCategoryIds : [],
+      menuItemDocumentIds: appliesToMenu === 'items' ? selectedItemIds : [],
       startsAt: fromLocalDatetimeValue(startsAt),
       endsAt: fromLocalDatetimeValue(endsAt),
     }
@@ -115,11 +137,18 @@ function CouponForm({
       setMaximumDiscount('')
       setUsageLimit('')
       setAppliesToFulfillment('all')
+      setAppliesToMenu('all')
+      setSelectedCategoryIds([])
+      setSelectedItemIds([])
       setStartsAt('')
       setEndsAt('')
       setActive(true)
     }
     onCancel?.()
+  }
+
+  const toggleId = (id: string, values: string[], setter: (next: string[]) => void) => {
+    setter(values.includes(id) ? values.filter((entry) => entry !== id) : [...values, id])
   }
 
   return (
@@ -143,6 +172,62 @@ function CouponForm({
             {FULFILLMENT_RULES.map((rule) => <option key={rule.value} value={rule.value}>{rule.label}</option>)}
           </select>
         </label>
+      </div>
+
+      <div className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+        <label className="space-y-1 text-sm font-medium text-[var(--color-text-secondary)]">
+          <span>Applies to menu</span>
+          <select value={appliesToMenu} onChange={(e) => setAppliesToMenu(e.target.value as CouponMenuRule)} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3 text-sm">
+            {MENU_RULES.map((rule) => <option key={rule.value} value={rule.value}>{rule.label}</option>)}
+          </select>
+        </label>
+        <p className="text-xs text-[var(--color-text-muted)]">
+          {MENU_RULES.find((rule) => rule.value === appliesToMenu)?.hint}
+        </p>
+
+        {appliesToMenu === 'categories' && (
+          <div className="grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+            {categories.length === 0 ? (
+              <p className="text-sm text-[var(--color-text-muted)]">No categories found.</p>
+            ) : categories.map((category) => {
+              const checked = selectedCategoryIds.includes(category.documentId)
+              return (
+                <button
+                  key={category.documentId}
+                  type="button"
+                  onClick={() => toggleId(category.documentId, selectedCategoryIds, setSelectedCategoryIds)}
+                  className={cn('rounded-[var(--radius-md)] border px-3 py-2 text-left text-sm transition-colors', checked ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]' : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]')}
+                >
+                  {category.name}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {appliesToMenu === 'items' && (
+          <div className="grid max-h-72 gap-2 overflow-y-auto pr-1">
+            {menuItems.length === 0 ? (
+              <p className="text-sm text-[var(--color-text-muted)]">No menu items found.</p>
+            ) : menuItems.map((item) => {
+              const checked = selectedItemIds.includes(item.documentId)
+              return (
+                <button
+                  key={item.documentId}
+                  type="button"
+                  onClick={() => toggleId(item.documentId, selectedItemIds, setSelectedItemIds)}
+                  className={cn('flex items-center justify-between gap-3 rounded-[var(--radius-md)] border px-3 py-2 text-left text-sm transition-colors', checked ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]' : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)]')}
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{item.name}</span>
+                    <span className="block truncate text-xs opacity-70">{item.category?.name ?? 'Uncategorised'}</span>
+                  </span>
+                  <span className="shrink-0 text-xs">{checked ? 'Selected' : ''}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
@@ -173,8 +258,13 @@ function CouponForm({
 }
 
 export default function CouponsPage() {
+  usePOSMenuSync()
   const { data: couponsResp, isLoading } = useCoupons()
   const coupons: Coupon[] = (couponsResp as any)?.data ?? []
+  const { data: categoriesResp } = useMenuCategories()
+  const categories: MenuCategory[] = (categoriesResp as any)?.data ?? []
+  const { data: menuItemsResp } = useMenuItems()
+  const menuItems: MenuItem[] = (menuItemsResp as any)?.data ?? []
   const deleteCoupon = useDeleteCoupon()
   const [editing, setEditing] = useState<Coupon | null>(null)
 
@@ -206,7 +296,16 @@ export default function CouponsPage() {
                       <button type="button" onClick={() => setEditing(coupon)} className="min-w-0 text-left">
                         <span className="inline-flex rounded-full bg-[var(--color-accent-amber-dim)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--color-accent-amber)]">{coupon.code}</span>
                         <p className="mt-2 text-sm font-semibold text-[var(--color-text-primary)]">{coupon.name || coupon.code}</p>
-                        <p className="text-xs text-[var(--color-text-muted)]">{formatRule(coupon)} - {FULFILLMENT_RULES.find((rule) => rule.value === (coupon.appliesToFulfillment ?? 'all'))?.label}</p>
+                        <p className="text-xs text-[var(--color-text-muted)]">
+                          {formatRule(coupon)} - {FULFILLMENT_RULES.find((rule) => rule.value === (coupon.appliesToFulfillment ?? 'all'))?.label}
+                        </p>
+                        <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                          {coupon.appliesToMenu === 'categories'
+                            ? `${coupon.menuCategories?.length ?? 0} categor${(coupon.menuCategories?.length ?? 0) === 1 ? 'y' : 'ies'}`
+                            : coupon.appliesToMenu === 'items'
+                              ? `${coupon.menuItems?.length ?? 0} item${(coupon.menuItems?.length ?? 0) === 1 ? '' : 's'}`
+                              : 'All menu items'}
+                        </p>
                       </button>
                       <button
                         type="button"
@@ -234,7 +333,12 @@ export default function CouponsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <CouponForm coupon={editing} onCancel={editing ? () => setEditing(null) : undefined} />
+            <CouponForm
+              coupon={editing}
+              onCancel={editing ? () => setEditing(null) : undefined}
+              categories={categories}
+              menuItems={menuItems}
+            />
           </CardContent>
         </Card>
       </div>

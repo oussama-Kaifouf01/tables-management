@@ -64,6 +64,8 @@ export interface PublicCouponPreview {
   discountValue: number
   discountAmount: number
   subtotal: number
+  eligibleSubtotal?: number
+  appliesToMenu?: 'all' | 'categories' | 'items'
   deliveryFee: number
   total: number
   currency?: string

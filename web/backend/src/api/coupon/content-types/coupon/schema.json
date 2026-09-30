@@ -63,6 +63,21 @@
       "enum": ["all", "pickup", "delivery"],
       "default": "all"
     },
+    "appliesToMenu": {
+      "type": "enumeration",
+      "enum": ["all", "categories", "items"],
+      "default": "all"
+    },
+    "menuCategories": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::menu-category.menu-category"
+    },
+    "menuItems": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::menu-item.menu-item"
+    },
     "restaurant": {
       "type": "relation",
       "relation": "manyToOne",

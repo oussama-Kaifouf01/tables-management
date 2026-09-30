@@ -252,6 +252,48 @@ function calculateCouponDiscount(coupon: any, subtotal: number, deliveryFee: num
   return roundMoney(Math.min(Math.max(0, discount), subtotal + deliveryFee));
 }
 
+async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItems: any[], coupon: any) {
+  const scope = String(coupon?.appliesToMenu ?? 'all');
+  if (scope === 'all') return null;
+
+  const categoryIds = new Set(
+    (Array.isArray(coupon?.menuCategories) ? coupon.menuCategories : [])
+      .map((category: any) => String(category?.documentId ?? '').trim())
+      .filter(Boolean),
+  );
+  const itemIds = new Set(
+    (Array.isArray(coupon?.menuItems) ? coupon.menuItems : [])
+      .map((item: any) => String(item?.documentId ?? '').trim())
+      .filter(Boolean),
+  );
+
+  if (scope === 'categories' && categoryIds.size === 0) return 0;
+  if (scope === 'items' && itemIds.size === 0) return 0;
+
+  let eligibleSubtotal = 0;
+  for (const item of preOrderItems) {
+    const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
+      documentId: item.menuItemDocumentId,
+      fields: ['documentId', 'basePrice'],
+      populate: { category: { fields: ['documentId'] } },
+    });
+    if (!menuItem) continue;
+    const categoryDocumentId = String(menuItem?.category?.documentId ?? '');
+    const eligible =
+      scope === 'items'
+        ? itemIds.has(menuItem.documentId)
+        : categoryIds.has(categoryDocumentId);
+    if (!eligible) continue;
+
+    const quantity = Math.max(1, Number(item.quantity) || 1);
+    const basePrice = Number(menuItem.basePrice ?? 0);
+    const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
+    eligibleSubtotal += (basePrice + optionUnitTotal) * quantity;
+  }
+
+  return roundMoney(eligibleSubtotal);
+}
+
 async function getCouponPreview(
   strapiInstance: any,
   restaurant: any,
@@ -259,6 +301,7 @@ async function getCouponPreview(
   totals: { subtotal: number; total: number },
   deliveryFee: number,
   fulfillmentMethod: 'pickup' | 'delivery',
+  preOrderItems: any[] = [],
 ) {
   const code = normalizeCouponCode(rawCode);
   if (!code) return null;
@@ -268,6 +311,7 @@ async function getCouponPreview(
       code: { $eq: code },
       restaurant: { documentId: { $eq: restaurant.documentId } },
     },
+    populate: { menuCategories: true, menuItems: true },
     pagination: { pageSize: 1 },
   });
   const coupon = coupons?.[0];
@@ -298,6 +342,12 @@ async function getCouponPreview(
     };
   }
 
+  const eligibleSubtotal = await calculateCouponEligibleSubtotal(strapiInstance, preOrderItems, coupon);
+  const discountableSubtotal = eligibleSubtotal == null ? totals.subtotal : eligibleSubtotal;
+  if (discountableSubtotal <= 0) {
+    return { valid: false, message: 'This coupon does not apply to the selected items.' };
+  }
+
   const minimumSubtotal = Math.max(0, Number(coupon.minimumSubtotal ?? 0) || 0);
   if (minimumSubtotal > 0 && totals.subtotal < minimumSubtotal) {
     return {
@@ -314,7 +364,7 @@ async function getCouponPreview(
     }
   }
 
-  const discountAmount = calculateCouponDiscount(coupon, totals.subtotal, Math.max(0, Number(deliveryFee ?? 0) || 0));
+  const discountAmount = calculateCouponDiscount(coupon, discountableSubtotal, Math.max(0, Number(deliveryFee ?? 0) || 0));
   if (discountAmount <= 0) {
     return { valid: false, message: 'This coupon does not apply to the current order.' };
   }
@@ -327,6 +377,8 @@ async function getCouponPreview(
     discountValue: Number(coupon.discountValue ?? 0) || 0,
     discountAmount,
     subtotal: totals.subtotal,
+    eligibleSubtotal: discountableSubtotal,
+    appliesToMenu: coupon.appliesToMenu ?? 'all',
     deliveryFee: Math.max(0, Number(deliveryFee ?? 0) || 0),
     total: roundMoney(Math.max(0, totals.total - discountAmount)),
   };
@@ -1686,7 +1738,7 @@ export default {
     if (optionValidationError) return ctx.badRequest(optionValidationError);
 
     const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryFee);
-    const preview = await getCouponPreview(strapiInstance, restaurant, code, totals, deliveryFee, fulfillmentMethod);
+    const preview = await getCouponPreview(strapiInstance, restaurant, code, totals, deliveryFee, fulfillmentMethod, preOrderItems);
     if (!preview?.valid) {
       return ctx.badRequest(preview?.message ?? 'Coupon code is not valid.');
     }
@@ -2058,6 +2110,7 @@ export default {
         totals,
         deliveryQuote?.deliveryFee ?? 0,
         fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
+        preOrderItems,
       );
       if (couponPreview && !couponPreview.valid) {
         return badOrderRequest(couponPreview.message ?? 'Coupon code is not valid.');
