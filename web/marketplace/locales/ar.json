@@ -383,6 +383,7 @@
       "asapUnavailable": "الطلب الفوري غير متاح حالياً.",
       "chooseTimeBeforeOrder": "يرجى اختيار وقت {{kind}} قبل تقديم طلبك.",
       "deliveryAddressRequired": "عنوان التوصيل مطلوب.",
+      "deliveryGpsRequired": "يرجى استخدام موقع GPS حتى نتمكن من حساب رسوم التوصيل.",
       "submitFailed": "فشل الإرسال. يرجى المحاولة مرة أخرى.",
       "locationUnsupported": "الموقع غير مدعوم على هذا الجهاز.",
       "locationDenied": "تعذر الوصول إلى موقعك. يرجى السماح بالوصول إلى الموقع أو إدخاله يدوياً."

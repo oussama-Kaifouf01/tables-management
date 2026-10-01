@@ -383,6 +383,7 @@
       "asapUnavailable": "Sofortbestellungen sind derzeit nicht verfügbar.",
       "chooseTimeBeforeOrder": "Bitte wählen Sie eine {{kind}}-Zeit, bevor Sie bestellen.",
       "deliveryAddressRequired": "Lieferadresse ist erforderlich.",
+      "deliveryGpsRequired": "Bitte verwenden Sie den GPS-Standort, damit wir die Liefergebuehr berechnen koennen.",
       "submitFailed": "Senden fehlgeschlagen. Bitte erneut versuchen.",
       "locationUnsupported": "Standort wird auf diesem Gerät nicht unterstützt.",
       "locationDenied": "Wir konnten nicht auf Ihren Standort zugreifen. Bitte erlauben Sie den Standortzugriff oder geben Sie ihn manuell ein."

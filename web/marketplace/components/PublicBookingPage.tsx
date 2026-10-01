@@ -1579,7 +1579,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         ]
         if (allowPreOrder) {
           fetches.push(
-            fetch(`${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}`),
+            fetch(
+              `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`,
+            ),
           )
         }
         const [availRes, menuRes] = await Promise.all(fetches)
@@ -1628,8 +1630,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     if (menuItems.length > 0) return
     setMenuLoading(true)
     try {
+      const selectedDate = date ? `&date=${encodeURIComponent(date)}` : ''
       const res = await fetch(
-        `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}`,
+        `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}${selectedDate}`,
       )
       if (res.ok) {
         const json = await res.json()
@@ -2157,6 +2160,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       })
       return
     }
+    if (effectiveMode === 'collection' && collectionFulfillment === 'delivery' && !data.deliveryLocation?.trim()) {
+      form.setError('deliveryAddress', {
+        message: t('publicBooking.errors.deliveryGpsRequired'),
+      })
+      return
+    }
     if (
       effectiveMode === 'collection' &&
       collectionFulfillment === 'delivery' &&
@@ -2671,7 +2680,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-3">
             <div className="space-y-4">
               {renderOrderSummaryItems()}
-              {preOrderItems.length > 0 && renderCouponBox()}
             </div>
           </div>
 
@@ -2853,7 +2861,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         <div className="min-h-0 flex-1 overflow-y-auto py-4 pr-1">
           <div className="space-y-4">
             {renderOrderSummaryItems('rounded-2xl border border-dashed border-gray-200 px-5 py-10 text-center')}
-            {preOrderItems.length > 0 && renderCouponBox()}
           </div>
         </div>
 
@@ -3433,7 +3440,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             </FullWidthBottomSheet>
           </div>
         )}
-        {effectiveMode === 'collection' && preOrderItems.length > 0 && renderCouponBox()}
+        {effectiveMode === 'collection' && collectionStep === 4 && preOrderItems.length > 0 && renderCouponBox()}
         {effectiveMode === 'collection' && onlinePaymentsAvailable && (
           <div className="rounded-2xl border border-gray-200 bg-white p-4">
             <p className="mb-3 text-sm font-semibold text-gray-900">Payment</p>

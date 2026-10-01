@@ -383,6 +383,7 @@
       "asapUnavailable": "Les commandes immédiates sont indisponibles pour le moment.",
       "chooseTimeBeforeOrder": "Veuillez choisir une heure de {{kind}} avant de passer votre commande.",
       "deliveryAddressRequired": "L'adresse de livraison est obligatoire.",
+      "deliveryGpsRequired": "Veuillez utiliser la position GPS afin de calculer les frais de livraison.",
       "submitFailed": "Échec de l'envoi. Veuillez réessayer.",
       "locationUnsupported": "La localisation n'est pas prise en charge sur cet appareil.",
       "locationDenied": "Nous n'avons pas pu accéder à votre position. Veuillez autoriser la localisation ou la saisir manuellement."

@@ -55,7 +55,7 @@ function writeInstallState(path: string, state: InstallState) {
 
 function isInstallPromptSuppressed(path: string) {
   const state = readInstallState(path)
-  return Boolean(state.installedAt || (state.dismissedUntil && state.dismissedUntil > Date.now()))
+  return Boolean(state.dismissedUntil && state.dismissedUntil > Date.now())
 }
 
 function markInstalled(path: string) {

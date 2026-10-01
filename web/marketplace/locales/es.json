@@ -383,6 +383,7 @@
       "asapUnavailable": "Los pedidos inmediatos no están disponibles ahora.",
       "chooseTimeBeforeOrder": "Elija una hora de {{kind}} antes de realizar el pedido.",
       "deliveryAddressRequired": "La dirección de entrega es obligatoria.",
+      "deliveryGpsRequired": "Use la ubicacion GPS para que podamos calcular la tarifa de entrega.",
       "submitFailed": "Error al enviar. Inténtelo de nuevo.",
       "locationUnsupported": "La ubicación no es compatible con este dispositivo.",
       "locationDenied": "No pudimos acceder a su ubicación. Permita el acceso a la ubicación o introdúzcala manualmente."
