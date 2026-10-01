@@ -6,6 +6,20 @@ export type TaxClass = 'standard' | 'reduced' | 'zero'
 export type PrepStation = 'kitchen' | 'bar' | 'grill' | 'cold' | 'none'
 export type ItemCourse = 'starter' | 'main' | 'dessert' | 'drink' | 'side'
 
+export interface MenuItemPromotionRule {
+  days?: number[]
+  price?: number | string
+  startsAt?: string | null
+  endsAt?: string | null
+  label?: string | null
+}
+
+export interface ActiveMenuItemPromotion {
+  price: number
+  regularPrice: number
+  label?: string | null
+}
+
 export interface MenuCategory {
   id: number
   documentId: string
@@ -51,18 +65,8 @@ export interface MenuItem {
   description: string
   basePrice: number
   regularBasePrice?: number
-  promotionRules?: Array<{
-    days?: number[]
-    price?: number | string
-    startsAt?: string
-    endsAt?: string
-    label?: string
-  }> | null
-  activePromotion?: {
-    price: number
-    regularPrice: number
-    label?: string | null
-  } | null
+  promotionRules?: MenuItemPromotionRule[] | null
+  activePromotion?: ActiveMenuItemPromotion | null
   taxClass: TaxClass
   isAvailable: boolean
   stockTracking: boolean

@@ -641,6 +641,14 @@ export function POSMenuView() {
                     <span className="text-sm font-semibold text-[var(--color-text-primary)]">
                       {money(item.basePrice)}
                     </span>
+                    {item.activePromotion && (
+                      <>
+                        <span className="text-xs text-[var(--color-text-muted)] line-through">
+                          {money(item.activePromotion.regularPrice)}
+                        </span>
+                        <Badge variant="amber">{item.activePromotion.label || 'Promo'}</Badge>
+                      </>
+                    )}
                     {item.category && (
                       <Badge>{item.category.name}</Badge>
                     )}

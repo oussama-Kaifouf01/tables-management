@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Plus, Trash2 } from 'lucide-react'
+import { BadgePercent, Plus, Trash2 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
@@ -47,6 +47,33 @@ interface Props {
   defaultCategoryDocumentId?: string | null
 }
 
+const PROMOTION_DAYS = [
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' },
+  { value: 7, label: 'Sun' },
+]
+
+function dateInputValue(value: string | null | undefined) {
+  if (!value) return ''
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return ''
+  const year = parsed.getFullYear()
+  const month = String(parsed.getMonth() + 1).padStart(2, '0')
+  const day = String(parsed.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function dateToIsoBoundary(value: string, boundary: 'start' | 'end') {
+  if (!value) return undefined
+  const suffix = boundary === 'start' ? 'T00:00:00' : 'T23:59:59'
+  const parsed = new Date(`${value}${suffix}`)
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString()
+}
+
 export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocumentId = null }: Props) {
   const isEdit = !!item
   const currency = usePOSCurrency()
@@ -74,6 +101,13 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
   const [extraCategoryIds, setExtraCategoryIds] = useState<string[]>([])
   const [extraItemIds, setExtraItemIds] = useState<string[]>([])
   const [dietaryTagIds, setDietaryTagIds] = useState<string[]>([])
+  const [promotionEnabled, setPromotionEnabled] = useState(false)
+  const [promotionPrice, setPromotionPrice] = useState('')
+  const [promotionLabel, setPromotionLabel] = useState('')
+  const [promotionDays, setPromotionDays] = useState<number[]>([])
+  const [promotionStartsAt, setPromotionStartsAt] = useState('')
+  const [promotionEndsAt, setPromotionEndsAt] = useState('')
+  const [promotionError, setPromotionError] = useState('')
 
   const {
     register,
@@ -111,11 +145,12 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
 
   useEffect(() => {
     if (open && item) {
+      const promotionRule = item.promotionRules?.[0]
       reset({
         name: item.name,
         description: item.description ?? '',
         categoryDocumentId: item.category?.documentId ?? '',
-        basePrice: item.basePrice,
+        basePrice: item.regularBasePrice ?? item.basePrice,
         taxClass: item.taxClass,
         prepStation: item.prepStation,
         isAvailable: item.isAvailable,
@@ -128,6 +163,13 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
       setExtraCategoryIds(item.extraAppliesToCategories ?? [])
       setExtraItemIds(item.extraAppliesToItems ?? [])
       setDietaryTagIds((item.dietaryTags ?? []).map((tag) => tag.documentId))
+      setPromotionEnabled(!!promotionRule)
+      setPromotionPrice(promotionRule?.price == null ? '' : String(promotionRule.price))
+      setPromotionLabel(promotionRule?.label ?? '')
+      setPromotionDays(promotionRule?.days ?? [])
+      setPromotionStartsAt(dateInputValue(promotionRule?.startsAt))
+      setPromotionEndsAt(dateInputValue(promotionRule?.endsAt))
+      setPromotionError('')
     } else if (open && !item) {
       reset({
         name: '',
@@ -146,11 +188,21 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
       setExtraCategoryIds([])
       setExtraItemIds([])
       setDietaryTagIds([])
+      setPromotionEnabled(false)
+      setPromotionPrice('')
+      setPromotionLabel('')
+      setPromotionDays([])
+      setPromotionStartsAt('')
+      setPromotionEndsAt('')
+      setPromotionError('')
     }
   }, [open, item, defaultCategoryDocumentId, reset])
 
   const onSubmit = async (data: FormData) => {
     const isChildOnly = data.orderRole === 'child_only'
+    const promotionRules = buildPromotionRules(data.basePrice)
+    if (!promotionRules) return
+
     if (isEdit) {
       await updateItem.mutateAsync({
         documentId: item!.documentId,
@@ -167,6 +219,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         orderRole: data.orderRole,
         extraAppliesToCategories: isChildOnly ? extraCategoryIds : [],
         extraAppliesToItems: isChildOnly ? extraItemIds : [],
+        promotionRules,
         dietaryTagDocumentIds: dietaryTagIds,
         categoryDocumentId: data.categoryDocumentId || null,
       })
@@ -185,6 +238,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         orderRole: data.orderRole,
         extraAppliesToCategories: isChildOnly ? extraCategoryIds : [],
         extraAppliesToItems: isChildOnly ? extraItemIds : [],
+        promotionRules,
         dietaryTagDocumentIds: dietaryTagIds,
         categoryDocumentId: data.categoryDocumentId || undefined,
       })
@@ -226,6 +280,44 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
 
   const toggleArrayValue = (value: string, current: string[], setNext: (next: string[]) => void) => {
     setNext(current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value])
+  }
+
+  const togglePromotionDay = (day: number) => {
+    setPromotionDays((current) =>
+      current.includes(day)
+        ? current.filter((entry) => entry !== day)
+        : [...current, day].sort((a, b) => a - b),
+    )
+  }
+
+  const buildPromotionRules = (regularPrice: number) => {
+    if (!promotionEnabled) {
+      setPromotionError('')
+      return []
+    }
+
+    const price = Number(promotionPrice)
+    if (!Number.isFinite(price) || price <= 0) {
+      setPromotionError('Enter a fixed promotional price.')
+      return null
+    }
+    if (price >= regularPrice) {
+      setPromotionError('Promotional price must be lower than the base price.')
+      return null
+    }
+    if (promotionStartsAt && promotionEndsAt && promotionStartsAt > promotionEndsAt) {
+      setPromotionError('End date must be after the start date.')
+      return null
+    }
+
+    setPromotionError('')
+    return [{
+      price,
+      days: promotionDays,
+      startsAt: dateToIsoBoundary(promotionStartsAt, 'start'),
+      endsAt: dateToIsoBoundary(promotionEndsAt, 'end'),
+      label: promotionLabel.trim() || undefined,
+    }]
   }
 
   return (
@@ -304,6 +396,91 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
               onChange={(value) => setValue('imageUrl', value, { shouldDirty: true, shouldValidate: true })}
             />
           </div>
+        </div>
+
+        <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={promotionEnabled}
+              onChange={(event) => {
+                setPromotionEnabled(event.target.checked)
+                setPromotionError('')
+              }}
+              className="mt-1 rounded"
+            />
+            <span className="min-w-0">
+              <span className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
+                <BadgePercent className="h-4 w-4 text-[var(--color-accent-amber)]" />
+                Fixed promotional price
+              </span>
+              <span className="block text-xs text-[var(--color-text-muted)]">
+                Applies an active fixed price to this item on selected days or dates.
+              </span>
+            </span>
+          </label>
+
+          {promotionEnabled && (
+            <div className="grid gap-3 md:grid-cols-2">
+              <POSVisualNumpadField
+                label={`Promo Price (${currency})`}
+                value={promotionPrice}
+                onChange={setPromotionPrice}
+                prefix={currency}
+              />
+              <POSVisualKeyboardField
+                label="Label"
+                value={promotionLabel}
+                onChange={setPromotionLabel}
+                placeholder="e.g. Thursday lunch"
+              />
+              <div className="md:col-span-2">
+                <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-text-muted)]">Active days</p>
+                <div className="flex flex-wrap gap-2">
+                  {PROMOTION_DAYS.map((day) => {
+                    const active = promotionDays.includes(day.value)
+                    return (
+                      <button
+                        key={day.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => togglePromotionDay(day.value)}
+                        className={[
+                          'h-8 rounded-[var(--radius-sm)] border px-3 text-xs font-semibold transition-colors',
+                          active
+                            ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)] text-black'
+                            : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-strong)]',
+                        ].join(' ')}
+                      >
+                        {day.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+              <label className="space-y-1 text-xs font-medium text-[var(--color-text-muted)]">
+                <span>Starts</span>
+                <input
+                  type="date"
+                  value={promotionStartsAt}
+                  onChange={(event) => setPromotionStartsAt(event.target.value)}
+                  className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent-amber)]"
+                />
+              </label>
+              <label className="space-y-1 text-xs font-medium text-[var(--color-text-muted)]">
+                <span>Ends</span>
+                <input
+                  type="date"
+                  value={promotionEndsAt}
+                  onChange={(event) => setPromotionEndsAt(event.target.value)}
+                  className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent-amber)]"
+                />
+              </label>
+              {promotionError && (
+                <p className="md:col-span-2 text-xs text-[var(--color-accent-red)]">{promotionError}</p>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">

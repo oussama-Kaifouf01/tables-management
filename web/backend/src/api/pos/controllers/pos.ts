@@ -27,12 +27,61 @@ function selectedOptionTotal(selectedOptions: unknown): number {
   }, 0);
 }
 
+function toMoneyNumber(value: unknown): number {
+  const numberValue = Number(value ?? 0);
+  return Number.isFinite(numberValue) ? Math.round(numberValue * 100) / 100 : 0;
+}
+
+function getPromotionDay(timezoneId: string | null | undefined) {
+  const weekday = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezoneId || 'UTC',
+    weekday: 'short',
+  }).format(new Date());
+  const dayMap: Record<string, number> = {
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+    Sun: 7,
+  };
+  return dayMap[weekday] ?? null;
+}
+
+function activePromotionForMenuItem(item: any, restaurant: any) {
+  const rules = Array.isArray(item?.promotionRules) ? item.promotionRules : [];
+  if (rules.length === 0) return null;
+
+  const day = getPromotionDay(restaurant?.timezoneId);
+  const now = Date.now();
+  for (const rule of rules) {
+    const days = Array.isArray(rule?.days) ? rule.days.map((value: unknown) => Number(value)) : [];
+    if (days.length > 0 && (day == null || !days.includes(day))) continue;
+
+    const startsAt = rule?.startsAt ? new Date(rule.startsAt).getTime() : null;
+    const endsAt = rule?.endsAt ? new Date(rule.endsAt).getTime() : null;
+    if (startsAt && Number.isFinite(startsAt) && now < startsAt) continue;
+    if (endsAt && Number.isFinite(endsAt) && now > endsAt) continue;
+
+    const price = toMoneyNumber(rule?.price);
+    if (price <= 0) continue;
+    return { price };
+  }
+
+  return null;
+}
+
+function effectiveMenuItemBasePrice(item: any, restaurant: any) {
+  return activePromotionForMenuItem(item, restaurant)?.price ?? toMoneyNumber(item?.basePrice);
+}
+
 async function assertPosEnabled(ctx: any, strapiInstance: any) {
   const restaurants = await strapiInstance
     .documents('api::restaurant.restaurant')
     .findMany({
       filters: { user: { id: { $eq: ctx.state.user.id } } },
-      fields: ['documentId', 'plan', 'featurePOS'],
+      fields: ['documentId', 'plan', 'featurePOS', 'timezoneId'],
       pagination: { pageSize: 1 },
     });
   const restaurant = restaurants?.[0];
@@ -1317,7 +1366,7 @@ export default {
       for (const item of booking.preOrderItems ?? []) {
         if (!item.menuItem) continue;
         const priceDelta = item.variant?.priceDelta ?? 0;
-        const unitPrice = (item.menuItem.basePrice ?? 0) + priceDelta + selectedOptionTotal(item.selectedOptions);
+        const unitPrice = effectiveMenuItemBasePrice(item.menuItem, restaurant) + priceDelta + selectedOptionTotal(item.selectedOptions);
         const taxRate = TAX_RATES[item.menuItem.taxClass ?? 'standard'] ?? 0.20;
 
         await (strapi as any).documents('api::pos-order-item.pos-order-item').create({

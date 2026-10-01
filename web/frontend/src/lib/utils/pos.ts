@@ -1,5 +1,7 @@
 import type {
+  ActiveMenuItemPromotion,
   MenuItem,
+  MenuItemPromotionRule,
   MenuItemVariant,
   MenuModifier,
   DietaryTag,
@@ -26,6 +28,80 @@ function asStringArray(value: unknown): string[] {
   return Array.isArray(value)
     ? value.map((entry) => String(entry ?? '').trim()).filter(Boolean)
     : []
+}
+
+function toMoneyNumber(value: unknown): number {
+  const numberValue = Number(value ?? 0)
+  return Number.isFinite(numberValue) ? Math.round(numberValue * 100) / 100 : 0
+}
+
+function normalizePromotionRules(value: unknown): MenuItemPromotionRule[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .map((rule: any) => {
+      const days = Array.isArray(rule?.days)
+        ? rule.days
+            .map((day: unknown) => Number(day))
+            .filter((day: number) => Number.isInteger(day) && day >= 1 && day <= 7)
+        : []
+      const price = toMoneyNumber(rule?.price)
+      if (price <= 0) return null
+      return {
+        days,
+        price,
+        startsAt: typeof rule?.startsAt === 'string' && rule.startsAt.trim() ? rule.startsAt.trim() : null,
+        endsAt: typeof rule?.endsAt === 'string' && rule.endsAt.trim() ? rule.endsAt.trim() : null,
+        label: typeof rule?.label === 'string' && rule.label.trim() ? rule.label.trim() : null,
+      }
+    })
+    .filter(Boolean) as MenuItemPromotionRule[]
+}
+
+function todayAsRestaurantDay(now = new Date()) {
+  const day = now.getDay()
+  return day === 0 ? 7 : day
+}
+
+function normalizeActivePromotion(value: unknown): ActiveMenuItemPromotion | null {
+  const promotion = (value ?? {}) as Partial<ActiveMenuItemPromotion>
+  const price = toMoneyNumber(promotion.price)
+  const regularPrice = toMoneyNumber(promotion.regularPrice)
+  if (price <= 0 || regularPrice <= 0) return null
+  return {
+    price,
+    regularPrice,
+    label: promotion.label ?? null,
+  }
+}
+
+export function getActiveMenuItemPromotion(
+  regularBasePrice: number,
+  rules: MenuItemPromotionRule[] | null | undefined,
+  now = new Date(),
+): ActiveMenuItemPromotion | null {
+  if (!Array.isArray(rules) || rules.length === 0) return null
+  const day = todayAsRestaurantDay(now)
+  const timestamp = now.getTime()
+
+  for (const rule of rules) {
+    const days = Array.isArray(rule.days) ? rule.days.map(Number).filter(Number.isFinite) : []
+    if (days.length > 0 && !days.includes(day)) continue
+
+    const startsAt = rule.startsAt ? new Date(rule.startsAt).getTime() : null
+    const endsAt = rule.endsAt ? new Date(rule.endsAt).getTime() : null
+    if (startsAt && Number.isFinite(startsAt) && timestamp < startsAt) continue
+    if (endsAt && Number.isFinite(endsAt) && timestamp > endsAt) continue
+
+    const price = toMoneyNumber(rule.price)
+    if (price <= 0) continue
+    return {
+      price,
+      regularPrice: regularBasePrice,
+      label: rule.label ?? null,
+    }
+  }
+
+  return null
 }
 
 export function normalizeMenuItemVariant(value: unknown): MenuItemVariant {
@@ -66,13 +142,22 @@ export function normalizeDietaryTag(value: unknown): DietaryTag {
 
 export function normalizeMenuItem(value: unknown): MenuItem {
   const item = (value ?? {}) as Partial<MenuItem>
+  const regularBasePrice = toMoneyNumber(item.regularBasePrice ?? item.basePrice)
+  const promotionRules = normalizePromotionRules(item.promotionRules)
+  const activePromotion =
+    normalizeActivePromotion(item.activePromotion) ??
+    getActiveMenuItemPromotion(regularBasePrice, promotionRules)
+
   return {
     id: item.id ?? 0,
     documentId: item.documentId ?? '',
     bookosId: item.bookosId ?? '',
     name: item.name ?? '',
     description: item.description ?? '',
-    basePrice: Number(item.basePrice ?? 0),
+    basePrice: activePromotion?.price ?? toMoneyNumber(item.basePrice),
+    regularBasePrice,
+    promotionRules,
+    activePromotion,
     taxClass: isTaxClass(item.taxClass) ? item.taxClass : 'standard',
     isAvailable: item.isAvailable ?? true,
     stockTracking: item.stockTracking ?? false,

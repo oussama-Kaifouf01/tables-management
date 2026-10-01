@@ -108,7 +108,19 @@ const ProductTile = memo(function ProductTile({
       ].join(' ')}
     >
       <span className="font-semibold text-sm leading-tight line-clamp-2 text-left">{item.name}</span>
-      <span className="text-white/75 text-xs mt-0.5 text-left">{money(item.basePrice)}</span>
+      <span className="mt-0.5 flex flex-wrap items-center gap-1 text-left text-xs text-white/75">
+        <span>{money(item.basePrice)}</span>
+        {item.activePromotion && (
+          <>
+            <span className="text-[10px] line-through text-white/55">
+              {money(item.activePromotion.regularPrice)}
+            </span>
+            <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+              {item.activePromotion.label || 'Promo'}
+            </span>
+          </>
+        )}
+      </span>
       {!item.isAvailable && (
         <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-white/60">
           Sold out

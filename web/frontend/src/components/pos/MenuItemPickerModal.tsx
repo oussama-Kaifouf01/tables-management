@@ -60,7 +60,19 @@ const ItemTile = memo(function ItemTile({
       <p className="text-xs font-semibold text-[var(--color-text-primary)] leading-tight line-clamp-2 pr-2">
         {item.name}
       </p>
-      <p className="text-xs text-[var(--color-text-secondary)] mt-1">{money(item.basePrice)}</p>
+      <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-[var(--color-text-secondary)]">
+        <span>{money(item.basePrice)}</span>
+        {item.activePromotion && (
+          <>
+            <span className="text-[10px] line-through text-[var(--color-text-muted)]">
+              {money(item.activePromotion.regularPrice)}
+            </span>
+            <span className="rounded-full bg-[var(--color-accent-amber)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-accent-amber)]">
+              {item.activePromotion.label || 'Promo'}
+            </span>
+          </>
+        )}
+      </p>
       {!item.isAvailable && (
         <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">Unavailable</p>
       )}
