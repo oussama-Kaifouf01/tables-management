@@ -30,6 +30,12 @@
     "emails": {
       "type": "json"
     },
+    "phones": {
+      "type": "json"
+    },
+    "deliveryAddresses": {
+      "type": "json"
+    },
     "guestFeedbacks": {
       "type": "relation",
       "relation": "oneToMany",

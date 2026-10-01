@@ -60,9 +60,11 @@ function getDemoMenuImageUrl(slug: string | undefined, categoryName: unknown, ty
   return type === 'category' ? DEMORES_MENU_IMAGES.categories[key] : DEMORES_MENU_IMAGES.items[key];
 }
 
-function toPublicMenuItem(item: any, publicBase: string, slug?: string) {
-  const categoryFallback = getDemoMenuImageUrl(slug, item?.category?.name, 'category');
-  const itemFallback = getDemoMenuImageUrl(slug, item?.category?.name, 'item');
+function toPublicMenuItem(item: any, publicBase: string, restaurant?: any, date?: string | null) {
+  const activePromotion = activePromotionForMenuItem(item, restaurant, date);
+  const regularBasePrice = toMoneyNumber(item?.basePrice);
+  const categoryFallback = getDemoMenuImageUrl(restaurant?.slug, item?.category?.name, 'category');
+  const itemFallback = getDemoMenuImageUrl(restaurant?.slug, item?.category?.name, 'item');
   const dietaryTags = (Array.isArray(item?.dietaryTags) ? item.dietaryTags : [])
     .map((tag: any) => ({
       documentId: tag.documentId,
@@ -76,6 +78,9 @@ function toPublicMenuItem(item: any, publicBase: string, slug?: string) {
 
   return {
     ...item,
+    regularBasePrice,
+    basePrice: activePromotion?.price ?? regularBasePrice,
+    activePromotion,
     imageUrl: toPublicImageUrl(item?.imageUrl, publicBase) ?? toPublicImageUrl(itemFallback, publicBase),
     dietaryTags,
     category: item?.category
@@ -125,9 +130,9 @@ function selectedOptionTotal(selectedOptions: unknown): number {
   }, 0);
 }
 
-function summarizePreOrderItems(items: any[] | null | undefined) {
+function summarizePreOrderItems(items: any[] | null | undefined, restaurant?: any, date?: string | null) {
   return (items ?? []).map((item) => {
-    const basePrice = Number(item.menuItem?.basePrice ?? 0);
+    const basePrice = effectiveMenuItemBasePrice(item.menuItem, restaurant, date);
     const quantity = Number(item.quantity ?? 1);
     const selectedOptions = normalizeSelectedOptions(item.selectedOptions);
     const optionUnitTotal = selectedOptionTotal(selectedOptions);
@@ -148,7 +153,7 @@ function summarizePreOrderItems(items: any[] | null | undefined) {
 }
 
 function orderStatusPayload(order: any) {
-  const items = summarizePreOrderItems(order.preOrderItems);
+  const items = summarizePreOrderItems(order.preOrderItems, order.restaurant, order.date);
   const subtotal = items.reduce((sum, item) => sum + item.total, 0);
   const deliveryFee = Number(order.deliveryFee ?? 0);
   const discountAmount = Math.max(0, Number(order.discountAmount ?? order.metadata?.coupon?.discountAmount ?? 0) || 0);
@@ -188,15 +193,15 @@ function orderStatusPayload(order: any) {
   };
 }
 
-async function calculatePreOrderTotal(strapiInstance: any, preOrderItems: any[], deliveryFee = 0) {
+async function calculatePreOrderTotal(strapiInstance: any, preOrderItems: any[], deliveryFee = 0, restaurant?: any, date?: string | null) {
   let subtotal = 0;
   for (const item of preOrderItems) {
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: item.menuItemDocumentId,
-      fields: ['documentId', 'basePrice'],
+      fields: ['documentId', 'basePrice', 'promotionRules'],
     });
     const quantity = Math.max(1, Number(item.quantity) || 1);
-    const basePrice = Number(menuItem?.basePrice ?? 0);
+    const basePrice = effectiveMenuItemBasePrice(menuItem, restaurant, date);
     const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
     subtotal += (basePrice + optionUnitTotal) * quantity;
   }
@@ -209,6 +214,120 @@ async function calculatePreOrderTotal(strapiInstance: any, preOrderItems: any[],
 
 function normalizeCouponCode(input: unknown) {
   return String(input ?? '').trim().replace(/\s+/g, '').toUpperCase();
+}
+
+function normalizeCustomerPhone(input: unknown) {
+  const value = String(input ?? '').trim();
+  if (!value) return '';
+  const hasPlus = value.startsWith('+');
+  const digits = value.replace(/\D+/g, '');
+  return digits ? `${hasPlus ? '+' : ''}${digits}` : '';
+}
+
+function normalizePhoneForMatch(input: unknown) {
+  return normalizeCustomerPhone(input).replace(/\D+/g, '');
+}
+
+function uniqueStrings(values: unknown[]) {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of values) {
+    const text = String(value ?? '').trim();
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(text);
+  }
+  return result;
+}
+
+function normalizeAddressKey(address: unknown, location: unknown) {
+  return [address, location]
+    .map((value) => String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' '))
+    .filter(Boolean)
+    .join('|');
+}
+
+function findCustomerByPhone(customers: any[], phone: string) {
+  const target = normalizePhoneForMatch(phone);
+  if (!target) return null;
+  return (customers ?? []).find((customer: any) => {
+    const phones = Array.isArray(customer?.phones) ? customer.phones : [];
+    return phones.some((entry: unknown) => {
+      const candidate = normalizePhoneForMatch(entry);
+      return candidate && (candidate === target || candidate.endsWith(target) || target.endsWith(candidate));
+    });
+  }) ?? null;
+}
+
+async function upsertCustomerProfileForOrder(
+  strapiInstance: any,
+  restaurantDocumentId: string,
+  order: any,
+  args: {
+    guestName?: string | null;
+    guestPhone?: string | null;
+    guestEmail?: string | null;
+    deliveryAddress?: string | null;
+    deliveryLocation?: string | null;
+    deliveryLatitude?: number | null;
+    deliveryLongitude?: number | null;
+  },
+) {
+  const phone = normalizeCustomerPhone(args.guestPhone);
+  if (!phone) return;
+
+  const customers = await strapiInstance.documents('api::customer.customer').findMany({
+    filters: { restaurant: { documentId: { $eq: restaurantDocumentId } } },
+    fields: ['documentId', 'name', 'emails', 'phones', 'deliveryAddresses'],
+    pagination: { pageSize: 5000 },
+  });
+  const existing = findCustomerByPhone(customers, phone);
+  const existingEmails = Array.isArray(existing?.emails) ? existing.emails : [];
+  const existingPhones = Array.isArray(existing?.phones) ? existing.phones : [];
+  const existingAddresses = Array.isArray(existing?.deliveryAddresses) ? existing.deliveryAddresses : [];
+  const now = new Date().toISOString();
+  const addressText = String(args.deliveryAddress ?? '').trim();
+  const locationText = String(args.deliveryLocation ?? '').trim();
+  const nextAddresses = [...existingAddresses];
+
+  if (addressText) {
+    const addressKey = normalizeAddressKey(addressText, locationText);
+    const filtered = nextAddresses.filter((entry: any) => normalizeAddressKey(entry?.address, entry?.location) !== addressKey);
+    filtered.unshift({
+      address: addressText,
+      location: locationText || null,
+      latitude: args.deliveryLatitude ?? null,
+      longitude: args.deliveryLongitude ?? null,
+      lastUsedAt: now,
+      orderDocumentId: order.documentId,
+    });
+    nextAddresses.splice(0, nextAddresses.length, ...filtered.slice(0, 5));
+  }
+
+  const data = {
+    name: String(args.guestName ?? existing?.name ?? 'Customer').trim() || 'Customer',
+    emails: uniqueStrings([...existingEmails, args.guestEmail]),
+    phones: uniqueStrings([...existingPhones, phone]),
+    deliveryAddresses: nextAddresses,
+  };
+
+  if (existing) {
+    await strapiInstance.documents('api::customer.customer').update({
+      documentId: existing.documentId,
+      data,
+    });
+    return;
+  }
+
+  await strapiInstance.documents('api::customer.customer').create({
+    data: {
+      bookosId: `customer-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      restaurant: restaurantDocumentId,
+      ...data,
+    },
+  });
 }
 
 function couponLabel(coupon: any) {
@@ -252,7 +371,7 @@ function calculateCouponDiscount(coupon: any, subtotal: number, deliveryFee: num
   return roundMoney(Math.min(Math.max(0, discount), subtotal + deliveryFee));
 }
 
-async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItems: any[], coupon: any) {
+async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItems: any[], coupon: any, restaurant?: any, date?: string | null) {
   const scope = String(coupon?.appliesToMenu ?? 'all');
   if (scope === 'all') return null;
 
@@ -274,7 +393,7 @@ async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItem
   for (const item of preOrderItems) {
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: item.menuItemDocumentId,
-      fields: ['documentId', 'basePrice'],
+      fields: ['documentId', 'basePrice', 'promotionRules'],
       populate: { category: { fields: ['documentId'] } },
     });
     if (!menuItem) continue;
@@ -286,7 +405,7 @@ async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItem
     if (!eligible) continue;
 
     const quantity = Math.max(1, Number(item.quantity) || 1);
-    const basePrice = Number(menuItem.basePrice ?? 0);
+    const basePrice = effectiveMenuItemBasePrice(menuItem, restaurant, date);
     const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
     eligibleSubtotal += (basePrice + optionUnitTotal) * quantity;
   }
@@ -302,6 +421,7 @@ async function getCouponPreview(
   deliveryFee: number,
   fulfillmentMethod: 'pickup' | 'delivery',
   preOrderItems: any[] = [],
+  orderDate?: string | null,
 ) {
   const code = normalizeCouponCode(rawCode);
   if (!code) return null;
@@ -342,7 +462,7 @@ async function getCouponPreview(
     };
   }
 
-  const eligibleSubtotal = await calculateCouponEligibleSubtotal(strapiInstance, preOrderItems, coupon);
+  const eligibleSubtotal = await calculateCouponEligibleSubtotal(strapiInstance, preOrderItems, coupon, restaurant, orderDate);
   const discountableSubtotal = eligibleSubtotal == null ? totals.subtotal : eligibleSubtotal;
   if (discountableSubtotal <= 0) {
     return { valid: false, message: 'This coupon does not apply to the selected items.' };
@@ -407,6 +527,61 @@ function roundMoney(value: number) {
 
 function roundDistance(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+function getPromotionDay(date: string | null | undefined, timezoneId: string | null | undefined) {
+  if (date) {
+    const [year, month, day] = String(date).split('-').map(Number);
+    if (!year || !month || !day) return null;
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+    const jsDay = parsed.getUTCDay();
+    return jsDay === 0 ? 7 : jsDay;
+  }
+
+  const weekday = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezoneId || 'UTC',
+    weekday: 'short',
+  }).format(new Date());
+  const dayMap: Record<string, number> = {
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+    Sun: 7,
+  };
+  return dayMap[weekday] ?? null;
+}
+
+function activePromotionForMenuItem(item: any, restaurant: any, date?: string | null) {
+  const rules = Array.isArray(item?.promotionRules) ? item.promotionRules : [];
+  if (rules.length === 0) return null;
+
+  const day = getPromotionDay(date, restaurant?.timezoneId);
+  const now = Date.now();
+  for (const rule of rules) {
+    const days = Array.isArray(rule?.days) ? rule.days.map((value: unknown) => Number(value)) : [];
+    if (days.length > 0 && (day == null || !days.includes(day))) continue;
+
+    const startsAt = rule?.startsAt ? new Date(rule.startsAt).getTime() : null;
+    const endsAt = rule?.endsAt ? new Date(rule.endsAt).getTime() : null;
+    if (startsAt && Number.isFinite(startsAt) && now < startsAt) continue;
+    if (endsAt && Number.isFinite(endsAt) && now > endsAt) continue;
+
+    const price = toMoneyNumber(rule?.price);
+    if (price <= 0) continue;
+    return {
+      price,
+      regularPrice: toMoneyNumber(item?.basePrice),
+      label: typeof rule?.label === 'string' ? rule.label.trim() : null,
+    };
+  }
+  return null;
+}
+
+function effectiveMenuItemBasePrice(item: any, restaurant: any, date?: string | null) {
+  return activePromotionForMenuItem(item, restaurant, date)?.price ?? toMoneyNumber(item?.basePrice);
 }
 
 function parseCoordinate(value: unknown) {
@@ -706,8 +881,9 @@ function toCompactMenuOption(option: any) {
   };
 }
 
-function toCompactAgentMenuItem(item: any) {
-  const basePrice = toMoneyNumber(item?.basePrice);
+function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | null) {
+  const activePromotion = activePromotionForMenuItem(item, restaurant, date);
+  const basePrice = activePromotion?.price ?? toMoneyNumber(item?.basePrice);
   const variants = (Array.isArray(item?.variants) ? item.variants : [])
     .filter((variant: any) => variant?.isAvailable !== false)
     .map((variant: any) => {
@@ -729,6 +905,7 @@ function toCompactAgentMenuItem(item: any) {
     id: item.documentId,
     name: item.name,
     price: basePrice,
+    ...(activePromotion ? { regularPrice: activePromotion.regularPrice, promotion: activePromotion } : {}),
     ...(variants.length > 0 ? { variants } : {}),
     ...(options.length > 0 ? { options } : {}),
   };
@@ -1711,6 +1888,52 @@ export default {
     }
   },
 
+  async lookupCustomerProfile(ctx: any) {
+    const strapiInstance = strapi as any;
+    const { slug, phone } = ctx.query as { slug?: string; phone?: string };
+    if (!slug) return ctx.badRequest('Missing required query param: slug.');
+    if (!phone) return ctx.badRequest('Missing required query param: phone.');
+
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      filters: { slug: { $eq: slug } },
+      fields: ['documentId'],
+      pagination: { pageSize: 1 },
+    });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const customers = await strapiInstance.documents('api::customer.customer').findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      fields: ['documentId', 'name', 'emails', 'phones', 'deliveryAddresses'],
+      pagination: { pageSize: 5000 },
+    });
+    const customer = findCustomerByPhone(customers, phone);
+    if (!customer) {
+      return ctx.send({ data: { found: false, deliveryAddresses: [] } });
+    }
+
+    const deliveryAddresses = (Array.isArray(customer.deliveryAddresses) ? customer.deliveryAddresses : [])
+      .filter((entry: any) => String(entry?.address ?? '').trim())
+      .sort((a: any, b: any) => String(b?.lastUsedAt ?? '').localeCompare(String(a?.lastUsedAt ?? '')))
+      .slice(0, 5)
+      .map((entry: any) => ({
+        address: String(entry.address).trim(),
+        location: entry.location ?? null,
+        latitude: entry.latitude ?? null,
+        longitude: entry.longitude ?? null,
+        lastUsedAt: entry.lastUsedAt ?? null,
+      }));
+
+    return ctx.send({
+      data: {
+        found: true,
+        name: customer.name ?? null,
+        phone: normalizeCustomerPhone(phone),
+        deliveryAddresses,
+      },
+    });
+  },
+
   async validateCoupon(ctx: any) {
     const strapiInstance = strapi as any;
     const body = ctx.request.body as Record<string, unknown>;
@@ -1726,7 +1949,7 @@ export default {
 
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
       filters: { slug: { $eq: restaurantSlug } },
-      fields: ['documentId', 'name', 'slug', 'currency'],
+      fields: ['documentId', 'name', 'slug', 'currency', 'timezoneId'],
     });
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
@@ -1737,8 +1960,9 @@ export default {
     const optionValidationError = await validateAndNormalizePreOrderOptions(strapiInstance, preOrderItems);
     if (optionValidationError) return ctx.badRequest(optionValidationError);
 
-    const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryFee);
-    const preview = await getCouponPreview(strapiInstance, restaurant, code, totals, deliveryFee, fulfillmentMethod, preOrderItems);
+    const orderDate = typeof body.date === 'string' ? body.date : null;
+    const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryFee, restaurant, orderDate);
+    const preview = await getCouponPreview(strapiInstance, restaurant, code, totals, deliveryFee, fulfillmentMethod, preOrderItems, orderDate);
     if (!preview?.valid) {
       return ctx.badRequest(preview?.message ?? 'Coupon code is not valid.');
     }
@@ -2102,7 +2326,7 @@ export default {
         return badOrderRequest(optionValidationError, { preOrderItems });
       }
       const currency = String(restaurant.currency ?? 'EUR').trim().toUpperCase() || 'EUR';
-      const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryQuote?.deliveryFee ?? 0);
+      const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryQuote?.deliveryFee ?? 0, restaurant, date);
       const couponPreview = await getCouponPreview(
         strapiInstance,
         restaurant,
@@ -2111,6 +2335,7 @@ export default {
         deliveryQuote?.deliveryFee ?? 0,
         fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
         preOrderItems,
+        date,
       );
       if (couponPreview && !couponPreview.valid) {
         return badOrderRequest(couponPreview.message ?? 'Coupon code is not valid.');
@@ -2199,6 +2424,20 @@ export default {
               selectedOptions: item.selectedOptions ?? [],
             },
           });
+        }
+
+        try {
+          await upsertCustomerProfileForOrder(strapiInstance, restaurant.documentId, order, {
+            guestName,
+            guestPhone,
+            guestEmail,
+            deliveryAddress: deliveryAddress?.trim() || null,
+            deliveryLocation: deliveryLocation?.trim() || null,
+            deliveryLatitude: deliveryCoordinates?.latitude ?? null,
+            deliveryLongitude: deliveryCoordinates?.longitude ?? null,
+          });
+        } catch (err: any) {
+          strapi.log.warn(`[customer-profile] failed to update profile for order ${order.documentId}: ${err?.message ?? err}`);
         }
       } catch (err: any) {
         await notifyOrderRequestFailed('Order persistence failed.', {
@@ -2444,14 +2683,14 @@ export default {
 
   async getPublicMenu(ctx: any) {
     const strapiInstance = strapi as any;
-    const { slug } = ctx.query as { slug?: string };
+    const { slug, date } = ctx.query as { slug?: string; date?: string };
     const publicBase = getPublicAssetBase(ctx);
 
     if (!slug) return ctx.badRequest('Missing required query param: slug.');
 
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
       filters: { slug: { $eq: slug } },
-      fields: ['documentId'],
+      fields: ['documentId', 'slug', 'timezoneId'],
     });
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
@@ -2467,18 +2706,18 @@ export default {
       sort: ['sortOrder:asc', 'name:asc'],
     });
 
-    ctx.body = { data: attachChildOnlyOptions(items).map((item: any) => toPublicMenuItem(item, publicBase, slug)) };
+    ctx.body = { data: attachChildOnlyOptions(items).map((item: any) => toPublicMenuItem(item, publicBase, restaurant, date)) };
   },
 
   async getPublicAgentMenu(ctx: any) {
     const strapiInstance = strapi as any;
-    const { slug } = ctx.query as { slug?: string };
+    const { slug, date } = ctx.query as { slug?: string; date?: string };
 
     if (!slug) return ctx.badRequest('Missing required query param: slug.');
 
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
       filters: { slug: { $eq: slug } },
-      fields: ['documentId'],
+      fields: ['documentId', 'slug', 'timezoneId'],
     });
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
@@ -2489,7 +2728,7 @@ export default {
         isAvailable: { $eq: true },
         deleted: { $ne: true },
       },
-      fields: ['documentId', 'name', 'basePrice', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
+      fields: ['documentId', 'name', 'basePrice', 'promotionRules', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
       populate: {
         category: { fields: ['documentId', 'name'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
@@ -2503,7 +2742,7 @@ export default {
     ctx.body = {
       data: attachChildOnlyOptions(items)
         .filter((item: any) => !isChildOnlyMenuItem(item))
-        .map(toCompactAgentMenuItem),
+        .map((item: any) => toCompactAgentMenuItem(item, restaurant, date)),
     };
   },
 };

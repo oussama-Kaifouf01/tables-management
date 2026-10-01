@@ -100,6 +100,15 @@ export default {
       },
     },
     {
+      method: 'GET',
+      path: '/public/customer-profile',
+      handler: 'public-booking.lookupCustomerProfile',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
       method: 'POST',
       path: '/public/coupons/validate',
       handler: 'public-booking.validateCoupon',

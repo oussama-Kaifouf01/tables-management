@@ -56,11 +56,12 @@ export function buildSheAnswersServerTools(
   if (options.allowOrders === true) {
     tools.push({
       name: 'get_menu',
-      description: `Fetch the compact live menu for this restaurant. Returns only data[].id, name, price, and optional variants/options. Use item id as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Fetch the compact live menu for this restaurant. Returns only data[].id, name, price, and optional variants/options. Use item id as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. If the order date is known, include date so weekday promotions are reflected. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/agent-menu`,
       method: 'GET',
       parameters: [
         { name: 'slug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
+        { name: 'date', type: 'string', description: 'Order date in YYYY-MM-DD format when known, used for weekday promotions', required: false },
       ],
     });
 
@@ -71,6 +72,17 @@ export function buildSheAnswersServerTools(
       method: 'GET',
       parameters: [
         { name: 'slug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
+      ],
+    });
+
+    tools.push({
+      name: 'lookup_customer',
+      description: `Look up a returning customer by phone number for this restaurant. Use this after collecting or confirming the caller's phone number and before asking for a delivery address. If a saved delivery address is returned, ask the caller whether to use it instead of asking them to repeat it. The restaurant slug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/customer-profile`,
+      method: 'GET',
+      parameters: [
+        { name: 'slug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
+        { name: 'phone', type: 'string', description: "Caller's phone number in the best normalized format available", required: true },
       ],
     });
 

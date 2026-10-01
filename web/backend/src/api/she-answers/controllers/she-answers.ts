@@ -44,6 +44,15 @@ function normalizeAdminPhoneNumber(value: unknown): string {
   return typeof value === 'string' ? value.replace(/[^\d+]/g, '').trim() : '';
 }
 
+function normalizeSmsSender(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (/^\+?[\d\s().-]{6,20}$/.test(trimmed)) return normalizeAdminPhoneNumber(trimmed);
+  const senderId = trimmed.replace(/\s+/g, ' ');
+  return /^[A-Za-z0-9 ]{1,11}$/.test(senderId) ? senderId : '';
+}
+
 function normalizeWhatsappSenderList(value: unknown): string[] {
   const raw = Array.isArray(value)
     ? value
@@ -1756,7 +1765,7 @@ export default {
       data.readyTimeSmsEnabled = body.readyTimeSmsEnabled !== false;
     }
     if (body.readyTimeSmsFromNumber !== undefined) {
-      data.readyTimeSmsFromNumber = normalizeAdminPhoneNumber(body.readyTimeSmsFromNumber) || null;
+      data.readyTimeSmsFromNumber = normalizeSmsSender(body.readyTimeSmsFromNumber) || null;
     }
     if (body.readyTimeWhatsappFromNumbers !== undefined) {
       data.readyTimeWhatsappFromNumbers = normalizeWhatsappSenderList(body.readyTimeWhatsappFromNumbers);

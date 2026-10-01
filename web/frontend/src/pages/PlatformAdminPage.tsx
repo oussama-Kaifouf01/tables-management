@@ -1317,19 +1317,24 @@ function TwilioSmsPanel() {
             )}
           </label>
           <label className="space-y-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">SMS From Number</span>
-            <select
+            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">SMS sender</span>
+            <input
               value={smsFrom}
               onChange={(e) => setSmsFrom(e.target.value)}
+              list="ready-time-sms-senders"
+              placeholder="Use backend default, +15551234567, or BRANDNAME"
               className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none"
-            >
-              <option value="">Use backend env default</option>
+            />
+            <datalist id="ready-time-sms-senders">
               {smsCapableNumbers.map((number) => (
                 <option key={number.twilio_phone_number_sid} value={number.phone_number}>
                   {number.phone_number}{number.label ? ` - ${number.label}` : ''}
                 </option>
               ))}
-            </select>
+            </datalist>
+            <p className="text-xs text-[var(--color-text-muted)]">
+              Use a Twilio number or an approved alphanumeric Sender ID, up to 11 letters/numbers.
+            </p>
           </label>
           <label className="flex items-center gap-2 pt-6">
             <input

@@ -50,6 +50,19 @@ export interface MenuItem {
   name: string
   description: string
   basePrice: number
+  regularBasePrice?: number
+  promotionRules?: Array<{
+    days?: number[]
+    price?: number | string
+    startsAt?: string
+    endsAt?: string
+    label?: string
+  }> | null
+  activePromotion?: {
+    price: number
+    regularPrice: number
+    label?: string | null
+  } | null
   taxClass: TaxClass
   isAvailable: boolean
   stockTracking: boolean
