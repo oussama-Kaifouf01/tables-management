@@ -1,4 +1,4 @@
-import { strapiGet } from '@/lib/strapi'
+import { strapiGet, strapiGetAll } from '@/lib/strapi'
 import { db } from './database'
 import type { Area } from '@/lib/types/area'
 import type { Table } from '@/lib/types/table'
@@ -196,24 +196,24 @@ export async function runInitialSync(
 
   // ── Step 5: Menu categories ─────────────────────────────────────────── 70→80%
   setProgress(70, 'Syncing menu…')
-  const catResp = await strapiGet<MenuCategory[]>('/api/menu-categories', {
+  const categories = await strapiGetAll<MenuCategory>('/api/menu-categories', {
     filters: { restaurant: { documentId: { $eq: restaurantId } } },
     sort: ['sortOrder:asc', 'name:asc'],
-    pagination: { pageSize: 200 },
+    pagination: { pageSize: 100 },
   })
   await db.menuCategories.clear()
-  await db.menuCategories.bulkPut((catResp as any).data ?? catResp)
+  await db.menuCategories.bulkPut(categories)
 
   // ── Step 6: Menu items ──────────────────────────────────────────────── 80→90%
   setProgress(80, 'Syncing menu items…')
-  const itemsResp = await strapiGet<MenuItem[]>('/api/menu-items', {
+  const items = await strapiGetAll<MenuItem>('/api/menu-items', {
     filters: { restaurant: { documentId: { $eq: restaurantId } }, deleted: { $ne: true } },
     populate: { category: true, variants: true, modifiers: true },
     sort: ['sortOrder:asc', 'name:asc'],
-    pagination: { pageSize: 500 },
+    pagination: { pageSize: 100 },
   })
   await db.menuItems.clear()
-  await db.menuItems.bulkPut(normalizeMenuItems((itemsResp as any).data ?? itemsResp))
+  await db.menuItems.bulkPut(normalizeMenuItems(items))
   setProgress(90, 'Syncing bookings…')
 
   // ── Step 7: Bookings ±30/+60 days ──────────────────────────────────── 90→97%

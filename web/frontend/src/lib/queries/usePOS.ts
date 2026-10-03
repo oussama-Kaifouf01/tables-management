@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useCallback, useState, useEffect } from 'react'
-import { strapiGet, strapiPost, strapiPut, strapiDelete, strapiPatch } from '@/lib/strapi'
+import { strapiGet, strapiGetAll, strapiPost, strapiPut, strapiDelete, strapiPatch } from '@/lib/strapi'
 import { queueManager } from '@/lib/sync/QueueManager'
 import { syncService } from '@/lib/sync/SyncService'
 import { useNetworkStore } from '@/lib/store/useNetworkStore'
@@ -273,24 +273,24 @@ export function useMenuItems(categoryId?: string | null) {
 
 async function refreshMenuStores(restaurantId: string | null) {
   if (!restaurantId) return
-  const [catResp, itemsResp] = await Promise.all([
-    strapiGet<MenuCategory[]>('/api/menu-categories', {
+  const [categories, items] = await Promise.all([
+    strapiGetAll<MenuCategory>('/api/menu-categories', {
       filters: { restaurant: { documentId: { $eq: restaurantId } } },
       sort: ['sortOrder:asc', 'name:asc'],
-      pagination: { pageSize: 200 },
+      pagination: { pageSize: 100 },
     }),
-    strapiGet<MenuItem[]>('/api/menu-items', {
+    strapiGetAll<MenuItem>('/api/menu-items', {
       filters: { restaurant: { documentId: { $eq: restaurantId } }, deleted: { $ne: true } },
       populate: { category: true, variants: true, modifiers: true, dietaryTags: true },
       sort: ['sortOrder:asc', 'name:asc'],
-      pagination: { pageSize: 500 },
+      pagination: { pageSize: 100 },
     }),
   ])
   await db.transaction('rw', db.menuCategories, db.menuItems, async () => {
     await db.menuCategories.clear()
-    await db.menuCategories.bulkPut((catResp as any).data ?? catResp)
+    await db.menuCategories.bulkPut(categories)
     await db.menuItems.clear()
-    await db.menuItems.bulkPut(normalizeMenuItems((itemsResp as any).data ?? itemsResp))
+    await db.menuItems.bulkPut(normalizeMenuItems(items))
   })
 }
 

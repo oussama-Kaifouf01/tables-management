@@ -69,6 +69,44 @@ export async function strapiGet<T>(
   return handleResponse<StrapiResponse<T>>(res)
 }
 
+export async function strapiGetAll<T>(
+  path: string,
+  params?: Record<string, unknown>,
+): Promise<T[]> {
+  const requestedPagination = (params?.pagination ?? {}) as Record<string, unknown>
+  const requestedPageSize = Number(requestedPagination.pageSize ?? 100)
+  const pageSize = Math.min(Math.max(Number.isFinite(requestedPageSize) ? requestedPageSize : 100, 1), 100)
+  const firstPage = await strapiGet<T[]>(path, {
+    ...params,
+    pagination: {
+      ...requestedPagination,
+      page: 1,
+      pageSize,
+    },
+  })
+  const firstRows = Array.isArray(firstPage.data) ? firstPage.data : []
+  const pageCount = firstPage.meta?.pagination?.pageCount ?? 1
+  if (pageCount <= 1) return firstRows
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) =>
+      strapiGet<T[]>(path, {
+        ...params,
+        pagination: {
+          ...requestedPagination,
+          page: index + 2,
+          pageSize,
+        },
+      }),
+    ),
+  )
+
+  return remainingPages.reduce<T[]>(
+    (items, page) => items.concat(Array.isArray(page.data) ? page.data : []),
+    firstRows,
+  )
+}
+
 export async function strapiPost<T>(
   path: string,
   body: unknown,
