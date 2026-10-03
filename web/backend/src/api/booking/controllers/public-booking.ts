@@ -943,11 +943,34 @@ function attachChildOnlyOptions(items: any[]): any[] {
     });
 }
 
+async function findAllDocuments(documentService: any, params: any, pageSize = 100) {
+  const all: any[] = [];
+  let page = 1;
+
+  while (true) {
+    const rows = await documentService.findMany({
+      ...params,
+      pagination: {
+        ...(params?.pagination ?? {}),
+        page,
+        pageSize,
+      },
+    });
+
+    const pageRows = Array.isArray(rows) ? rows : [];
+    all.push(...pageRows);
+    if (pageRows.length < pageSize) break;
+    page++;
+  }
+
+  return all;
+}
+
 async function loadApplicableChildOnlyOptions(strapiInstance: any, parentItem: any) {
   const restaurantDocumentId = parentItem?.restaurant?.documentId;
   if (!restaurantDocumentId) return [];
 
-  const allItems = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+  const allItems = await findAllDocuments(strapiInstance.documents('api::menu-item.menu-item'), {
     filters: {
       restaurant: { documentId: { $eq: restaurantDocumentId } },
       isAvailable: { $eq: true },
@@ -955,7 +978,6 @@ async function loadApplicableChildOnlyOptions(strapiInstance: any, parentItem: a
     },
     fields: ['documentId', 'bookosId', 'name', 'basePrice', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
     populate: { category: { fields: ['documentId', 'name'] } },
-    pagination: { pageSize: 500 },
   });
 
   return (allItems ?? [])
@@ -2695,14 +2717,13 @@ export default {
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
 
-    const items = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+    const items = await findAllDocuments(strapiInstance.documents('api::menu-item.menu-item'), {
       filters: {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         isAvailable: { $eq: true },
         deleted: { $ne: true },
       },
       populate: { category: true, variants: true, modifiers: true, dietaryTags: true },
-      pagination: { pageSize: 200 },
       sort: ['sortOrder:asc', 'name:asc'],
     });
 
@@ -2722,7 +2743,7 @@ export default {
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
 
-    const items = await strapiInstance.documents('api::menu-item.menu-item').findMany({
+    const items = await findAllDocuments(strapiInstance.documents('api::menu-item.menu-item'), {
       filters: {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         isAvailable: { $eq: true },
@@ -2735,7 +2756,6 @@ export default {
         modifiers: { fields: ['name', 'priceDelta'] },
         dietaryTags: { fields: ['documentId', 'name', 'icon', 'color', 'sortOrder'] },
       },
-      pagination: { pageSize: 200 },
       sort: ['sortOrder:asc', 'name:asc'],
     });
 
