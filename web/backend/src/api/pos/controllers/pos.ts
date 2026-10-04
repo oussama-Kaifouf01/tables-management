@@ -32,11 +32,34 @@ function toMoneyNumber(value: unknown): number {
   return Number.isFinite(numberValue) ? Math.round(numberValue * 100) / 100 : 0;
 }
 
-function getPromotionDay(timezoneId: string | null | undefined) {
-  const weekday = new Intl.DateTimeFormat('en-GB', {
+function previousPromotionDay(day: number | null) {
+  if (!day) return null;
+  return day === 1 ? 7 : day - 1;
+}
+
+function parsePromotionTimeToMinutes(value: unknown) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value >= 0 && value <= 1440 ? Math.floor(value) : null;
+  }
+  if (typeof value !== 'string') return null;
+  const match = value.trim().match(/^(\d{1,2})(?::?(\d{2}))?$/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2] ?? 0);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours < 0 || hours > 24 || minutes < 0 || minutes > 59) return null;
+  if (hours === 24 && minutes !== 0) return null;
+  return hours * 60 + minutes;
+}
+
+function getPromotionDayAndMinutes(timezoneId: string | null | undefined) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: timezoneId || 'UTC',
     weekday: 'short',
-  }).format(new Date());
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((entry) => entry.type === type)?.value;
   const dayMap: Record<string, number> = {
     Mon: 1,
     Tue: 2,
@@ -46,18 +69,35 @@ function getPromotionDay(timezoneId: string | null | undefined) {
     Sat: 6,
     Sun: 7,
   };
-  return dayMap[weekday] ?? null;
+  const hour = Number(part('hour'));
+  const minute = Number(part('minute'));
+  return {
+    day: dayMap[part('weekday') ?? ''] ?? null,
+    minutes: Number.isFinite(hour) && Number.isFinite(minute) ? hour * 60 + minute : null,
+  };
+}
+
+function promotionRuleMatchesDay(rule: any, currentDay: number | null, currentMinutes: number | null) {
+  const days = Array.isArray(rule?.days) ? rule.days.map((value: unknown) => Number(value)) : [];
+  if (days.length === 0) return true;
+  if (currentDay != null && days.includes(currentDay)) return true;
+
+  const carryOverUntil = parsePromotionTimeToMinutes(rule?.carryOverUntil ?? rule?.afterMidnightUntil);
+  if (currentDay == null || currentMinutes == null || carryOverUntil == null) return false;
+  if (currentMinutes >= carryOverUntil) return false;
+
+  const previousDay = previousPromotionDay(currentDay);
+  return previousDay != null && days.includes(previousDay);
 }
 
 function activePromotionForMenuItem(item: any, restaurant: any) {
   const rules = Array.isArray(item?.promotionRules) ? item.promotionRules : [];
   if (rules.length === 0) return null;
 
-  const day = getPromotionDay(restaurant?.timezoneId);
+  const promotionMoment = getPromotionDayAndMinutes(restaurant?.timezoneId);
   const now = Date.now();
   for (const rule of rules) {
-    const days = Array.isArray(rule?.days) ? rule.days.map((value: unknown) => Number(value)) : [];
-    if (days.length > 0 && (day == null || !days.includes(day))) continue;
+    if (!promotionRuleMatchesDay(rule, promotionMoment.day, promotionMoment.minutes)) continue;
 
     const startsAt = rule?.startsAt ? new Date(rule.startsAt).getTime() : null;
     const endsAt = rule?.endsAt ? new Date(rule.endsAt).getTime() : null;

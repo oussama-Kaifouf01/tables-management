@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { TicketPercent, Plus, Trash2, ToggleLeft, ToggleRight, ChevronDown, Check } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
@@ -59,34 +59,101 @@ function formatRule(coupon: Coupon) {
   return `€${value.toFixed(2)} off`
 }
 
+interface CouponFormValues {
+  code: string
+  name: string
+  active: boolean
+  discountType: CouponDiscountType
+  discountValue: string
+  minimumSubtotal: string
+  maximumDiscount: string
+  usageLimit: string
+  appliesToFulfillment: CouponFulfillmentRule
+  appliesToMenu: CouponMenuRule
+  selectedCategoryIds: string[]
+  selectedItemIds: string[]
+  startsAt: string
+  endsAt: string
+}
+
+function getCouponFormValues(coupon?: Coupon | null): CouponFormValues {
+  return {
+    code: coupon?.code ?? '',
+    name: coupon?.name ?? '',
+    active: coupon?.active ?? true,
+    discountType: coupon?.discountType ?? 'percentage',
+    discountValue: String(coupon?.discountValue ?? '10'),
+    minimumSubtotal: String(coupon?.minimumSubtotal ?? ''),
+    maximumDiscount: String(coupon?.maximumDiscount ?? ''),
+    usageLimit: coupon?.usageLimit == null ? '' : String(coupon.usageLimit),
+    appliesToFulfillment: coupon?.appliesToFulfillment ?? 'all',
+    appliesToMenu: coupon?.appliesToMenu ?? 'all',
+    selectedCategoryIds: (coupon?.menuCategories ?? []).map((entry) => entry.documentId),
+    selectedItemIds: (coupon?.menuItems ?? []).map((entry) => entry.documentId),
+    startsAt: toLocalDatetimeValue(coupon?.startsAt),
+    endsAt: toLocalDatetimeValue(coupon?.endsAt),
+  }
+}
+
+function sameIds(left: string[], right: string[]) {
+  if (left.length !== right.length) return false
+  const sortedLeft = [...left].sort()
+  const sortedRight = [...right].sort()
+  return sortedLeft.every((value, index) => value === sortedRight[index])
+}
+
+function sameCouponFormValues(left: CouponFormValues, right: CouponFormValues) {
+  return (
+    left.code === right.code &&
+    left.name === right.name &&
+    left.active === right.active &&
+    left.discountType === right.discountType &&
+    left.discountValue === right.discountValue &&
+    left.minimumSubtotal === right.minimumSubtotal &&
+    left.maximumDiscount === right.maximumDiscount &&
+    left.usageLimit === right.usageLimit &&
+    left.appliesToFulfillment === right.appliesToFulfillment &&
+    left.appliesToMenu === right.appliesToMenu &&
+    sameIds(left.selectedCategoryIds, right.selectedCategoryIds) &&
+    sameIds(left.selectedItemIds, right.selectedItemIds) &&
+    left.startsAt === right.startsAt &&
+    left.endsAt === right.endsAt
+  )
+}
+
 function CouponForm({
   coupon,
   onCancel,
+  onSaved,
+  onDirtyChange,
   categories,
   menuItems,
 }: {
   coupon?: Coupon | null
   onCancel?: () => void
+  onSaved?: () => void
+  onDirtyChange?: (dirty: boolean) => void
   categories: MenuCategory[]
   menuItems: MenuItem[]
 }) {
   const createCoupon = useCreateCoupon()
   const updateCoupon = useUpdateCoupon()
-  const [code, setCode] = useState(coupon?.code ?? '')
-  const [name, setName] = useState(coupon?.name ?? '')
-  const [active, setActive] = useState(coupon?.active ?? true)
-  const [discountType, setDiscountType] = useState<CouponDiscountType>(coupon?.discountType ?? 'percentage')
-  const [discountValue, setDiscountValue] = useState(String(coupon?.discountValue ?? '10'))
-  const [minimumSubtotal, setMinimumSubtotal] = useState(String(coupon?.minimumSubtotal ?? ''))
-  const [maximumDiscount, setMaximumDiscount] = useState(String(coupon?.maximumDiscount ?? ''))
-  const [usageLimit, setUsageLimit] = useState(coupon?.usageLimit == null ? '' : String(coupon.usageLimit))
-  const [appliesToFulfillment, setAppliesToFulfillment] = useState<CouponFulfillmentRule>(coupon?.appliesToFulfillment ?? 'all')
-  const [appliesToMenu, setAppliesToMenu] = useState<CouponMenuRule>(coupon?.appliesToMenu ?? 'all')
-  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>((coupon?.menuCategories ?? []).map((entry) => entry.documentId))
-  const [selectedItemIds, setSelectedItemIds] = useState<string[]>((coupon?.menuItems ?? []).map((entry) => entry.documentId))
+  const initialValues = useMemo(() => getCouponFormValues(coupon), [coupon])
+  const [code, setCode] = useState(initialValues.code)
+  const [name, setName] = useState(initialValues.name)
+  const [active, setActive] = useState(initialValues.active)
+  const [discountType, setDiscountType] = useState<CouponDiscountType>(initialValues.discountType)
+  const [discountValue, setDiscountValue] = useState(initialValues.discountValue)
+  const [minimumSubtotal, setMinimumSubtotal] = useState(initialValues.minimumSubtotal)
+  const [maximumDiscount, setMaximumDiscount] = useState(initialValues.maximumDiscount)
+  const [usageLimit, setUsageLimit] = useState(initialValues.usageLimit)
+  const [appliesToFulfillment, setAppliesToFulfillment] = useState<CouponFulfillmentRule>(initialValues.appliesToFulfillment)
+  const [appliesToMenu, setAppliesToMenu] = useState<CouponMenuRule>(initialValues.appliesToMenu)
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>(initialValues.selectedCategoryIds)
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>(initialValues.selectedItemIds)
   const [expandedItemCategoryIds, setExpandedItemCategoryIds] = useState<string[]>([])
-  const [startsAt, setStartsAt] = useState(toLocalDatetimeValue(coupon?.startsAt))
-  const [endsAt, setEndsAt] = useState(toLocalDatetimeValue(coupon?.endsAt))
+  const [startsAt, setStartsAt] = useState(initialValues.startsAt)
+  const [endsAt, setEndsAt] = useState(initialValues.endsAt)
 
   const itemGroups = useMemo(() => {
     const categoryOrder = new Map(categories.map((category, index) => [category.documentId, index]))
@@ -113,34 +180,58 @@ function CouponForm({
       .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
   }, [categories, menuItems])
 
-  useEffect(() => {
-    setCode(coupon?.code ?? '')
-    setName(coupon?.name ?? '')
-    setActive(coupon?.active ?? true)
-    setDiscountType(coupon?.discountType ?? 'percentage')
-    setDiscountValue(String(coupon?.discountValue ?? '10'))
-    setMinimumSubtotal(String(coupon?.minimumSubtotal ?? ''))
-    setMaximumDiscount(String(coupon?.maximumDiscount ?? ''))
-    setUsageLimit(coupon?.usageLimit == null ? '' : String(coupon.usageLimit))
-    setAppliesToFulfillment(coupon?.appliesToFulfillment ?? 'all')
-    setAppliesToMenu(coupon?.appliesToMenu ?? 'all')
-    setSelectedCategoryIds((coupon?.menuCategories ?? []).map((entry) => entry.documentId))
-    setSelectedItemIds((coupon?.menuItems ?? []).map((entry) => entry.documentId))
-    setExpandedItemCategoryIds([])
-    setStartsAt(toLocalDatetimeValue(coupon?.startsAt))
-    setEndsAt(toLocalDatetimeValue(coupon?.endsAt))
-  }, [coupon])
-
-  useEffect(() => {
+  const defaultExpandedItemCategoryIds = useMemo(() => {
     if (appliesToMenu !== 'items' || itemGroups.length === 0 || expandedItemCategoryIds.length > 0) return
     const selectedGroups = itemGroups
       .filter((group) => group.items.some((item) => selectedItemIds.includes(item.documentId)))
       .map((group) => group.id)
-    setExpandedItemCategoryIds(selectedGroups.length > 0 ? selectedGroups : [itemGroups[0].id])
+    return selectedGroups.length > 0 ? selectedGroups : [itemGroups[0].id]
   }, [appliesToMenu, expandedItemCategoryIds.length, itemGroups, selectedItemIds])
+  const effectiveExpandedItemCategoryIds = expandedItemCategoryIds.length > 0
+    ? expandedItemCategoryIds
+    : defaultExpandedItemCategoryIds ?? []
 
   const loading = createCoupon.isPending || updateCoupon.isPending
   const isFreeDelivery = discountType === 'free_delivery'
+  const currentValues = useMemo<CouponFormValues>(
+    () => ({
+      code,
+      name,
+      active,
+      discountType,
+      discountValue,
+      minimumSubtotal,
+      maximumDiscount,
+      usageLimit,
+      appliesToFulfillment,
+      appliesToMenu,
+      selectedCategoryIds,
+      selectedItemIds,
+      startsAt,
+      endsAt,
+    }),
+    [
+      active,
+      appliesToFulfillment,
+      appliesToMenu,
+      code,
+      discountType,
+      discountValue,
+      endsAt,
+      maximumDiscount,
+      minimumSubtotal,
+      name,
+      selectedCategoryIds,
+      selectedItemIds,
+      startsAt,
+      usageLimit,
+    ],
+  )
+  const dirty = useMemo(() => !sameCouponFormValues(currentValues, initialValues), [currentValues, initialValues])
+
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -179,7 +270,7 @@ function CouponForm({
       setEndsAt('')
       setActive(true)
     }
-    onCancel?.()
+    onSaved?.()
   }
 
   const toggleId = (id: string, values: string[], setter: (next: string[]) => void) => {
@@ -253,7 +344,7 @@ function CouponForm({
             ) : (
               itemGroups.map((group) => {
                 const selectedCount = group.items.filter((item) => selectedItemIds.includes(item.documentId)).length
-                const expanded = expandedItemCategoryIds.includes(group.id)
+                const expanded = effectiveExpandedItemCategoryIds.includes(group.id)
                 return (
                   <section key={group.id} className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)]">
                     <button
@@ -334,23 +425,59 @@ function CouponForm({
 export default function CouponsPage() {
   usePOSMenuSync()
   const { data: couponsResp, isLoading } = useCoupons()
-  const coupons: Coupon[] = (couponsResp as any)?.data ?? []
+  const coupons: Coupon[] = useMemo(() => couponsResp?.data ?? [], [couponsResp])
   const { data: categoriesResp } = useMenuCategories()
-  const categories: MenuCategory[] = (categoriesResp as any)?.data ?? []
+  const categories: MenuCategory[] = categoriesResp?.data ?? []
   const { data: menuItemsResp } = useMenuItems()
-  const menuItems: MenuItem[] = (menuItemsResp as any)?.data ?? []
+  const menuItems: MenuItem[] = menuItemsResp?.data ?? []
   const deleteCoupon = useDeleteCoupon()
   const [editing, setEditing] = useState<Coupon | null>(null)
+  const [formDirty, setFormDirty] = useState(false)
+  const [formResetKey, setFormResetKey] = useState(0)
 
   const activeCount = useMemo(() => coupons.filter((coupon) => coupon.active !== false).length, [coupons])
+  const selectedCouponId = editing?.documentId ?? null
+
+  const discardChanges = useCallback(
+    (message: string) => !formDirty || window.confirm(message),
+    [formDirty],
+  )
+
+  const startNewCoupon = useCallback(() => {
+    if (!discardChanges('Discard unsaved coupon changes and start a new coupon?')) return
+    setEditing(null)
+    setFormDirty(false)
+    setFormResetKey((key) => key + 1)
+  }, [discardChanges])
+
+  const finishCouponSave = useCallback(() => {
+    setEditing(null)
+    setFormDirty(false)
+    setFormResetKey((key) => key + 1)
+  }, [])
+
+  const editCoupon = useCallback(
+    (coupon: Coupon) => {
+      if (coupon.documentId === selectedCouponId) return
+      if (!discardChanges(`Discard unsaved coupon changes and edit "${coupon.code}"?`)) return
+      setEditing(coupon)
+      setFormDirty(false)
+      setFormResetKey((key) => key + 1)
+    },
+    [discardChanges, selectedCouponId],
+  )
 
   return (
     <div>
       <PageHeader title="Coupons" description="Create discount codes for the public ordering checkout." />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
         <Card>
-          <CardHeader>
+          <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
             <CardTitle>Active coupons</CardTitle>
+            <Button type="button" variant="secondary" size="sm" onClick={startNewCoupon}>
+              <Plus className="h-4 w-4" />
+              New coupon
+            </Button>
           </CardHeader>
           <CardContent>
             {isLoading ? (
@@ -364,36 +491,39 @@ export default function CouponsPage() {
             ) : (
               <div className="space-y-3">
                 <div className="text-sm text-[var(--color-text-muted)]">{activeCount} active of {coupons.length}</div>
-                {coupons.map((coupon) => (
-                  <div key={coupon.documentId} className={cn('rounded-[var(--radius-lg)] border p-4', coupon.active === false ? 'border-[var(--color-border-subtle)] opacity-60' : 'border-[var(--color-border-default)]')}>
-                    <div className="flex items-start justify-between gap-3">
-                      <button type="button" onClick={() => setEditing(coupon)} className="min-w-0 text-left">
-                        <span className="inline-flex rounded-full bg-[var(--color-accent-amber-dim)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--color-accent-amber)]">{coupon.code}</span>
-                        <p className="mt-2 text-sm font-semibold text-[var(--color-text-primary)]">{coupon.name || coupon.code}</p>
-                        <p className="text-xs text-[var(--color-text-muted)]">
-                          {formatRule(coupon)} - {FULFILLMENT_RULES.find((rule) => rule.value === (coupon.appliesToFulfillment ?? 'all'))?.label}
-                        </p>
-                        <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                          {coupon.appliesToMenu === 'categories'
-                            ? `${coupon.menuCategories?.length ?? 0} categor${(coupon.menuCategories?.length ?? 0) === 1 ? 'y' : 'ies'}`
-                            : coupon.appliesToMenu === 'items'
-                              ? `${coupon.menuItems?.length ?? 0} item${(coupon.menuItems?.length ?? 0) === 1 ? '' : 's'}`
-                              : 'All menu items'}
-                        </p>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (confirm(`Delete coupon "${coupon.code}"?`)) deleteCoupon.mutate(coupon.documentId)
-                        }}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors hover:bg-red-500/10 hover:text-[var(--color-accent-red)]"
-                        aria-label={`Delete ${coupon.code}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                {coupons.map((coupon) => {
+                  const selected = coupon.documentId === selectedCouponId
+                  return (
+                    <div key={coupon.documentId} className={cn('rounded-[var(--radius-lg)] border p-4 transition-colors', selected ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] ring-1 ring-[var(--color-accent-amber)]/40' : coupon.active === false ? 'border-[var(--color-border-subtle)] opacity-60' : 'border-[var(--color-border-default)]')}>
+                      <div className="flex items-start justify-between gap-3">
+                        <button type="button" onClick={() => editCoupon(coupon)} className="min-w-0 text-left">
+                          <span className="inline-flex rounded-full bg-[var(--color-accent-amber-dim)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--color-accent-amber)]">{coupon.code}</span>
+                          <p className="mt-2 text-sm font-semibold text-[var(--color-text-primary)]">{coupon.name || coupon.code}</p>
+                          <p className="text-xs text-[var(--color-text-muted)]">
+                            {formatRule(coupon)} - {FULFILLMENT_RULES.find((rule) => rule.value === (coupon.appliesToFulfillment ?? 'all'))?.label}
+                          </p>
+                          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                            {coupon.appliesToMenu === 'categories'
+                              ? `${coupon.menuCategories?.length ?? 0} categor${(coupon.menuCategories?.length ?? 0) === 1 ? 'y' : 'ies'}`
+                              : coupon.appliesToMenu === 'items'
+                                ? `${coupon.menuItems?.length ?? 0} item${(coupon.menuItems?.length ?? 0) === 1 ? '' : 's'}`
+                                : 'All menu items'}
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (confirm(`Delete coupon "${coupon.code}"?`)) deleteCoupon.mutate(coupon.documentId)
+                          }}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors hover:bg-red-500/10 hover:text-[var(--color-accent-red)]"
+                          aria-label={`Delete ${coupon.code}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </CardContent>
@@ -408,8 +538,11 @@ export default function CouponsPage() {
           </CardHeader>
           <CardContent>
             <CouponForm
+              key={`${editing?.documentId ?? 'new'}-${formResetKey}`}
               coupon={editing}
-              onCancel={editing ? () => setEditing(null) : undefined}
+              onDirtyChange={setFormDirty}
+              onSaved={finishCouponSave}
+              onCancel={editing ? startNewCoupon : undefined}
               categories={categories}
               menuItems={menuItems}
             />

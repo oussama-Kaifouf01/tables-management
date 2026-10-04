@@ -60,8 +60,8 @@ function getDemoMenuImageUrl(slug: string | undefined, categoryName: unknown, ty
   return type === 'category' ? DEMORES_MENU_IMAGES.categories[key] : DEMORES_MENU_IMAGES.items[key];
 }
 
-function toPublicMenuItem(item: any, publicBase: string, restaurant?: any, date?: string | null) {
-  const activePromotion = activePromotionForMenuItem(item, restaurant, date);
+function toPublicMenuItem(item: any, publicBase: string, restaurant?: any, date?: string | null, time?: string | null) {
+  const activePromotion = activePromotionForMenuItem(item, restaurant, date, time);
   const regularBasePrice = toMoneyNumber(item?.basePrice);
   const categoryFallback = getDemoMenuImageUrl(restaurant?.slug, item?.category?.name, 'category');
   const itemFallback = getDemoMenuImageUrl(restaurant?.slug, item?.category?.name, 'item');
@@ -130,9 +130,9 @@ function selectedOptionTotal(selectedOptions: unknown): number {
   }, 0);
 }
 
-function summarizePreOrderItems(items: any[] | null | undefined, restaurant?: any, date?: string | null) {
+function summarizePreOrderItems(items: any[] | null | undefined, restaurant?: any, date?: string | null, time?: string | null) {
   return (items ?? []).map((item) => {
-    const basePrice = effectiveMenuItemBasePrice(item.menuItem, restaurant, date);
+    const basePrice = effectiveMenuItemBasePrice(item.menuItem, restaurant, date, time);
     const quantity = Number(item.quantity ?? 1);
     const selectedOptions = normalizeSelectedOptions(item.selectedOptions);
     const optionUnitTotal = selectedOptionTotal(selectedOptions);
@@ -153,7 +153,7 @@ function summarizePreOrderItems(items: any[] | null | undefined, restaurant?: an
 }
 
 function orderStatusPayload(order: any) {
-  const items = summarizePreOrderItems(order.preOrderItems, order.restaurant, order.date);
+  const items = summarizePreOrderItems(order.preOrderItems, order.restaurant, order.date, order.time);
   const subtotal = items.reduce((sum, item) => sum + item.total, 0);
   const deliveryFee = Number(order.deliveryFee ?? 0);
   const discountAmount = Math.max(0, Number(order.discountAmount ?? order.metadata?.coupon?.discountAmount ?? 0) || 0);
@@ -193,7 +193,7 @@ function orderStatusPayload(order: any) {
   };
 }
 
-async function calculatePreOrderTotal(strapiInstance: any, preOrderItems: any[], deliveryFee = 0, restaurant?: any, date?: string | null) {
+async function calculatePreOrderTotal(strapiInstance: any, preOrderItems: any[], deliveryFee = 0, restaurant?: any, date?: string | null, time?: string | null) {
   let subtotal = 0;
   for (const item of preOrderItems) {
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
@@ -201,7 +201,7 @@ async function calculatePreOrderTotal(strapiInstance: any, preOrderItems: any[],
       fields: ['documentId', 'basePrice', 'promotionRules'],
     });
     const quantity = Math.max(1, Number(item.quantity) || 1);
-    const basePrice = effectiveMenuItemBasePrice(menuItem, restaurant, date);
+    const basePrice = effectiveMenuItemBasePrice(menuItem, restaurant, date, time);
     const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
     subtotal += (basePrice + optionUnitTotal) * quantity;
   }
@@ -371,7 +371,7 @@ function calculateCouponDiscount(coupon: any, subtotal: number, deliveryFee: num
   return roundMoney(Math.min(Math.max(0, discount), subtotal + deliveryFee));
 }
 
-async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItems: any[], coupon: any, restaurant?: any, date?: string | null) {
+async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItems: any[], coupon: any, restaurant?: any, date?: string | null, time?: string | null) {
   const scope = String(coupon?.appliesToMenu ?? 'all');
   if (scope === 'all') return null;
 
@@ -405,7 +405,7 @@ async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItem
     if (!eligible) continue;
 
     const quantity = Math.max(1, Number(item.quantity) || 1);
-    const basePrice = effectiveMenuItemBasePrice(menuItem, restaurant, date);
+    const basePrice = effectiveMenuItemBasePrice(menuItem, restaurant, date, time);
     const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
     eligibleSubtotal += (basePrice + optionUnitTotal) * quantity;
   }
@@ -422,6 +422,7 @@ async function getCouponPreview(
   fulfillmentMethod: 'pickup' | 'delivery',
   preOrderItems: any[] = [],
   orderDate?: string | null,
+  orderTime?: string | null,
 ) {
   const code = normalizeCouponCode(rawCode);
   if (!code) return null;
@@ -462,7 +463,7 @@ async function getCouponPreview(
     };
   }
 
-  const eligibleSubtotal = await calculateCouponEligibleSubtotal(strapiInstance, preOrderItems, coupon, restaurant, orderDate);
+  const eligibleSubtotal = await calculateCouponEligibleSubtotal(strapiInstance, preOrderItems, coupon, restaurant, orderDate, orderTime);
   const discountableSubtotal = eligibleSubtotal == null ? totals.subtotal : eligibleSubtotal;
   if (discountableSubtotal <= 0) {
     return { valid: false, message: 'This coupon does not apply to the selected items.' };
@@ -529,19 +530,45 @@ function roundDistance(value: number) {
   return Math.round(value * 100) / 100;
 }
 
-function getPromotionDay(date: string | null | undefined, timezoneId: string | null | undefined) {
+function previousPromotionDay(day: number | null) {
+  if (!day) return null;
+  return day === 1 ? 7 : day - 1;
+}
+
+function parsePromotionTimeToMinutes(value: unknown) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value >= 0 && value <= 1440 ? Math.floor(value) : null;
+  }
+  if (typeof value !== 'string') return null;
+  const match = value.trim().match(/^(\d{1,2})(?::?(\d{2}))?$/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2] ?? 0);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours < 0 || hours > 24 || minutes < 0 || minutes > 59) return null;
+  if (hours === 24 && minutes !== 0) return null;
+  return hours * 60 + minutes;
+}
+
+function getPromotionDayAndMinutes(date: string | null | undefined, time: string | null | undefined, timezoneId: string | null | undefined) {
   if (date) {
     const [year, month, day] = String(date).split('-').map(Number);
     if (!year || !month || !day) return null;
     const parsed = new Date(Date.UTC(year, month - 1, day));
     const jsDay = parsed.getUTCDay();
-    return jsDay === 0 ? 7 : jsDay;
+    return {
+      day: jsDay === 0 ? 7 : jsDay,
+      minutes: parsePromotionTimeToMinutes(time),
+    };
   }
 
-  const weekday = new Intl.DateTimeFormat('en-GB', {
+  const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: timezoneId || 'UTC',
     weekday: 'short',
-  }).format(new Date());
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((entry) => entry.type === type)?.value;
   const dayMap: Record<string, number> = {
     Mon: 1,
     Tue: 2,
@@ -551,18 +578,35 @@ function getPromotionDay(date: string | null | undefined, timezoneId: string | n
     Sat: 6,
     Sun: 7,
   };
-  return dayMap[weekday] ?? null;
+  const hour = Number(part('hour'));
+  const minute = Number(part('minute'));
+  return {
+    day: dayMap[part('weekday') ?? ''] ?? null,
+    minutes: Number.isFinite(hour) && Number.isFinite(minute) ? hour * 60 + minute : null,
+  };
 }
 
-function activePromotionForMenuItem(item: any, restaurant: any, date?: string | null) {
+function promotionRuleMatchesDay(rule: any, currentDay: number | null, currentMinutes: number | null) {
+  const days = Array.isArray(rule?.days) ? rule.days.map((value: unknown) => Number(value)) : [];
+  if (days.length === 0) return true;
+  if (currentDay != null && days.includes(currentDay)) return true;
+
+  const carryOverUntil = parsePromotionTimeToMinutes(rule?.carryOverUntil ?? rule?.afterMidnightUntil);
+  if (currentDay == null || currentMinutes == null || carryOverUntil == null) return false;
+  if (currentMinutes >= carryOverUntil) return false;
+
+  const previousDay = previousPromotionDay(currentDay);
+  return previousDay != null && days.includes(previousDay);
+}
+
+function activePromotionForMenuItem(item: any, restaurant: any, date?: string | null, time?: string | null) {
   const rules = Array.isArray(item?.promotionRules) ? item.promotionRules : [];
   if (rules.length === 0) return null;
 
-  const day = getPromotionDay(date, restaurant?.timezoneId);
+  const promotionMoment = getPromotionDayAndMinutes(date, time, restaurant?.timezoneId);
   const now = Date.now();
   for (const rule of rules) {
-    const days = Array.isArray(rule?.days) ? rule.days.map((value: unknown) => Number(value)) : [];
-    if (days.length > 0 && (day == null || !days.includes(day))) continue;
+    if (!promotionRuleMatchesDay(rule, promotionMoment?.day ?? null, promotionMoment?.minutes ?? null)) continue;
 
     const startsAt = rule?.startsAt ? new Date(rule.startsAt).getTime() : null;
     const endsAt = rule?.endsAt ? new Date(rule.endsAt).getTime() : null;
@@ -580,8 +624,8 @@ function activePromotionForMenuItem(item: any, restaurant: any, date?: string | 
   return null;
 }
 
-function effectiveMenuItemBasePrice(item: any, restaurant: any, date?: string | null) {
-  return activePromotionForMenuItem(item, restaurant, date)?.price ?? toMoneyNumber(item?.basePrice);
+function effectiveMenuItemBasePrice(item: any, restaurant: any, date?: string | null, time?: string | null) {
+  return activePromotionForMenuItem(item, restaurant, date, time)?.price ?? toMoneyNumber(item?.basePrice);
 }
 
 function parseCoordinate(value: unknown) {
@@ -881,8 +925,8 @@ function toCompactMenuOption(option: any) {
   };
 }
 
-function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | null) {
-  const activePromotion = activePromotionForMenuItem(item, restaurant, date);
+function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | null, time?: string | null) {
+  const activePromotion = activePromotionForMenuItem(item, restaurant, date, time);
   const basePrice = activePromotion?.price ?? toMoneyNumber(item?.basePrice);
   const variants = (Array.isArray(item?.variants) ? item.variants : [])
     .filter((variant: any) => variant?.isAvailable !== false)
@@ -1721,7 +1765,7 @@ export default {
     const orderHours = (openingHours as any[]).filter(
       (oh) => normalizeOpeningHourMode(oh.mode) === schedule,
     );
-    const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours);
+    const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours, undefined, schedule);
 
     const [yr, mo, dy] = (date as string).split('-').map(Number);
     if (!yr || !mo || !dy) return ctx.badRequest('Invalid date format. Expected YYYY-MM-DD.');
@@ -1931,7 +1975,7 @@ export default {
     });
     const customer = findCustomerByPhone(customers, phone);
     if (!customer) {
-      return ctx.send({ data: { found: false, deliveryAddresses: [] } });
+      return ctx.send({ data: { found: false, defaultDeliveryAddress: null, deliveryAddresses: [] } });
     }
 
     const deliveryAddresses = (Array.isArray(customer.deliveryAddresses) ? customer.deliveryAddresses : [])
@@ -1952,6 +1996,7 @@ export default {
         name: customer.name ?? null,
         phone: normalizeCustomerPhone(phone),
         deliveryAddresses,
+        defaultDeliveryAddress: deliveryAddresses[0] ?? null,
       },
     });
   },
@@ -1983,8 +2028,9 @@ export default {
     if (optionValidationError) return ctx.badRequest(optionValidationError);
 
     const orderDate = typeof body.date === 'string' ? body.date : null;
-    const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryFee, restaurant, orderDate);
-    const preview = await getCouponPreview(strapiInstance, restaurant, code, totals, deliveryFee, fulfillmentMethod, preOrderItems, orderDate);
+    const orderTime = typeof body.time === 'string' ? body.time : null;
+    const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryFee, restaurant, orderDate, orderTime);
+    const preview = await getCouponPreview(strapiInstance, restaurant, code, totals, deliveryFee, fulfillmentMethod, preOrderItems, orderDate, orderTime);
     if (!preview?.valid) {
       return ctx.badRequest(preview?.message ?? 'Coupon code is not valid.');
     }
@@ -2162,7 +2208,7 @@ export default {
     const openingHours = await strapiInstance.documents('api::opening-hour.opening-hour').findMany({
       filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
     });
-    const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours);
+    const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours, undefined, requestedSchedule);
     if (bookingKind === 'order' && asap && !effectiveAsap.acceptAsapOrders) {
       return badOrderRequest('ASAP orders are not available right now.', {
         asapAvailabilityMode: effectiveAsap.asapAvailabilityMode,
@@ -2348,7 +2394,7 @@ export default {
         return badOrderRequest(optionValidationError, { preOrderItems });
       }
       const currency = String(restaurant.currency ?? 'EUR').trim().toUpperCase() || 'EUR';
-      const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryQuote?.deliveryFee ?? 0, restaurant, date);
+      const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryQuote?.deliveryFee ?? 0, restaurant, date, time);
       const couponPreview = await getCouponPreview(
         strapiInstance,
         restaurant,
@@ -2358,6 +2404,7 @@ export default {
         fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
         preOrderItems,
         date,
+        time,
       );
       if (couponPreview && !couponPreview.valid) {
         return badOrderRequest(couponPreview.message ?? 'Coupon code is not valid.');
@@ -2705,7 +2752,7 @@ export default {
 
   async getPublicMenu(ctx: any) {
     const strapiInstance = strapi as any;
-    const { slug, date } = ctx.query as { slug?: string; date?: string };
+    const { slug, date, time } = ctx.query as { slug?: string; date?: string; time?: string };
     const publicBase = getPublicAssetBase(ctx);
 
     if (!slug) return ctx.badRequest('Missing required query param: slug.');
@@ -2727,12 +2774,12 @@ export default {
       sort: ['sortOrder:asc', 'name:asc'],
     });
 
-    ctx.body = { data: attachChildOnlyOptions(items).map((item: any) => toPublicMenuItem(item, publicBase, restaurant, date)) };
+    ctx.body = { data: attachChildOnlyOptions(items).map((item: any) => toPublicMenuItem(item, publicBase, restaurant, date, time)) };
   },
 
   async getPublicAgentMenu(ctx: any) {
     const strapiInstance = strapi as any;
-    const { slug, date } = ctx.query as { slug?: string; date?: string };
+    const { slug, date, time } = ctx.query as { slug?: string; date?: string; time?: string };
 
     if (!slug) return ctx.badRequest('Missing required query param: slug.');
 
@@ -2762,7 +2809,7 @@ export default {
     ctx.body = {
       data: attachChildOnlyOptions(items)
         .filter((item: any) => !isChildOnlyMenuItem(item))
-        .map((item: any) => toCompactAgentMenuItem(item, restaurant, date)),
+        .map((item: any) => toCompactAgentMenuItem(item, restaurant, date, time)),
     };
   },
 };

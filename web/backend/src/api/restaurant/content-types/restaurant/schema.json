@@ -85,6 +85,12 @@
       "target": "api::customer-order.customer-order",
       "mappedBy": "restaurant"
     },
+    "pwaInstalls": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::pwa-install.pwa-install",
+      "mappedBy": "restaurant"
+    },
     "guestFeedbacks": {
       "type": "relation",
       "relation": "oneToMany",

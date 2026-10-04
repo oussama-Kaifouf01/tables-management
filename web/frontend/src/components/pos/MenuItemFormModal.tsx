@@ -316,6 +316,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
       days: promotionDays,
       startsAt: dateToIsoBoundary(promotionStartsAt, 'start'),
       endsAt: dateToIsoBoundary(promotionEndsAt, 'end'),
+      carryOverUntil: item?.promotionRules?.[0]?.carryOverUntil ?? undefined,
       label: promotionLabel.trim() || undefined,
     }]
   }

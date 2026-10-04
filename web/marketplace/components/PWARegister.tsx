@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { Download, Share, SquarePlus, X } from 'lucide-react'
+import { Download, RefreshCw, Share, SquarePlus, X } from 'lucide-react'
+import { trackPwaInstall } from '@/lib/pwaInstallTracking'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -24,6 +25,11 @@ function isStandalone() {
 function getRestaurantInstallPath(pathname: string) {
   const match = pathname.match(/^\/restaurants\/([^/]+)(?:\/orders\/[^/]+)?\/?$/)
   return match ? `/restaurants/${match[1]}` : null
+}
+
+function getRestaurantSlugFromPath(path: string | null) {
+  const match = path?.match(/^\/restaurants\/([^/]+)$/)
+  return match ? decodeURIComponent(match[1]) : null
 }
 
 function isIos() {
@@ -86,6 +92,8 @@ function PWAInstallPrompt() {
 
     if (isStandalone()) {
       markInstalled(path)
+      const restaurantSlug = getRestaurantSlugFromPath(path)
+      if (restaurantSlug) trackPwaInstall(restaurantSlug, 'standalone_launch')
       setDismissed(true)
       return
     }
@@ -106,6 +114,8 @@ function PWAInstallPrompt() {
 
     const handleInstalled = () => {
       markInstalled(path)
+      const restaurantSlug = getRestaurantSlugFromPath(path)
+      if (restaurantSlug) trackPwaInstall(restaurantSlug, 'appinstalled')
       setInstallEvent(null)
       setShowIosHelp(false)
       setDismissed(true)
@@ -114,6 +124,8 @@ function PWAInstallPrompt() {
     const handleDisplayModeChange = () => {
       if (isStandalone()) {
         markInstalled(path)
+        const restaurantSlug = getRestaurantSlugFromPath(path)
+        if (restaurantSlug) trackPwaInstall(restaurantSlug, 'standalone_launch')
         setInstallEvent(null)
         setShowIosHelp(false)
         setDismissed(true)
@@ -155,6 +167,8 @@ function PWAInstallPrompt() {
 
     if (choice.outcome === 'accepted') {
       if (installPath) markInstalled(installPath)
+      const restaurantSlug = getRestaurantSlugFromPath(installPath)
+      if (restaurantSlug) trackPwaInstall(restaurantSlug, 'install_prompt_accepted')
       setDismissed(true)
     } else if (installPath) {
       markDismissed(installPath)
@@ -214,23 +228,111 @@ function PWAInstallPrompt() {
 }
 
 export function PWARegister() {
+  const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null)
+  const [updateReady, setUpdateReady] = useState(false)
+  const [dismissedUpdate, setDismissedUpdate] = useState(false)
+
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return
 
-    const register = () => {
-      navigator.serviceWorker.register('/sw.js').catch((error) => {
-        console.warn('PWA service worker registration failed', error)
-      })
+    let refreshing = false
+
+    const showUpdate = (worker?: ServiceWorker | null) => {
+      setWaitingWorker(worker ?? null)
+      setDismissedUpdate(false)
+      setUpdateReady(true)
     }
+
+    const register = () => {
+      navigator.serviceWorker
+        .register('/sw.js')
+        .then((registration) => {
+          if (registration.waiting) {
+            showUpdate(registration.waiting)
+          }
+
+          registration.addEventListener('updatefound', () => {
+            const worker = registration.installing
+            if (!worker) return
+
+            worker.addEventListener('statechange', () => {
+              if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                showUpdate(registration.waiting ?? worker)
+              }
+            })
+          })
+
+          registration.update().catch(() => {
+            // Update checks are best-effort and can fail while offline.
+          })
+        })
+        .catch((error) => {
+          console.warn('PWA service worker registration failed', error)
+        })
+    }
+
+    const handleControllerChange = () => {
+      if (refreshing) return
+      refreshing = true
+      showUpdate(null)
+    }
+
+    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange)
 
     if (document.readyState === 'complete') {
       register()
-      return
+      return () => navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange)
     }
 
     window.addEventListener('load', register, { once: true })
-    return () => window.removeEventListener('load', register)
+    return () => {
+      window.removeEventListener('load', register)
+      navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange)
+    }
   }, [])
 
-  return <PWAInstallPrompt />
+  const reloadApp = () => {
+    if (waitingWorker) {
+      waitingWorker.postMessage({ type: 'SKIP_WAITING' })
+    }
+    window.location.reload()
+  }
+
+  return (
+    <>
+      <PWAInstallPrompt />
+      {updateReady && !dismissedUpdate && isStandalone() && (
+        <div className="fixed inset-x-0 bottom-0 z-[90] px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] sm:px-4">
+          <div className="mx-auto max-w-md rounded-2xl border border-black/10 bg-white p-4 text-gray-900 shadow-2xl shadow-black/25">
+            <div className="flex items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#1f2937] text-white">
+                <RefreshCw className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold">App update available</p>
+                <p className="mt-1 text-xs leading-5 text-gray-600">
+                  Reload to use the latest menu, checkout, and app icon updates.
+                </p>
+                <button
+                  type="button"
+                  onClick={reloadApp}
+                  className="mt-3 inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-accent-amber)] px-4 text-sm font-bold text-[#1a1714]"
+                >
+                  Load update
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDismissedUpdate(true)}
+                aria-label="Dismiss app update"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-500"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
 }

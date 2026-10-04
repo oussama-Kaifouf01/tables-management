@@ -77,7 +77,7 @@ export function buildSheAnswersServerTools(
 
     tools.push({
       name: 'lookup_customer',
-      description: `Look up a returning customer by phone number for this restaurant. Use this after collecting or confirming the caller's phone number and before asking for a delivery address. If a saved delivery address is returned, ask the caller whether to use it instead of asking them to repeat it. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Look up a returning customer by phone number for this restaurant. Use this after collecting or confirming the caller's phone number and before asking for a delivery address. The response includes data.defaultDeliveryAddress as the most recently used saved address when available, plus data.deliveryAddresses for recent addresses. If a saved delivery address is returned, ask the caller whether to use it instead of asking them to repeat it. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/customer-profile`,
       method: 'GET',
       parameters: [

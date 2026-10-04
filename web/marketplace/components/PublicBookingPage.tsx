@@ -66,6 +66,7 @@ import {
 import { openingHourMatchesSchedule, type OpeningHourSchedule } from '@/lib/types/openingHour'
 import { isDateOpen, getSlotsForDate } from '@/lib/utils/availability'
 import { STRAPI_BASE_URL as STRAPI_URL } from '@/config/api'
+import { trackPwaInstall } from '@/lib/pwaInstallTracking'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -1580,7 +1581,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         if (allowPreOrder) {
           fetches.push(
             fetch(
-              `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}`,
+              `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}&time=${encodeURIComponent(time)}`,
             ),
           )
         }
@@ -1631,8 +1632,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setMenuLoading(true)
     try {
       const selectedDate = date ? `&date=${encodeURIComponent(date)}` : ''
+      const selectedTime = time ? `&time=${encodeURIComponent(time)}` : ''
       const res = await fetch(
-        `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}${selectedDate}`,
+        `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}${selectedDate}${selectedTime}`,
       )
       if (res.ok) {
         const json = await res.json()
@@ -2217,6 +2219,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         setCollectionOrderStatus('request')
         setEstimatedReadyMinutes(null)
         setEstimatedReadyAt(null)
+        trackPwaInstall(slug, 'customer_order', {
+          name: data.name,
+          phone: data.phone,
+          email: data.email || undefined,
+        })
         if (result.data?.documentId) {
           const subtotal = preOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
           const deliveryFee = Number(result.data.deliveryFee ?? deliveryQuote?.deliveryFee ?? 0)
@@ -2300,6 +2307,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   selectedOptions: i.selectedOptions?.length ? i.selectedOptions : undefined,
                 }))
               : undefined,
+        })
+        trackPwaInstall(slug, 'reservation', {
+          name: data.name,
+          phone: data.phone,
+          email: data.email || undefined,
         })
         setConfirmationId(result.data?.bookosId ?? result.data?.documentId ?? '')
         setConfirmed(true)

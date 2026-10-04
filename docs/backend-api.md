@@ -23,6 +23,8 @@ The backend lives in `web/backend/` and is a Strapi 5 application.
 | `GET /api/public/order-settings` | Ordering flags and delivery settings |
 | `GET /api/public/order-availability` | Scheduled order slots |
 | `GET /api/public/delivery-quote` | Delivery fee quote |
+| `GET /api/public/customer-profile` | Returning-customer lookup by phone for saved delivery addresses |
+| `POST /api/public/pwa-installs` | Track restaurant customer-page PWA install/launch and optional customer identity |
 | `POST /api/public/orders` | Create public customer order |
 | `GET /api/public/orders/:documentId/status` | Public order status |
 | `POST /api/public/she-answers-pre-call` | ElevenLabs pre-call prompt override |
@@ -37,6 +39,8 @@ The backend lives in `web/backend/` and is a Strapi 5 application.
 | `POST /api/she-answers/sync` | Sync voice agent tools/prompt/knowledge |
 | `GET/PATCH /api/she-answers/agent-config` | Owner voice agent settings |
 | `GET /api/she-answers/conversations` | Owner call history, including time-window links to SheAnswers-created bookings and customer orders |
+| `POST /api/she-answers/admin/sync-all` | Platform-admin bulk sync for all provisioned SheAnswers agents |
+| `GET /api/pwa-installs/me` | Owner report for their restaurant customer-page PWA installs |
 | `POST /api/assistant/chat` | DeepSeek-backed owner assistant. Proxies LLM calls server-side and executes scoped tools |
 
 ## Owner Assistant
@@ -80,6 +84,8 @@ The system supports two delivery pricing modes:
 If `deliveryFlatFee > 0`, it takes precedence over per-km charging.
 
 ## SheAnswers Tool Payload Rules
+
+For delivery orders, the voice agent should call `lookup_customer` after confirming the caller's phone number and before asking for the delivery address. If `data.defaultDeliveryAddress` is present, the agent should confirm that saved address with the caller and reuse it when approved.
 
 The voice `create_order` tool must send:
 

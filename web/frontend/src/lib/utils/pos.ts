@@ -51,6 +51,10 @@ function normalizePromotionRules(value: unknown): MenuItemPromotionRule[] {
         price,
         startsAt: typeof rule?.startsAt === 'string' && rule.startsAt.trim() ? rule.startsAt.trim() : null,
         endsAt: typeof rule?.endsAt === 'string' && rule.endsAt.trim() ? rule.endsAt.trim() : null,
+        carryOverUntil:
+          typeof rule?.carryOverUntil === 'string' || typeof rule?.carryOverUntil === 'number'
+            ? rule.carryOverUntil
+            : null,
         label: typeof rule?.label === 'string' && rule.label.trim() ? rule.label.trim() : null,
       }
     })
@@ -60,6 +64,26 @@ function normalizePromotionRules(value: unknown): MenuItemPromotionRule[] {
 function todayAsRestaurantDay(now = new Date()) {
   const day = now.getDay()
   return day === 0 ? 7 : day
+}
+
+function previousPromotionDay(day: number) {
+  return day === 1 ? 7 : day - 1
+}
+
+function parsePromotionTimeToMinutes(value: unknown) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value >= 0 && value <= 1440 ? Math.floor(value) : null
+  }
+  if (typeof value !== 'string') return null
+  const match = value.trim().match(/^(\d{1,2})(?::?(\d{2}))?$/)
+  if (!match) return null
+  const hours = Number(match[1])
+  const minutes = Number(match[2] ?? 0)
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes) || hours < 0 || hours > 24 || minutes < 0 || minutes > 59) {
+    return null
+  }
+  if (hours === 24 && minutes !== 0) return null
+  return hours * 60 + minutes
 }
 
 function normalizeActivePromotion(value: unknown): ActiveMenuItemPromotion | null {
@@ -81,11 +105,15 @@ export function getActiveMenuItemPromotion(
 ): ActiveMenuItemPromotion | null {
   if (!Array.isArray(rules) || rules.length === 0) return null
   const day = todayAsRestaurantDay(now)
+  const minutes = now.getHours() * 60 + now.getMinutes()
   const timestamp = now.getTime()
 
   for (const rule of rules) {
     const days = Array.isArray(rule.days) ? rule.days.map(Number).filter(Number.isFinite) : []
-    if (days.length > 0 && !days.includes(day)) continue
+    if (days.length > 0 && !days.includes(day)) {
+      const carryOverUntil = parsePromotionTimeToMinutes(rule.carryOverUntil)
+      if (carryOverUntil == null || minutes >= carryOverUntil || !days.includes(previousPromotionDay(day))) continue
+    }
 
     const startsAt = rule.startsAt ? new Date(rule.startsAt).getTime() : null
     const endsAt = rule.endsAt ? new Date(rule.endsAt).getTime() : null

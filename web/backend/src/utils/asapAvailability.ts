@@ -90,13 +90,14 @@ export function getEffectiveAsapAvailability(
   restaurant: any,
   openingHours: any[] | null | undefined,
   now = new Date(),
+  schedule: OpeningHourSchedule = 'order',
 ): AvailabilityResult {
   const timezoneId = restaurant?.timezoneId ?? 'UTC';
   const mode = normalizeAsapMode(restaurant?.asapAvailabilityMode);
   const asapManualUntil = typeof restaurant?.asapManualUntil === 'string'
     ? restaurant.asapManualUntil
     : null;
-  const scheduleOpen = isAsapScheduleOpenNow(openingHours, timezoneId, 'order', now);
+  const scheduleOpen = isAsapScheduleOpenNow(openingHours, timezoneId, schedule, now);
 
   if (mode === 'manual_off') {
     return {

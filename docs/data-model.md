@@ -88,6 +88,25 @@ Public/phone order record:
 - `preOrderItems`
 - `estimatedReadyMinutes`
 
+## Customer
+
+Deduplicated restaurant CRM profile used for returning-customer recognition:
+
+- `name`
+- `emails`
+- `phones`
+- `deliveryAddresses`: recent delivery addresses, newest first after order creation.
+
+## PWA Install
+
+Restaurant customer-page app install record:
+
+- `installId`: browser-generated restaurant-specific install identifier.
+- `restaurant`
+- `platform`, `displayMode`, `source`
+- `firstInstalledAt`, `lastSeenAt`, `launchCount`
+- `customerName`, `customerPhone`, `customerEmail`: optional; filled after the installed app submits an order or reservation.
+
 ## Menu
 
 Menu data is split across:

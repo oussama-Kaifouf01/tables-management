@@ -1141,6 +1141,7 @@ export interface ApiCustomerCustomer extends Struct.CollectionTypeSchema {
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    deliveryAddresses: Schema.Attribute.JSON;
     emails: Schema.Attribute.JSON;
     guestFeedbacks: Schema.Attribute.Relation<
       'oneToMany',
@@ -1153,6 +1154,7 @@ export interface ApiCustomerCustomer extends Struct.CollectionTypeSchema {
     > &
       Schema.Attribute.Private;
     name: Schema.Attribute.String & Schema.Attribute.Required;
+    phones: Schema.Attribute.JSON;
     publishedAt: Schema.Attribute.DateTime;
     restaurant: Schema.Attribute.Relation<
       'manyToOne',

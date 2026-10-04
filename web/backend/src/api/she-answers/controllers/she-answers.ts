@@ -4,6 +4,7 @@ import * as el from '../../../services/elevenlabs';
 import { generateKnowledgeBaseText } from '../../../services/sheAnswersKnowledge';
 import { buildAgentSystemPrompt } from '../../../services/sheAnswersPrompt';
 import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from '../../../services/sheAnswersTools';
+import { triggerSheAnswersSync } from '../../../services/sheAnswersSync';
 import { clearSheAnswersDebugLogs, listSheAnswersDebugLogs } from '../../../services/sheAnswersDebugLog';
 import {
   clearSunmiDiagnosticLogs,
@@ -50,7 +51,15 @@ function normalizeSmsSender(value: unknown): string {
   if (!trimmed) return '';
   if (/^\+?[\d\s().-]{6,20}$/.test(trimmed)) return normalizeAdminPhoneNumber(trimmed);
   const senderId = trimmed.replace(/\s+/g, ' ');
-  return /^[A-Za-z0-9 ]{1,11}$/.test(senderId) ? senderId : '';
+  return /^[A-Za-z0-9 +\-_&]{3,11}$/.test(senderId) && /[A-Za-z]/.test(senderId)
+    ? senderId
+    : '';
+}
+
+function smsSenderValidationMessage(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  if (normalizeSmsSender(value)) return null;
+  return 'SMS sender must be a phone number or an approved alphanumeric Sender ID with 3-11 characters, at least one letter, and only letters, numbers, spaces, +, -, _, or &.';
 }
 
 function normalizeWhatsappSenderList(value: unknown): string[] {
@@ -1508,6 +1517,53 @@ export default {
     };
   },
 
+  // POST /api/she-answers/admin/sync-all
+  async adminSyncAllAgents(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const strapiInstance = strapi as any;
+    const restaurants = await strapiInstance.db.query('api::restaurant.restaurant').findMany({
+      where: { elevenlabsAgentId: { $notNull: true } },
+      select: ['id', 'documentId', 'name', 'slug', 'elevenlabsAgentId'],
+      orderBy: { name: 'asc' },
+      limit: 500,
+    });
+
+    const results = [];
+    for (const restaurant of restaurants ?? []) {
+      try {
+        await triggerSheAnswersSync(strapiInstance, restaurant.id);
+        results.push({
+          status: 'synced',
+          documentId: restaurant.documentId,
+          name: restaurant.name ?? null,
+          slug: restaurant.slug ?? null,
+          agentId: restaurant.elevenlabsAgentId ?? null,
+        });
+      } catch (err: any) {
+        const message = err?.message ?? String(err);
+        strapi.log.error(`[SheAnswers Admin Sync All] ${restaurant.slug ?? restaurant.documentId} failed: ${message}`);
+        results.push({
+          status: 'failed',
+          documentId: restaurant.documentId,
+          name: restaurant.name ?? null,
+          slug: restaurant.slug ?? null,
+          agentId: restaurant.elevenlabsAgentId ?? null,
+          error: message,
+        });
+      }
+    }
+
+    const failed = results.filter((result) => result.status === 'failed').length;
+    return {
+      data: {
+        total: results.length,
+        synced: results.length - failed,
+        failed,
+        results,
+      },
+    };
+  },
+
   // GET /api/she-answers/admin/agents/:agentId/signed-url
   async adminGetAgentSignedUrl(ctx: any) {
     if (!await assertPlatformAdmin(ctx)) return;
@@ -1765,6 +1821,8 @@ export default {
       data.readyTimeSmsEnabled = body.readyTimeSmsEnabled !== false;
     }
     if (body.readyTimeSmsFromNumber !== undefined) {
+      const validationMessage = smsSenderValidationMessage(body.readyTimeSmsFromNumber);
+      if (validationMessage) return ctx.badRequest(validationMessage);
       data.readyTimeSmsFromNumber = normalizeSmsSender(body.readyTimeSmsFromNumber) || null;
     }
     if (body.readyTimeWhatsappFromNumbers !== undefined) {

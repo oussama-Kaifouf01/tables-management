@@ -5,14 +5,17 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { CustomerList } from '@/components/customers/CustomerList'
 import { BookingStatusBadge } from '@/components/bookings/BookingStatusBadge'
 import { BookingDetailPanel } from '@/components/bookings/BookingDetailPanel'
-import { Users, Phone, Mail, UtensilsCrossed, CalendarDays, DollarSign } from 'lucide-react'
+import { Users, Phone, Mail, UtensilsCrossed, CalendarDays, DollarSign, Download, Smartphone } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import type { GuestProfile } from '@/lib/types/booking'
+import { usePwaInstalls, type PwaInstall } from '@/lib/queries/usePwaInstalls'
 
 export default function CustomersPage() {
   const { t } = useTranslation()
   const [selected, setSelected] = useState<GuestProfile | null>(null)
   const [openBookingId, setOpenBookingId] = useState<string | null>(null)
+  const { data: pwaResp, isLoading: pwaLoading } = usePwaInstalls()
+  const pwaReport = pwaResp?.data
 
   return (
     <div className="relative">
@@ -29,13 +32,20 @@ export default function CustomersPage() {
 
         {/* Right: guest profile */}
         <div className="flex-1 overflow-y-auto">
-          {selected === null ? (
-            <div className="flex flex-col items-center justify-center h-full text-[var(--color-text-muted)]">
-              <Users className="h-10 w-10 mb-3" />
-              <p className="text-sm">{t('customers.selectGuest')}</p>
-            </div>
-          ) : (
-            <div className="space-y-4">
+          <div className="space-y-4">
+            <PwaInstallSummary
+              loading={pwaLoading}
+              summary={pwaReport?.summary}
+              installs={pwaReport?.installs ?? []}
+            />
+
+            {selected === null ? (
+              <div className="flex flex-col items-center justify-center min-h-[16rem] text-[var(--color-text-muted)]">
+                <Users className="h-10 w-10 mb-3" />
+                <p className="text-sm">{t('customers.selectGuest')}</p>
+              </div>
+            ) : (
+              <>
 
               {/* Profile header */}
               <div className="rounded-[var(--radius-lg)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] p-5">
@@ -134,8 +144,9 @@ export default function CustomersPage() {
                 </div>
               </div>
 
-            </div>
-          )}
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -143,6 +154,83 @@ export default function CustomersPage() {
         documentId={openBookingId}
         onClose={() => setOpenBookingId(null)}
       />
+    </div>
+  )
+}
+
+function PwaInstallSummary({
+  loading,
+  summary,
+  installs,
+}: {
+  loading: boolean
+  summary?: { total: number; linkedCustomers: number; anonymous: number }
+  installs: PwaInstall[]
+}) {
+  const recent = installs.slice(0, 5)
+
+  return (
+    <div className="rounded-[var(--radius-lg)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] p-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide flex items-center gap-1.5">
+            <Download className="h-3.5 w-3.5" /> Customer page app installs
+          </p>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+            Tracks installed restaurant PWAs. Customer details appear after the same installed app places an order or reservation.
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <InstallMetric label="Total" value={loading ? '-' : summary?.total ?? 0} />
+          <InstallMetric label="Known" value={loading ? '-' : summary?.linkedCustomers ?? 0} />
+          <InstallMetric label="Anonymous" value={loading ? '-' : summary?.anonymous ?? 0} />
+        </div>
+      </div>
+
+      <div className="mt-4 divide-y divide-[var(--color-border-subtle)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
+        {loading ? (
+          <div className="p-3 text-sm text-[var(--color-text-muted)]">Loading installs...</div>
+        ) : recent.length === 0 ? (
+          <div className="p-3 text-sm text-[var(--color-text-muted)]">No PWA installs recorded yet.</div>
+        ) : (
+          recent.map((install) => <InstallRow key={install.documentId} install={install} />)
+        )}
+      </div>
+    </div>
+  )
+}
+
+function InstallMetric({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="min-w-[4.5rem] rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 py-2">
+      <p className="text-lg font-bold text-[var(--color-text-primary)]">{value}</p>
+      <p className="text-[10px] font-medium uppercase tracking-wide text-[var(--color-text-muted)]">{label}</p>
+    </div>
+  )
+}
+
+function InstallRow({ install }: { install: PwaInstall }) {
+  const title = install.customerName || install.customerPhone || install.customerEmail || 'Anonymous install'
+  const detail = [install.customerPhone, install.customerEmail].filter(Boolean).join(' - ')
+  const lastSeen = install.lastSeenAt ? format(parseISO(install.lastSeenAt), 'MMM d, HH:mm') : 'Unknown'
+
+  return (
+    <div className="flex items-center gap-3 bg-[var(--color-bg-elevated)] p-3">
+      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius-md)] bg-[var(--color-bg-surface)] text-[var(--color-text-muted)]">
+        <Smartphone className="h-4 w-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-[var(--color-text-primary)]">{title}</p>
+        <p className="truncate text-xs text-[var(--color-text-muted)]">
+          {detail || `${install.platform || 'Unknown platform'} - ${install.displayMode || 'installed app'}`}
+        </p>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="text-xs font-medium text-[var(--color-text-secondary)]">{lastSeen}</p>
+        <p className="text-[10px] uppercase tracking-wide text-[var(--color-text-muted)]">
+          {install.launchCount ?? 0} opens
+        </p>
+      </div>
     </div>
   )
 }

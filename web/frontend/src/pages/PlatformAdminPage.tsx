@@ -1191,6 +1191,35 @@ function TwilioSmsLogCard({ log }: { log: TwilioSmsDiagnosticLog }) {
   )
 }
 
+function normalizeSmsSenderName(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9 +\-_&]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function suggestSmsSenderName(name?: string | null, slug?: string | null) {
+  const base = normalizeSmsSenderName(name ?? '') || normalizeSmsSenderName(slug ?? '')
+  if (!base) return ''
+  if (base.length <= 11) return base
+  const compact = base.replace(/\s+/g, '')
+  return (compact || base).slice(0, 11)
+}
+
+function getSmsSenderError(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) return null
+  if (/^\+?[\d\s().-]{6,20}$/.test(trimmed)) return null
+  if (!/[A-Za-z]/.test(trimmed)) return 'Sender ID must include at least one letter.'
+  if (trimmed.length < 3 || trimmed.length > 11) return 'Sender ID must be 3-11 characters.'
+  if (!/^[A-Za-z0-9 +\-_&]+$/.test(trimmed)) {
+    return 'Use only letters, numbers, spaces, +, -, _, or &.'
+  }
+  return null
+}
+
 function TwilioSmsPanel() {
   const { data: logs = [], isLoading, refetch } = useAdminTwilioSmsDiagnostics()
   const { data: settings, isLoading: settingsLoading, error: settingsError } = useAdminReadyTimeMessaging()
@@ -1209,6 +1238,8 @@ function TwilioSmsPanel() {
   const [testMethod, setTestMethod] = useState<'pickup' | 'delivery'>('pickup')
 
   const selectedRestaurant = settings?.restaurants.find((restaurant) => restaurant.documentId === selectedRestaurantId)
+  const suggestedSmsSender = suggestSmsSenderName(selectedRestaurant?.name, selectedRestaurant?.slug)
+  const smsSenderError = getSmsSenderError(smsFrom)
 
   useEffect(() => {
     if (!settings?.restaurants.length) return
@@ -1234,6 +1265,10 @@ function TwilioSmsPanel() {
 
   async function saveSettings() {
     if (!selectedRestaurantId) return
+    if (smsSenderError) {
+      toast.error(smsSenderError)
+      return
+    }
     try {
       await update.mutateAsync({
         restaurantDocumentId: selectedRestaurantId,
@@ -1317,13 +1352,26 @@ function TwilioSmsPanel() {
             )}
           </label>
           <label className="space-y-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">SMS sender</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Customer SMS sender</span>
+              {suggestedSmsSender && (
+                <button
+                  type="button"
+                  onClick={() => setSmsFrom(suggestedSmsSender)}
+                  className="text-xs font-medium text-purple-400 hover:text-purple-300"
+                >
+                  Use {suggestedSmsSender}
+                </button>
+              )}
+            </div>
             <input
               value={smsFrom}
               onChange={(e) => setSmsFrom(e.target.value)}
               list="ready-time-sms-senders"
-              placeholder="Use backend default, +15551234567, or BRANDNAME"
-              className="w-full px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-subtle)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none"
+              placeholder="Use backend default, +15551234567, or DaMimmo"
+              className={`w-full px-3 py-2 text-sm rounded-lg bg-[var(--color-bg-subtle)] border text-[var(--color-text-primary)] focus:outline-none ${
+                smsSenderError ? 'border-red-500/60' : 'border-[var(--color-border-subtle)]'
+              }`}
             />
             <datalist id="ready-time-sms-senders">
               {smsCapableNumbers.map((number) => (
@@ -1332,8 +1380,8 @@ function TwilioSmsPanel() {
                 </option>
               ))}
             </datalist>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              Use a Twilio number or an approved alphanumeric Sender ID, up to 11 letters/numbers.
+            <p className={`text-xs ${smsSenderError ? 'text-red-300' : 'text-[var(--color-text-muted)]'}`}>
+              {smsSenderError ?? 'Use a Twilio number or an approved alphanumeric Sender ID. Sender names are one-way SMS only and must be approved/supported by Twilio for the destination country.'}
             </p>
           </label>
           <label className="flex items-center gap-2 pt-6">
@@ -1376,7 +1424,7 @@ function TwilioSmsPanel() {
         </label>
 
         <div className="flex justify-end">
-          <Button onClick={saveSettings} disabled={update.isPending || !selectedRestaurantId} className="bg-purple-600 hover:bg-purple-500 text-white">
+          <Button onClick={saveSettings} disabled={update.isPending || !selectedRestaurantId || !!smsSenderError} className="bg-purple-600 hover:bg-purple-500 text-white">
             {update.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
             Save Settings
           </Button>

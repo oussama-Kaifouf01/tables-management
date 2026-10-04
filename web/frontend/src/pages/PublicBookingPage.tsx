@@ -980,7 +980,9 @@ export default function PublicBookingPage() {
         ]
         if (allowPreOrder) {
           fetches.push(
-            fetch(`${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}`),
+            fetch(
+              `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}&time=${encodeURIComponent(time)}`,
+            ),
           )
         }
         const [availRes, menuRes] = await Promise.all(fetches)
@@ -1030,8 +1032,10 @@ export default function PublicBookingPage() {
     if (menuItems.length > 0) return
     setMenuLoading(true)
     try {
+      const selectedDate = date ? `&date=${encodeURIComponent(date)}` : ''
+      const selectedTime = time ? `&time=${encodeURIComponent(time)}` : ''
       const res = await fetch(
-        `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}`,
+        `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}${selectedDate}${selectedTime}`,
       )
       if (res.ok) {
         const json = await res.json()

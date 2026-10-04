@@ -1,0 +1,64 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pwa_installs",
+  "info": {
+    "singularName": "pwa-install",
+    "pluralName": "pwa-installs",
+    "displayName": "PWA Install",
+    "description": "Restaurant customer-page PWA installation tracking"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "installId": {
+      "type": "string",
+      "required": true
+    },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant",
+      "inversedBy": "pwaInstalls"
+    },
+    "platform": {
+      "type": "string"
+    },
+    "displayMode": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "userAgent": {
+      "type": "text"
+    },
+    "customerName": {
+      "type": "string"
+    },
+    "customerPhone": {
+      "type": "string"
+    },
+    "customerEmail": {
+      "type": "email"
+    },
+    "firstInstalledAt": {
+      "type": "datetime"
+    },
+    "lastSeenAt": {
+      "type": "datetime"
+    },
+    "lastCustomerUpdateAt": {
+      "type": "datetime"
+    },
+    "launchCount": {
+      "type": "integer",
+      "default": 0,
+      "min": 0
+    },
+    "metadata": {
+      "type": "json"
+    }
+  }
+}

@@ -11,6 +11,7 @@ export interface MenuItemPromotionRule {
   price?: number | string
   startsAt?: string | null
   endsAt?: string | null
+  carryOverUntil?: string | number | null
   label?: string | null
 }
 
