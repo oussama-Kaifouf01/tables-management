@@ -21,6 +21,16 @@ function isReceiverAdmin(user: any): boolean {
   return !!email && getReceiverAdminEmails().includes(email);
 }
 
+function deviceConnectionKey(input: {
+  restaurantDocumentId?: string | null;
+  deviceId?: string | null;
+  deviceName?: string | null;
+}): string {
+  const restaurant = input.restaurantDocumentId ?? 'unknown-restaurant';
+  const device = input.deviceId || input.deviceName || 'unknown-device';
+  return `${restaurant}:${device}`;
+}
+
 export default factories.createCoreController(
   'api::device-push-token.device-push-token' as any,
   ({ strapi }) => ({
@@ -166,10 +176,103 @@ export default factories.createCoreController(
     async find(ctx: any) {
       const user = ctx.state.user;
       if (!user) return ctx.unauthorized();
+
       const items = await (strapi as any)
         .documents('api::device-push-token.device-push-token')
-        .findMany({ filters: { user: { id: { $eq: user.id } } } });
-      return { data: items };
+        .findMany({
+          filters: { user: { id: { $eq: user.id } } },
+          fields: [
+            'documentId',
+            'platform',
+            'deviceName',
+            'deviceId',
+            'appVersion',
+            'nativeTokenType',
+            'lastSeenAt',
+            'createdAt',
+            'updatedAt',
+          ],
+          populate: { restaurant: { fields: ['documentId', 'name', 'slug'] } },
+          sort: ['lastSeenAt:desc'],
+          pagination: { pageSize: 1000 },
+        });
+
+      const restaurantIds = Array.from(new Set(
+        (items ?? [])
+          .map((item: any) => item.restaurant?.documentId)
+          .filter(Boolean),
+      ));
+      const getReceiverConnections = (strapi as any).getReceiverConnections;
+      const liveConnections = typeof getReceiverConnections === 'function'
+        ? getReceiverConnections(restaurantIds)
+        : [];
+      const liveByDevice = new Map(
+        liveConnections.map((connection: any) => [
+          deviceConnectionKey({
+            restaurantDocumentId: connection.restaurantDocumentId,
+            deviceId: connection.deviceId,
+            deviceName: connection.deviceName,
+          }),
+          connection,
+        ]),
+      );
+
+      const devices = (items ?? []).map((item: any) => {
+        const restaurantDocumentId = item.restaurant?.documentId ?? null;
+        const live = liveByDevice.get(deviceConnectionKey({
+          restaurantDocumentId,
+          deviceId: item.deviceId,
+          deviceName: item.deviceName,
+        })) as any;
+        return {
+          documentId: item.documentId,
+          platform: item.platform ?? null,
+          deviceName: item.deviceName ?? null,
+          deviceId: item.deviceId ?? null,
+          appVersion: item.appVersion ?? null,
+          nativeTokenType: item.nativeTokenType ?? null,
+          lastSeenAt: item.lastSeenAt ?? null,
+          registeredAt: item.createdAt ?? null,
+          updatedAt: item.updatedAt ?? null,
+          restaurant: item.restaurant
+            ? {
+                documentId: item.restaurant.documentId,
+                name: item.restaurant.name ?? null,
+                slug: item.restaurant.slug ?? null,
+              }
+            : null,
+          connection: live
+            ? {
+                online: true,
+                connectedAt: live.connectedAt,
+                lastPongAt: live.lastPongAt,
+                ipAddress: live.ipAddress,
+                userAgent: live.userAgent,
+                appVersion: live.appVersion ?? item.appVersion ?? null,
+                platform: live.platform ?? item.platform ?? null,
+              }
+            : {
+                online: false,
+                connectedAt: null,
+                lastPongAt: null,
+                ipAddress: null,
+                userAgent: null,
+                appVersion: item.appVersion ?? null,
+                platform: item.platform ?? null,
+              },
+        };
+      });
+
+      return {
+        data: {
+          summary: {
+            total: devices.length,
+            online: devices.filter((device: any) => device.connection.online).length,
+            offline: devices.filter((device: any) => !device.connection.online).length,
+          },
+          devices,
+        },
+      };
     },
 
     async delete(ctx: any) {

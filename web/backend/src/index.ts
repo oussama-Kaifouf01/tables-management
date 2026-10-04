@@ -378,6 +378,20 @@ function clientIpFromRequest(req: any): string | null {
   return req.socket?.remoteAddress ?? null;
 }
 
+type ReceiverConnectionMeta = {
+  restaurantDocumentId: string;
+  restaurantName: string | null;
+  restaurantSlug: string | null;
+  deviceId: string | null;
+  deviceName: string | null;
+  platform: string | null;
+  appVersion: string | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+  connectedAt: string;
+  lastPongAt: string;
+};
+
 function attachBookingsWs(strapi: Core.Strapi) {
   const httpServer = (strapi as any).server?.httpServer;
   if (!httpServer) {
@@ -386,19 +400,21 @@ function attachBookingsWs(strapi: Core.Strapi) {
   }
 
   const wss = new WebSocketServer({ noServer: true });
-  const clients = new Map<WsClient, {
-    restaurantDocumentId: string;
-    restaurantName: string | null;
-    restaurantSlug: string | null;
-    deviceId: string | null;
-    deviceName: string | null;
-    platform: string | null;
-    appVersion: string | null;
-    ipAddress: string | null;
-    userAgent: string | null;
-    connectedAt: string;
-    lastPongAt: string;
-  }>();
+  const clients = new Map<WsClient, ReceiverConnectionMeta>();
+
+  (strapi as any).getReceiverConnections = (restaurantDocumentIds?: string[]) => {
+    const allowedRestaurants = restaurantDocumentIds?.length ? new Set(restaurantDocumentIds) : null;
+    return Array.from(clients.entries())
+      .filter(([client, meta]) =>
+        client.readyState === WsClient.OPEN &&
+        (!allowedRestaurants || allowedRestaurants.has(meta.restaurantDocumentId)),
+      )
+      .map(([, meta]) => ({
+        ...meta,
+        online: true,
+      }));
+  };
+
   const heartbeatInterval = setInterval(() => {
     for (const [client, meta] of clients.entries()) {
       if ((client as any).isAlive === false) {
