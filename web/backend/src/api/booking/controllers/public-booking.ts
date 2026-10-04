@@ -13,9 +13,39 @@ type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
 type Coordinates = { latitude: number; longitude: number };
 
 const ROAD_DISTANCE_FACTOR = 1.25;
+const DA_SANDO_SLUG = 'da-sando';
 
 function getMarketplaceUrl() {
   return (process.env.MARKETPLACE_URL || 'https://sheanswers.com').replace(/\/+$/, '');
+}
+
+function isDaSandoSlug(slug: unknown): boolean {
+  return String(slug ?? '').trim().toLowerCase() === DA_SANDO_SLUG;
+}
+
+async function nextDaSandoPhoneOrderNumber(strapiInstance: any, restaurantDocumentId: string) {
+  const store = strapiInstance.store({ type: 'plugin', name: 'users-permissions' });
+  const key = `da_sando_phone_order_counter:${restaurantDocumentId}`;
+  const value = await store.get({ key });
+  const lastNumber = typeof value === 'number'
+    ? value
+    : Number((value as any)?.lastNumber ?? 0);
+  const nextNumber = Number.isFinite(lastNumber) && lastNumber >= 1 && lastNumber < 99
+    ? lastNumber + 1
+    : 1;
+
+  await store.set({
+    key,
+    value: {
+      lastNumber: nextNumber,
+      updatedAt: new Date().toISOString(),
+    },
+  });
+
+  return {
+    number: nextNumber,
+    label: `Order ${nextNumber}`,
+  };
 }
 
 function getPublicAssetBase(ctx: any) {
@@ -2068,7 +2098,7 @@ export default {
 
     // Support both nested guest object (web form) and flat fields (ElevenLabs tool call)
     const guestObj = body.guest as { name?: string; phone?: string; email?: string } | undefined;
-    const guestName = guestObj?.name ?? (body.guestName as string | undefined);
+    let guestName = guestObj?.name ?? (body.guestName as string | undefined);
     const guestPhone = guestObj?.phone ?? (body.guestPhone as string | undefined);
     const guestEmail = guestObj?.email ?? (body.guestEmail as string | undefined);
 
@@ -2102,6 +2132,7 @@ export default {
     const paymentMethod = bookingKind === 'order' && body.paymentMethod === 'card' ? 'card' : 'pay_on_arrival';
     const source = isLegacyCollectionSource ? 'website' : inputSource;
     let resolvedRestaurantForNtfy: any = null;
+    let daSandoOrderNumber: number | null = null;
 
     const notifyOrderRequestFailed = async (error: string, details: Record<string, unknown> = {}) => {
       if (bookingKind !== 'order') return;
@@ -2140,8 +2171,8 @@ export default {
     if (!acceptedTerms) {
       return badOrderRequest('You must accept the terms and conditions.');
     }
-    if (!restaurantSlug || !people || !guestName) {
-      return badOrderRequest('Missing required fields: restaurantSlug, people, guest.name.');
+    if (!restaurantSlug || !people) {
+      return badOrderRequest('Missing required fields: restaurantSlug and people.');
     }
     if (!guestPhone) {
       return badOrderRequest('Phone number is required.');
@@ -2203,6 +2234,15 @@ export default {
     if (bookingKind === 'order' && !internalSources.includes(source) && !restaurant.bookingPageConfig?.allowCollectionOrders) {
       return forbiddenOrderRequest('Collection orders are not enabled for this restaurant.');
     }
+
+    const isDaSandoPhoneOrder =
+      bookingKind === 'order' &&
+      isDaSandoSlug(restaurant.slug) &&
+      ['she_answers', 'phone'].includes(source);
+    if (!isDaSandoPhoneOrder && !guestName) {
+      return badOrderRequest('Missing required field: guest.name.');
+    }
+
     const requestedSchedule = getScheduleForRequest(bookingKind, fulfillmentMethod);
 
     const openingHours = await strapiInstance.documents('api::opening-hour.opening-hour').findMany({
@@ -2355,6 +2395,12 @@ export default {
       }
     }
 
+    if (isDaSandoPhoneOrder) {
+      const assigned = await nextDaSandoPhoneOrderNumber(strapiInstance, restaurant.documentId);
+      guestName = assigned.label;
+      daSandoOrderNumber = assigned.number;
+    }
+
     // Build bookosId
     const bookosId = `public-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
@@ -2380,6 +2426,13 @@ export default {
             ...(deliveryAddress?.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}),
             ...(deliveryLocation?.trim() ? { deliveryLocation: deliveryLocation.trim() } : {}),
             paymentMethod,
+            ...(daSandoOrderNumber
+              ? {
+                  customerNumber: daSandoOrderNumber,
+                  customerNumberLabel: guestName,
+                  customerNumberPolicy: 'da-sando-phone-orders-1-99',
+                }
+              : {}),
           }
         : {}),
     };
@@ -2647,6 +2700,8 @@ export default {
           paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
           total: orderTotal,
           statusUrl: getPublicOrderStatusUrl(restaurant.slug, order.documentId),
+          customerNumber: daSandoOrderNumber,
+          customerNumberLabel: daSandoOrderNumber ? guestName : null,
         },
       };
     }

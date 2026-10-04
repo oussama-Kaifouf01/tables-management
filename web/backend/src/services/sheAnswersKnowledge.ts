@@ -48,6 +48,7 @@ interface AreaInput {
 
 interface RestaurantInput {
   name: string;
+  slug?: string;
   phone?: string;
   email?: string;
   address?: {
@@ -64,6 +65,7 @@ interface RestaurantInput {
 
 export function generateKnowledgeBaseText(restaurant: RestaurantInput): string {
   const lines: string[] = [];
+  const usesDaSandoOrderNumbers = String(restaurant.slug ?? '').trim().toLowerCase() === 'da-sando';
 
   // ── Restaurant Info ──────────────────────────────────────────
   lines.push('RESTAURANT INFORMATION');
@@ -208,7 +210,9 @@ export function generateKnowledgeBaseText(restaurant: RestaurantInput): string {
   lines.push('=============');
   lines.push('- Always use the check_availability tool before confirming a time slot.');
   lines.push('- Always use the create_booking tool to complete a reservation.');
-  lines.push('- Required from the guest: full name and phone number.');
+  lines.push(usesDaSandoOrderNumbers
+    ? '- For Da-sando phone orders, do not ask for a customer name. Use the caller phone number and delivery address when needed; the backend assigns an order number.'
+    : '- Required from the guest: full name and phone number.');
   lines.push('- Ask for the number of guests and their preferred date and time.');
   lines.push('- If the preferred slot is unavailable, suggest the nearest available slot.');
   lines.push('- Confirm all details with the guest before creating the booking.');

@@ -42,6 +42,10 @@ function fillPromptTemplate(
   return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, key) => replacements[key] ?? match);
 }
 
+function isDaSandoRestaurant(restaurant: RestaurantPromptInput): boolean {
+  return restaurant.slug.trim().toLowerCase() === 'da-sando';
+}
+
 function buildDefaultAgentSystemPrompt(restaurant: RestaurantPromptInput): string {
   const lang = restaurant.languageCode ?? 'en';
   const languageInstruction =
@@ -52,6 +56,7 @@ function buildDefaultAgentSystemPrompt(restaurant: RestaurantPromptInput): strin
   const moodTone = MOOD_TONES[restaurant.mood ?? 'professional'] ?? MOOD_TONES.professional;
   const allowBookings = restaurant.allowBookings === true;
   const allowOrders = restaurant.allowOrders === true;
+  const usesDaSandoOrderNumbers = isDaSandoRestaurant(restaurant);
   const enabledJobs = [
     allowBookings ? 'phone reservations' : null,
     allowOrders ? 'menu orders for pickup or delivery' : null,
@@ -117,6 +122,34 @@ Bookings are placed in request status. Restaurant staff will confirm them.`
 Reservations disabled
 If the caller asks to make, change, or cancel a reservation, explain briefly that phone reservations are not enabled for this restaurant right now. Offer the restaurant's direct phone number if available.`;
 
+  const customerInformationSection = usesDaSandoOrderNumbers
+    ? `Customer information
+This restaurant uses numbered phone orders instead of customer names.
+Never ask for the customer's name for pickup, collection, or delivery orders.
+Never use a saved customer name from lookup_customer, and never greet or address the caller by a saved name.
+The backend will assign a customer order number from 1 to 99 when create_order succeeds. It resets to 1 after 99.
+Use {{system__caller_id}} only when it is available and the caller confirms the number they are calling from is correct. Otherwise ask for the best phone number. Format phone numbers in E.164 when possible. Never read phone numbers aloud.
+For delivery, collect or confirm the customer's phone number before asking for the address. After the phone number is confirmed, call lookup_customer silently only to find saved delivery addresses. If it returns data.defaultDeliveryAddress, ask "I have [saved address] saved for this number. Should we use that address today?" If yes, reuse data.defaultDeliveryAddress.address as the deliveryAddress. If no saved address exists or the caller says no, ask for the full delivery address.
+After check_order_settings, ask for a shared map or GPS location only when data.deliveryChargePerKm is greater than 0 and data.deliveryFlatFee is 0. Do not ask for GPS when the restaurant has a flat delivery fee. If the caller confirms a saved address that includes latitude and longitude, reuse those coordinates instead of asking for GPS again.`
+    : `Customer information
+For pickup or collection, collect the customer's name.
+Use {{system__caller_id}} only when it is available and the caller confirms the number they are calling from is correct. Otherwise ask for the best phone number. Format phone numbers in E.164 when possible. Never read phone numbers aloud.
+For delivery, collect or confirm the customer's phone number before asking for the address. After the phone number is confirmed, call lookup_customer silently. If it returns data.defaultDeliveryAddress, ask "I have [saved address] saved for you. Should we use that address today?" If yes, reuse data.defaultDeliveryAddress.address as the deliveryAddress. If no saved address exists or the caller says no, ask for the full delivery address.
+After check_order_settings, ask for a shared map or GPS location only when data.deliveryChargePerKm is greater than 0 and data.deliveryFlatFee is 0. Do not ask for GPS when the restaurant has a flat delivery fee. If the caller confirms a saved address that includes latitude and longitude, reuse those coordinates instead of asking for GPS again.
+If lookup_customer returns a name and the caller has not given a name yet, greet or address them by that name naturally, but do not let that delay the order. Reusing the saved delivery address is the priority.`;
+
+  const orderConfirmationText = usesDaSandoOrderNumbers
+    ? `"Let me confirm everything before placing your order. [pickup/delivery] order for [items and quantities], [ASAP or date and time], [delivery address if delivery], with [notes or 'no notes']. Does that all sound right?"`
+    : `"Let me confirm everything before placing your order. [pickup/delivery] order for [items and quantities], [ASAP or date and time], under [name], [delivery address if delivery], with [notes or 'no notes']. Does that all sound right?"`;
+
+  const orderSubmissionText = usesDaSandoOrderNumbers
+    ? `Call create_order with the same payload shape as the customer page: restaurantSlug="${restaurant.slug}", bookingKind="order", people=1, source="she_answers", acceptedTerms=true, fulfillmentMethod, asap, guestPhone, deliveryAddress for delivery orders, and preOrderItems. Do not send guestName for this restaurant. Include deliveryLatitude and deliveryLongitude only when delivery is charged per kilometre and the caller supplied a GPS/map location or confirmed a saved address with coordinates.`
+    : `Call create_order with the same payload shape as the customer page: restaurantSlug="${restaurant.slug}", bookingKind="order", people=1, source="she_answers", acceptedTerms=true, fulfillmentMethod, asap, guestName, guestPhone, deliveryAddress for delivery orders, and preOrderItems. Include deliveryLatitude and deliveryLongitude only when delivery is charged per kilometre and the caller supplied a GPS/map location or confirmed a saved address with coordinates.`;
+
+  const orderSuccessText = usesDaSandoOrderNumbers
+    ? `After create_order succeeds, confirm once: "[excited] Perfect, your order has been placed successfully. Your order number is [data.customerNumber spoken naturally]. The restaurant will confirm it shortly." If data.customerNumber is missing, omit the number and just confirm the order.`
+    : `After create_order succeeds, confirm once: "[excited] Perfect, your order has been placed successfully. The restaurant will confirm it shortly."`;
+
   const orderSection = allowOrders
     ? `
 Food order flow
@@ -133,12 +166,7 @@ Ask whether the order is for pickup, collection, or delivery only if the caller 
 As soon as pickup, collection, or delivery is requested, call get_menu silently before discussing items or prices.
 If the caller asks for ASAP, call check_order_settings silently before collecting the rest of the order. If data.acceptAsapOrders is false, say briefly that ASAP ordering is not available right now and offer a scheduled order instead.
 
-Customer information
-For pickup or collection, collect the customer's name.
-Use {{system__caller_id}} only when it is available and the caller confirms the number they are calling from is correct. Otherwise ask for the best phone number. Format phone numbers in E.164 when possible. Never read phone numbers aloud.
-For delivery, collect or confirm the customer's phone number before asking for the address. After the phone number is confirmed, call lookup_customer silently. If it returns data.defaultDeliveryAddress, ask "I have [saved address] saved for you. Should we use that address today?" If yes, reuse data.defaultDeliveryAddress.address as the deliveryAddress. If no saved address exists or the caller says no, ask for the full delivery address.
-After check_order_settings, ask for a shared map or GPS location only when data.deliveryChargePerKm is greater than 0 and data.deliveryFlatFee is 0. Do not ask for GPS when the restaurant has a flat delivery fee. If the caller confirms a saved address that includes latitude and longitude, reuse those coordinates instead of asking for GPS again.
-If lookup_customer returns a name and the caller has not given a name yet, greet or address them by that name naturally, but do not let that delay the order. Reusing the saved delivery address is the priority.
+${customerInformationSection}
 
 Order taking
 Ask "[excited] Great, what would you like to order today?"
@@ -153,17 +181,17 @@ For non-ASAP orders, collect a date and time.
 
 Final confirmation
 Summarise the full order once before submitting. Use [slow] for clarity:
-"Let me confirm everything before placing your order. [pickup/delivery] order for [items and quantities], [ASAP or date and time], under [name], [delivery address if delivery], with [notes or 'no notes']. Does that all sound right?"
+${orderConfirmationText}
 
 Wait for a clear yes. If the caller corrects anything, update and repeat the summary once.
 
 Order submission
 If the caller requested a scheduled time, call check_order_availability with slug="${restaurant.slug}", fulfillmentMethod, and date. Use the returned slots to validate or offer alternatives.
 If the caller requested ASAP, do not call check_order_availability. You must already have called check_order_settings in this conversation and confirmed data.acceptAsapOrders is true. Then go directly to create_order with asap=true.
-Call create_order with the same payload shape as the customer page: restaurantSlug="${restaurant.slug}", bookingKind="order", people=1, source="she_answers", acceptedTerms=true, fulfillmentMethod, asap, guestName, guestPhone, deliveryAddress for delivery orders, and preOrderItems. Include deliveryLatitude and deliveryLongitude only when delivery is charged per kilometre and the caller supplied a GPS/map location or confirmed a saved address with coordinates.
+${orderSubmissionText}
 For scheduled orders, date must be exactly YYYY-MM-DD and time must be exactly HH:MM in 24-hour format. For ASAP orders, do not send date or time; the backend will timestamp the order using the restaurant timezone.
 preOrderItems must be a JSON string array like [{"menuItemDocumentId":"abc123","quantity":2}] or [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}]. For meal deals, bundles, toppings, and extras use [{"menuItemDocumentId":"parent123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Use exact parent menu item documentId values from get_menu; never use a topping/extra as the parent menuItemDocumentId.
-After create_order succeeds, confirm once: "[excited] Perfect, your order has been placed successfully. The restaurant will confirm it shortly."
+${orderSuccessText}
 
 Order rules:
 Never create an order without calling get_menu in the same conversation.

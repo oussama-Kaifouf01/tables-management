@@ -6,6 +6,7 @@ export function buildSheAnswersServerTools(
   options: { allowBookings?: boolean; allowOrders?: boolean } = {},
 ): ElevenLabsServerTool[] {
   const tools: ElevenLabsServerTool[] = [];
+  const usesDaSandoOrderNumbers = restaurantSlug.trim().toLowerCase() === 'da-sando';
 
   if (options.allowBookings === true) {
     tools.push({
@@ -111,7 +112,14 @@ export function buildSheAnswersServerTools(
         { name: 'bookingKind', type: 'string', description: 'Always use "order"', required: true },
         { name: 'fulfillmentMethod', type: 'string', description: 'Use "pickup" or "delivery"', required: true },
         { name: 'asap', type: 'boolean', description: 'true when the caller asked for ASAP. For ASAP, do not call check_order_availability first.', required: false },
-        { name: 'guestName', type: 'string', description: "Guest's full name", required: true },
+        {
+          name: 'guestName',
+          type: 'string',
+          description: usesDaSandoOrderNumbers
+            ? 'Do not send for Da-sando phone orders; the backend assigns Order 1 through Order 99.'
+            : "Guest's full name",
+          required: !usesDaSandoOrderNumbers,
+        },
         { name: 'guestPhone', type: 'string', description: "Guest's phone number", required: true },
         { name: 'guestEmail', type: 'string', description: "Guest's email address (optional)", required: false },
         { name: 'deliveryAddress', type: 'string', description: 'Full delivery address. Required for delivery orders.', required: false },
