@@ -122,6 +122,17 @@ function toPublicMenuItem(item: any, publicBase: string, restaurant?: any, date?
   };
 }
 
+function toPublicMenuCategory(category: any, publicBase: string, restaurant?: any) {
+  const categoryFallback = getDemoMenuImageUrl(restaurant?.slug, category?.name, 'category');
+  return {
+    documentId: category.documentId,
+    name: category.name,
+    description: category.description ?? null,
+    sortOrder: Number(category.sortOrder ?? 0),
+    imageUrl: toPublicImageUrl(category.imageUrl, publicBase) ?? toPublicImageUrl(categoryFallback, publicBase),
+  };
+}
+
 function getPublicOrderStatusUrl(slug: string | null | undefined, documentId: string | null | undefined) {
   if (!slug || !documentId) return null;
   const marketplaceUrl = getMarketplaceUrl();
@@ -2807,7 +2818,13 @@ export default {
 
   async getPublicMenu(ctx: any) {
     const strapiInstance = strapi as any;
-    const { slug, date, time } = ctx.query as { slug?: string; date?: string; time?: string };
+    const { slug, date, time, mode, categoryId } = ctx.query as {
+      slug?: string;
+      date?: string;
+      time?: string;
+      mode?: string;
+      categoryId?: string;
+    };
     const publicBase = getPublicAssetBase(ctx);
 
     if (!slug) return ctx.badRequest('Missing required query param: slug.');
@@ -2819,17 +2836,50 @@ export default {
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
 
+    if (mode === 'categories') {
+      const categories = await findAllDocuments(strapiInstance.documents('api::menu-category.menu-category'), {
+        filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+        fields: ['documentId', 'name', 'description', 'imageUrl', 'sortOrder'],
+        sort: ['sortOrder:asc', 'name:asc'],
+      });
+
+      ctx.body = {
+        data: categories.map((category: any) => toPublicMenuCategory(category, publicBase, restaurant)),
+        meta: { mode: 'categories' },
+      };
+      return;
+    }
+
+    if (mode === 'category' && !categoryId) {
+      return ctx.badRequest('Missing required query param: categoryId.');
+    }
+
     const items = await findAllDocuments(strapiInstance.documents('api::menu-item.menu-item'), {
       filters: {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         isAvailable: { $eq: true },
         deleted: { $ne: true },
+        ...(mode === 'category'
+          ? {
+              $or: [
+                { category: { documentId: { $eq: categoryId } } },
+                { orderRole: { $eq: 'child_only' } },
+                { category: { name: { $eqi: 'TOPPINGS' } } },
+              ],
+            }
+          : {}),
       },
       populate: { category: true, variants: true, modifiers: true, dietaryTags: true },
       sort: ['sortOrder:asc', 'name:asc'],
     });
 
-    ctx.body = { data: attachChildOnlyOptions(items).map((item: any) => toPublicMenuItem(item, publicBase, restaurant, date, time)) };
+    ctx.body = {
+      data: attachChildOnlyOptions(items).map((item: any) => toPublicMenuItem(item, publicBase, restaurant, date, time)),
+      meta: {
+        mode: mode === 'category' ? 'category' : 'full',
+        ...(mode === 'category' ? { categoryId } : {}),
+      },
+    };
   },
 
   async getPublicAgentMenu(ctx: any) {

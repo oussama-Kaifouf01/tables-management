@@ -796,6 +796,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [menuItems, setMenuItems] = useState<any[]>([])
   const [menuCategories, setMenuCategories] = useState<any[]>([])
   const [menuCategoryId, setMenuCategoryId] = useState<string | null>(null)
+  const [loadedMenuCategoryIds, setLoadedMenuCategoryIds] = useState<string[]>([])
   const [choiceItem, setChoiceItem] = useState<any | null>(null)
   const [choiceSelections, setChoiceSelections] = useState<ChoiceSelectionMap>({})
   const [choiceQuantity, setChoiceQuantity] = useState(1)
@@ -1541,6 +1542,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setMenuItems([])
     setMenuCategories([])
     setMenuCategoryId(null)
+    setLoadedMenuCategoryIds([])
     setSeatCheckError(null)
     setCollectionMenuError(null)
     setLocationError(null)
@@ -1573,19 +1575,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       setSeatCheckLoading(true)
       setSeatCheckError(null)
       try {
-        const fetches: Promise<Response>[] = [
-          fetch(
-            `${STRAPI_URL}/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}&people=${people}&time=${encodeURIComponent(time)}`,
-          ),
-        ]
-        if (allowPreOrder) {
-          fetches.push(
-            fetch(
-              `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}&time=${encodeURIComponent(time)}`,
-            ),
-          )
-        }
-        const [availRes, menuRes] = await Promise.all(fetches)
+        const availRes = await fetch(
+          `${STRAPI_URL}/api/public/availability?slug=${encodeURIComponent(slug)}&date=${encodeURIComponent(date)}&people=${people}&time=${encodeURIComponent(time)}`,
+        )
         const availJson = await availRes.json()
         const slot = availJson?.data?.requestedSlot
         if (!slot) {
@@ -1593,17 +1585,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           return
         }
         setTableDocumentIds(slot.tableDocumentIds ?? '')
-        if (allowPreOrder && menuRes?.ok) {
-          const menuJson = await menuRes.json()
-          const items = menuJson?.data ?? []
-          const cats = buildPublicMenuCategories(items)
-          setMenuItems(items)
-          setMenuCategories(cats)
-          setMenuCategoryId((current) =>
-            current && cats.some((category: any) => category.documentId === current)
-              ? current
-              : cats[0]?.documentId ?? null,
-          )
+        if (allowPreOrder) {
+          await fetchMenu()
           setStep(4)
         } else {
           setStep(5)
@@ -1626,33 +1609,99 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
   // ── Collection navigation ──────────────────────────────────────────────────
 
+  const mergeMenuItems = (items: any[], categoryId?: string | null) => {
+    setMenuItems((current) => {
+      const retained = current.filter((item: any) => !categoryId || item.category?.documentId !== categoryId)
+      const byId = new Map(retained.map((item: any) => [item.documentId, item]))
+      for (const item of items) byId.set(item.documentId, item)
+      return Array.from(byId.values())
+    })
+  }
+
+  const fetchMenuCategory = async (categoryId: string, options: { replace?: boolean } = {}) => {
+    const selectedDate = date ? `&date=${encodeURIComponent(date)}` : ''
+    const selectedTime = time ? `&time=${encodeURIComponent(time)}` : ''
+    const res = await fetch(
+      `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}&mode=category&categoryId=${encodeURIComponent(categoryId)}${selectedDate}${selectedTime}`,
+    )
+    if (!res.ok) return false
+    const json = await res.json()
+    if (json?.meta?.mode !== 'category') return false
+    const items = json?.data ?? []
+    if (options.replace) setMenuItems(items)
+    else mergeMenuItems(items, categoryId)
+    setLoadedMenuCategoryIds((current) => current.includes(categoryId) ? current : [...current, categoryId])
+    return true
+  }
+
+  const fetchFullMenuFallback = async () => {
+    const selectedDate = date ? `&date=${encodeURIComponent(date)}` : ''
+    const selectedTime = time ? `&time=${encodeURIComponent(time)}` : ''
+    const res = await fetch(
+      `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}${selectedDate}${selectedTime}`,
+    )
+    if (!res.ok) return false
+    const json = await res.json()
+    const items = json?.data ?? []
+    const cats = buildPublicMenuCategories(items)
+    setMenuItems(items)
+    setMenuCategories(cats)
+    setLoadedMenuCategoryIds(cats.map((category: any) => category.documentId).filter(Boolean))
+    setMenuCategoryId((current) =>
+      current && cats.some((category: any) => category.documentId === current)
+        ? current
+        : cats[0]?.documentId ?? null,
+    )
+    return true
+  }
+
   const fetchMenu = async () => {
     if (menuLoading) return
-    if (menuItems.length > 0) return
+    if (menuCategories.length > 0) return
     setMenuLoading(true)
     try {
       const selectedDate = date ? `&date=${encodeURIComponent(date)}` : ''
       const selectedTime = time ? `&time=${encodeURIComponent(time)}` : ''
       const res = await fetch(
-        `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}${selectedDate}${selectedTime}`,
+        `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}&mode=categories${selectedDate}${selectedTime}`,
       )
       if (res.ok) {
         const json = await res.json()
-        const items = json?.data ?? []
-        const cats = buildPublicMenuCategories(items)
-        setMenuItems(items)
+        if (json?.meta?.mode !== 'categories') {
+          await fetchFullMenuFallback()
+          return
+        }
+        const cats = sortPublicMenuCategories(json?.data ?? [])
+        if (cats.length === 0) {
+          await fetchFullMenuFallback()
+          return
+        }
+        const nextCategoryId = menuCategoryId && cats.some((category: any) => category.documentId === menuCategoryId)
+          ? menuCategoryId
+          : cats[0]?.documentId ?? null
         setMenuCategories(cats)
-        setMenuCategoryId((current) =>
-          current && cats.some((category: any) => category.documentId === current)
-            ? current
-            : cats[0]?.documentId ?? null,
-        )
+        setMenuCategoryId(nextCategoryId)
+        if (nextCategoryId) {
+          const categoryLoaded = await fetchMenuCategory(nextCategoryId, { replace: true })
+          if (!categoryLoaded) await fetchFullMenuFallback()
+        }
+      } else {
+        await fetchFullMenuFallback()
       }
     } catch {
       // ignore — empty menu shown
     } finally {
       setMenuLoading(false)
     }
+  }
+
+  const selectMenuCategory = (categoryId: string) => {
+    setMenuCategoryId(categoryId)
+    if (loadedMenuCategoryIds.includes(categoryId) || menuLoading) return
+    setMenuLoading(true)
+    fetchMenuCategory(categoryId)
+      .catch(() => undefined)
+      .finally(() => setMenuLoading(false))
   }
 
   useEffect(() => {
@@ -3171,7 +3220,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   <button
                     key={cat.documentId}
                     type="button"
-                    onClick={() => setMenuCategoryId(cat.documentId)}
+                    onClick={() => selectMenuCategory(cat.documentId)}
                     className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
                       activeMenuCategoryId === cat.documentId
                         ? 'bg-gray-900 text-white border-gray-900'
