@@ -1017,7 +1017,7 @@ function attachChildOnlyOptions(items: any[]): any[] {
     });
 }
 
-async function findAllDocuments(documentService: any, params: any, pageSize = 100) {
+async function findAllDocuments(documentService: any, params: any, pageSize = 1000) {
   const all: any[] = [];
   let page = 1;
 
@@ -2856,7 +2856,6 @@ export default {
         category: { fields: ['documentId', 'name'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
         modifiers: { fields: ['name', 'priceDelta'] },
-        dietaryTags: { fields: ['documentId', 'name', 'icon', 'color', 'sortOrder'] },
       },
       sort: ['sortOrder:asc', 'name:asc'],
     });
