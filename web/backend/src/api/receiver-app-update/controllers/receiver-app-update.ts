@@ -1,0 +1,98 @@
+type ReceiverUpdateManifest = {
+  channel: string;
+  platform: 'android';
+  configured: boolean;
+  updateAvailable: boolean;
+  nativeUpdateRequired: boolean;
+  force: boolean;
+  latest: {
+    version: string | null;
+    versionCode: number | null;
+    runtimeVersion: string | null;
+    apkUrl: string | null;
+    releaseNotes: string | null;
+  };
+  current: {
+    version: string | null;
+    versionCode: number | null;
+    runtimeVersion: string | null;
+  };
+};
+
+function cleanString(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+}
+
+function cleanChannel(value: unknown): string {
+  const channel = cleanString(value)?.toLowerCase();
+  if (!channel) return 'preview';
+  return channel.replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'preview';
+}
+
+function positiveInt(value: unknown): number | null {
+  const parsed = Number.parseInt(String(value ?? ''), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function boolEnv(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  return ['1', 'true', 'yes', 'on'].includes(value.trim().toLowerCase());
+}
+
+function envFor(channel: string, name: string): string | null {
+  const normalized = channel.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+  return cleanString(process.env[`RECEIVER_ANDROID_${normalized}_${name}`])
+    ?? cleanString(process.env[`RECEIVER_ANDROID_${name}`]);
+}
+
+export default {
+  async android(ctx) {
+    const channel = cleanChannel(ctx.query?.channel);
+    const currentVersion = cleanString(ctx.query?.version);
+    const currentRuntimeVersion = cleanString(ctx.query?.runtimeVersion);
+    const currentVersionCode = positiveInt(ctx.query?.versionCode);
+
+    const latestVersion = envFor(channel, 'VERSION');
+    const latestRuntimeVersion = envFor(channel, 'RUNTIME_VERSION');
+    const latestVersionCode = positiveInt(envFor(channel, 'VERSION_CODE'));
+    const apkUrl = envFor(channel, 'APK_URL');
+    const releaseNotes = envFor(channel, 'RELEASE_NOTES');
+    const force = boolEnv(envFor(channel, 'FORCE'));
+
+    const hasNewerVersionCode =
+      latestVersionCode !== null &&
+      currentVersionCode !== null &&
+      latestVersionCode > currentVersionCode;
+    const hasDifferentRuntime =
+      !!latestRuntimeVersion &&
+      !!currentRuntimeVersion &&
+      latestRuntimeVersion !== currentRuntimeVersion;
+    const updateAvailable = !!apkUrl && (hasNewerVersionCode || hasDifferentRuntime);
+
+    const manifest: ReceiverUpdateManifest = {
+      channel,
+      platform: 'android',
+      configured: !!apkUrl,
+      updateAvailable,
+      nativeUpdateRequired: updateAvailable,
+      force: updateAvailable && force,
+      latest: {
+        version: latestVersion,
+        versionCode: latestVersionCode,
+        runtimeVersion: latestRuntimeVersion,
+        apkUrl,
+        releaseNotes,
+      },
+      current: {
+        version: currentVersion,
+        versionCode: currentVersionCode,
+        runtimeVersion: currentRuntimeVersion,
+      },
+    };
+
+    ctx.set('Cache-Control', 'no-store');
+    ctx.body = { data: manifest };
+  },
+};
