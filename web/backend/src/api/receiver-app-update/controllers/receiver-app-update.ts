@@ -66,6 +66,8 @@ export default {
       currentVersionCode !== null &&
       latestVersionCode > currentVersionCode;
     const hasDifferentRuntime =
+      latestVersionCode === null &&
+      currentVersionCode === null &&
       !!latestRuntimeVersion &&
       !!currentRuntimeVersion &&
       latestRuntimeVersion !== currentRuntimeVersion;
