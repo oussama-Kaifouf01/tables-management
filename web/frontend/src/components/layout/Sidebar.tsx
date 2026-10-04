@@ -15,6 +15,7 @@ import {
   ShoppingCart,
   Package,
   TicketPercent,
+  Network,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -89,6 +90,7 @@ export function Sidebar() {
     featureSheAnswers && { to: '/she-answers', icon: Phone, label: t('nav.sheAnswers'), count: 0 },
     featureCustomerPage && { to: '/customer-page', icon: Globe, label: t('nav.customerPage'), count: 0 },
     featureCustomerPage && { to: '/coupons', icon: TicketPercent, label: 'Coupons', count: 0 },
+    { to: '/ordevo-network', icon: Network, label: t('nav.ordevoNetwork'), count: 0 },
   ].filter(Boolean) as NavItem[]
 
   const posNavItems = [

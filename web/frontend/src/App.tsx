@@ -20,6 +20,7 @@ import KitchenPage from './pages/KitchenPage'
 import CollectionsPage from './pages/CollectionsPage'
 import CouponsPage from './pages/CouponsPage'
 import PlatformAdminPage from './pages/PlatformAdminPage'
+import OrdevoNetworkPage from './pages/OrdevoNetworkPage'
 import { DebugPanel } from './components/DebugPanel'
 import i18next, { applyRTL } from './lib/i18n'
 import { useAppStore } from './lib/store/useAppStore'
@@ -79,6 +80,7 @@ function App() {
             <Route path="/pos" element={<POSPage />} />
             <Route path="/coupons" element={<CouponsPage />} />
             <Route path="/collections" element={<CollectionsPage />} />
+            <Route path="/ordevo-network" element={<OrdevoNetworkPage />} />
             <Route path="/platform" element={<PlatformAdminPage />} />
           </Route>
           {/* Kitchen display — full screen, no sidebar */}
