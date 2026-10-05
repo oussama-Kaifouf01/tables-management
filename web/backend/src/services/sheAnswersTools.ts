@@ -57,7 +57,7 @@ export function buildSheAnswersServerTools(
   if (options.allowOrders === true) {
     tools.push({
       name: 'get_menu',
-      description: `Fetch the compact live menu for this restaurant. Returns data[].id, name, price, optional includes, variants, and options. includes are fixed meal-deal components the backend adds automatically; options are customer choices to send as selectedOptions. The id is a short menu id; copy it exactly as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. If the order date is known, include date so weekday promotions are reflected. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Fetch the compact live menu for this restaurant. Returns data[].id, name, price, optional includes, variants, and optionGroupId, plus top-level optionGroups. includes are fixed meal-deal components the backend adds automatically. optionGroups contain customer choices/extras; when an item has optionGroupId, use the matching option group names as selectedOptions. The item id is a short menu id; copy it exactly as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. If the order date is known, include date so weekday promotions are reflected. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/agent-menu`,
       method: 'GET',
       parameters: [

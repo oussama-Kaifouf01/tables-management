@@ -1034,7 +1034,7 @@ function toMoneyNumber(value: unknown): number {
   return Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : 0;
 }
 
-function shortAgentMenuId(prefix: 'M' | 'V', documentId: unknown): string {
+function shortAgentMenuId(prefix: 'M' | 'V' | 'G', documentId: unknown): string {
   const input = String(documentId ?? '').trim();
   let hash = 2166136261;
   for (let i = 0; i < input.length; i++) {
@@ -1051,6 +1051,10 @@ function toAgentMenuItemId(item: any): string {
 
 function toAgentMenuVariantId(variant: any): string {
   return shortAgentMenuId('V', variant?.documentId);
+}
+
+function toAgentMenuOptionGroupId(options: any[]): string {
+  return shortAgentMenuId('G', JSON.stringify(options));
 }
 
 function toCompactMenuOption(option: any) {
@@ -1091,6 +1095,31 @@ function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | nul
     ...(includedComponents.length > 0 ? { includes: includedComponents } : {}),
     ...(variants.length > 0 ? { variants } : {}),
     ...(options.length > 0 ? { options } : {}),
+  };
+}
+
+function toCompactAgentMenuPayload(items: any[], restaurant?: any, date?: string | null, time?: string | null) {
+  const optionGroups = new Map<string, { id: string; options: any[] }>();
+  const data = items.map((item: any) => {
+    const compact = toCompactAgentMenuItem(item, restaurant, date, time);
+    const options = Array.isArray(compact.options) ? compact.options : [];
+    if (options.length === 0) return compact;
+
+    const optionGroupId = toAgentMenuOptionGroupId(options);
+    if (!optionGroups.has(optionGroupId)) {
+      optionGroups.set(optionGroupId, { id: optionGroupId, options });
+    }
+
+    const { options: _options, ...withoutOptions } = compact;
+    return {
+      ...withoutOptions,
+      optionGroupId,
+    };
+  });
+
+  return {
+    data,
+    ...(optionGroups.size > 0 ? { optionGroups: Array.from(optionGroups.values()) } : {}),
   };
 }
 
@@ -3070,10 +3099,11 @@ export default {
       sort: ['sortOrder:asc', 'name:asc'],
     });
 
-    ctx.body = {
-      data: attachChildOnlyOptions(items)
-        .filter((item: any) => !isChildOnlyMenuItem(item))
-        .map((item: any) => toCompactAgentMenuItem(item, restaurant, date, time)),
-    };
+    ctx.body = toCompactAgentMenuPayload(
+      attachChildOnlyOptions(items).filter((item: any) => !isChildOnlyMenuItem(item)),
+      restaurant,
+      date,
+      time,
+    );
   },
 };
