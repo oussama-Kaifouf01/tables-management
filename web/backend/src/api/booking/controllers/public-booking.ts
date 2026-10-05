@@ -90,9 +90,25 @@ function getDemoMenuImageUrl(slug: string | undefined, categoryName: unknown, ty
   return type === 'category' ? DEMORES_MENU_IMAGES.categories[key] : DEMORES_MENU_IMAGES.items[key];
 }
 
+function toPublicIncludedComponents(components: any[]) {
+  return components
+    .map((component: any) => {
+      const name = typeof component?.name === 'string' ? component.name.trim() : '';
+      if (!name) return null;
+      const quantity = Math.max(1, Number(component.quantity) || 1);
+      return {
+        name,
+        ...(quantity !== 1 ? { quantity } : {}),
+        ...(typeof component.group === 'string' && component.group.trim() ? { group: component.group.trim() } : {}),
+      };
+    })
+    .filter(Boolean);
+}
+
 function toPublicMenuItem(item: any, publicBase: string, restaurant?: any, date?: string | null, time?: string | null) {
   const activePromotion = activePromotionForMenuItem(item, restaurant, date, time);
   const regularBasePrice = toMoneyNumber(item?.basePrice);
+  const includedComponents = effectiveIncludedComponentsForMenuItem(item, restaurant);
   const categoryFallback = getDemoMenuImageUrl(restaurant?.slug, item?.category?.name, 'category');
   const itemFallback = getDemoMenuImageUrl(restaurant?.slug, item?.category?.name, 'item');
   const dietaryTags = (Array.isArray(item?.dietaryTags) ? item.dietaryTags : [])
@@ -111,6 +127,7 @@ function toPublicMenuItem(item: any, publicBase: string, restaurant?: any, date?
     regularBasePrice,
     basePrice: activePromotion?.price ?? regularBasePrice,
     activePromotion,
+    includedComponents: toPublicIncludedComponents(includedComponents),
     imageUrl: toPublicImageUrl(item?.imageUrl, publicBase) ?? toPublicImageUrl(itemFallback, publicBase),
     dietaryTags,
     category: item?.category
@@ -846,6 +863,7 @@ function normalizeSelectedOptions(input: unknown): any[] {
         name,
         ...(quantity !== 1 ? { quantity } : {}),
         ...(typeof option.group === 'string' && option.group.trim() ? { group: option.group.trim() } : {}),
+        ...(typeof option.placement === 'string' && option.placement.trim() ? { placement: option.placement.trim() } : {}),
         ...(typeof option.menuItemDocumentId === 'string' && option.menuItemDocumentId.trim()
           ? { menuItemDocumentId: option.menuItemDocumentId.trim() }
           : {}),
@@ -854,6 +872,65 @@ function normalizeSelectedOptions(input: unknown): any[] {
       };
     })
     .filter(Boolean);
+}
+
+function normalizeIncludedComponents(input: unknown): any[] {
+  return normalizeSelectedOptions(input)
+    .map((component: any) => {
+      const placement = String(component.placement ?? component.position ?? '').trim();
+      return {
+        ...component,
+        ...(typeof component.group === 'string' && component.group.trim() ? { group: component.group.trim() } : {}),
+        priceDelta: 0,
+        ...(placement ? { placement } : {}),
+      };
+    });
+}
+
+function optionIdentity(option: any): string {
+  return [
+    normalizedKey(option?.group),
+    normalizedKey(option?.name),
+  ].filter(Boolean).join(':');
+}
+
+function mergeIncludedComponents(selectedOptions: any[], includedComponents: any[]) {
+  if (includedComponents.length === 0) return selectedOptions;
+
+  const existingKeys = new Set(selectedOptions.map(optionIdentity).filter(Boolean));
+  const before: any[] = [];
+  const after: any[] = [];
+
+  for (const component of includedComponents) {
+    const key = optionIdentity(component);
+    if (!key || existingKeys.has(key)) continue;
+    existingKeys.add(key);
+
+    const { placement, position, ...printableComponent } = component;
+    const target = /after/i.test(String(placement ?? position ?? '')) ? after : before;
+    target.push(printableComponent);
+  }
+
+  return [...before, ...selectedOptions, ...after];
+}
+
+function defaultIncludedComponentsForMenuItem(item: any, restaurant?: any): any[] {
+  const slug = String(restaurant?.slug ?? item?.restaurant?.slug ?? '').trim().toLowerCase();
+  const name = normalizedKey(item?.name);
+  if (slug === 'impasto48' && name === 'cookie monster pizza deal') {
+    return [
+      { name: 'Garlic Bread', placement: 'before_options' },
+      { name: 'Cookie', placement: 'after_options' },
+    ];
+  }
+  return [];
+}
+
+function effectiveIncludedComponentsForMenuItem(item: any, restaurant?: any): any[] {
+  const configured = normalizeIncludedComponents(item?.includedComponents);
+  return configured.length > 0
+    ? configured
+    : normalizeIncludedComponents(defaultIncludedComponentsForMenuItem(item, restaurant));
 }
 
 function splitSelectedOptionName(name: string) {
@@ -1004,12 +1081,14 @@ function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | nul
   const options = (Array.isArray(item?.modifiers) ? item.modifiers : [])
     .map(toCompactMenuOption)
     .filter(Boolean);
+  const includedComponents = toPublicIncludedComponents(effectiveIncludedComponentsForMenuItem(item, restaurant));
 
   return {
     id: toAgentMenuItemId(item),
     name: item.name,
     price: basePrice,
     ...(activePromotion ? { regularPrice: activePromotion.regularPrice, promotion: activePromotion } : {}),
+    ...(includedComponents.length > 0 ? { includes: includedComponents } : {}),
     ...(variants.length > 0 ? { variants } : {}),
     ...(options.length > 0 ? { options } : {}),
   };
@@ -1094,10 +1173,10 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
   for (const item of preOrderItems) {
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: item.menuItemDocumentId,
-      fields: ['documentId', 'name', 'orderRole'],
+      fields: ['documentId', 'name', 'orderRole', 'includedComponents'],
       populate: {
         category: { fields: ['documentId', 'name'] },
-        restaurant: { fields: ['documentId'] },
+        restaurant: { fields: ['documentId', 'slug'] },
         modifiers: { fields: ['name', 'priceDelta'] },
       },
     });
@@ -1193,7 +1272,10 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
       }
     }
 
-    item.selectedOptions = normalizedSelectedOptions;
+    item.selectedOptions = mergeIncludedComponents(
+      normalizedSelectedOptions,
+      effectiveIncludedComponentsForMenuItem(menuItem),
+    );
   }
 
   return null;
@@ -2979,7 +3061,7 @@ export default {
         isAvailable: { $eq: true },
         deleted: { $ne: true },
       },
-      fields: ['documentId', 'name', 'basePrice', 'promotionRules', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
+      fields: ['documentId', 'name', 'basePrice', 'includedComponents', 'promotionRules', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
       populate: {
         category: { fields: ['documentId', 'name'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
