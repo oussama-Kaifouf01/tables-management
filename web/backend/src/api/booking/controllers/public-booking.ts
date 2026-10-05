@@ -957,6 +957,25 @@ function toMoneyNumber(value: unknown): number {
   return Number.isFinite(parsed) ? Math.round(parsed * 100) / 100 : 0;
 }
 
+function shortAgentMenuId(prefix: 'M' | 'V', documentId: unknown): string {
+  const input = String(documentId ?? '').trim();
+  let hash = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const body = (hash >>> 0).toString(36).toUpperCase().padStart(6, '0').slice(-6);
+  return `${prefix}${body}`;
+}
+
+function toAgentMenuItemId(item: any): string {
+  return shortAgentMenuId('M', item?.documentId);
+}
+
+function toAgentMenuVariantId(variant: any): string {
+  return shortAgentMenuId('V', variant?.documentId);
+}
+
 function toCompactMenuOption(option: any) {
   const name = typeof option?.name === 'string' ? option.name.trim() : '';
   if (!name) return null;
@@ -976,7 +995,7 @@ function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | nul
       if (!name || !variant?.documentId) return null;
       const priceDelta = Number(variant.priceDelta ?? 0);
       return {
-        id: variant.documentId,
+        id: toAgentMenuVariantId(variant),
         name,
         price: toMoneyNumber(basePrice + (Number.isFinite(priceDelta) ? priceDelta : 0)),
       };
@@ -987,7 +1006,7 @@ function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | nul
     .filter(Boolean);
 
   return {
-    id: item.documentId,
+    id: toAgentMenuItemId(item),
     name: item.name,
     price: basePrice,
     ...(activePromotion ? { regularPrice: activePromotion.regularPrice, promotion: activePromotion } : {}),
@@ -1197,6 +1216,62 @@ function parsePreOrderItems(input: unknown): any[] {
       quantity: Math.max(1, Number(item.quantity) || 1),
       selectedOptions: normalizeSelectedOptions(item.selectedOptions ?? item.options),
     }));
+}
+
+async function normalizeAgentMenuReferences(strapiInstance: any, restaurantDocumentId: string, preOrderItems: any[]) {
+  const isShortAgentId = (value: unknown) => /^[MV][0-9A-Z]{6}$/i.test(String(value ?? '').trim());
+  const needsResolution = preOrderItems.some((item) =>
+    isShortAgentId(item?.menuItemDocumentId) ||
+    isShortAgentId(item?.variantDocumentId) ||
+    (item?.selectedOptions ?? []).some((option: any) => isShortAgentId(option?.menuItemDocumentId)),
+  );
+  if (!needsResolution) return;
+
+  const items = await findAllDocuments(strapiInstance.documents('api::menu-item.menu-item'), {
+    filters: {
+      restaurant: { documentId: { $eq: restaurantDocumentId } },
+      isAvailable: { $eq: true },
+      deleted: { $ne: true },
+    },
+    fields: ['documentId'],
+    populate: {
+      variants: { fields: ['documentId'] },
+    },
+  });
+
+  const itemIds = new Map<string, string>();
+  const variantIds = new Map<string, string>();
+  for (const item of items ?? []) {
+    const documentId = String(item?.documentId ?? '').trim();
+    if (!documentId) continue;
+    itemIds.set(toAgentMenuItemId(item).toUpperCase(), documentId);
+    itemIds.set(documentId, documentId);
+
+    for (const variant of item?.variants ?? []) {
+      const variantDocumentId = String(variant?.documentId ?? '').trim();
+      if (!variantDocumentId) continue;
+      variantIds.set(toAgentMenuVariantId(variant).toUpperCase(), variantDocumentId);
+      variantIds.set(variantDocumentId, variantDocumentId);
+    }
+  }
+
+  const resolve = (value: unknown, map: Map<string, string>) => {
+    const id = String(value ?? '').trim();
+    if (!id) return id;
+    return map.get(id) ?? map.get(id.toUpperCase()) ?? id;
+  };
+
+  for (const item of preOrderItems) {
+    item.menuItemDocumentId = resolve(item.menuItemDocumentId, itemIds);
+    if (typeof item.variantDocumentId === 'string' && item.variantDocumentId.trim()) {
+      item.variantDocumentId = resolve(item.variantDocumentId, variantIds);
+    }
+    for (const option of item.selectedOptions ?? []) {
+      if (typeof option?.menuItemDocumentId === 'string' && option.menuItemDocumentId.trim()) {
+        option.menuItemDocumentId = resolve(option.menuItemDocumentId, itemIds);
+      }
+    }
+  }
 }
 
 function normalizePublicDateInput(input: unknown): string | null {
@@ -2064,6 +2139,7 @@ export default {
 
     const preOrderItems = parsePreOrderItems(body.preOrderItems);
     if (preOrderItems.length === 0) return ctx.badRequest('At least one menu item is required.');
+    await normalizeAgentMenuReferences(strapiInstance, restaurant.documentId, preOrderItems);
 
     const optionValidationError = await validateAndNormalizePreOrderOptions(strapiInstance, preOrderItems);
     if (optionValidationError) return ctx.badRequest(optionValidationError);
@@ -2453,6 +2529,7 @@ export default {
       if (preOrderItems.length === 0) {
         return badOrderRequest('At least one menu item is required for an order.');
       }
+      await normalizeAgentMenuReferences(strapiInstance, restaurant.documentId, preOrderItems);
       const optionValidationError = await validateAndNormalizePreOrderOptions(strapiInstance, preOrderItems);
       if (optionValidationError) {
         return badOrderRequest(optionValidationError, { preOrderItems });
@@ -2786,6 +2863,7 @@ export default {
     // Accept optional array of pre-ordered menu items submitted with the booking.
     // Shape: [{ menuItemDocumentId, variantDocumentId?, quantity?, course?, notes?, selectedOptions? }]
     const preOrderItems = parsePreOrderItems(body.preOrderItems);
+    await normalizeAgentMenuReferences(strapiInstance, restaurant.documentId, preOrderItems);
     const optionValidationError = await validateAndNormalizePreOrderOptions(strapiInstance, preOrderItems);
     if (optionValidationError) return ctx.badRequest(optionValidationError);
     for (const item of preOrderItems) {

@@ -57,7 +57,7 @@ export function buildSheAnswersServerTools(
   if (options.allowOrders === true) {
     tools.push({
       name: 'get_menu',
-      description: `Fetch the compact live menu for this restaurant. Returns only data[].id, name, price, and optional variants/options. Use item id as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. If the order date is known, include date so weekday promotions are reflected. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Fetch the compact live menu for this restaurant. Returns only data[].id, name, price, and optional variants/options. The id is a short menu id; copy it exactly as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. If the order date is known, include date so weekday promotions are reflected. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/agent-menu`,
       method: 'GET',
       parameters: [
@@ -132,7 +132,7 @@ export function buildSheAnswersServerTools(
         {
           name: 'preOrderItems',
           type: 'string',
-          description: 'JSON string array, e.g. [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}], where menuItemDocumentId is the item id from get_menu. For variants use variantDocumentId from get_menu variants. For meal deals, modifiers, toppings, extras, or included choices use selectedOptions under the parent item, e.g. [{"menuItemDocumentId":"parent123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Never send toppings/extras as standalone parent items. Use notes for removals or item-specific notes.',
+          description: 'JSON string array, e.g. [{"menuItemDocumentId":"MABC123","quantity":2,"notes":"No onions"}], where menuItemDocumentId is the short item id from get_menu. For variants use the short variantDocumentId from get_menu variants. For meal deals, modifiers, toppings, extras, or included choices use selectedOptions under the parent item, e.g. [{"menuItemDocumentId":"MABC123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Never send toppings/extras as standalone parent items. Use notes for removals or item-specific notes.',
           required: true,
         },
       ],

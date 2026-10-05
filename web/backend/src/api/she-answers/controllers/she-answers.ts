@@ -529,7 +529,7 @@ function buildServerTools(
   if (options.allowOrders === true) {
     tools.push({
       name: 'get_menu',
-      description: `Fetch the compact live menu for this restaurant. Returns only data[].id, name, price, and optional variants/options. Use item id as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Fetch the compact live menu for this restaurant. Returns only data[].id, name, price, and optional variants/options. The id is a short menu id; copy it exactly as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/agent-menu`,
       method: 'GET' as const,
       parameters: [
@@ -667,7 +667,7 @@ function buildServerTools(
           name: 'preOrderItems',
           type: 'string' as const,
           description:
-            'JSON string array of order items. Example: [{"menuItemDocumentId":"abc123","quantity":2,"notes":"No onions"}], where menuItemDocumentId is the item id from get_menu. For variants use variantDocumentId from get_menu variants. For meal deals, modifiers, toppings, extras, or chosen included items under the parent item, use [{"menuItemDocumentId":"parent123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Never send toppings/extras as standalone parent items. Use notes for removals or item-specific notes.',
+            'JSON string array of order items. Example: [{"menuItemDocumentId":"MABC123","quantity":2,"notes":"No onions"}], where menuItemDocumentId is the short item id from get_menu. For variants use the short variantDocumentId from get_menu variants. For meal deals, modifiers, toppings, extras, or chosen included items under the parent item, use [{"menuItemDocumentId":"MABC123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Never send toppings/extras as standalone parent items. Use notes for removals or item-specific notes.',
           required: true,
         },
       ],
