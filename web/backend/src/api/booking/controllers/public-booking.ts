@@ -1098,7 +1098,13 @@ function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | nul
   };
 }
 
-function toCompactAgentMenuPayload(items: any[], restaurant?: any, date?: string | null, time?: string | null) {
+function toCompactAgentMenuPayload(
+  items: any[],
+  restaurant?: any,
+  date?: string | null,
+  time?: string | null,
+  meta?: Record<string, unknown>,
+) {
   const optionGroups = new Map<string, { id: string; options: any[] }>();
   const data = items.map((item: any) => {
     const compact = toCompactAgentMenuItem(item, restaurant, date, time);
@@ -1119,8 +1125,37 @@ function toCompactAgentMenuPayload(items: any[], restaurant?: any, date?: string
 
   return {
     data,
+    ...(meta ? { meta } : {}),
     ...(optionGroups.size > 0 ? { optionGroups: Array.from(optionGroups.values()) } : {}),
   };
+}
+
+function clampAgentMenuPageSize(value: unknown): number {
+  const parsed = Number(value ?? 100);
+  if (!Number.isFinite(parsed)) return 100;
+  return Math.max(1, Math.min(100, Math.floor(parsed)));
+}
+
+function agentMenuTextMatches(value: unknown, query: string): boolean {
+  return normalizedKey(value).includes(query);
+}
+
+function agentMenuItemMatchesQuery(item: any, query: string): boolean {
+  if (!query) return true;
+  if (agentMenuTextMatches(item?.name, query)) return true;
+  if (agentMenuTextMatches(item?.category?.name, query)) return true;
+  if ((item?.variants ?? []).some((variant: any) => agentMenuTextMatches(variant?.name, query))) return true;
+  if ((item?.modifiers ?? []).some((modifier: any) => agentMenuTextMatches(modifier?.name, query))) return true;
+  if (effectiveIncludedComponentsForMenuItem(item).some((component) => agentMenuTextMatches(component?.name, query))) {
+    return true;
+  }
+  return false;
+}
+
+function agentMenuItemMatchesCategory(item: any, categoryQuery: string, categoryId?: string): boolean {
+  if (categoryId && item?.category?.documentId === categoryId) return true;
+  if (!categoryQuery) return !categoryId;
+  return agentMenuTextMatches(item?.category?.name, categoryQuery);
 }
 
 function attachChildOnlyOptions(items: any[]): any[] {
@@ -3073,7 +3108,16 @@ export default {
 
   async getPublicAgentMenu(ctx: any) {
     const strapiInstance = strapi as any;
-    const { slug, date, time } = ctx.query as { slug?: string; date?: string; time?: string };
+    const { slug, date, time, q, category, categoryId, page, pageSize } = ctx.query as {
+      slug?: string;
+      date?: string;
+      time?: string;
+      q?: string;
+      category?: string;
+      categoryId?: string;
+      page?: string;
+      pageSize?: string;
+    };
 
     if (!slug) return ctx.badRequest('Missing required query param: slug.');
 
@@ -3099,11 +3143,52 @@ export default {
       sort: ['sortOrder:asc', 'name:asc'],
     });
 
+    const allItems = attachChildOnlyOptions(items).filter((item: any) => !isChildOnlyMenuItem(item));
+    const normalizedQuery = normalizedKey(q);
+    const normalizedCategory = normalizedKey(category);
+    const categoryDocumentId = typeof categoryId === 'string' && categoryId.trim() ? categoryId.trim() : '';
+    const filteredItems = allItems.filter((item: any) =>
+      agentMenuItemMatchesCategory(item, normalizedCategory, categoryDocumentId) &&
+      agentMenuItemMatchesQuery(item, normalizedQuery),
+    );
+    const currentPage = Math.max(1, Math.floor(Number(page ?? 1) || 1));
+    const currentPageSize = clampAgentMenuPageSize(pageSize);
+    const start = (currentPage - 1) * currentPageSize;
+    const pagedItems = filteredItems.slice(start, start + currentPageSize);
+    type AgentMenuCategoryMeta = { id: string | null; name: string; count: number };
+    const categoryCounts = allItems.reduce((acc: Record<string, AgentMenuCategoryMeta>, item: any) => {
+      const name = typeof item?.category?.name === 'string' && item.category.name.trim()
+        ? item.category.name.trim()
+        : 'Uncategorised';
+      const key = normalizedKey(name) || 'uncategorised';
+      const existing = acc[key] ?? {
+        id: typeof item?.category?.documentId === 'string' ? item.category.documentId : null,
+        name,
+        count: 0,
+      };
+      existing.count += 1;
+      acc[key] = existing;
+      return acc;
+    }, {});
+
     ctx.body = toCompactAgentMenuPayload(
-      attachChildOnlyOptions(items).filter((item: any) => !isChildOnlyMenuItem(item)),
+      pagedItems,
       restaurant,
       date,
       time,
+      {
+        totalItems: allItems.length,
+        matchedItems: filteredItems.length,
+        returnedItems: pagedItems.length,
+        page: currentPage,
+        pageSize: currentPageSize,
+        hasMore: start + pagedItems.length < filteredItems.length,
+        ...(normalizedQuery ? { q } : {}),
+        ...(normalizedCategory ? { category } : {}),
+        ...(categoryDocumentId ? { categoryId: categoryDocumentId } : {}),
+        categories: (Object.values(categoryCounts) as AgentMenuCategoryMeta[])
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      },
     );
   },
 };

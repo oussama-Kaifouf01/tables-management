@@ -57,12 +57,16 @@ export function buildSheAnswersServerTools(
   if (options.allowOrders === true) {
     tools.push({
       name: 'get_menu',
-      description: `Fetch the compact live menu for this restaurant. Returns data[].id, name, price, optional includes, variants, and optionGroupId, plus top-level optionGroups. includes are fixed meal-deal components the backend adds automatically. optionGroups contain customer choices/extras; when an item has optionGroupId, use the matching option group names as selectedOptions. The item id is a short menu id; copy it exactly as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. If the order date is known, include date so weekday promotions are reflected. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Fetch the compact live menu for this restaurant. The response is paginated and searchable: meta.hasMore means more items exist, so call again with page, q, or category if needed. Returns data[].id, name, price, optional includes, variants, and optionGroupId, plus top-level optionGroups. includes are fixed meal-deal components the backend adds automatically. optionGroups contain customer choices/extras; when an item has optionGroupId, use the matching option group names as selectedOptions. The item id is a short menu id; copy it exactly as menuItemDocumentId when creating an order. Always call this before discussing menu items, prices, or creating an order. If the caller asks for a menu section or item not present in the current page, call get_menu again with q or category instead of saying it is unavailable. If the order date is known, include date so weekday promotions are reflected. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/agent-menu`,
       method: 'GET',
       parameters: [
         { name: 'slug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
         { name: 'date', type: 'string', description: 'Order date in YYYY-MM-DD format when known, used for weekday promotions', required: false },
+        { name: 'q', type: 'string', description: 'Optional search text for an item, deal, topping, or menu section, e.g. "arancini", "dessert", "pizza"', required: false },
+        { name: 'category', type: 'string', description: 'Optional category/section name from meta.categories, e.g. "Pizza", "Desserts", "Drinks"', required: false },
+        { name: 'page', type: 'number', description: 'Optional page number. Use when meta.hasMore is true and you need more results.', required: false },
+        { name: 'pageSize', type: 'number', description: 'Optional page size, maximum 100. Default is 100.', required: false },
       ],
     });
 
