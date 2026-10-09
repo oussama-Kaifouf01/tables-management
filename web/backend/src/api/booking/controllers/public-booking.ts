@@ -7,8 +7,8 @@ import {
   getRevolutCheckoutUrl,
   getRevolutOrderId,
   getRevolutOrderToken,
-  retrieveRevolutOrder,
 } from '../../../services/revolutMerchant';
+import { refreshRevolutOrderPaymentStatus } from '../../../services/revolutOrderReconciliation';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
 type Coordinates = { latitude: number; longitude: number };
 
@@ -561,23 +561,6 @@ async function getCouponPreview(
     deliveryFee: Math.max(0, Number(deliveryFee ?? 0) || 0),
     total: roundMoney(Math.max(0, totals.total - discountAmount)),
   };
-}
-
-function mapRevolutPaymentStatus(revolutOrder: any): 'pending' | 'paid' | 'failed' | 'refunded' {
-  const candidates = [
-    revolutOrder?.state,
-    revolutOrder?.status,
-    ...(Array.isArray(revolutOrder?.payments)
-      ? revolutOrder.payments.flatMap((payment: any) => [payment?.state, payment?.status])
-      : []),
-  ]
-    .map((value) => String(value ?? '').trim().toLowerCase())
-    .filter(Boolean);
-
-  if (candidates.some((value) => ['refunded', 'partially_refunded'].includes(value))) return 'refunded';
-  if (candidates.some((value) => ['completed', 'paid', 'captured', 'authorised', 'authorized'].includes(value))) return 'paid';
-  if (candidates.some((value) => ['failed', 'cancelled', 'canceled', 'declined', 'expired'].includes(value))) return 'failed';
-  return 'pending';
 }
 
 function roundMoney(value: number) {
@@ -1664,42 +1647,10 @@ export default {
       return;
     }
 
-    const revolutOrder = await retrieveRevolutOrder({
-      apiKey: revolutConfig.apiKey,
-      environment: revolutConfig.environment,
-      orderId: order.paymentProviderOrderId,
+    const refreshed = await refreshRevolutOrderPaymentStatus(strapiInstance, order, {
+      source: 'public-payment-status',
     });
-    const nextPaymentStatus = mapRevolutPaymentStatus(revolutOrder);
-    const updated = await strapiInstance.documents('api::customer-order.customer-order').update({
-      documentId: order.documentId,
-      data: {
-        paymentStatus: nextPaymentStatus,
-        ...(nextPaymentStatus === 'paid'
-          ? {
-              ...(order.paidAt ? {} : { paidAt: new Date().toISOString() }),
-              sendNotification: true,
-              seenByRestaurant: false,
-            }
-          : {}),
-        metadata: {
-          ...(order.metadata ?? {}),
-          revolut: {
-            ...((order.metadata ?? {}) as any).revolut,
-            lastStatus: revolutOrder?.state ?? revolutOrder?.status ?? null,
-            lastCheckedAt: new Date().toISOString(),
-          },
-        },
-      },
-    });
-
-    const hydrated = await strapiInstance.documents('api::customer-order.customer-order').findOne({
-      documentId: updated.documentId,
-      populate: {
-        restaurant: { fields: ['name', 'slug', 'timezoneId', 'currency'] },
-        preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
-      },
-    });
-    ctx.body = { data: orderStatusPayload(hydrated ?? updated) };
+    ctx.body = { data: orderStatusPayload(refreshed.order ?? order) };
   },
 
   async checkAvailability(ctx: any) {

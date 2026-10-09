@@ -1357,6 +1357,42 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     return nextOrder
   }, [persistedOrder, slug])
 
+  const refreshPersistedPaymentStatusUntilSettled = useCallback(async () => {
+    let latestOrder: PersistedPublicOrder | null = null
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      latestOrder = await refreshPersistedPaymentStatus().catch(() => null)
+      if (
+        latestOrder?.paymentStatus === 'paid' ||
+        latestOrder?.paymentStatus === 'failed' ||
+        latestOrder?.paymentStatus === 'refunded'
+      ) {
+        return latestOrder
+      }
+      await new Promise((resolve) => window.setTimeout(resolve, attempt < 3 ? 1500 : 3000))
+    }
+    return latestOrder
+  }, [refreshPersistedPaymentStatus])
+
+  useEffect(() => {
+    if (persistedOrder?.paymentMethod !== 'card' || persistedOrder.paymentStatus !== 'pending') return
+
+    let cancelled = false
+    const pollPaymentStatus = async () => {
+      const updatedOrder = await refreshPersistedPaymentStatus().catch(() => null)
+      if (cancelled || !updatedOrder) return
+      if (updatedOrder.paymentStatus === 'paid') {
+        restorePersistedOrder(updatedOrder)
+      }
+    }
+    const interval = window.setInterval(pollPaymentStatus, 15000)
+    void pollPaymentStatus()
+    return () => {
+      cancelled = true
+      window.clearInterval(interval)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persistedOrder?.documentId, persistedOrder?.paymentMethod, persistedOrder?.paymentStatus, refreshPersistedPaymentStatus])
+
   useEffect(() => {
     if (!orderDocumentId) return
 
@@ -2829,14 +2865,18 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               onSuccess={async () => {
                 setPaymentCheckoutLoading(true)
                 setPaymentCheckoutError(null)
-                const updatedOrder = await refreshPersistedPaymentStatus().catch(() => null)
+                const updatedOrder = await refreshPersistedPaymentStatusUntilSettled().catch(() => null)
                 setPaymentCheckoutLoading(false)
-                setPaymentCheckoutOpen(false)
-                if (updatedOrder) {
+                if (updatedOrder?.paymentStatus === 'paid') {
+                  setPaymentCheckoutOpen(false)
                   restorePersistedOrder(updatedOrder)
                   return
                 }
-                setConfirmed(true)
+                if (updatedOrder?.paymentStatus === 'failed' || updatedOrder?.paymentStatus === 'refunded') {
+                  setPaymentCheckoutError('Payment could not be confirmed. Please try again or choose pay on arrival.')
+                  return
+                }
+                setPaymentCheckoutError('Payment is still being confirmed. Please keep this page open for a moment.')
               }}
               onError={(message) => {
                 setPaymentCheckoutError(message)
