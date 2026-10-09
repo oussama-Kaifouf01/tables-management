@@ -216,6 +216,50 @@ function writePersistedOrder(slug: string, order: PersistedPublicOrder | null) {
   }
 }
 
+function paymentTrackingSnapshot(order: PersistedPublicOrder) {
+  return JSON.stringify({
+    paymentMethod: order.paymentMethod ?? null,
+    paymentStatus: order.paymentStatus ?? null,
+    paymentProvider: order.paymentProvider ?? null,
+    paymentCheckoutUrl: order.paymentCheckoutUrl ?? null,
+    paymentCheckoutToken: order.paymentCheckoutToken ?? null,
+    paymentAmount: order.paymentAmount ?? null,
+    paymentCurrency: order.paymentCurrency ?? null,
+    paidAt: order.paidAt ?? null,
+    discountAmount: order.discountAmount ?? null,
+    discountCode: order.discountCode ?? null,
+    coupon: order.coupon ?? null,
+    total: order.total,
+  })
+}
+
+function applyPaymentPayloadToPersistedOrder(
+  order: PersistedPublicOrder,
+  payload: any,
+): PersistedPublicOrder {
+  return {
+    ...order,
+    paymentMethod: payload.paymentMethod === 'card' ? 'card' : 'pay_on_arrival',
+    paymentStatus:
+      payload.paymentStatus === 'paid' ||
+      payload.paymentStatus === 'pending' ||
+      payload.paymentStatus === 'failed' ||
+      payload.paymentStatus === 'refunded'
+        ? payload.paymentStatus
+        : order.paymentStatus,
+    paymentProvider: payload.paymentProvider ?? order.paymentProvider,
+    paymentCheckoutUrl: payload.paymentCheckoutUrl ?? order.paymentCheckoutUrl,
+    paymentCheckoutToken: payload.paymentCheckoutToken ?? order.paymentCheckoutToken,
+    paymentAmount: payload.paymentAmount == null ? order.paymentAmount : Number(payload.paymentAmount),
+    paymentCurrency: payload.paymentCurrency ?? order.paymentCurrency,
+    paidAt: payload.paidAt ?? order.paidAt,
+    discountAmount: payload.discountAmount == null ? order.discountAmount : Number(payload.discountAmount),
+    discountCode: payload.discountCode ?? order.discountCode ?? null,
+    coupon: payload.coupon ?? order.coupon ?? null,
+    total: Number(payload.total ?? order.total),
+  }
+}
+
 function readPublicOrderDraft(slug: string): PublicOrderDraft | null {
   if (!slug || typeof window === 'undefined') return null
   try {
@@ -469,46 +513,60 @@ function RevolutEmbeddedCheckout({
     if (!targetRef.current || !orderToken || !publicToken) return
 
     let destroyed = false
+    let retryTimer: number | null = null
     let checkoutInstance: { destroy: () => void } | null = null
     const mode: RevolutMode = environment === 'production' ? 'prod' : 'sandbox'
+    let attempt = 0
 
     setCheckoutLoading(true)
 
-    RevolutCheckout.embeddedCheckout({
-      publicToken,
-      mode,
-      locale: 'auto',
-      target: targetRef.current,
-      email: email?.trim() || undefined,
-      createOrder: async () => ({ publicId: orderToken }),
-      onSuccess: (payload) => {
-        onSuccessRef.current(payload?.orderId)
-      },
-      onError: (payload) => {
-        const message =
-          payload?.error?.message ||
-          'Payment failed. Please try again or choose pay on arrival.'
-        onErrorRef.current(message)
-      },
-      onCancel: () => {
-        onErrorRef.current('Payment was cancelled. You can try again or choose pay on arrival.')
-      },
-    })
-      .then((instance) => {
-        if (destroyed) {
-          instance.destroy()
-          return
-        }
-        checkoutInstance = instance
-        setCheckoutLoading(false)
+    const mountCheckout = () => {
+      if (destroyed || !targetRef.current) return
+      RevolutCheckout.embeddedCheckout({
+        publicToken,
+        mode,
+        locale: 'auto',
+        target: targetRef.current,
+        email: email?.trim() || undefined,
+        createOrder: async () => ({ publicId: orderToken }),
+        onSuccess: (payload) => {
+          onSuccessRef.current(payload?.orderId)
+        },
+        onError: (payload) => {
+          const message =
+            payload?.error?.message ||
+            'Payment failed. Please try again or choose pay on arrival.'
+          onErrorRef.current(message)
+        },
+        onCancel: () => {
+          onErrorRef.current('Payment was cancelled. You can try again or choose pay on arrival.')
+        },
       })
-      .catch((error) => {
-        setCheckoutLoading(false)
-        onErrorRef.current(error instanceof Error ? error.message : 'Unable to load Revolut checkout.')
-      })
+        .then((instance) => {
+          if (destroyed) {
+            instance.destroy()
+            return
+          }
+          checkoutInstance = instance
+          setCheckoutLoading(false)
+        })
+        .catch((error) => {
+          if (destroyed) return
+          if (attempt < 2) {
+            attempt += 1
+            retryTimer = window.setTimeout(mountCheckout, attempt * 1500)
+            return
+          }
+          setCheckoutLoading(false)
+          onErrorRef.current(error instanceof Error ? error.message : 'Unable to load Revolut checkout.')
+        })
+    }
+
+    mountCheckout()
 
     return () => {
       destroyed = true
+      if (retryTimer != null) window.clearTimeout(retryTimer)
       checkoutInstance?.destroy()
     }
   }, [email, environment, orderToken, publicToken])
@@ -671,6 +729,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [persistedOrder, setPersistedOrder] = useState<PersistedPublicOrder | null>(() =>
     readPersistedOrder(slug),
   )
+  const persistedOrderRef = useRef<PersistedPublicOrder | null>(persistedOrder)
+  const paymentStatusRequestRef = useRef<Promise<PersistedPublicOrder | null> | null>(null)
+
+  useEffect(() => {
+    persistedOrderRef.current = persistedOrder
+  }, [persistedOrder])
 
   // Track collection orders end-to-end while the customer keeps the page open.
   useEffect(() => {
@@ -1324,42 +1388,41 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }
 
   const refreshPersistedPaymentStatus = useCallback(async () => {
-    if (!persistedOrder?.documentId) return null
+    const baseOrder = persistedOrderRef.current
+    if (!baseOrder?.documentId) return null
+    if (paymentStatusRequestRef.current) return paymentStatusRequestRef.current
 
-    const paymentRes = await fetch(`${STRAPI_URL}/api/public/orders/${persistedOrder.documentId}/payment-status`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-    })
-    const paymentBody = await paymentRes.json().catch(() => null)
-    if (!paymentRes.ok || !paymentBody?.data?.documentId) return null
+    const request = (async () => {
+      const paymentRes = await fetch(`${STRAPI_URL}/api/public/orders/${baseOrder.documentId}/payment-status`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+      })
+      const paymentBody = await paymentRes.json().catch(() => null)
+      if (!paymentRes.ok || !paymentBody?.data?.documentId) return null
 
-    const payload = paymentBody.data
-    const nextOrder: PersistedPublicOrder = {
-      ...persistedOrder,
-      paymentMethod: payload.paymentMethod === 'card' ? 'card' : 'pay_on_arrival',
-      paymentStatus:
-        payload.paymentStatus === 'paid' ||
-        payload.paymentStatus === 'pending' ||
-        payload.paymentStatus === 'failed' ||
-        payload.paymentStatus === 'refunded'
-          ? payload.paymentStatus
-          : persistedOrder.paymentStatus,
-      paymentProvider: payload.paymentProvider ?? persistedOrder.paymentProvider,
-      paymentCheckoutUrl: payload.paymentCheckoutUrl ?? persistedOrder.paymentCheckoutUrl,
-      paymentCheckoutToken: payload.paymentCheckoutToken ?? persistedOrder.paymentCheckoutToken,
-      paymentAmount: payload.paymentAmount == null ? persistedOrder.paymentAmount : Number(payload.paymentAmount),
-      paymentCurrency: payload.paymentCurrency ?? persistedOrder.paymentCurrency,
-      paidAt: payload.paidAt ?? persistedOrder.paidAt,
-      discountAmount: payload.discountAmount == null ? persistedOrder.discountAmount : Number(payload.discountAmount),
-      discountCode: payload.discountCode ?? persistedOrder.discountCode ?? null,
-      coupon: payload.coupon ?? persistedOrder.coupon ?? null,
-      total: Number(payload.total ?? persistedOrder.total),
+      const nextOrder = applyPaymentPayloadToPersistedOrder(baseOrder, paymentBody.data)
+      if (paymentTrackingSnapshot(nextOrder) !== paymentTrackingSnapshot(baseOrder)) {
+        setPersistedOrder((current) => {
+          const source = current?.documentId === baseOrder.documentId ? current : baseOrder
+          const next = applyPaymentPayloadToPersistedOrder(source, paymentBody.data)
+          if (paymentTrackingSnapshot(next) === paymentTrackingSnapshot(source)) return current
+          persistedOrderRef.current = next
+          writePersistedOrder(slug, next)
+          return next
+        })
+      }
+      return nextOrder
+    })()
+
+    paymentStatusRequestRef.current = request
+    try {
+      return await request
+    } finally {
+      if (paymentStatusRequestRef.current === request) {
+        paymentStatusRequestRef.current = null
+      }
     }
-
-    setPersistedOrder(nextOrder)
-    writePersistedOrder(slug, nextOrder)
-    return nextOrder
-  }, [persistedOrder, slug])
+  }, [slug])
 
   const refreshPersistedPaymentStatusUntilSettled = useCallback(async () => {
     let latestOrder: PersistedPublicOrder | null = null
@@ -1379,23 +1442,27 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
   useEffect(() => {
     if (persistedOrder?.paymentMethod !== 'card' || persistedOrder.paymentStatus !== 'pending') return
+    if (paymentCheckoutOpen) return
 
     let cancelled = false
+    let timeout: number | null = null
     const pollPaymentStatus = async () => {
+      if (typeof document !== 'undefined' && document.hidden) return
       const updatedOrder = await refreshPersistedPaymentStatus().catch(() => null)
       if (cancelled || !updatedOrder) return
       if (updatedOrder.paymentStatus === 'paid') {
         restorePersistedOrder(updatedOrder)
       }
     }
-    const interval = window.setInterval(pollPaymentStatus, 15000)
-    void pollPaymentStatus()
+    timeout = window.setTimeout(pollPaymentStatus, 30000)
+    const interval = window.setInterval(pollPaymentStatus, 60000)
     return () => {
       cancelled = true
+      if (timeout != null) window.clearTimeout(timeout)
       window.clearInterval(interval)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [persistedOrder?.documentId, persistedOrder?.paymentMethod, persistedOrder?.paymentStatus, refreshPersistedPaymentStatus])
+  }, [persistedOrder?.documentId, persistedOrder?.paymentMethod, persistedOrder?.paymentStatus, paymentCheckoutOpen, refreshPersistedPaymentStatus])
 
   useEffect(() => {
     if (!orderDocumentId) return
