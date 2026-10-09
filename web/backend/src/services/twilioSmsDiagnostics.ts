@@ -292,7 +292,7 @@ async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
     'sendNotification',
   ];
   if (contentTypeUid === 'api::customer-order.customer-order') {
-    fields.push('fulfillmentMethod');
+    fields.push('fulfillmentMethod', 'paymentMethod', 'paymentStatus');
   }
 
   let order: any;
@@ -384,7 +384,8 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
       return;
     }
 
-    if (order.sendNotification === false) {
+    const isPaidCardOrder = order.paymentMethod === 'card' && order.paymentStatus === 'paid';
+    if (order.sendNotification === false && !isPaidCardOrder) {
       recordTwilioSmsDiagnosticEvent({
         ...baseLogArgs(order),
         eventType: 'sms_skipped_notification_disabled',

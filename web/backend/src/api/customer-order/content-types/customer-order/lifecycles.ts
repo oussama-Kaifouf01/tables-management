@@ -649,6 +649,12 @@ export default {
       previousPaymentStatus !== 'paid'
     ) {
       await releaseOrderToRestaurant(event.result)
+      if (event.result?.status === 'approved') {
+        await sendReadyTimeSmsForApprovedOrder({
+          orderDocumentId: event.result.documentId,
+          contentTypeUid: 'api::customer-order.customer-order',
+        })
+      }
     }
 
     const newStatus = event.result?.status
