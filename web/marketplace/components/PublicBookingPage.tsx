@@ -514,16 +514,20 @@ function RevolutEmbeddedCheckout({
   }, [email, environment, orderToken, publicToken])
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 rounded-2xl bg-gray-50 px-4 py-3">
+    <div className="revolut-checkout-surface space-y-3 sm:space-y-4" style={{ colorScheme: 'light' }}>
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2.5 shadow-sm sm:px-4 sm:py-3">
         <span className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900">
           <CreditCard className="h-4 w-4 text-amber-700" />
           Revolut Checkout
         </span>
         <span className="shrink-0 text-sm font-semibold text-gray-900">{amountLabel}</span>
       </div>
-      <div className="relative min-h-[420px] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-        <div ref={targetRef} className="min-h-[420px] w-full" />
+      <div className="relative min-h-[560px] overflow-hidden bg-white sm:min-h-[620px] lg:min-h-[680px]">
+        <div
+          ref={targetRef}
+          className="revolut-checkout-mount min-h-[560px] w-full bg-white text-gray-950 sm:min-h-[620px] lg:min-h-[680px]"
+          style={{ colorScheme: 'light' }}
+        />
         {checkoutLoading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white px-6 text-center text-sm text-gray-500">
             <Loader2 className="h-5 w-5 animate-spin text-amber-700" />
@@ -2824,8 +2828,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     const paymentAmountLabel = formatMoney(paymentAmount)
 
     return (
-      <FullWidthBottomSheet open={paymentCheckoutOpen} onClose={() => setPaymentCheckoutOpen(false)}>
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
+      <FullWidthBottomSheet
+        open={paymentCheckoutOpen}
+        onClose={() => setPaymentCheckoutOpen(false)}
+        className="revolut-checkout-overlay"
+        contentClassName="!h-dvh !max-h-dvh !rounded-none !bg-white sm:!h-[94dvh] sm:!max-h-[94dvh] sm:!rounded-t-3xl lg:!h-dvh lg:!max-h-dvh lg:!w-[min(620px,48vw)] lg:!rounded-l-3xl lg:!rounded-tr-none"
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 bg-white px-4 py-3 sm:px-5 sm:py-4" style={{ colorScheme: 'light' }}>
           <div>
             <p className="text-base font-semibold text-gray-900">Revolut Checkout</p>
             <p className="text-xs text-gray-500">
@@ -2842,7 +2851,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto bg-white px-3 py-3 sm:px-5 sm:py-4" style={{ colorScheme: 'light' }}>
           {paymentCheckoutLoading && (
             <div className="mb-3 flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2 text-xs font-medium text-gray-600">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -202,6 +202,58 @@ a {
   display: none;
 }
 
+.revolut-checkout-overlay,
+.revolut-checkout-surface,
+.revolut-checkout-mount {
+  color-scheme: light;
+}
+
+.revolut-checkout-surface {
+  background: #ffffff;
+  color: #111827;
+}
+
+.revolut-checkout-mount,
+.revolut-checkout-mount > * {
+  max-width: 100%;
+}
+
+.revolut-checkout-mount :where(h1, h2, h3, h4, p, span, label, legend, button, div) {
+  color-scheme: light;
+}
+
+.revolut-checkout-mount :where(iframe) {
+  display: block;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 560px;
+  border: 0;
+  background: #ffffff;
+  color-scheme: light;
+}
+
+.revolut-checkout-mount :where(
+  [class*="PromotionalBanner"],
+  [class*="promotional-banner"],
+  [class*="promo-banner"],
+  [class*="Reward"],
+  [class*="reward"],
+  [class*="Upsell"],
+  [class*="upsell"],
+  [data-testid*="promotional"],
+  [data-testid*="reward"],
+  [data-testid*="upsell"]
+) {
+  display: none !important;
+}
+
+@media (max-width: 640px) {
+  .revolut-checkout-mount,
+  .revolut-checkout-mount :where(iframe) {
+    min-height: calc(100dvh - 156px);
+  }
+}
+
 .assistant-markdown p {
   margin: 0 0 0.5rem;
 }
