@@ -77,6 +77,14 @@ type FulfillmentMethod = 'pickup' | 'delivery'
 type CollectionOrderStatus = 'request' | 'approved' | 'arrived' | 'in_delivery' | 'left' | 'canceled'
 type PaymentMethod = 'pay_on_arrival' | 'card'
 type PaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded'
+type RevolutBillingAddress = {
+  countryCode: any
+  postcode: string
+  region?: string
+  city?: string
+  streetLine1?: string
+  streetLine2?: string
+}
 
 const DIETARY_ICON_MAP: Record<string, LucideIcon> = {
   Milk,
@@ -257,6 +265,85 @@ function applyPaymentPayloadToPersistedOrder(
     discountCode: payload.discountCode ?? order.discountCode ?? null,
     coupon: payload.coupon ?? order.coupon ?? null,
     total: Number(payload.total ?? order.total),
+  }
+}
+
+const COUNTRY_NAME_TO_CODE: Record<string, string> = {
+  england: 'GB',
+  'united kingdom': 'GB',
+  uk: 'GB',
+  'great britain': 'GB',
+  scotland: 'GB',
+  wales: 'GB',
+  ireland: 'IE',
+  italy: 'IT',
+  italia: 'IT',
+  france: 'FR',
+  spain: 'ES',
+  espana: 'ES',
+  españa: 'ES',
+  germany: 'DE',
+  deutschland: 'DE',
+  morocco: 'MA',
+  maroc: 'MA',
+}
+
+function normalizeCountryCode(value: unknown): string | null {
+  const raw = String(value ?? '').trim()
+  if (!raw) return null
+  if (/^[a-z]{2}$/i.test(raw)) return raw.toUpperCase()
+  return COUNTRY_NAME_TO_CODE[raw.toLowerCase()] ?? null
+}
+
+function extractPostcode(address: string, countryCode: string) {
+  const value = address.trim()
+  if (countryCode === 'GB') {
+    return value.match(/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i)?.[0]?.toUpperCase() ?? null
+  }
+  if (countryCode === 'IE') {
+    return value.match(/\b[A-Z]\d{2}\s?[A-Z0-9]{4}\b/i)?.[0]?.toUpperCase() ?? null
+  }
+  return value.match(/\b\d{4,6}\b/)?.[0] ?? null
+}
+
+function buildRevolutBillingAddress(
+  deliveryAddress: unknown,
+  restaurantAddress: any,
+): RevolutBillingAddress | undefined {
+  const address = String(deliveryAddress ?? '').trim()
+  if (!address || /^https?:\/\//i.test(address)) return undefined
+
+  const parts = address.split(',').map((part) => part.trim()).filter(Boolean)
+  const countryCode =
+    normalizeCountryCode(restaurantAddress?.countryCode) ??
+    normalizeCountryCode(restaurantAddress?.country) ??
+    normalizeCountryCode(parts[parts.length - 1])
+  if (!countryCode) return undefined
+
+  const postcode = extractPostcode(address, countryCode)
+  if (!postcode) return undefined
+
+  const postcodePartIndex = parts.findIndex((part) => part.toUpperCase().includes(postcode.toUpperCase()))
+  const cityFromPostcodePart = postcodePartIndex >= 0
+    ? parts[postcodePartIndex].replace(new RegExp(postcode.replace(/\s+/g, '\\s*'), 'i'), '').trim()
+    : ''
+  const city =
+    cityFromPostcodePart ||
+    String(restaurantAddress?.city ?? '').trim() ||
+    (postcodePartIndex > 0 ? parts[postcodePartIndex - 1] : '')
+  const streetLine1 = parts.find((part) => {
+    const normalized = part.toUpperCase()
+    return normalized !== postcode.toUpperCase() &&
+      !normalized.includes(postcode.toUpperCase()) &&
+      normalizeCountryCode(part) == null
+  })
+
+  if (!city || !streetLine1) return undefined
+  return {
+    countryCode,
+    postcode,
+    city,
+    streetLine1,
   }
 }
 
@@ -487,6 +574,7 @@ function RevolutEmbeddedCheckout({
   publicToken,
   environment,
   email,
+  billingAddress,
   amountLabel,
   onSuccess,
   onError,
@@ -495,6 +583,7 @@ function RevolutEmbeddedCheckout({
   publicToken: string
   environment: 'sandbox' | 'production'
   email?: string
+  billingAddress?: RevolutBillingAddress
   amountLabel: string
   onSuccess: (orderId?: string) => void
   onError: (message: string) => void
@@ -528,6 +617,7 @@ function RevolutEmbeddedCheckout({
         locale: 'auto',
         target: targetRef.current,
         email: email?.trim() || undefined,
+        billingAddress,
         createOrder: async () => ({ publicId: orderToken }),
         onSuccess: (payload) => {
           onSuccessRef.current(payload?.orderId)
@@ -569,7 +659,7 @@ function RevolutEmbeddedCheckout({
       if (retryTimer != null) window.clearTimeout(retryTimer)
       checkoutInstance?.destroy()
     }
-  }, [email, environment, orderToken, publicToken])
+  }, [billingAddress, email, environment, orderToken, publicToken])
 
   return (
     <div className="revolut-checkout-surface space-y-3 sm:space-y-4" style={{ colorScheme: 'light' }}>
@@ -973,6 +1063,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     },
   })
   const watchedFormValues = form.watch()
+  const revolutBillingAddress = useMemo(
+    () => {
+      if (effectiveMode !== 'collection' || collectionFulfillment !== 'delivery') return undefined
+      return buildRevolutBillingAddress(watchedFormValues.deliveryAddress, restaurant?.address)
+    },
+    [collectionFulfillment, effectiveMode, restaurant?.address, watchedFormValues.deliveryAddress],
+  )
   const formHasDraftValue = Object.values(watchedFormValues ?? {}).some((value) => {
     if (typeof value === 'string') return value.trim().length > 0
     return value === true
@@ -2937,6 +3034,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               publicToken={publicToken!}
               environment={orderSettings?.revolutEnvironment ?? 'sandbox'}
               email={form.getValues('email') || undefined}
+              billingAddress={revolutBillingAddress}
               amountLabel={paymentAmountLabel}
               onSuccess={async () => {
                 setPaymentCheckoutLoading(true)
