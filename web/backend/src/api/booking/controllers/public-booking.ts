@@ -1615,22 +1615,7 @@ export default {
         'updatedAt',
       ],
       populate: {
-        restaurant: {
-          fields: [
-            'name',
-            'slug',
-            'timezoneId',
-            'currency',
-            'onlinePaymentsEnabled',
-            'onlinePaymentsOptional',
-            'onlinePaymentProvider',
-            'revolutEnvironment',
-            'revolutSandboxApiKey',
-            'revolutSandboxPublicKey',
-            'revolutProductionApiKey',
-            'revolutProductionPublicKey',
-          ],
-        },
+        restaurant: true,
         preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
       },
     });
@@ -1651,6 +1636,57 @@ export default {
       source: 'public-payment-status',
     });
     ctx.body = { data: orderStatusPayload(refreshed.order ?? order) };
+  },
+
+  async handleRevolutWebhook(ctx: any) {
+    const strapiInstance = strapi as any;
+    const body = ctx.request.body ?? {};
+    const event = String(body.event ?? body.type ?? '').trim().toUpperCase();
+    const orderId = String(body.order_id ?? body.orderId ?? body.order?.id ?? '').trim();
+
+    if (!['ORDER_COMPLETED', 'ORDER_AUTHORISED', 'ORDER_AUTHORIZED'].includes(event)) {
+      ctx.status = 204;
+      return;
+    }
+
+    if (!orderId) {
+      strapiInstance.log.warn(`[revolut-webhook] ${event || 'unknown'} event without order id.`);
+      ctx.status = 204;
+      return;
+    }
+
+    const orders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+      filters: {
+        paymentMethod: { $eq: 'card' },
+        paymentProvider: { $eq: 'revolut' },
+        paymentProviderOrderId: { $eq: orderId },
+      },
+      fields: [
+        'documentId',
+        'bookosId',
+        'paymentMethod',
+        'paymentStatus',
+        'paymentProvider',
+        'paymentProviderOrderId',
+        'paidAt',
+        'metadata',
+      ],
+      populate: { restaurant: true },
+      pagination: { pageSize: 1 },
+    });
+    const order = orders?.[0];
+
+    if (!order) {
+      strapiInstance.log.warn(`[revolut-webhook] ${event} for unknown Revolut order ${orderId}.`);
+      ctx.status = 204;
+      return;
+    }
+
+    await refreshRevolutOrderPaymentStatus(strapiInstance, order, {
+      source: `revolut-webhook:${event}`,
+    });
+
+    ctx.status = 204;
   },
 
   async checkAvailability(ctx: any) {

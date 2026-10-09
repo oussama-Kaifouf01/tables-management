@@ -16,9 +16,31 @@ export function mapRevolutPaymentStatus(revolutOrder: any): ReconciledPaymentSta
     .map((value) => String(value ?? '').trim().toLowerCase())
     .filter(Boolean);
 
-  if (candidates.some((value) => ['refunded', 'partially_refunded'].includes(value))) return 'refunded';
-  if (candidates.some((value) => ['completed', 'paid', 'captured', 'authorised', 'authorized'].includes(value))) return 'paid';
-  if (candidates.some((value) => ['failed', 'cancelled', 'canceled', 'declined', 'expired'].includes(value))) return 'failed';
+  if (candidates.some((value) => ['refunded', 'partially_refunded', 'order_refunded'].includes(value))) return 'refunded';
+  if (candidates.some((value) => [
+    'completed',
+    'paid',
+    'captured',
+    'authorised',
+    'authorized',
+    'order_completed',
+    'order_authorised',
+    'order_authorized',
+    'payment_completed',
+    'succeeded',
+    'success',
+    'settled',
+  ].includes(value))) return 'paid';
+  if (candidates.some((value) => [
+    'failed',
+    'cancelled',
+    'canceled',
+    'declined',
+    'expired',
+    'order_cancelled',
+    'order_canceled',
+    'order_failed',
+  ].includes(value))) return 'failed';
   return 'pending';
 }
 
@@ -142,23 +164,7 @@ export async function reconcilePendingRevolutOrders(
       'metadata',
       'createdAt',
     ],
-    populate: {
-      restaurant: {
-        fields: [
-          'documentId',
-          'name',
-          'slug',
-          'onlinePaymentsEnabled',
-          'onlinePaymentsOptional',
-          'onlinePaymentProvider',
-          'revolutEnvironment',
-          'revolutSandboxApiKey',
-          'revolutSandboxPublicKey',
-          'revolutProductionApiKey',
-          'revolutProductionPublicKey',
-        ],
-      },
-    },
+    populate: { restaurant: true },
     sort: ['createdAt:asc'],
     pagination: { pageSize: limit },
   });

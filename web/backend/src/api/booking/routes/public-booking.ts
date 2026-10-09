@@ -55,6 +55,15 @@ export default {
       },
     },
     {
+      method: 'POST',
+      path: '/public/revolut-webhook',
+      handler: 'public-booking.handleRevolutWebhook',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
       method: 'GET',
       path: '/public/reservations/:documentId/status',
       handler: 'public-booking.getPublicStatus',
