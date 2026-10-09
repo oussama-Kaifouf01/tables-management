@@ -3904,7 +3904,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           <Button type="button" variant="ghost" className="flex-1" onClick={onBack}>
             <ChevronLeft className="h-4 w-4 mr-1" /> {t('publicBooking.buttons.back')}
           </Button>
-          <Button type="submit" className="flex-1" loading={createPublicRequest.isPending}>
+          <Button
+            type="submit"
+            className="flex-1 border border-gray-950 bg-gray-950 text-white shadow-lg shadow-gray-950/15 hover:bg-gray-800 disabled:bg-gray-400 disabled:text-white"
+            loading={createPublicRequest.isPending}
+          >
             {submitLabel} <Check className="h-4 w-4 ml-1" />
           </Button>
         </div>
