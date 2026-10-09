@@ -310,18 +310,36 @@ function buildRevolutBillingAddress(
   deliveryAddress: unknown,
   restaurantAddress: any,
 ): RevolutBillingAddress | undefined {
+  const restaurantCountryCode =
+    normalizeCountryCode(restaurantAddress?.countryCode) ??
+    normalizeCountryCode(restaurantAddress?.country)
+  const restaurantPostcode = String(restaurantAddress?.postalCode ?? '').trim()
+  const restaurantCity = String(restaurantAddress?.city ?? '').trim()
+  const restaurantStreet = [restaurantAddress?.address1, restaurantAddress?.address2]
+    .map((value) => String(value ?? '').trim())
+    .filter(Boolean)
+    .join(', ')
+
+  const fallback = restaurantCountryCode && restaurantPostcode && restaurantCity && restaurantStreet
+    ? {
+        countryCode: restaurantCountryCode,
+        postcode: restaurantPostcode,
+        city: restaurantCity,
+        streetLine1: restaurantStreet,
+      }
+    : undefined
+
   const address = String(deliveryAddress ?? '').trim()
-  if (!address || /^https?:\/\//i.test(address)) return undefined
+  if (!address || /^https?:\/\//i.test(address)) return fallback
 
   const parts = address.split(',').map((part) => part.trim()).filter(Boolean)
   const countryCode =
-    normalizeCountryCode(restaurantAddress?.countryCode) ??
-    normalizeCountryCode(restaurantAddress?.country) ??
+    restaurantCountryCode ??
     normalizeCountryCode(parts[parts.length - 1])
-  if (!countryCode) return undefined
+  if (!countryCode) return fallback
 
   const postcode = extractPostcode(address, countryCode)
-  if (!postcode) return undefined
+  if (!postcode) return fallback
 
   const postcodePartIndex = parts.findIndex((part) => part.toUpperCase().includes(postcode.toUpperCase()))
   const cityFromPostcodePart = postcodePartIndex >= 0
@@ -338,7 +356,7 @@ function buildRevolutBillingAddress(
       normalizeCountryCode(part) == null
   })
 
-  if (!city || !streetLine1) return undefined
+  if (!city || !streetLine1) return fallback
   return {
     countryCode,
     postcode,
@@ -1065,8 +1083,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const watchedFormValues = form.watch()
   const revolutBillingAddress = useMemo(
     () => {
-      if (effectiveMode !== 'collection' || collectionFulfillment !== 'delivery') return undefined
-      return buildRevolutBillingAddress(watchedFormValues.deliveryAddress, restaurant?.address)
+      const deliveryAddress =
+        effectiveMode === 'collection' && collectionFulfillment === 'delivery'
+          ? watchedFormValues.deliveryAddress
+          : undefined
+      return buildRevolutBillingAddress(deliveryAddress, restaurant?.address)
     },
     [collectionFulfillment, effectiveMode, restaurant?.address, watchedFormValues.deliveryAddress],
   )
@@ -2996,7 +3017,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         open={paymentCheckoutOpen}
         onClose={() => setPaymentCheckoutOpen(false)}
         className="revolut-checkout-overlay"
-        contentClassName="!h-dvh !max-h-dvh !rounded-none !bg-white sm:!h-[94dvh] sm:!max-h-[94dvh] sm:!rounded-t-3xl lg:!h-dvh lg:!max-h-dvh lg:!w-[min(620px,48vw)] lg:!rounded-l-3xl lg:!rounded-tr-none"
+        contentClassName="!h-dvh !max-h-dvh !w-[100dvw] !max-w-none !rounded-none !bg-white sm:!h-[94dvh] sm:!max-h-[94dvh] sm:!rounded-t-3xl lg:!h-dvh lg:!max-h-dvh lg:!w-[min(620px,48vw)] lg:!rounded-l-3xl lg:!rounded-tr-none"
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 bg-white px-4 py-3 sm:px-5 sm:py-4" style={{ colorScheme: 'light' }}>
           <div>

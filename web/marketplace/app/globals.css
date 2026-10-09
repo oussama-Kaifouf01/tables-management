@@ -215,7 +215,14 @@ a {
 
 .revolut-checkout-mount,
 .revolut-checkout-mount > * {
+  width: 100% !important;
+  min-width: 0 !important;
   max-width: 100%;
+}
+
+.revolut-checkout-mount :where(*) {
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
 
 .revolut-checkout-mount :where(h1, h2, h3, h4, p, span, label, legend, button, div) {
@@ -248,9 +255,19 @@ a {
 }
 
 @media (max-width: 640px) {
+  .revolut-checkout-surface {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 100%;
+  }
+
   .revolut-checkout-mount,
   .revolut-checkout-mount :where(iframe) {
     min-height: calc(100dvh - 156px);
+  }
+
+  .revolut-checkout-mount :where(input, button, select) {
+    max-width: 100% !important;
   }
 }
 
