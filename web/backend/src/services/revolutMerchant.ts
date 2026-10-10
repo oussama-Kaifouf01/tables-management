@@ -9,6 +9,7 @@ type CreateRevolutOrderInput = {
   currency: string;
   description: string;
   redirectUrl: string;
+  merchantOrderExtRef?: string;
   metadata?: Record<string, unknown>;
 };
 
@@ -90,6 +91,7 @@ export async function createRevolutOrder(input: CreateRevolutOrderInput) {
         currency: input.currency.toUpperCase(),
         description: input.description,
         redirect_url: input.redirectUrl,
+        merchant_order_ext_ref: input.merchantOrderExtRef,
         capture_mode: 'automatic',
         metadata: input.metadata,
       }),

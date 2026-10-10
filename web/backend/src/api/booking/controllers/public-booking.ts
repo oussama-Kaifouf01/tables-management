@@ -1643,41 +1643,63 @@ export default {
     const body = ctx.request.body ?? {};
     const event = String(body.event ?? body.type ?? '').trim().toUpperCase();
     const orderId = String(body.order_id ?? body.orderId ?? body.order?.id ?? '').trim();
+    const merchantOrderExtRef = String(body.merchant_order_ext_ref ?? body.merchantOrderExtRef ?? '').trim();
 
-    if (!['ORDER_COMPLETED', 'ORDER_AUTHORISED', 'ORDER_AUTHORIZED'].includes(event)) {
+    if (![
+      'ORDER_COMPLETED',
+      'ORDER_AUTHORISED',
+      'ORDER_AUTHORIZED',
+      'ORDER_PAYMENT_DECLINED',
+      'ORDER_PAYMENT_FAILED',
+      'ORDER_CANCELLED',
+      'ORDER_CANCELED',
+      'ORDER_FAILED',
+    ].includes(event)) {
       ctx.status = 204;
       return;
     }
 
-    if (!orderId) {
+    if (!orderId && !merchantOrderExtRef) {
       strapiInstance.log.warn(`[revolut-webhook] ${event || 'unknown'} event without order id.`);
       ctx.status = 204;
       return;
     }
 
-    const orders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
-      filters: {
-        paymentMethod: { $eq: 'card' },
-        paymentProvider: { $eq: 'revolut' },
-        paymentProviderOrderId: { $eq: orderId },
-      },
-      fields: [
-        'documentId',
-        'bookosId',
-        'paymentMethod',
-        'paymentStatus',
-        'paymentProvider',
-        'paymentProviderOrderId',
-        'paidAt',
-        'metadata',
-      ],
-      populate: { restaurant: true },
-      pagination: { pageSize: 1 },
-    });
-    const order = orders?.[0];
+    const orderFields = [
+      'documentId',
+      'bookosId',
+      'paymentMethod',
+      'paymentStatus',
+      'paymentProvider',
+      'paymentProviderOrderId',
+      'paidAt',
+      'metadata',
+    ];
+    const populateOrder = { restaurant: true };
+    let order = null;
+    if (orderId) {
+      const orders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+        filters: {
+          paymentMethod: { $eq: 'card' },
+          paymentProvider: { $eq: 'revolut' },
+          paymentProviderOrderId: { $eq: orderId },
+        },
+        fields: orderFields,
+        populate: populateOrder,
+        pagination: { pageSize: 1 },
+      });
+      order = orders?.[0] ?? null;
+    }
+    if (!order && merchantOrderExtRef) {
+      order = await strapiInstance.documents('api::customer-order.customer-order').findOne({
+        documentId: merchantOrderExtRef,
+        fields: orderFields,
+        populate: populateOrder,
+      });
+    }
 
     if (!order) {
-      strapiInstance.log.warn(`[revolut-webhook] ${event} for unknown Revolut order ${orderId}.`);
+      strapiInstance.log.warn(`[revolut-webhook] ${event} for unknown Revolut order ${orderId || merchantOrderExtRef}.`);
       ctx.status = 204;
       return;
     }
@@ -2802,6 +2824,7 @@ export default {
             currency,
             description: `${restaurant.name ?? 'Restaurant'} order ${String(order.bookosId ?? order.documentId).slice(-8)}`,
             redirectUrl: statusUrl ? `${statusUrl}?payment=return` : getMarketplaceUrl(),
+            merchantOrderExtRef: order.documentId,
             metadata: {
               restaurantDocumentId: restaurant.documentId,
               orderDocumentId: order.documentId,

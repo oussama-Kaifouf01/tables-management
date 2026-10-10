@@ -1583,6 +1583,53 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }, [persistedOrder?.documentId, persistedOrder?.paymentMethod, persistedOrder?.paymentStatus, paymentCheckoutOpen, refreshPersistedPaymentStatus])
 
   useEffect(() => {
+    if (!paymentCheckoutOpen) return
+    if (persistedOrder?.paymentMethod !== 'card' || persistedOrder.paymentStatus !== 'pending') return
+
+    let cancelled = false
+    let checking = false
+    let timeout: number | null = null
+
+    const checkPaymentStatus = async () => {
+      if (cancelled || checking) return
+      checking = true
+      const updatedOrder = await refreshPersistedPaymentStatus().catch(() => null)
+      checking = false
+      if (cancelled || !updatedOrder) return
+
+      if (updatedOrder.paymentStatus === 'paid') {
+        setPaymentCheckoutOpen(false)
+        setPaymentCheckoutError(null)
+        restorePersistedOrder(updatedOrder)
+        return
+      }
+      if (updatedOrder.paymentStatus === 'failed' || updatedOrder.paymentStatus === 'refunded') {
+        setPaymentCheckoutError('Payment could not be confirmed. Please try again or choose pay on arrival.')
+      }
+    }
+
+    const handleVisible = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        void checkPaymentStatus()
+      }
+    }
+
+    timeout = window.setTimeout(checkPaymentStatus, 2500)
+    const interval = window.setInterval(handleVisible, 5000)
+    window.addEventListener('focus', handleVisible)
+    document.addEventListener('visibilitychange', handleVisible)
+
+    return () => {
+      cancelled = true
+      if (timeout != null) window.clearTimeout(timeout)
+      window.clearInterval(interval)
+      window.removeEventListener('focus', handleVisible)
+      document.removeEventListener('visibilitychange', handleVisible)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentCheckoutOpen, persistedOrder?.documentId, persistedOrder?.paymentMethod, persistedOrder?.paymentStatus, refreshPersistedPaymentStatus])
+
+  useEffect(() => {
     if (!orderDocumentId) return
 
     let cancelled = false
