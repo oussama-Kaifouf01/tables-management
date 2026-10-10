@@ -3694,40 +3694,37 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 <p className="text-xs text-gray-600">
                   {t('publicBooking.collectionConfirmation.deliveryFee')}: {formatMoney(deliveryFlatFee)}
                 </p>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={useCurrentLocation}
+                  loading={locationLoading}
+                >
+                  <LocateFixed className="mr-1.5 h-4 w-4" />
+                  {t('publicBooking.form.useGps')}
+                </Button>
+                <Button type="button" variant="ghost" onClick={openDeliveryMap}>
+                  <MapPin className="mr-1.5 h-4 w-4" />
+                  Choose on map
+                </Button>
+              </div>
+              {locationError ? (
+                <p className="text-xs text-red-600">{locationError}</p>
+              ) : deliveryQuoteLoading ? (
+                <p className="text-xs text-gray-500">{t('publicBooking.form.deliveryQuoteLoading')}</p>
+              ) : deliveryQuote ? (
+                <p className="text-xs text-gray-600">
+                  {t('publicBooking.form.deliveryQuote', {
+                    distance: deliveryQuote.distanceKm.toFixed(2),
+                    fee: formatMoney(deliveryQuote.deliveryFee),
+                  })}
+                </p>
               ) : (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={useCurrentLocation}
-                      loading={locationLoading}
-                    >
-                      <LocateFixed className="mr-1.5 h-4 w-4" />
-                      {t('publicBooking.form.useGps')}
-                    </Button>
-                    <Button type="button" variant="ghost" onClick={openDeliveryMap}>
-                      <MapPin className="mr-1.5 h-4 w-4" />
-                      Choose on map
-                    </Button>
-                  </div>
-                  {locationError ? (
-                    <p className="text-xs text-red-600">{locationError}</p>
-                  ) : deliveryQuoteLoading ? (
-                    <p className="text-xs text-gray-500">{t('publicBooking.form.deliveryQuoteLoading')}</p>
-                  ) : deliveryQuote ? (
-                    <p className="text-xs text-gray-600">
-                      {t('publicBooking.form.deliveryQuote', {
-                        distance: deliveryQuote.distanceKm.toFixed(2),
-                        fee: formatMoney(deliveryQuote.deliveryFee),
-                      })}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-gray-500">
-                      {t('publicBooking.form.gpsHint')}
-                    </p>
-                  )}
-                </>
+                <p className="text-xs text-gray-500">
+                  {t('publicBooking.form.gpsHint')}
+                </p>
               )}
             </div>
             <FullWidthBottomSheet
