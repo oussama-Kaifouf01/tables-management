@@ -163,13 +163,6 @@
       "enum": ["sandbox", "production"],
       "default": "sandbox"
     },
-    "revolutSandboxApiKey": {
-      "type": "string",
-      "private": true
-    },
-    "revolutSandboxPublicKey": {
-      "type": "string"
-    },
     "revolutProductionApiKey": {
       "type": "string",
       "private": true

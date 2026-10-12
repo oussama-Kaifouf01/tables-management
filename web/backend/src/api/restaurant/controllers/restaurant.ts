@@ -4,6 +4,7 @@ import fs from 'fs/promises';
 import sharp from 'sharp';
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
 import { getEffectiveAsapAvailability } from '../../../utils/asapAvailability';
+import { getGlobalRevolutSandboxStatus } from '../../../services/revolutMerchant';
 
 const DEFAULT_RECEIVER_ADMIN_EMAILS = ['paulo@gmail.com'];
 
@@ -111,6 +112,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         openingHour,
       ]);
     }
+    const sandboxRevolut = getGlobalRevolutSandboxStatus();
     const effectiveAsapByRestaurant = new Map<string, ReturnType<typeof getEffectiveAsapAvailability>>();
     const withEffectiveAsap = entities.map((restaurant: any) => {
       const asap = getEffectiveAsapAvailability(
@@ -125,9 +127,9 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         asapManualUntil: asap.asapManualUntil,
         asapScheduleOpen: asap.asapScheduleOpen,
         asapManualExpiredToday: asap.asapManualExpiredToday,
-        revolutSandboxConfigured: Boolean(String(restaurant.revolutSandboxApiKey ?? '').trim()),
+        revolutSandboxConfigured: sandboxRevolut.apiKeyConfigured,
         revolutProductionConfigured: Boolean(String(restaurant.revolutProductionApiKey ?? '').trim()),
-        revolutSandboxPublicConfigured: Boolean(String(restaurant.revolutSandboxPublicKey ?? '').trim()),
+        revolutSandboxPublicConfigured: sandboxRevolut.publicKeyConfigured,
         revolutProductionPublicConfigured: Boolean(String(restaurant.revolutProductionPublicKey ?? '').trim()),
       };
     });

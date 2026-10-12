@@ -86,6 +86,12 @@ type RevolutBillingAddress = {
   streetLine2?: string
 }
 
+const REVOLUT_BUTTON_STYLE = {
+  variant: 'light-outlined',
+  radius: 'small',
+  action: 'pay',
+} as const
+
 const DIETARY_ICON_MAP: Record<string, LucideIcon> = {
   Milk,
   Wheat,
@@ -629,13 +635,14 @@ function RevolutEmbeddedCheckout({
 
     const mountCheckout = () => {
       if (destroyed || !targetRef.current) return
-      RevolutCheckout.embeddedCheckout({
+      const checkoutOptions = {
         publicToken,
         mode,
         locale: 'auto',
         target: targetRef.current,
         email: email?.trim() || undefined,
         billingAddress,
+        buttonStyle: REVOLUT_BUTTON_STYLE,
         createOrder: async () => ({ publicId: orderToken }),
         onSuccess: (payload) => {
           onSuccessRef.current(payload?.orderId)
@@ -649,7 +656,11 @@ function RevolutEmbeddedCheckout({
         onCancel: () => {
           onErrorRef.current('Payment was cancelled. You can try again or choose pay on arrival.')
         },
-      })
+      } as Parameters<typeof RevolutCheckout.embeddedCheckout>[0] & {
+        buttonStyle: typeof REVOLUT_BUTTON_STYLE
+      }
+
+      RevolutCheckout.embeddedCheckout(checkoutOptions)
         .then((instance) => {
           if (destroyed) {
             instance.destroy()
@@ -680,15 +691,15 @@ function RevolutEmbeddedCheckout({
   }, [billingAddress, email, environment, orderToken, publicToken])
 
   return (
-    <div className="revolut-checkout-surface space-y-3 sm:space-y-4" style={{ colorScheme: 'light' }}>
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2.5 shadow-sm sm:px-4 sm:py-3">
-        <span className="inline-flex items-center gap-2 text-sm font-semibold text-gray-900">
-          <CreditCard className="h-4 w-4 text-amber-700" />
+    <div className="revolut-checkout-surface space-y-3 sm:space-y-4">
+      <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2.5 shadow-sm sm:px-4 sm:py-3">
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
+          <CreditCard className="h-4 w-4 text-[var(--color-accent-amber)]" />
           Revolut Checkout
         </span>
-        <span className="shrink-0 text-sm font-semibold text-gray-900">{amountLabel}</span>
+        <span className="shrink-0 text-sm font-semibold text-[var(--color-accent-amber)]">{amountLabel}</span>
       </div>
-      <div className="relative min-h-[560px] overflow-hidden bg-white sm:min-h-[620px] lg:min-h-[680px]">
+      <div className="relative min-h-[560px] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-white shadow-sm sm:min-h-[620px] lg:min-h-[680px]">
         <div
           ref={targetRef}
           className="revolut-checkout-mount min-h-[560px] w-full bg-white text-gray-950 sm:min-h-[620px] lg:min-h-[680px]"
@@ -704,7 +715,7 @@ function RevolutEmbeddedCheckout({
           </div>
         )}
       </div>
-      <p className="px-2 text-center text-[11px] leading-5 text-gray-500">
+      <p className="px-2 text-center text-[11px] leading-5 text-[var(--color-text-muted)]">
         Payments are handled securely by Revolut. We never store or process card details.
       </p>
     </div>
@@ -3064,26 +3075,26 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         open={paymentCheckoutOpen}
         onClose={() => setPaymentCheckoutOpen(false)}
         className="revolut-checkout-overlay"
-        contentClassName="!h-dvh !max-h-dvh !w-[100dvw] !max-w-none !rounded-none !bg-white sm:!h-[94dvh] sm:!max-h-[94dvh] sm:!rounded-t-3xl lg:!h-dvh lg:!max-h-dvh lg:!w-[min(620px,48vw)] lg:!rounded-l-3xl lg:!rounded-tr-none"
+        contentClassName="!h-dvh !max-h-dvh !w-[100dvw] !max-w-none !rounded-none !bg-[var(--color-bg-surface)] sm:!h-[94dvh] sm:!max-h-[94dvh] sm:!rounded-t-3xl lg:!h-dvh lg:!max-h-dvh lg:!w-[min(620px,48vw)] lg:!rounded-l-3xl lg:!rounded-tr-none"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 bg-white px-4 py-3 sm:px-5 sm:py-4" style={{ colorScheme: 'light' }}>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-4 py-3 sm:px-5 sm:py-4">
           <div>
-            <p className="text-base font-semibold text-gray-900">Revolut Checkout</p>
-            <p className="text-xs text-gray-500">
+            <p className="text-base font-semibold text-[var(--color-text-primary)]">Revolut Checkout</p>
+            <p className="text-xs text-[var(--color-text-secondary)]">
               {paymentAmountLabel}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setPaymentCheckoutOpen(false)}
-            className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+            className="rounded-full p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
             aria-label="Close payment"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-white px-3 py-3 sm:px-5 sm:py-4" style={{ colorScheme: 'light' }}>
+        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--color-bg-surface)] px-3 py-3 sm:px-5 sm:py-4">
           {paymentCheckoutLoading && (
             <div className="mb-3 flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2 text-xs font-medium text-gray-600">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

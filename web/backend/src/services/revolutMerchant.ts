@@ -19,16 +19,47 @@ function baseUrl(environment: RevolutEnvironment) {
     : 'https://merchant.revolut.com';
 }
 
+function envValue(names: string[]) {
+  for (const name of names) {
+    const value = String(process.env[name] ?? '').trim();
+    if (value) return value;
+  }
+  return '';
+}
+
+export function getGlobalRevolutSandboxStatus() {
+  const apiKey = envValue([
+    'REVOLUT_SANDBOX_API_KEY',
+    'REVOLUT_SANDBOX_SECRET_KEY',
+  ]);
+  const publicKey = envValue([
+    'REVOLUT_SANDBOX_PUBLIC_KEY',
+    'REVOLUT_SANDBOX_MERCHANT_PUBLIC_KEY',
+  ]);
+
+  return {
+    apiKeyConfigured: apiKey.length > 0,
+    publicKeyConfigured: publicKey.length > 0,
+    configured: apiKey.length > 0 && publicKey.length > 0,
+  };
+}
+
 export function getRestaurantRevolutConfig(restaurant: any) {
   const enabled = restaurant?.onlinePaymentsEnabled === true;
   const environment: RevolutEnvironment =
     restaurant?.revolutEnvironment === 'production' ? 'production' : 'sandbox';
   const apiKey = environment === 'production'
     ? String(restaurant?.revolutProductionApiKey ?? '').trim()
-    : String(restaurant?.revolutSandboxApiKey ?? '').trim();
+    : envValue([
+        'REVOLUT_SANDBOX_API_KEY',
+        'REVOLUT_SANDBOX_SECRET_KEY',
+      ]);
   const publicKey = environment === 'production'
     ? String(restaurant?.revolutProductionPublicKey ?? '').trim()
-    : String(restaurant?.revolutSandboxPublicKey ?? '').trim();
+    : envValue([
+        'REVOLUT_SANDBOX_PUBLIC_KEY',
+        'REVOLUT_SANDBOX_MERCHANT_PUBLIC_KEY',
+      ]);
 
   return {
     enabled,
@@ -37,7 +68,9 @@ export function getRestaurantRevolutConfig(restaurant: any) {
     environment,
     apiKey,
     publicKey,
-    configured: enabled && apiKey.length > 0,
+    apiConfigured: apiKey.length > 0,
+    publicConfigured: publicKey.length > 0,
+    configured: enabled && apiKey.length > 0 && publicKey.length > 0,
   };
 }
 

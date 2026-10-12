@@ -30,8 +30,6 @@ export interface Restaurant {
   onlinePaymentsOptional?: boolean
   onlinePaymentProvider?: 'revolut'
   revolutEnvironment?: 'sandbox' | 'production'
-  revolutSandboxApiKey?: string
-  revolutSandboxPublicKey?: string
   revolutProductionApiKey?: string
   revolutProductionPublicKey?: string
   revolutSandboxConfigured?: boolean

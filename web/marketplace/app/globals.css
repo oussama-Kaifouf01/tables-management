@@ -209,8 +209,8 @@ a {
 }
 
 .revolut-checkout-surface {
-  background: #ffffff;
-  color: #111827;
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
 }
 
 .revolut-checkout-mount,
@@ -218,6 +218,10 @@ a {
   width: 100% !important;
   min-width: 0 !important;
   max-width: 100%;
+}
+
+.revolut-checkout-mount {
+  color-scheme: light;
 }
 
 .revolut-checkout-mount :where(*) {

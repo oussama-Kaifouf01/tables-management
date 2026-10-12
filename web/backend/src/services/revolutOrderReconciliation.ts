@@ -69,7 +69,7 @@ export async function refreshRevolutOrderPaymentStatus(
   }
 
   const revolutConfig = getRestaurantRevolutConfig(order.restaurant);
-  if (!revolutConfig.configured) {
+  if (!revolutConfig.apiConfigured) {
     return { order, changed: false, skipped: true, reason: 'revolut-not-configured' };
   }
 

@@ -1627,7 +1627,7 @@ export default {
     }
 
     const revolutConfig = getRestaurantRevolutConfig(order.restaurant);
-    if (!revolutConfig.configured) {
+    if (!revolutConfig.apiConfigured) {
       ctx.body = { data: orderStatusPayload(order) };
       return;
     }
@@ -2138,8 +2138,6 @@ export default {
           'onlinePaymentsOptional',
           'onlinePaymentProvider',
           'revolutEnvironment',
-          'revolutSandboxApiKey',
-          'revolutSandboxPublicKey',
           'revolutProductionApiKey',
           'revolutProductionPublicKey',
         ],
@@ -2441,8 +2439,6 @@ export default {
         'onlinePaymentsOptional',
         'onlinePaymentProvider',
         'revolutEnvironment',
-        'revolutSandboxApiKey',
-        'revolutSandboxPublicKey',
         'revolutProductionApiKey',
         'revolutProductionPublicKey',
       ],

@@ -102,8 +102,6 @@ const identitySchema = z.object({
   onlinePaymentsEnabled: z.boolean().optional(),
   onlinePaymentsOptional: z.boolean().optional(),
   revolutEnvironment: z.enum(['sandbox', 'production']).optional(),
-  revolutSandboxApiKey: z.string().optional(),
-  revolutSandboxPublicKey: z.string().optional(),
   revolutProductionApiKey: z.string().optional(),
   revolutProductionPublicKey: z.string().optional(),
   address1: z.string().optional(),
@@ -203,8 +201,6 @@ function IdentityTab() {
       onlinePaymentsEnabled: false,
       onlinePaymentsOptional: true,
       revolutEnvironment: 'sandbox',
-      revolutSandboxApiKey: '',
-      revolutSandboxPublicKey: '',
       revolutProductionApiKey: '',
       revolutProductionPublicKey: '',
       address1: '', address2: '', city: '', postalCode: '', country: '', countryCode: '',
@@ -234,8 +230,6 @@ function IdentityTab() {
         onlinePaymentsEnabled: restaurant.onlinePaymentsEnabled === true,
         onlinePaymentsOptional: restaurant.onlinePaymentsOptional !== false,
         revolutEnvironment: restaurant.revolutEnvironment === 'production' ? 'production' : 'sandbox',
-        revolutSandboxApiKey: '',
-        revolutSandboxPublicKey: '',
         revolutProductionApiKey: '',
         revolutProductionPublicKey: '',
         address1: restaurant.address?.address1 ?? '',
@@ -280,12 +274,6 @@ function IdentityTab() {
         latitude: optionalNumber(data.latitude),
         longitude: optionalNumber(data.longitude),
       },
-    }
-    if (data.revolutSandboxApiKey?.trim()) {
-      payload.revolutSandboxApiKey = data.revolutSandboxApiKey.trim()
-    }
-    if (data.revolutSandboxPublicKey?.trim()) {
-      payload.revolutSandboxPublicKey = data.revolutSandboxPublicKey.trim()
     }
     if (data.revolutProductionApiKey?.trim()) {
       payload.revolutProductionApiKey = data.revolutProductionApiKey.trim()
@@ -503,7 +491,7 @@ function IdentityTab() {
               {restaurantTab === 'payments' && (
                 <div className="space-y-4">
                   <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-sm text-[var(--color-text-secondary)]">
-                    Revolut card payments are optional and disabled by default. Sandbox mode lets the restaurant test checkout without changing today&apos;s pay-on-arrival flow.
+                    Revolut card payments are optional and disabled by default. Sandbox mode uses the shared platform test keys from the backend environment; only production keys are stored per restaurant.
                   </div>
                   <label className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">
                     <input
@@ -513,7 +501,7 @@ function IdentityTab() {
                     />
                     <span>
                       <span className="block text-sm font-medium text-[var(--color-text-primary)]">Enable online card payments</span>
-                      <span className="block text-xs text-[var(--color-text-muted)]">Customers will see a card payment option after the selected Revolut secret key is configured. Public keys are optional for broader Revolut widgets.</span>
+                      <span className="block text-xs text-[var(--color-text-muted)]">Customers will see a card payment option after the selected Revolut secret and public keys are configured.</span>
                     </span>
                   </label>
                   <label className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">
@@ -537,19 +525,28 @@ function IdentityTab() {
                       <option value="production">Production</option>
                     </select>
                   </div>
-                  <Input
-                    label={`Sandbox public key${restaurant?.revolutSandboxPublicConfigured ? ' (configured)' : ''}`}
-                    placeholder={restaurant?.revolutSandboxPublicConfigured ? 'Leave blank to keep existing public key' : 'Paste Revolut sandbox public key'}
-                    autoComplete="off"
-                    {...form.register('revolutSandboxPublicKey')}
-                  />
-                  <Input
-                    label={`Sandbox secret key${restaurant?.revolutSandboxConfigured ? ' (configured)' : ''}`}
-                    type="password"
-                    placeholder={restaurant?.revolutSandboxConfigured ? 'Leave blank to keep existing secret key' : 'Paste Revolut sandbox secret key'}
-                    autoComplete="off"
-                    {...form.register('revolutSandboxApiKey')}
-                  />
+                  <div className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 sm:grid-cols-2">
+                    <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+                      <span className={cn(
+                        'h-2.5 w-2.5 rounded-full',
+                        restaurant?.revolutSandboxPublicConfigured ? 'bg-[var(--color-accent-green)]' : 'bg-[var(--color-accent-red)]',
+                      )} />
+                      Sandbox public key
+                      <span className="ml-auto text-xs font-medium text-[var(--color-text-muted)]">
+                        {restaurant?.revolutSandboxPublicConfigured ? 'Configured' : 'Missing env'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+                      <span className={cn(
+                        'h-2.5 w-2.5 rounded-full',
+                        restaurant?.revolutSandboxConfigured ? 'bg-[var(--color-accent-green)]' : 'bg-[var(--color-accent-red)]',
+                      )} />
+                      Sandbox secret key
+                      <span className="ml-auto text-xs font-medium text-[var(--color-text-muted)]">
+                        {restaurant?.revolutSandboxConfigured ? 'Configured' : 'Missing env'}
+                      </span>
+                    </div>
+                  </div>
                   <Input
                     label={`Production public key${restaurant?.revolutProductionPublicConfigured ? ' (configured)' : ''}`}
                     placeholder={restaurant?.revolutProductionPublicConfigured ? 'Leave blank to keep existing public key' : 'Paste Revolut production public key'}
