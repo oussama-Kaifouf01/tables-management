@@ -208,6 +208,40 @@ a {
   color-scheme: light;
 }
 
+.revolut-checkout-overlay {
+  --color-bg-base: #fffdf9;
+  --color-bg-surface: #fffdf9;
+  --color-bg-elevated: #f4efe6;
+  --color-bg-overlay: #ebe3d7;
+
+  --color-border-subtle: rgba(47, 36, 25, 0.08);
+  --color-border-default: rgba(47, 36, 25, 0.14);
+  --color-border-strong: rgba(47, 36, 25, 0.22);
+
+  --color-text-primary: #211a13;
+  --color-text-secondary: #625548;
+  --color-text-muted: #786a59;
+
+  --color-accent-amber: #9c5d0b;
+  --color-accent-amber-dim: rgba(156, 93, 11, 0.12);
+  --color-accent-green: #467349;
+  --color-accent-green-dim: rgba(70, 115, 73, 0.12);
+  --color-accent-red: #ad4b35;
+  --color-accent-red-dim: rgba(173, 75, 53, 0.12);
+
+  color-scheme: light;
+}
+
+.revolut-checkout-dialog {
+  color-scheme: light;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.revolut-checkout-frame {
+  background-color: #ffffff;
+}
+
 .revolut-checkout-surface {
   background: var(--color-bg-surface);
   color: var(--color-text-primary);
@@ -237,7 +271,7 @@ a {
   display: block;
   width: 100% !important;
   max-width: 100% !important;
-  min-height: 560px;
+  min-height: 480px;
   border: 0;
   background: #ffffff;
   color-scheme: light;
@@ -267,7 +301,7 @@ a {
 
   .revolut-checkout-mount,
   .revolut-checkout-mount :where(iframe) {
-    min-height: calc(100dvh - 156px);
+    min-height: max(460px, calc(100dvh - 220px));
   }
 
   .revolut-checkout-mount :where(input, button, select) {

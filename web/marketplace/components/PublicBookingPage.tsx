@@ -599,7 +599,6 @@ function RevolutEmbeddedCheckout({
   environment,
   email,
   billingAddress,
-  amountLabel,
   onSuccess,
   onError,
 }: {
@@ -608,7 +607,6 @@ function RevolutEmbeddedCheckout({
   environment: 'sandbox' | 'production'
   email?: string
   billingAddress?: RevolutBillingAddress
-  amountLabel: string
   onSuccess: (orderId?: string) => void
   onError: (message: string) => void
 }) {
@@ -691,18 +689,11 @@ function RevolutEmbeddedCheckout({
   }, [billingAddress, email, environment, orderToken, publicToken])
 
   return (
-    <div className="revolut-checkout-surface space-y-3 sm:space-y-4">
-      <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2.5 shadow-sm sm:px-4 sm:py-3">
-        <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
-          <CreditCard className="h-4 w-4 text-[var(--color-accent-amber)]" />
-          Revolut Checkout
-        </span>
-        <span className="shrink-0 text-sm font-semibold text-[var(--color-accent-amber)]">{amountLabel}</span>
-      </div>
-      <div className="relative min-h-[560px] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-white shadow-sm sm:min-h-[620px] lg:min-h-[680px]">
+    <div className="revolut-checkout-surface space-y-3">
+      <div className="revolut-checkout-frame relative min-h-[480px] overflow-hidden rounded-2xl border border-[var(--color-border-default)] bg-white shadow-sm sm:min-h-[620px] lg:min-h-[680px]">
         <div
           ref={targetRef}
-          className="revolut-checkout-mount min-h-[560px] w-full bg-white text-gray-950 sm:min-h-[620px] lg:min-h-[680px]"
+          className="revolut-checkout-mount min-h-[480px] w-full bg-white text-gray-950 sm:min-h-[620px] lg:min-h-[680px]"
           style={{ colorScheme: 'light' }}
         />
         {checkoutLoading && (
@@ -1002,6 +993,27 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [draftRestored, setDraftRestored] = useState(false)
   const [isDesktopViewport, setIsDesktopViewport] = useState(false)
   const restoredCouponCodeRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!paymentCheckoutOpen) return
+    const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    if (!themeColorMeta) return
+
+    const previousThemeColor = themeColorMeta.content
+    themeColorMeta.content = '#fffdf9'
+    return () => {
+      themeColorMeta.content = previousThemeColor
+    }
+  }, [paymentCheckoutOpen])
+
+  useEffect(() => {
+    if (!paymentCheckoutOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [paymentCheckoutOpen])
 
   // Data fetching
   const { data: restaurantResp, isLoading: loadingRestaurant } = usePublicRestaurant(slug)
@@ -3075,29 +3087,39 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         open={paymentCheckoutOpen}
         onClose={() => setPaymentCheckoutOpen(false)}
         className="revolut-checkout-overlay"
-        contentClassName="!h-dvh !max-h-dvh !w-[100dvw] !max-w-none !rounded-none !bg-[var(--color-bg-surface)] sm:!h-[94dvh] sm:!max-h-[94dvh] sm:!rounded-t-3xl lg:!h-dvh lg:!max-h-dvh lg:!w-[min(620px,48vw)] lg:!rounded-l-3xl lg:!rounded-tr-none"
+        contentClassName="revolut-checkout-dialog !h-dvh !max-h-dvh !w-[100dvw] !max-w-none !rounded-none !bg-[var(--color-bg-surface)] sm:!h-[94dvh] sm:!max-h-[94dvh] sm:!rounded-t-3xl lg:!h-dvh lg:!max-h-dvh lg:!w-[min(580px,48vw)] lg:!rounded-l-3xl lg:!rounded-tr-none"
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-4 py-3 sm:px-5 sm:py-4">
-          <div>
-            <p className="text-base font-semibold text-[var(--color-text-primary)]">Revolut Checkout</p>
-            <p className="text-xs text-[var(--color-text-secondary)]">
-              {paymentAmountLabel}
-            </p>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] text-[var(--color-accent-amber)]">
+              <CreditCard className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-base font-semibold text-[var(--color-text-primary)]">Complete payment</p>
+              <p className="text-xs text-[var(--color-text-secondary)]">Secure checkout powered by Revolut</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => setPaymentCheckoutOpen(false)}
-            className="rounded-full p-2 text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] transition hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-amber)]"
             aria-label="Close payment"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--color-bg-surface)] px-3 py-3 sm:px-5 sm:py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--color-bg-surface)] px-4 py-4 sm:px-6 sm:py-5">
+          <div className="mb-4 flex items-center justify-between gap-4 rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4 py-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-muted)]">Amount due</p>
+              <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Pay securely by card</p>
+            </div>
+            <p className="shrink-0 text-xl font-bold tracking-tight text-[var(--color-text-primary)]">{paymentAmountLabel}</p>
+          </div>
           {paymentCheckoutLoading && (
-            <div className="mb-3 flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2 text-xs font-medium text-gray-600">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <div className="mb-3 flex items-center gap-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2.5 text-xs font-medium text-[var(--color-text-secondary)]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--color-accent-amber)]" />
               Checking payment status...
             </div>
           )}
@@ -3114,7 +3136,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               environment={orderSettings?.revolutEnvironment ?? 'sandbox'}
               email={form.getValues('email') || undefined}
               billingAddress={revolutBillingAddress}
-              amountLabel={paymentAmountLabel}
               onSuccess={async () => {
                 setPaymentCheckoutLoading(true)
                 setPaymentCheckoutError(null)
