@@ -1,4 +1,5 @@
 import { factories } from '@strapi/strapi';
+import { effectiveMenuItemBasePrice } from '../../../utils/menuItemPromotion';
 
 const TAX_CLASS_RATE: Record<string, number> = {
   standard: 0.2,
@@ -46,7 +47,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
 
     const order = await strapi.documents('api::pos-order.pos-order').findOne({
       documentId: orderDocumentId,
-      populate: { restaurant: { fields: ['documentId'] } },
+      populate: { restaurant: { fields: ['documentId', 'timezoneId'] } },
     });
 
     if (!order) return ctx.notFound('Order not found');
@@ -97,7 +98,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       return ctx.badRequest('One or more modifiers do not belong to this menu item');
     }
     const modifierTotal = modifiers.reduce((sum: number, modifier: any) => sum + Number(modifier.priceDelta ?? 0), 0);
-    const unitPrice = Number(menuItem.basePrice ?? 0) + Number(variant?.priceDelta ?? 0) + modifierTotal;
+    const unitPrice = effectiveMenuItemBasePrice(menuItem, order.restaurant) + Number(variant?.priceDelta ?? 0) + modifierTotal;
     const taxRate = TAX_CLASS_RATE[menuItem.taxClass ?? 'standard'] ?? TAX_CLASS_RATE.standard;
 
     ctx.request.body = {
