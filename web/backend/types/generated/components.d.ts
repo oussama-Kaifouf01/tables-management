@@ -34,7 +34,7 @@ export interface SharedAddress extends Struct.ComponentSchema {
     countryCode: Schema.Attribute.String;
     latitude: Schema.Attribute.Decimal;
     longitude: Schema.Attribute.Decimal;
-    postalCode: Schema.Attribute.Integer;
+    postalCode: Schema.Attribute.String;
   };
 }
 

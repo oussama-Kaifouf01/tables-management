@@ -20,7 +20,7 @@
       "type": "string"
     },
     "postalCode": {
-      "type": "integer"
+      "type": "string"
     },
     "countryCode": {
       "type": "string"
