@@ -77,6 +77,7 @@ type FulfillmentMethod = 'pickup' | 'delivery'
 type CollectionOrderStatus = 'request' | 'approved' | 'arrived' | 'in_delivery' | 'left' | 'canceled'
 type PaymentMethod = 'pay_on_arrival' | 'card'
 type PaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded'
+type GoogleAddressComponent = NonNullable<LocationSelection['addressComponents']>[number]
 type RevolutBillingAddress = {
   countryCode: any
   postcode: string
@@ -315,7 +316,59 @@ function extractPostcode(address: string, countryCode: string) {
 function buildRevolutBillingAddress(
   deliveryAddress: unknown,
   restaurantAddress: any,
+  deliveryAddressComponents?: GoogleAddressComponent[],
+  fulfillmentMethod: FulfillmentMethod = 'pickup',
 ): RevolutBillingAddress | undefined {
+  if (fulfillmentMethod === 'delivery') {
+    const componentValue = (type: string, shortName = false) => {
+      const component = deliveryAddressComponents?.find((item) => item.types.includes(type))
+      return String(shortName ? component?.short_name ?? '' : component?.long_name ?? '').trim()
+    }
+    const countryCode = normalizeCountryCode(componentValue('country', true))
+    const postcode = [componentValue('postal_code'), componentValue('postal_code_suffix')]
+      .filter(Boolean)
+      .join('-')
+    const city =
+      componentValue('locality') ||
+      componentValue('postal_town') ||
+      componentValue('administrative_area_level_2') ||
+      componentValue('sublocality_level_1')
+    const streetNumber = componentValue('street_number')
+    const route = componentValue('route')
+    const streetLine1 = [streetNumber, route].filter(Boolean).join(' ') ||
+      componentValue('premise') ||
+      componentValue('street_address')
+    const region = componentValue('administrative_area_level_1') || undefined
+
+    if (countryCode && postcode && city && streetLine1) {
+      return { countryCode, postcode, city, streetLine1, region }
+    }
+
+    const address = String(deliveryAddress ?? '').trim()
+    if (!address || /^https?:\/\//i.test(address)) return undefined
+
+    const parts = address.split(',').map((part) => part.trim()).filter(Boolean)
+    const textCountryCode = normalizeCountryCode(parts[parts.length - 1])
+    if (!textCountryCode) return undefined
+
+    const textPostcode = extractPostcode(address, textCountryCode)
+    if (!textPostcode) return undefined
+
+    const postcodePartIndex = parts.findIndex((part) => part.toUpperCase().includes(textPostcode.toUpperCase()))
+    const cityFromPostcodePart = postcodePartIndex >= 0
+      ? parts[postcodePartIndex].replace(new RegExp(textPostcode.replace(/\s+/g, '\\s*'), 'i'), '').trim()
+      : ''
+    const textCity = cityFromPostcodePart || (postcodePartIndex > 0 ? parts[postcodePartIndex - 1] : '')
+    const textStreet = parts.find((part) =>
+      part.toUpperCase() !== textPostcode.toUpperCase() &&
+      !part.toUpperCase().includes(textPostcode.toUpperCase()) &&
+      normalizeCountryCode(part) == null,
+    )
+
+    if (!textCity || !textStreet) return undefined
+    return { countryCode: textCountryCode, postcode: textPostcode, city: textCity, streetLine1: textStreet }
+  }
+
   const restaurantCountryCode =
     normalizeCountryCode(restaurantAddress?.countryCode) ??
     normalizeCountryCode(restaurantAddress?.country)
@@ -335,40 +388,7 @@ function buildRevolutBillingAddress(
       }
     : undefined
 
-  const address = String(deliveryAddress ?? '').trim()
-  if (!address || /^https?:\/\//i.test(address)) return fallback
-
-  const parts = address.split(',').map((part) => part.trim()).filter(Boolean)
-  const countryCode =
-    restaurantCountryCode ??
-    normalizeCountryCode(parts[parts.length - 1])
-  if (!countryCode) return fallback
-
-  const postcode = extractPostcode(address, countryCode)
-  if (!postcode) return fallback
-
-  const postcodePartIndex = parts.findIndex((part) => part.toUpperCase().includes(postcode.toUpperCase()))
-  const cityFromPostcodePart = postcodePartIndex >= 0
-    ? parts[postcodePartIndex].replace(new RegExp(postcode.replace(/\s+/g, '\\s*'), 'i'), '').trim()
-    : ''
-  const city =
-    cityFromPostcodePart ||
-    String(restaurantAddress?.city ?? '').trim() ||
-    (postcodePartIndex > 0 ? parts[postcodePartIndex - 1] : '')
-  const streetLine1 = parts.find((part) => {
-    const normalized = part.toUpperCase()
-    return normalized !== postcode.toUpperCase() &&
-      !normalized.includes(postcode.toUpperCase()) &&
-      normalizeCountryCode(part) == null
-  })
-
-  if (!city || !streetLine1) return fallback
-  return {
-    countryCode,
-    postcode,
-    city,
-    streetLine1,
-  }
+  return fallback
 }
 
 function readPublicOrderDraft(slug: string): PublicOrderDraft | null {
@@ -949,6 +969,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [locationLoading, setLocationLoading] = useState(false)
   const [locationError, setLocationError] = useState<string | null>(null)
   const [deliveryCoords, setDeliveryCoords] = useState<{ latitude: number; longitude: number } | null>(null)
+  const [deliveryBillingAddress, setDeliveryBillingAddress] = useState<RevolutBillingAddress | undefined>()
   const [deliveryMapOpen, setDeliveryMapOpen] = useState(false)
   const [deliveryMapDraft, setDeliveryMapDraft] = useState<LocationSelection | null>(null)
   const [pendingFulfillmentSwitch, setPendingFulfillmentSwitch] = useState<FulfillmentMethod | null>(null)
@@ -1106,13 +1127,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const watchedFormValues = form.watch()
   const revolutBillingAddress = useMemo(
     () => {
-      const deliveryAddress =
-        effectiveMode === 'collection' && collectionFulfillment === 'delivery'
-          ? watchedFormValues.deliveryAddress
-          : undefined
-      return buildRevolutBillingAddress(deliveryAddress, restaurant?.address)
+      const isDelivery = effectiveMode === 'collection' && collectionFulfillment === 'delivery'
+      if (isDelivery) {
+        return deliveryBillingAddress ??
+          buildRevolutBillingAddress(watchedFormValues.deliveryAddress, undefined, undefined, 'delivery')
+      }
+      return buildRevolutBillingAddress(undefined, restaurant?.address, undefined, 'pickup')
     },
-    [collectionFulfillment, effectiveMode, restaurant?.address, watchedFormValues.deliveryAddress],
+    [collectionFulfillment, deliveryBillingAddress, effectiveMode, restaurant?.address, watchedFormValues.deliveryAddress],
   )
   const formHasDraftValue = Object.values(watchedFormValues ?? {}).some((value) => {
     if (typeof value === 'string') return value.trim().length > 0
@@ -1775,6 +1797,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     if (collectionFulfillment === nextFulfillment) return
 
     setCollectionFulfillment(nextFulfillment)
+    setDeliveryBillingAddress(undefined)
     setLocationError(null)
     form.clearErrors(['deliveryAddress', 'root'])
     if (nextFulfillment === 'pickup') {
@@ -1842,6 +1865,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setCollectionMenuError(null)
     setLocationError(null)
     setDeliveryCoords(null)
+    setDeliveryBillingAddress(undefined)
     setDeliveryQuote(null)
     setDeliveryQuoteLoading(false)
     form.setValue('deliveryAddress', '')
@@ -2160,6 +2184,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     const mapsUrl = googleMapsUrl(location)
     form.setValue('deliveryAddress', value, { shouldDirty: true })
     form.setValue('deliveryLocation', mapsUrl, { shouldDirty: true })
+    setDeliveryBillingAddress(
+      buildRevolutBillingAddress(value, undefined, location.addressComponents, 'delivery'),
+    )
     form.clearErrors('deliveryAddress')
     setDeliveryCoords({ latitude: location.latitude, longitude: location.longitude })
     setDeliveryQuote(null)
@@ -2521,6 +2548,18 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       form.setError('deliveryAddress', {
         message: t('publicBooking.errors.deliveryGpsRequired'),
       })
+      return
+    }
+    if (effectiveMode === 'collection' && paymentMethod === 'card' && !revolutBillingAddress) {
+      if (collectionFulfillment === 'delivery') {
+        form.setError('deliveryAddress', {
+          message: t('publicBooking.errors.deliveryBillingAddressRequired'),
+        })
+      } else {
+        form.setError('root', {
+          message: t('publicBooking.errors.restaurantBillingAddressMissing'),
+        })
+      }
       return
     }
 
@@ -3713,6 +3752,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 onChange: () => {
                   setLocationError(null)
                   setDeliveryCoords(null)
+                  setDeliveryBillingAddress(undefined)
                   setDeliveryQuote(null)
                   form.clearErrors('deliveryAddress')
                 },

@@ -6,7 +6,7 @@ import type { OpeningHour } from '@/lib/types/openingHour'
 export interface CustomQuestion { id: string; label: string; type: 'text' | 'select'; options?: string[]; required: boolean }
 export interface PublicRestaurant {
   documentId: string; name: string; slug: string; phone?: string; currency?: string; languageCode?: string
-  address?: { address1?: string; address2?: string; city?: string; postalCode?: string | number; country?: string; latitude?: number; longitude?: number }
+  address?: { address1?: string; address2?: string; city?: string; postalCode?: string | number; countryCode?: string; country?: string; latitude?: number; longitude?: number }
   acceptAsapOrders?: boolean; deliveryChargePerKm?: number; deliveryFlatFee?: number; openingHours?: OpeningHour[]
   bookingPageConfig?: {
     enabled: boolean; termsAndConditions?: string; requireTerms: boolean; allowReservations: boolean; showEmail: boolean; requireEmail: boolean

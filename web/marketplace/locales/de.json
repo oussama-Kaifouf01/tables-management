@@ -384,6 +384,8 @@
       "chooseTimeBeforeOrder": "Bitte wählen Sie eine {{kind}}-Zeit, bevor Sie bestellen.",
       "deliveryAddressRequired": "Lieferadresse ist erforderlich.",
       "deliveryGpsRequired": "Bitte verwenden Sie den GPS-Standort, damit wir die Liefergebuehr berechnen koennen.",
+      "deliveryBillingAddressRequired": "Bitte wählen Sie vor der Kartenzahlung eine vollständige Lieferadresse auf der Karte aus.",
+      "restaurantBillingAddressMissing": "Die gespeicherte Restaurantadresse ist unvollständig. Kartenzahlung ist nicht verfügbar. Bitte kontaktieren Sie das Restaurant.",
       "submitFailed": "Senden fehlgeschlagen. Bitte erneut versuchen.",
       "locationUnsupported": "Standort wird auf diesem Gerät nicht unterstützt.",
       "locationDenied": "Wir konnten nicht auf Ihren Standort zugreifen. Bitte erlauben Sie den Standortzugriff oder geben Sie ihn manuell ein."

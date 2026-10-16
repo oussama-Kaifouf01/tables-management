@@ -7,6 +7,11 @@ export type LocationSelection = {
   longitude: number
   address?: string
   placeName?: string
+  addressComponents?: Array<{
+    long_name: string
+    short_name: string
+    types: string[]
+  }>
 }
 
 type GoogleLocationPickerProps = {
@@ -157,6 +162,7 @@ export function GoogleLocationPicker({
                 ...location,
                 address: results[0].formatted_address,
                 placeName: results[0].formatted_address,
+                addressComponents: results[0].address_components,
               }
               setLocationLabel(nextLocation.address)
               setSettling(false)
@@ -189,7 +195,7 @@ export function GoogleLocationPicker({
           .then(() => {
             if (cancelled || !searchInputRef.current) return
             const autocomplete = new google.maps.places.Autocomplete(searchInputRef.current, {
-              fields: ['formatted_address', 'geometry', 'name'],
+              fields: ['formatted_address', 'geometry', 'name', 'address_components'],
             })
             autocomplete.addListener('place_changed', () => {
               const place = autocomplete.getPlace()
@@ -204,6 +210,7 @@ export function GoogleLocationPicker({
                 ...selected,
                 address,
                 placeName: place.name || address,
+                addressComponents: place.address_components,
               }, false, true)
               map.setZoom(17)
             })

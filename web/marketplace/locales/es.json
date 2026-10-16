@@ -384,6 +384,8 @@
       "chooseTimeBeforeOrder": "Elija una hora de {{kind}} antes de realizar el pedido.",
       "deliveryAddressRequired": "La dirección de entrega es obligatoria.",
       "deliveryGpsRequired": "Use la ubicacion GPS para que podamos calcular la tarifa de entrega.",
+      "deliveryBillingAddressRequired": "Elija una dirección de entrega completa en el mapa antes de pagar con tarjeta.",
+      "restaurantBillingAddressMissing": "La dirección guardada del restaurante está incompleta y no se puede pagar con tarjeta. Contacte con el restaurante.",
       "submitFailed": "Error al enviar. Inténtelo de nuevo.",
       "locationUnsupported": "La ubicación no es compatible con este dispositivo.",
       "locationDenied": "No pudimos acceder a su ubicación. Permita el acceso a la ubicación o introdúzcala manualmente."

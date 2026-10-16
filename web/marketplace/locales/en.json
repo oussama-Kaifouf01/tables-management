@@ -385,6 +385,8 @@
       "chooseTimeBeforeOrder": "Please choose a {{kind}} time before placing your order.",
       "deliveryAddressRequired": "Delivery address is required.",
       "deliveryGpsRequired": "Please use GPS location so we can calculate the delivery fee.",
+      "deliveryBillingAddressRequired": "Please choose a complete delivery address on the map before paying by card.",
+      "restaurantBillingAddressMissing": "The restaurant's saved address is incomplete, so card checkout is unavailable. Please contact the restaurant.",
       "deliveryQuoteFailed": "Could not calculate the delivery fee. Please try again.",
       "submitFailed": "Failed to submit. Please try again.",
       "locationUnsupported": "Location is not supported on this device.",
