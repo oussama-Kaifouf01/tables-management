@@ -82,9 +82,11 @@ export async function refreshRevolutOrderPaymentStatus(
   const nextPaymentStatus = mapRevolutPaymentStatus(revolutOrder);
   const previousPaymentStatus = order.paymentStatus ?? 'pending';
   const shouldRelease = nextPaymentStatus === 'paid';
+  const shouldCancelRequest = nextPaymentStatus === 'failed' && order.status === 'request';
   const shouldUpdate =
     nextPaymentStatus !== previousPaymentStatus ||
     shouldRelease ||
+    shouldCancelRequest ||
     options.source === 'public-payment-status';
 
   if (!shouldUpdate) {
@@ -102,6 +104,7 @@ export async function refreshRevolutOrderPaymentStatus(
     documentId: order.documentId,
     data: {
       paymentStatus: nextPaymentStatus,
+      ...(nextPaymentStatus === 'failed' && order.status === 'request' ? { status: 'canceled' } : {}),
       ...(shouldRelease
         ? {
             ...(order.paidAt ? {} : { paidAt: checkedAt }),
@@ -160,6 +163,7 @@ export async function reconcilePendingRevolutOrders(
       'paymentStatus',
       'paymentProvider',
       'paymentProviderOrderId',
+      'status',
       'paidAt',
       'metadata',
       'createdAt',

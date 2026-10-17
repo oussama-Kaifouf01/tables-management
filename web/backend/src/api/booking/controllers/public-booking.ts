@@ -1672,6 +1672,7 @@ export default {
       'paymentStatus',
       'paymentProvider',
       'paymentProviderOrderId',
+      'status',
       'paidAt',
       'metadata',
     ];

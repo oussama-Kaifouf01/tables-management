@@ -1496,7 +1496,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   ])
 
   useEffect(() => {
-    if (!hasInProgressDraft) return
+    if (!hasInProgressDraft || paymentCheckoutOpen) return
 
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault()
@@ -1505,7 +1505,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [hasInProgressDraft])
+  }, [hasInProgressDraft, paymentCheckoutOpen])
 
   // Default language to restaurant's preferred languageCode (only on initial load).
   useEffect(() => {
@@ -1519,8 +1519,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }, [restaurant?.documentId])
 
   const restorePersistedOrder = (order: PersistedPublicOrder) => {
+    const paymentNeedsConfirmation = order.paymentMethod === 'card' && order.paymentStatus !== 'paid'
     setMode('collection')
-    setConfirmed(true)
+    setConfirmed(!paymentNeedsConfirmation)
     setConfirmationId(order.bookosId || order.documentId)
     setBookingDocumentId(order.documentId)
     setCollectionOrderStatus(order.status)
@@ -1529,6 +1530,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setCollectionFulfillment(order.fulfillmentMethod)
     setCollectionAsap(order.asap)
     setPaymentMethod(order.paymentMethod ?? 'pay_on_arrival')
+    setPaymentCheckoutOpen(paymentNeedsConfirmation)
+    setPaymentCheckoutError(
+      order.paymentStatus === 'pending'
+        ? 'Payment is still being confirmed. This order will only be sent to the restaurant after payment succeeds.'
+        : null,
+    )
     setDate(order.date)
     setTime(order.time)
     setPreOrderItems(
@@ -3117,7 +3124,17 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
     const orderToken = persistedOrder.paymentCheckoutToken ?? null
     const publicToken = persistedOrder.paymentPublicToken ?? orderSettings?.revolutPublicToken ?? null
-    const canShowRevolutCheckout = Boolean(orderToken && publicToken)
+    const canShowRevolutCheckout = Boolean(
+      orderToken && publicToken && persistedOrder.paymentStatus === 'pending',
+    )
+    const paymentTerminalMessage =
+      persistedOrder.paymentStatus === 'failed'
+        ? 'Payment was not completed. This order was cancelled and was not sent to the restaurant. Start a new order to try again.'
+        : persistedOrder.paymentStatus === 'refunded'
+          ? 'This payment was refunded. Start a new order if you still want to place an order.'
+          : persistedOrder.paymentStatus === 'unpaid'
+            ? 'Payment was not confirmed. Start a new order to try again.'
+            : null
     const paymentAmount = Number(persistedOrder.paymentAmount ?? persistedOrder.total ?? orderGrandTotal)
     const paymentAmountLabel = formatMoney(paymentAmount)
 
@@ -3168,7 +3185,19 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               <span>{paymentCheckoutError}</span>
             </div>
           )}
-          {canShowRevolutCheckout ? (
+          {paymentTerminalMessage ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-5 text-center">
+              <AlertCircle className="mx-auto mb-3 h-6 w-6 text-amber-700" />
+              <p className="text-sm leading-6 text-amber-900">{paymentTerminalMessage}</p>
+              <Button
+                type="button"
+                className="mt-4"
+                onClick={() => window.location.assign(`/restaurants/${encodeURIComponent(slug)}`)}
+              >
+                Start a new order
+              </Button>
+            </div>
+          ) : canShowRevolutCheckout ? (
             <RevolutEmbeddedCheckout
               orderToken={orderToken!}
               publicToken={publicToken!}
