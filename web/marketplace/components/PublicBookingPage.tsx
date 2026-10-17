@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { motion, AnimatePresence } from 'framer-motion'
 import RevolutCheckout from '@revolut/checkout'
-import type { Mode as RevolutMode } from '@revolut/checkout'
+import type { Mode as RevolutMode, RevolutCheckoutCardField } from '@revolut/checkout'
 import { useTranslation } from 'react-i18next'
 import i18next, { applyRTL } from '@/lib/i18n'
 import {
@@ -613,27 +613,41 @@ function FullWidthBottomSheet({
 
 // ─── Date picker ──────────────────────────────────────────────────────────────
 
-function RevolutEmbeddedCheckout({
+function RevolutLightCheckout({
   orderToken,
   publicToken,
   environment,
+  name,
   email,
   billingAddress,
+  amount,
+  currency,
   onSuccess,
   onError,
 }: {
   orderToken: string
   publicToken: string
   environment: 'sandbox' | 'production'
+  name: string
   email?: string
   billingAddress?: RevolutBillingAddress
+  amount: number
+  currency: string
   onSuccess: (orderId?: string) => void
   onError: (message: string) => void
 }) {
-  const targetRef = useRef<HTMLDivElement | null>(null)
+  const cardTargetRef = useRef<HTMLDivElement | null>(null)
+  const revolutPayTargetRef = useRef<HTMLDivElement | null>(null)
+  const cardFieldRef = useRef<Pick<RevolutCheckoutCardField, 'submit' | 'destroy'> | null>(null)
+  const paymentsModuleRef = useRef<{ destroy: () => void } | null>(null)
   const onSuccessRef = useRef(onSuccess)
   const onErrorRef = useRef(onError)
+  const [cardFieldReady, setCardFieldReady] = useState(false)
+  const [revolutPayReady, setRevolutPayReady] = useState(false)
   const [checkoutLoading, setCheckoutLoading] = useState(true)
+  const [cardSubmitting, setCardSubmitting] = useState(false)
+  const [checkoutEmail, setCheckoutEmail] = useState(email?.trim() ?? '')
+  const [emailError, setEmailError] = useState<string | null>(null)
 
   useEffect(() => {
     onSuccessRef.current = onSuccess
@@ -641,92 +655,210 @@ function RevolutEmbeddedCheckout({
   }, [onError, onSuccess])
 
   useEffect(() => {
-    if (!targetRef.current || !orderToken || !publicToken) return
+    setCheckoutEmail(email?.trim() ?? '')
+  }, [email])
+
+  useEffect(() => {
+    if (!cardTargetRef.current || !revolutPayTargetRef.current || !orderToken || !publicToken) return
 
     let destroyed = false
-    let retryTimer: number | null = null
-    let checkoutInstance: { destroy: () => void } | null = null
     const mode: RevolutMode = environment === 'production' ? 'prod' : 'sandbox'
-    let attempt = 0
-
     setCheckoutLoading(true)
+    setCardFieldReady(false)
+    setRevolutPayReady(false)
 
-    const mountCheckout = () => {
-      if (destroyed || !targetRef.current) return
-      const checkoutOptions = {
-        publicToken,
-        mode,
-        locale: 'auto',
-        target: targetRef.current,
-        email: email?.trim() || undefined,
-        billingAddress,
-        buttonStyle: REVOLUT_BUTTON_STYLE,
-        createOrder: async () => ({ publicId: orderToken }),
-        onSuccess: (payload) => {
-          onSuccessRef.current(payload?.orderId)
-        },
-        onError: (payload) => {
-          const message =
-            payload?.error?.message ||
-            'Payment failed. Please try again or choose pay on arrival.'
-          onErrorRef.current(message)
-        },
-        onCancel: () => {
-          onErrorRef.current('Payment was cancelled. You can try again or choose pay on arrival.')
-        },
-      } as Parameters<typeof RevolutCheckout.embeddedCheckout>[0] & {
-        buttonStyle: typeof REVOLUT_BUTTON_STYLE
+    const initializePaymentMethods = async () => {
+      const initializationErrors: string[] = []
+
+      try {
+        const checkout = await RevolutCheckout(orderToken, mode)
+        if (destroyed || !cardTargetRef.current) {
+          checkout.destroy()
+          return
+        }
+
+        const cardField = checkout.createCardField({
+          target: cardTargetRef.current,
+          name: name.trim(),
+          billingAddress,
+          theme: 'light',
+          hidePostcodeField: true,
+          onSuccess: () => {
+            setCardSubmitting(false)
+            onSuccessRef.current()
+          },
+          onError: (error) => {
+            setCardSubmitting(false)
+            onErrorRef.current(error.message || 'Card payment failed. Please try again.')
+          },
+          onCancel: () => {
+            setCardSubmitting(false)
+            onErrorRef.current('Payment was cancelled. You can try again or choose pay on arrival.')
+          },
+        })
+
+        if (destroyed) {
+          cardField.destroy()
+          return
+        }
+        cardFieldRef.current = cardField
+        setCardFieldReady(true)
+      } catch (error) {
+        if (destroyed) return
+        initializationErrors.push(error instanceof Error ? error.message : 'Unable to load card payment.')
       }
 
-      RevolutCheckout.embeddedCheckout(checkoutOptions)
-        .then((instance) => {
-          if (destroyed) {
-            instance.destroy()
-            return
-          }
-          checkoutInstance = instance
-          setCheckoutLoading(false)
+      try {
+        const paymentsModule = await RevolutCheckout.payments({
+          publicToken,
+          mode,
+          locale: 'auto',
         })
-        .catch((error) => {
-          if (destroyed) return
-          if (attempt < 2) {
-            attempt += 1
-            retryTimer = window.setTimeout(mountCheckout, attempt * 1500)
-            return
-          }
-          setCheckoutLoading(false)
-          onErrorRef.current(error instanceof Error ? error.message : 'Unable to load Revolut checkout.')
+        if (destroyed || !revolutPayTargetRef.current) {
+          paymentsModule.destroy()
+          return
+        }
+
+        paymentsModule.revolutPay.mount(revolutPayTargetRef.current, {
+          currency: currency.toUpperCase(),
+          totalAmount: Math.round(amount * 100),
+          createOrder: async () => ({ publicId: orderToken }),
+          customer: {
+            name: name.trim() || undefined,
+            email: email?.trim() || undefined,
+            billingAddress,
+          },
+          buttonStyle: REVOLUT_BUTTON_STYLE,
         })
+        paymentsModuleRef.current = paymentsModule
+        paymentsModule.revolutPay.on('click', () => setCardSubmitting(true))
+        paymentsModule.revolutPay.on('payment', (event) => {
+          if (event.type === 'success') {
+            setCardSubmitting(false)
+            onSuccessRef.current(event.orderId)
+          } else if (event.type === 'error') {
+            setCardSubmitting(false)
+            onErrorRef.current(event.error.message || 'Revolut Pay failed. Please try again.')
+          } else {
+            setCardSubmitting(false)
+            onErrorRef.current('Payment was cancelled. You can try again or choose pay on arrival.')
+          }
+        })
+
+        if (destroyed) {
+          paymentsModule.revolutPay.destroy()
+          paymentsModule.destroy()
+          paymentsModuleRef.current = null
+          return
+        }
+        setRevolutPayReady(true)
+      } catch (error) {
+        if (destroyed) return
+        initializationErrors.push(error instanceof Error ? error.message : 'Unable to load Revolut Pay.')
+      }
+
+      if (!destroyed) {
+        setCheckoutLoading(false)
+        if (initializationErrors.length > 0 && !cardFieldRef.current && !paymentsModuleRef.current) {
+          onErrorRef.current(initializationErrors[0])
+        }
+      }
     }
 
-    mountCheckout()
+    void initializePaymentMethods()
 
     return () => {
       destroyed = true
-      if (retryTimer != null) window.clearTimeout(retryTimer)
-      checkoutInstance?.destroy()
+      cardFieldRef.current?.destroy()
+      paymentsModuleRef.current?.destroy()
+      cardFieldRef.current = null
+      paymentsModuleRef.current = null
     }
-  }, [billingAddress, email, environment, orderToken, publicToken])
+  }, [amount, billingAddress, currency, email, environment, name, orderToken, publicToken])
+
+  const submitCardPayment = () => {
+    const normalizedEmail = checkoutEmail.trim()
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setEmailError('Enter a valid email address for your payment receipt.')
+      return
+    }
+    setEmailError(null)
+    setCardSubmitting(true)
+    cardFieldRef.current?.submit({
+      name: name.trim(),
+      email: normalizedEmail,
+      billingAddress,
+    })
+  }
 
   return (
-    <div className="revolut-checkout-surface space-y-3">
-      <div className="revolut-checkout-frame relative min-h-[480px] overflow-hidden rounded-2xl border border-[var(--color-border-default)] bg-white shadow-sm sm:min-h-[620px] lg:min-h-[680px]">
+    <div className="revolut-checkout-surface space-y-4 text-gray-950">
+      <div className="revolut-checkout-frame relative overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
         <div
-          ref={targetRef}
-          className="revolut-checkout-mount min-h-[480px] w-full bg-white text-gray-950 sm:min-h-[620px] lg:min-h-[680px]"
+          className="space-y-5 bg-white p-4 sm:p-5"
           style={{ colorScheme: 'light' }}
-        />
+        >
+          <div>
+            <p className="mb-2 text-sm font-semibold text-gray-900">Card details</p>
+            <div
+              ref={cardTargetRef}
+              className="min-h-[56px] w-full rounded-xl border border-gray-200 bg-white px-3 py-3"
+              style={{ colorScheme: 'light' }}
+            />
+            {(!email?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) && (
+              <div className="mt-4">
+                <label htmlFor="revolut-payment-email" className="mb-1 block text-xs font-medium text-gray-700">
+                  Email for payment receipt
+                </label>
+                <input
+                  id="revolut-payment-email"
+                  type="email"
+                  autoComplete="email"
+                  value={checkoutEmail}
+                  onChange={(event) => {
+                    setCheckoutEmail(event.target.value)
+                    if (emailError) setEmailError(null)
+                  }}
+                  className="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-950 outline-none transition placeholder:text-gray-400 focus:border-amber-600 focus:ring-2 focus:ring-amber-100"
+                  placeholder="you@example.com"
+                />
+                {emailError && <p className="mt-1 text-xs text-red-600">{emailError}</p>}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={submitCardPayment}
+              disabled={!cardFieldReady || checkoutLoading || cardSubmitting}
+              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gray-950 px-4 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {cardSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+              Pay by card
+            </button>
+            {!cardFieldReady && !checkoutLoading && (
+              <p className="mt-2 text-xs text-red-600">Card payment is unavailable. Please try again.</p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 text-xs font-medium text-gray-400">
+            <span className="h-px flex-1 bg-gray-200" />
+            <span>OR PAY WITH REVOLUT</span>
+            <span className="h-px flex-1 bg-gray-200" />
+          </div>
+          <div className="min-h-12">
+            <div ref={revolutPayTargetRef} className="w-full" />
+            {!revolutPayReady && !checkoutLoading && (
+              <p className="text-center text-xs text-gray-500">Revolut Pay is unavailable for this payment.</p>
+            )}
+          </div>
+        </div>
         {checkoutLoading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white px-6 text-center text-sm text-gray-500">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/95 px-6 text-center text-sm text-gray-500">
             <Loader2 className="h-5 w-5 animate-spin text-amber-700" />
-            <div>
-              <p className="font-semibold text-gray-900">Loading Revolut Checkout...</p>
-              <p className="mt-1 text-xs text-gray-500">Available payment methods are loaded from Revolut.</p>
-            </div>
+            <p className="font-semibold text-gray-900">Loading secure payment methods...</p>
           </div>
         )}
       </div>
-      <p className="px-2 text-center text-[11px] leading-5 text-[var(--color-text-muted)]">
+      <p className="px-2 text-center text-[11px] leading-5 text-gray-500">
         Payments are handled securely by Revolut. We never store or process card details.
       </p>
     </div>
@@ -3203,12 +3335,15 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               </Button>
             </div>
           ) : canShowRevolutCheckout ? (
-            <RevolutEmbeddedCheckout
+            <RevolutLightCheckout
               orderToken={orderToken!}
               publicToken={publicToken!}
               environment={orderSettings?.revolutEnvironment ?? 'sandbox'}
+              name={form.getValues('name')}
               email={form.getValues('email') || undefined}
               billingAddress={revolutBillingAddress}
+              amount={paymentAmount}
+              currency={persistedOrder.paymentCurrency ?? currency}
               onSuccess={async () => {
                 setPaymentCheckoutLoading(true)
                 setPaymentCheckoutError(null)
