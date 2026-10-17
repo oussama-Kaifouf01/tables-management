@@ -18,6 +18,7 @@ type GoogleLocationPickerProps = {
   value?: LocationSelection | null
   initialCenter?: { latitude: number; longitude: number } | null
   onChange: (location: LocationSelection) => void
+  onSettlingChange?: (settling: boolean) => void
   searchPlaceholder?: string
   className?: string
   mapClassName?: string
@@ -91,6 +92,7 @@ export function GoogleLocationPicker({
   value,
   initialCenter,
   onChange,
+  onSettlingChange,
   searchPlaceholder = 'Search for an address or place',
   className = '',
   mapClassName = 'h-80',
@@ -102,6 +104,7 @@ export function GoogleLocationPicker({
   const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null)
   const resizeObserverRef = useRef<ResizeObserver | null>(null)
   const latestOnChange = useRef(onChange)
+  const latestOnSettlingChange = useRef(onSettlingChange)
   const geocodeRequestRef = useRef(0)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -111,6 +114,7 @@ export function GoogleLocationPicker({
   )
 
   latestOnChange.current = onChange
+  latestOnSettlingChange.current = onSettlingChange
 
   useEffect(() => {
     let cancelled = false
@@ -144,33 +148,46 @@ export function GoogleLocationPicker({
 
         const commitLocation = (location: LocationSelection, reverseGeocode = false, panMap = false) => {
           if (panMap) map.panTo(toLatLngLiteral(location))
-          if (!reverseGeocode || !geocoderRef.current) {
+          if (!reverseGeocode) {
+            geocodeRequestRef.current += 1
             setSettling(false)
+            latestOnSettlingChange.current?.(false)
             setLocationLabel(location.address || location.placeName || fallbackLocationLabel(location))
             latestOnChange.current(location)
+            return
+          }
+
+          if (!geocoderRef.current) {
+            setSettling(true)
+            latestOnSettlingChange.current?.(true)
+            setLocationLabel('Finding address...')
             return
           }
 
           const requestId = geocodeRequestRef.current + 1
           geocodeRequestRef.current = requestId
           setSettling(true)
+          latestOnSettlingChange.current?.(true)
           setLocationLabel('Finding address...')
           geocoderRef.current.geocode({ location: toLatLngLiteral(location) }, (results, status) => {
-            if (requestId !== geocodeRequestRef.current) return
-            if (status === 'OK' && results?.[0]?.formatted_address) {
+            if (cancelled || requestId !== geocodeRequestRef.current) return
+            const formattedAddress = results?.find((result) => result.formatted_address)?.formatted_address
+            if (status === 'OK' && formattedAddress) {
               const nextLocation = {
                 ...location,
-                address: results[0].formatted_address,
-                placeName: results[0].formatted_address,
-                addressComponents: results[0].address_components,
+                address: formattedAddress,
+                placeName: formattedAddress,
+                addressComponents: results?.flatMap((result) => result.address_components ?? []),
               }
               setLocationLabel(nextLocation.address)
               setSettling(false)
+              latestOnSettlingChange.current?.(false)
               latestOnChange.current(nextLocation)
               return
             }
             setLocationLabel(fallbackLocationLabel(location))
             setSettling(false)
+            latestOnSettlingChange.current?.(false)
             latestOnChange.current(location)
           })
         }
@@ -189,7 +206,19 @@ export function GoogleLocationPicker({
               if (position) commitLocation(normalizeLatLng(position), true)
             }
           })
-          .catch(() => undefined)
+          .catch(() => {
+            if (cancelled) return
+            const position = map.getCenter()
+            if (!position) {
+              latestOnSettlingChange.current?.(false)
+              return
+            }
+            const location = normalizeLatLng(position)
+            setSettling(false)
+            latestOnSettlingChange.current?.(false)
+            setLocationLabel(fallbackLocationLabel(location))
+            latestOnChange.current(location)
+          })
 
         void importLibrary('places')
           .then(() => {
@@ -223,6 +252,7 @@ export function GoogleLocationPicker({
       })
       .catch((error) => {
         if (cancelled) return
+        latestOnSettlingChange.current?.(false)
         setLoadError(error instanceof Error ? error.message : 'Could not load Google Maps.')
         setLoading(false)
       })

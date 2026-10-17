@@ -971,6 +971,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [deliveryCoords, setDeliveryCoords] = useState<{ latitude: number; longitude: number } | null>(null)
   const [deliveryBillingAddress, setDeliveryBillingAddress] = useState<RevolutBillingAddress | undefined>()
   const [deliveryMapOpen, setDeliveryMapOpen] = useState(false)
+  const [deliveryMapResolving, setDeliveryMapResolving] = useState(false)
   const [deliveryMapDraft, setDeliveryMapDraft] = useState<LocationSelection | null>(null)
   const [pendingFulfillmentSwitch, setPendingFulfillmentSwitch] = useState<FulfillmentMethod | null>(null)
   const [deliveryQuote, setDeliveryQuote] = useState<{
@@ -2160,6 +2161,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
     setLocationLoading(true)
     setLocationError(null)
+    setDeliveryMapResolving(true)
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
@@ -2172,6 +2174,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       () => {
         setLocationError(t('publicBooking.errors.locationDenied'))
         setLocationLoading(false)
+        setDeliveryMapResolving(false)
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
     )
@@ -2182,6 +2185,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       ? { latitude: deliveryCoords.latitude, longitude: deliveryCoords.longitude }
       : null
     setDeliveryMapDraft(fallback)
+    setDeliveryMapResolving(true)
     setDeliveryMapOpen(true)
     setLocationError(null)
   }
@@ -2194,6 +2198,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setDeliveryBillingAddress(
       buildRevolutBillingAddress(value, undefined, location.addressComponents, 'delivery'),
     )
+    setDeliveryMapResolving(false)
     form.clearErrors('deliveryAddress')
     setDeliveryCoords({ latitude: location.latitude, longitude: location.longitude })
     setDeliveryQuote(null)
@@ -2202,7 +2207,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }
 
   const confirmDeliveryMapLocation = () => {
-    if (!deliveryMapDraft) return
+    if (!deliveryMapDraft || deliveryMapResolving) return
     applyDeliveryLocation(deliveryMapDraft)
     setDeliveryMapOpen(false)
   }
@@ -3864,7 +3869,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   <div className="min-h-0 flex-1">
                     <GoogleLocationPicker
                       value={deliveryMapDraft}
-                      onChange={setDeliveryMapDraft}
+                      onChange={(location) => {
+                        setDeliveryMapDraft(location)
+                        setDeliveryMapResolving(false)
+                      }}
+                      onSettlingChange={setDeliveryMapResolving}
                       searchPlaceholder="Search your delivery address"
                       mapClassName="h-full min-h-[360px]"
                     />
@@ -3873,8 +3882,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     <Button type="button" variant="ghost" onClick={() => setDeliveryMapOpen(false)}>
                       Cancel
                     </Button>
-                    <Button type="button" onClick={confirmDeliveryMapLocation} disabled={!deliveryMapDraft}>
-                      Use this location
+                    <Button
+                      type="button"
+                      onClick={confirmDeliveryMapLocation}
+                      disabled={!deliveryMapDraft || deliveryMapResolving}
+                    >
+                      {deliveryMapResolving ? 'Finding address...' : 'Use this location'}
                     </Button>
                   </div>
                 </div>
