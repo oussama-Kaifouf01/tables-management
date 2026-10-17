@@ -91,6 +91,7 @@ const REVOLUT_BUTTON_STYLE = {
   variant: 'light-outlined',
   radius: 'small',
   action: 'pay',
+  cashback: false,
 } as const
 
 const DIETARY_ICON_MAP: Record<string, LucideIcon> = {
@@ -313,6 +314,57 @@ function extractPostcode(address: string, countryCode: string) {
   return value.match(/\b\d{4,6}\b/)?.[0] ?? null
 }
 
+function buildRestaurantBillingAddress(restaurantAddress: any): RevolutBillingAddress | undefined {
+  if (!restaurantAddress) return undefined
+
+  const addressParts = [restaurantAddress.address1, restaurantAddress.address2, restaurantAddress.address3]
+    .flatMap((value) => String(value ?? '').split(','))
+    .map((part) => part.trim())
+    .filter(Boolean)
+  const addressText = addressParts.join(', ')
+  const restaurantCountryCode =
+    normalizeCountryCode(restaurantAddress.countryCode) ??
+    normalizeCountryCode(restaurantAddress.country) ??
+    normalizeCountryCode(addressParts[addressParts.length - 1])
+  if (!restaurantCountryCode) return undefined
+
+  // Some tenants stored a full formatted address in address1 instead of splitting
+  // the street, city, and postcode into their dedicated fields.
+  const postcodeFromAddress = extractPostcode(addressText, restaurantCountryCode)
+  const postcode = postcodeFromAddress || String(restaurantAddress.postalCode ?? '').trim()
+  const postcodePartIndex = postcodeFromAddress
+    ? addressParts.findIndex((part) => part.toUpperCase().includes(postcodeFromAddress.toUpperCase()))
+    : -1
+  const cityFromAddressPart = postcodePartIndex >= 0
+    ? addressParts[postcodePartIndex]
+        .replace(new RegExp(postcodeFromAddress.replace(/\s+/g, '\\s*'), 'i'), '')
+        .replace(/\b(?:IE|IT|MA|GB|FR|ES|DE)\b$/i, '')
+        .trim()
+    : ''
+  const inferredCity = cityFromAddressPart || (postcodePartIndex > 0 ? addressParts[postcodePartIndex - 1] : '')
+  const cityFromAddress = restaurantCountryCode === 'IT'
+    ? inferredCity.replace(/\s+[A-Z]{2}$/i, '').trim()
+    : inferredCity
+  const city = String(restaurantAddress.city ?? '').trim() || cityFromAddress
+
+  let streetLine1 = String(restaurantAddress.address1 ?? '').trim()
+  if (postcodePartIndex > 0) {
+    const streetParts = cityFromAddressPart
+      ? addressParts.slice(0, postcodePartIndex)
+      : addressParts.slice(0, 1)
+    streetLine1 = streetParts.join(', ')
+  } else if (!postcodeFromAddress) {
+    streetLine1 = [restaurantAddress.address1, restaurantAddress.address2]
+      .map((value) => String(value ?? '').trim())
+      .filter(Boolean)
+      .join(', ')
+  }
+
+  return postcode && city && streetLine1
+    ? { countryCode: restaurantCountryCode, postcode, city, streetLine1 }
+    : undefined
+}
+
 function buildRevolutBillingAddress(
   deliveryAddress: unknown,
   restaurantAddress: any,
@@ -369,26 +421,7 @@ function buildRevolutBillingAddress(
     return { countryCode: textCountryCode, postcode: textPostcode, city: textCity, streetLine1: textStreet }
   }
 
-  const restaurantCountryCode =
-    normalizeCountryCode(restaurantAddress?.countryCode) ??
-    normalizeCountryCode(restaurantAddress?.country)
-  const restaurantPostcode = String(restaurantAddress?.postalCode ?? '').trim()
-  const restaurantCity = String(restaurantAddress?.city ?? '').trim()
-  const restaurantStreet = [restaurantAddress?.address1, restaurantAddress?.address2]
-    .map((value) => String(value ?? '').trim())
-    .filter(Boolean)
-    .join(', ')
-
-  const fallback = restaurantCountryCode && restaurantPostcode && restaurantCity && restaurantStreet
-    ? {
-        countryCode: restaurantCountryCode,
-        postcode: restaurantPostcode,
-        city: restaurantCity,
-        streetLine1: restaurantStreet,
-      }
-    : undefined
-
-  return fallback
+  return buildRestaurantBillingAddress(restaurantAddress)
 }
 
 function readPublicOrderDraft(slug: string): PublicOrderDraft | null {
@@ -638,12 +671,18 @@ function RevolutLightCheckout({
 }) {
   const cardTargetRef = useRef<HTMLDivElement | null>(null)
   const revolutPayTargetRef = useRef<HTMLDivElement | null>(null)
+  const applePayTargetRef = useRef<HTMLDivElement | null>(null)
+  const googlePayTargetRef = useRef<HTMLDivElement | null>(null)
   const cardFieldRef = useRef<Pick<RevolutCheckoutCardField, 'submit' | 'destroy'> | null>(null)
   const paymentsModuleRef = useRef<{ destroy: () => void } | null>(null)
+  const paymentRequestInstancesRef = useRef<Array<{ destroy: () => void }>>([])
   const onSuccessRef = useRef(onSuccess)
   const onErrorRef = useRef(onError)
   const [cardFieldReady, setCardFieldReady] = useState(false)
   const [revolutPayReady, setRevolutPayReady] = useState(false)
+  const [applePayAvailable, setApplePayAvailable] = useState(false)
+  const [googlePayAvailable, setGooglePayAvailable] = useState(false)
+  const [walletAvailabilityChecked, setWalletAvailabilityChecked] = useState(false)
   const [checkoutLoading, setCheckoutLoading] = useState(true)
   const [cardSubmitting, setCardSubmitting] = useState(false)
   const [checkoutEmail, setCheckoutEmail] = useState(email?.trim() ?? '')
@@ -659,13 +698,17 @@ function RevolutLightCheckout({
   }, [email])
 
   useEffect(() => {
-    if (!cardTargetRef.current || !revolutPayTargetRef.current || !orderToken || !publicToken) return
+    if (!cardTargetRef.current || !revolutPayTargetRef.current || !applePayTargetRef.current || !googlePayTargetRef.current || !orderToken || !publicToken) return
 
     let destroyed = false
     const mode: RevolutMode = environment === 'production' ? 'prod' : 'sandbox'
     setCheckoutLoading(true)
     setCardFieldReady(false)
     setRevolutPayReady(false)
+    setApplePayAvailable(false)
+    setGooglePayAvailable(false)
+    setWalletAvailabilityChecked(false)
+    paymentRequestInstancesRef.current = []
 
     const initializePaymentMethods = async () => {
       const initializationErrors: string[] = []
@@ -714,50 +757,112 @@ function RevolutLightCheckout({
           mode,
           locale: 'auto',
         })
-        if (destroyed || !revolutPayTargetRef.current) {
+        if (destroyed || !revolutPayTargetRef.current || !applePayTargetRef.current || !googlePayTargetRef.current) {
           paymentsModule.destroy()
           return
         }
-
-        paymentsModule.revolutPay.mount(revolutPayTargetRef.current, {
-          currency: currency.toUpperCase(),
-          totalAmount: Math.round(amount * 100),
-          createOrder: async () => ({ publicId: orderToken }),
-          customer: {
-            name: name.trim() || undefined,
-            email: email?.trim() || undefined,
-            billingAddress,
-          },
-          buttonStyle: REVOLUT_BUTTON_STYLE,
-        })
         paymentsModuleRef.current = paymentsModule
-        paymentsModule.revolutPay.on('click', () => setCardSubmitting(true))
-        paymentsModule.revolutPay.on('payment', (event) => {
-          if (event.type === 'success') {
+
+        try {
+          paymentsModule.revolutPay.mount(revolutPayTargetRef.current, {
+            currency: currency.toUpperCase(),
+            totalAmount: Math.round(amount * 100),
+            createOrder: async () => ({ publicId: orderToken }),
+            customer: {
+              name: name.trim() || undefined,
+              email: email?.trim() || undefined,
+              billingAddress,
+            },
+            buttonStyle: REVOLUT_BUTTON_STYLE,
+          })
+          paymentsModule.revolutPay.on('click', () => setCardSubmitting(true))
+          paymentsModule.revolutPay.on('payment', (event) => {
+            if (event.type === 'success') {
+              setCardSubmitting(false)
+              onSuccessRef.current(event.orderId)
+            } else if (event.type === 'error') {
+              setCardSubmitting(false)
+              onErrorRef.current(event.error.message || 'Revolut Pay failed. Please try again.')
+            } else {
+              setCardSubmitting(false)
+              onErrorRef.current('Payment was cancelled. You can try again or choose pay on arrival.')
+            }
+          })
+          setRevolutPayReady(true)
+        } catch {
+          setRevolutPayReady(false)
+        }
+
+        const sharedPaymentRequestOptions = {
+          currency: currency.toUpperCase(),
+          amount: Math.round(amount * 100),
+          createOrder: async () => ({ publicId: orderToken }),
+          buttonStyle: REVOLUT_BUTTON_STYLE,
+          onSuccess: () => {
             setCardSubmitting(false)
-            onSuccessRef.current(event.orderId)
-          } else if (event.type === 'error') {
+            onSuccessRef.current()
+          },
+          onError: (error: Error) => {
             setCardSubmitting(false)
-            onErrorRef.current(event.error.message || 'Revolut Pay failed. Please try again.')
-          } else {
+            onErrorRef.current(error.message || 'Wallet payment failed. Please try again.')
+          },
+          onCancel: () => {
             setCardSubmitting(false)
             onErrorRef.current('Payment was cancelled. You can try again or choose pay on arrival.')
-          }
+          },
+        }
+        const applePayInstance = paymentsModule.paymentRequest(applePayTargetRef.current, {
+          ...sharedPaymentRequestOptions,
+          preferredPaymentMethod: 'applePay',
         })
+        paymentRequestInstancesRef.current = [applePayInstance]
+        const googlePayInstance = paymentsModule.paymentRequest(googlePayTargetRef.current, {
+          ...sharedPaymentRequestOptions,
+          preferredPaymentMethod: 'googlePay',
+        })
+        const paymentRequestInstances = [applePayInstance, googlePayInstance]
+        paymentRequestInstancesRef.current = paymentRequestInstances
 
         if (destroyed) {
-          paymentsModule.revolutPay.destroy()
+          paymentRequestInstances.forEach((instance) => instance.destroy())
           paymentsModule.destroy()
+          paymentRequestInstancesRef.current = []
           paymentsModuleRef.current = null
           return
         }
-        setRevolutPayReady(true)
+
+        const renderWalletIfAvailable = async (instance: typeof applePayInstance) => {
+          try {
+            const method = await instance.canMakePayment()
+            if (destroyed || !method) return false
+            await instance.render()
+            return !destroyed
+          } catch {
+            return false
+          }
+        }
+        const [applePayIsAvailable, googlePayIsAvailable] = await Promise.all([
+          renderWalletIfAvailable(applePayInstance),
+          renderWalletIfAvailable(googlePayInstance),
+        ])
+        if (destroyed) return
+
+        if (!applePayIsAvailable) applePayInstance.destroy()
+        if (!googlePayIsAvailable) googlePayInstance.destroy()
+        paymentRequestInstancesRef.current = [
+          ...(applePayIsAvailable ? [applePayInstance] : []),
+          ...(googlePayIsAvailable ? [googlePayInstance] : []),
+        ]
+        setApplePayAvailable(applePayIsAvailable)
+        setGooglePayAvailable(googlePayIsAvailable)
+        setWalletAvailabilityChecked(true)
       } catch (error) {
         if (destroyed) return
-        initializationErrors.push(error instanceof Error ? error.message : 'Unable to load Revolut Pay.')
+        initializationErrors.push(error instanceof Error ? error.message : 'Unable to load Apple Pay or Google Pay.')
       }
 
       if (!destroyed) {
+        setWalletAvailabilityChecked(true)
         setCheckoutLoading(false)
         if (initializationErrors.length > 0 && !cardFieldRef.current && !paymentsModuleRef.current) {
           onErrorRef.current(initializationErrors[0])
@@ -770,11 +875,13 @@ function RevolutLightCheckout({
     return () => {
       destroyed = true
       cardFieldRef.current?.destroy()
+      paymentRequestInstancesRef.current.forEach((instance) => instance.destroy())
       paymentsModuleRef.current?.destroy()
       cardFieldRef.current = null
+      paymentRequestInstancesRef.current = []
       paymentsModuleRef.current = null
     }
-  }, [amount, billingAddress, currency, email, environment, name, orderToken, publicToken])
+  }, [amount, billingAddress, currency, environment, name, orderToken, publicToken])
 
   const submitCardPayment = () => {
     const normalizedEmail = checkoutEmail.trim()
@@ -798,6 +905,33 @@ function RevolutLightCheckout({
           className="space-y-5 bg-white p-4 sm:p-5"
           style={{ colorScheme: 'light' }}
         >
+          <div className={walletAvailabilityChecked && !applePayAvailable && !googlePayAvailable ? 'hidden' : 'space-y-4'}>
+            <div className={walletAvailabilityChecked && (applePayAvailable || googlePayAvailable) ? 'flex items-center gap-3 text-xs font-medium text-gray-400' : 'hidden'}>
+              <span className="h-px flex-1 bg-gray-200" />
+              <span>PAY WITH WALLET</span>
+              <span className="h-px flex-1 bg-gray-200" />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div ref={applePayTargetRef} className={!walletAvailabilityChecked || applePayAvailable ? 'min-h-12 w-full' : 'hidden'} />
+              <div ref={googlePayTargetRef} className={!walletAvailabilityChecked || googlePayAvailable ? 'min-h-12 w-full' : 'hidden'} />
+            </div>
+          </div>
+          <div className={!revolutPayReady && !checkoutLoading ? 'hidden' : 'space-y-4'}>
+            <div className={revolutPayReady ? 'flex items-center gap-3 text-xs font-medium text-gray-400' : 'hidden'}>
+              <span className="h-px flex-1 bg-gray-200" />
+              <span>{applePayAvailable || googlePayAvailable ? 'OR PAY WITH REVOLUT' : 'PAY WITH REVOLUT'}</span>
+              <span className="h-px flex-1 bg-gray-200" />
+            </div>
+            <div ref={revolutPayTargetRef} className="min-h-12 w-full" />
+            {!revolutPayReady && !checkoutLoading && (
+              <p className="text-center text-xs text-gray-500">Revolut Pay is unavailable for this payment.</p>
+            )}
+          </div>
+          <div className={revolutPayReady || applePayAvailable || googlePayAvailable ? 'flex items-center gap-3 text-xs font-medium text-gray-400' : 'hidden'}>
+            <span className="h-px flex-1 bg-gray-200" />
+            <span>OR PAY BY CARD</span>
+            <span className="h-px flex-1 bg-gray-200" />
+          </div>
           <div>
             <p className="mb-2 text-sm font-semibold text-gray-900">Card details</p>
             <div
@@ -839,17 +973,6 @@ function RevolutLightCheckout({
             )}
           </div>
 
-          <div className="flex items-center gap-3 text-xs font-medium text-gray-400">
-            <span className="h-px flex-1 bg-gray-200" />
-            <span>OR PAY WITH REVOLUT</span>
-            <span className="h-px flex-1 bg-gray-200" />
-          </div>
-          <div className="min-h-12">
-            <div ref={revolutPayTargetRef} className="w-full" />
-            {!revolutPayReady && !checkoutLoading && (
-              <p className="text-center text-xs text-gray-500">Revolut Pay is unavailable for this payment.</p>
-            )}
-          </div>
         </div>
         {checkoutLoading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/95 px-6 text-center text-sm text-gray-500">
