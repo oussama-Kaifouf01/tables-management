@@ -330,7 +330,7 @@ function buildRestaurantBillingAddress(restaurantAddress: any): RevolutBillingAd
 
   // Some tenants stored a full formatted address in address1 instead of splitting
   // the street, city, and postcode into their dedicated fields.
-  const postcodeFromAddress = extractPostcode(addressText, restaurantCountryCode)
+  const postcodeFromAddress = extractPostcode(addressText, restaurantCountryCode) ?? ''
   const postcode = postcodeFromAddress || String(restaurantAddress.postalCode ?? '').trim()
   const postcodePartIndex = postcodeFromAddress
     ? addressParts.findIndex((part) => part.toUpperCase().includes(postcodeFromAddress.toUpperCase()))
