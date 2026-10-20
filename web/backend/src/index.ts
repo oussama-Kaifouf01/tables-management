@@ -50,6 +50,7 @@ const RESTAURANT_EXTRA_ACTIONS = [
   'receiverSwitchRestaurants',
   'receiverActiveRestaurant',
   'updateReceiverAsapSettings',
+  'updateReceiverReceiptSettings',
   'debugClearBookings',
   'debugClearCustomers',
   'debugClearAutoLayouts',
@@ -812,7 +813,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v44' });
+  const marker = await pluginStore.get({ key: 'permissions_v45' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -992,7 +993,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v44', value: true });
+  await pluginStore.set({ key: 'permissions_v45', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 
