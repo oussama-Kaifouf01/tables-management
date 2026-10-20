@@ -31,6 +31,12 @@ export default {
       config: { policies: [] },
     },
     {
+      method: 'PUT',
+      path: '/restaurants/:documentId/receiver-receipt-settings',
+      handler: 'restaurant.updateReceiverReceiptSettings',
+      config: { policies: [] },
+    },
+    {
       method: 'GET',
       path: '/restaurants/:documentId/ticket-logo',
       handler: 'restaurant.getTicketLogo',

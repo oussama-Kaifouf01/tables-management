@@ -35,6 +35,11 @@
       "type": "string",
       "default": "EUR"
     },
+    "receiptTemplate": {
+      "type": "enumeration",
+      "enum": ["classic", "category_grouped"],
+      "default": "classic"
+    },
     "languageCode": {
       "type": "string"
     },

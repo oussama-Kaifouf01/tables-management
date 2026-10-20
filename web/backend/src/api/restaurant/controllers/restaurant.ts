@@ -55,6 +55,14 @@ function pickAsapSettings(data: Record<string, any> | undefined | null) {
   };
 }
 
+function pickReceiptSettings(data: Record<string, any> | undefined | null) {
+  const receiptTemplate = data?.receiptTemplate;
+  if (receiptTemplate !== 'classic' && receiptTemplate !== 'category_grouped') {
+    return { error: 'receiptTemplate must be classic or category_grouped.' };
+  }
+  return { data: { receiptTemplate } };
+}
+
 export default factories.createCoreController('api::restaurant.restaurant', ({ strapi }) => ({
   async create(ctx) {
     await this.validateQuery(ctx);
@@ -165,7 +173,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     if (!isReceiverAdmin(ctx)) return ctx.forbidden('Receiver admin only.');
 
     const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
-      fields: ['id', 'documentId', 'name', 'slug', 'currency', 'timezoneId', 'onboardingCompleted'],
+      fields: ['id', 'documentId', 'name', 'slug', 'currency', 'timezoneId', 'onboardingCompleted', 'receiptTemplate'],
       populate: { ticketLogo: true },
       sort: ['name:asc'],
       pagination: { pageSize: 500 },
@@ -264,6 +272,32 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       asapManualExpiredToday: asap.asapManualExpiredToday,
     };
     return response;
+  },
+
+  async updateReceiverReceiptSettings(ctx) {
+    const documentId = ctx.params?.documentId;
+    if (!documentId) return ctx.badRequest('documentId required.');
+
+    const picked = pickReceiptSettings(ctx.request.body?.data);
+    if (picked.error) return ctx.badRequest(picked.error);
+
+    const filters = isReceiverAdmin(ctx)
+      ? { documentId: { $eq: documentId } }
+      : { documentId: { $eq: documentId }, user: { id: { $eq: ctx.state.user.id } } };
+
+    const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
+      filters,
+      fields: ['documentId'],
+      pagination: { pageSize: 1 },
+    });
+    if (!restaurants?.[0]) return ctx.notFound('Restaurant not found.');
+
+    const updated = await (strapi as any).documents('api::restaurant.restaurant').update({
+      documentId,
+      data: picked.data,
+    });
+    const sanitized = await this.sanitizeOutput(updated, ctx);
+    return this.transformResponse(sanitized);
   },
 
   // ── Debug helpers (auth-scoped, only deletes own restaurant's data) ─────────
