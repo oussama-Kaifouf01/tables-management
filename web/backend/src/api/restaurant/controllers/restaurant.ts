@@ -146,25 +146,29 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     const response = this.transformResponse(sanitizedEntities) as any;
     response.data = (response.data ?? []).map((restaurant: any) => {
       const asap = effectiveAsapByRestaurant.get(restaurant.documentId);
-      return asap
-        ? {
-            ...restaurant,
-            asapScheduleOpen: asap.asapScheduleOpen,
-            asapManualExpiredToday: asap.asapManualExpiredToday,
-            revolutSandboxConfigured: (withEffectiveAsap as any[]).some(
-              (entity) => entity.documentId === restaurant.documentId && entity.revolutSandboxConfigured,
-            ),
-            revolutProductionConfigured: (withEffectiveAsap as any[]).some(
-              (entity) => entity.documentId === restaurant.documentId && entity.revolutProductionConfigured,
-            ),
-            revolutSandboxPublicConfigured: (withEffectiveAsap as any[]).some(
-              (entity) => entity.documentId === restaurant.documentId && entity.revolutSandboxPublicConfigured,
-            ),
-            revolutProductionPublicConfigured: (withEffectiveAsap as any[]).some(
-              (entity) => entity.documentId === restaurant.documentId && entity.revolutProductionPublicConfigured,
-            ),
-          }
-        : restaurant;
+      const source = entities.find((entity: any) => entity.documentId === restaurant.documentId);
+      return {
+        ...restaurant,
+        receiptTemplate: source?.receiptTemplate ?? 'classic',
+        ...(asap
+          ? {
+              asapScheduleOpen: asap.asapScheduleOpen,
+              asapManualExpiredToday: asap.asapManualExpiredToday,
+              revolutSandboxConfigured: (withEffectiveAsap as any[]).some(
+                (entity) => entity.documentId === restaurant.documentId && entity.revolutSandboxConfigured,
+              ),
+              revolutProductionConfigured: (withEffectiveAsap as any[]).some(
+                (entity) => entity.documentId === restaurant.documentId && entity.revolutProductionConfigured,
+              ),
+              revolutSandboxPublicConfigured: (withEffectiveAsap as any[]).some(
+                (entity) => entity.documentId === restaurant.documentId && entity.revolutSandboxPublicConfigured,
+              ),
+              revolutProductionPublicConfigured: (withEffectiveAsap as any[]).some(
+                (entity) => entity.documentId === restaurant.documentId && entity.revolutProductionPublicConfigured,
+              ),
+            }
+          : {}),
+      };
     });
     return response;
   },
@@ -180,7 +184,12 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     });
 
     const sanitized = await this.sanitizeOutput(restaurants, ctx);
-    return this.transformResponse(sanitized);
+    const response = this.transformResponse(sanitized) as any;
+    response.data = (response.data ?? []).map((restaurant: any) => {
+      const source = restaurants.find((entity: any) => entity.documentId === restaurant.documentId);
+      return { ...restaurant, receiptTemplate: source?.receiptTemplate ?? 'classic' };
+    });
+    return response;
   },
 
   async receiverActiveRestaurant(ctx) {
@@ -217,6 +226,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     const response = this.transformResponse(sanitized) as any;
     response.data = {
       ...response.data,
+      receiptTemplate: restaurant.receiptTemplate ?? 'classic',
       asapScheduleOpen: asap.asapScheduleOpen,
       asapManualExpiredToday: asap.asapManualExpiredToday,
     };
@@ -297,7 +307,12 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       data: picked.data,
     });
     const sanitized = await this.sanitizeOutput(updated, ctx);
-    return this.transformResponse(sanitized);
+    const response = this.transformResponse(sanitized) as any;
+    response.data = {
+      ...response.data,
+      receiptTemplate: updated.receiptTemplate ?? picked.data.receiptTemplate,
+    };
+    return response;
   },
 
   // ── Debug helpers (auth-scoped, only deletes own restaurant's data) ─────────
