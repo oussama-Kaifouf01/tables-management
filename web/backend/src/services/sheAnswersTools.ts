@@ -93,7 +93,7 @@ export function buildSheAnswersServerTools(
 
     tools.push({
       name: 'check_order_availability',
-      description: `Check pickup or delivery order time slots for a scheduled order date. Do not use this for ASAP orders. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Check pickup or delivery order time slots for a date, including whether an ASAP order can be accepted in the current capacity slot. For ASAP, use currentDate returned by check_order_settings. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/order-availability`,
       method: 'GET',
       parameters: [
@@ -115,7 +115,7 @@ export function buildSheAnswersServerTools(
         { name: 'people', type: 'number', description: 'Always use 1 for menu orders', required: true },
         { name: 'bookingKind', type: 'string', description: 'Always use "order"', required: true },
         { name: 'fulfillmentMethod', type: 'string', description: 'Use "pickup" or "delivery"', required: true },
-        { name: 'asap', type: 'boolean', description: 'true when the caller asked for ASAP. For ASAP, do not call check_order_availability first.', required: false },
+        { name: 'asap', type: 'boolean', description: 'true when the caller asked for ASAP. Before creating an ASAP order, call check_order_availability for currentDate and the selected fulfillmentMethod; only proceed when asapAvailable is true.', required: false },
         {
           name: 'guestName',
           type: 'string',

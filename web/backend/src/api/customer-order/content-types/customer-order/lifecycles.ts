@@ -597,6 +597,13 @@ async function releaseOrderToRestaurant(order: any) {
   })
 }
 
+export async function publishOrderCreated(order: any) {
+  emitOrdersChanged(order)
+  if (!isCardOrderAwaitingPayment(order)) {
+    await releaseOrderToRestaurant(order)
+  }
+}
+
 export default {
   async beforeCreate(event: any) {
     const { data } = event.params
@@ -631,10 +638,11 @@ export default {
   },
 
   async afterCreate(event: any) {
-    emitOrdersChanged(event.result)
-    if (!isCardOrderAwaitingPayment(event.result)) {
-      await releaseOrderToRestaurant(event.result)
-    }
+    if (
+      event.result?.metadata?.slotCapacityManaged === true ||
+      event.params?.data?.metadata?.slotCapacityManaged === true
+    ) return
+    await publishOrderCreated(event.result)
   },
 
   async afterUpdate(event: any) {

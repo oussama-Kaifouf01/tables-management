@@ -573,7 +573,7 @@ function buildServerTools(
     });
     tools.push({
       name: 'check_order_availability',
-      description: `Check pickup or delivery order time slots for a date. Use this before creating a scheduled order or ASAP order. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Check pickup or delivery order time slots for a date, including ASAP availability. For ASAP, use currentDate returned by check_order_settings and proceed only when data.asapAvailable is true. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/order-availability`,
       method: 'GET' as const,
       parameters: [

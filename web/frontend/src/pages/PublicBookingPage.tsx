@@ -42,6 +42,7 @@ import {
   usePublicRestaurant,
   usePublicOpeningHours,
   usePublicOrderSettings,
+  usePublicOrderAvailability,
   useCreatePublicRequest,
   fetchPublicDeliveryQuote,
   type CustomQuestion,
@@ -501,6 +502,22 @@ export default function PublicBookingPage() {
   const config = restaurant?.bookingPageConfig ?? null
   const { data: orderSettingsResp } = usePublicOrderSettings(slug)
   const orderSettings = (orderSettingsResp as any)?.data ?? null
+  const selectedOrderSlotCapacity = Number(
+    collectionFulfillment === 'delivery' ? orderSettings?.deliveryOrderSlotCapacity ?? 0 : 0,
+  )
+  const orderSlotCapacityEnabled = selectedOrderSlotCapacity > 0
+  const { data: liveOrderAvailability, isLoading: loadingOrderAvailability } = usePublicOrderAvailability(
+    slug,
+    date,
+    collectionFulfillment,
+    orderSlotCapacityEnabled,
+  )
+  const { data: asapOrderAvailability } = usePublicOrderAvailability(
+    slug,
+    orderSettings?.currentDate ?? '',
+    collectionFulfillment,
+    orderSlotCapacityEnabled && !!orderSettings?.currentDate,
+  )
   const deliveryChargePerKm = Number(orderSettings?.deliveryChargePerKm ?? restaurant?.deliveryChargePerKm ?? 0) || 0
   const deliveryFlatFee = Number(orderSettings?.deliveryFlatFee ?? restaurant?.deliveryFlatFee ?? 0) || 0
   const deliveryRequiresGps = deliveryFlatFee <= 0 && deliveryChargePerKm > 0
@@ -533,7 +550,10 @@ export default function PublicBookingPage() {
   const allowPreOrder = config?.allowPreOrder ?? false
   const allowCollectionOrders = config?.allowCollectionOrders ?? false
   const allowScheduledCollectionOrders = config?.allowScheduledCollectionOrders ?? true
-  const acceptAsapOrders = orderSettings?.acceptAsapOrders ?? restaurant?.acceptAsapOrders ?? false
+  const acceptAsapOrdersFromSettings = orderSettings?.acceptAsapOrders ?? restaurant?.acceptAsapOrders ?? false
+  const acceptAsapOrders = acceptAsapOrdersFromSettings && (
+    !orderSlotCapacityEnabled || asapOrderAvailability?.asapAvailable === true
+  )
   const asapOnlyMode = !allowScheduledCollectionOrders
 
   // Mode resolution:
@@ -574,7 +594,35 @@ export default function PublicBookingPage() {
     : null
 
   const reservationTimeSlots = date ? getSlotsForDate(bookingOpeningHours, date) : []
-  const collectionTimeSlots = date ? getSlotsForDate(collectionOpeningHours, date) : []
+  const collectionTimeSlots = date
+    ? orderSlotCapacityEnabled
+      ? liveOrderAvailability?.slots ?? []
+      : getSlotsForDate(collectionOpeningHours, date)
+    : []
+  useEffect(() => {
+    if (
+      !orderSlotCapacityEnabled ||
+      !date ||
+      loadingOrderAvailability ||
+      !liveOrderAvailability ||
+      effectiveMode !== 'collection' ||
+      collectionStep !== 2 ||
+      !time ||
+      collectionAsap
+    ) {
+      return
+    }
+    if (!liveOrderAvailability.slots.includes(time)) setTime('')
+  }, [
+    orderSlotCapacityEnabled,
+    date,
+    loadingOrderAvailability,
+    liveOrderAvailability,
+    effectiveMode,
+    collectionStep,
+    time,
+    collectionAsap,
+  ])
   const reservationIsOpen = (d: Date) => isDateOpen(d, bookingOpeningHours)
   const collectionIsOpen = (d: Date) => isDateOpen(d, collectionOpeningHours)
   const currency = (restaurant?.currency?.trim() || 'EUR').toUpperCase()
@@ -2987,7 +3035,12 @@ export default function PublicBookingPage() {
                         {format(new Date(date), 'EEEE, MMMM d')}
                       </p>
                     )}
-                    {collectionTimeSlots.length === 0 ? (
+                    {orderSlotCapacityEnabled && loadingOrderAvailability ? (
+                      <div className="mb-6 flex items-center gap-2 text-sm text-gray-500">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Loading available times…
+                      </div>
+                    ) : collectionTimeSlots.length === 0 ? (
                       <div className="text-sm text-amber-600 bg-amber-50 rounded-lg p-3 mb-6">
                         {t('publicBooking.collection.noTimeSlots')}
                       </div>

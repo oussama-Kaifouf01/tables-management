@@ -40,6 +40,8 @@ export interface BookingPageConfig {
   allowCollectionOrders: boolean
   allowScheduledCollectionOrders: boolean
   scheduledOrderLeadMinutes: number
+  deliveryOrderSlotIntervalMinutes: number
+  deliveryOrderSlotCapacity: number
   customQuestions?: CustomQuestion[]
   restaurant?: { documentId: string }
 }
@@ -90,6 +92,8 @@ export function useUpsertBookingPageConfig() {
         allowCollectionOrders: data.allowCollectionOrders ?? false,
         allowScheduledCollectionOrders: data.allowScheduledCollectionOrders ?? true,
         scheduledOrderLeadMinutes: data.scheduledOrderLeadMinutes ?? 30,
+        deliveryOrderSlotIntervalMinutes: data.deliveryOrderSlotIntervalMinutes ?? 0,
+        deliveryOrderSlotCapacity: data.deliveryOrderSlotCapacity ?? 0,
         customQuestions: data.customQuestions ?? [],
         restaurant: restaurantId,
       }
@@ -213,8 +217,23 @@ export interface PublicDeliveryQuote {
 
 export interface PublicOrderSettings {
   acceptAsapOrders: boolean
+  currentDate: string
   deliveryChargePerKm: number
   deliveryFlatFee: number
+  deliveryOrderSlotIntervalMinutes: number
+  deliveryOrderSlotCapacity: number
+}
+
+export interface PublicOrderAvailability {
+  open: boolean
+  date: string
+  fulfillmentMethod: 'pickup' | 'delivery'
+  slots: string[]
+  asapAvailable: boolean
+  asapSlot: string | null
+  slotCapacityEnabled: boolean
+  slotIntervalMinutes: number | null
+  slotCapacity: number | null
 }
 
 export function usePublicOrderSettings(slug: string) {
@@ -223,6 +242,28 @@ export function usePublicOrderSettings(slug: string) {
     queryFn: () => strapiGet<PublicOrderSettings>('/api/public/order-settings', { slug }),
     enabled: !!slug,
     staleTime: 60_000,
+  })
+}
+
+export function usePublicOrderAvailability(
+  slug: string,
+  date: string,
+  fulfillmentMethod: 'pickup' | 'delivery',
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['publicOrderAvailability', slug, date, fulfillmentMethod],
+    queryFn: async () => {
+      const response = await strapiGet<PublicOrderAvailability>('/api/public/order-availability', {
+        slug,
+        date,
+        fulfillmentMethod,
+      })
+      return response.data
+    },
+    enabled: enabled && !!slug && !!date,
+    staleTime: 10_000,
+    refetchInterval: enabled ? 15_000 : false,
   })
 }
 

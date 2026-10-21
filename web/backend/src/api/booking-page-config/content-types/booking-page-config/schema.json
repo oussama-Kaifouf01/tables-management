@@ -72,6 +72,18 @@
       "min": 0,
       "max": 180
     },
+    "deliveryOrderSlotIntervalMinutes": {
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 180
+    },
+    "deliveryOrderSlotCapacity": {
+      "type": "integer",
+      "default": 0,
+      "min": 0,
+      "max": 100
+    },
     "restaurant": {
       "type": "relation",
       "relation": "oneToOne",

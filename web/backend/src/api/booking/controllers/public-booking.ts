@@ -9,6 +9,7 @@ import {
   getRevolutOrderToken,
 } from '../../../services/revolutMerchant';
 import { refreshRevolutOrderPaymentStatus } from '../../../services/revolutOrderReconciliation';
+import { publishOrderCreated } from '../../customer-order/content-types/customer-order/lifecycles';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
 type Coordinates = { latitude: number; longitude: number };
 
@@ -1503,6 +1504,90 @@ function getScheduleForRequest(
   return 'booking';
 }
 
+type OrderFulfillmentMethod = 'pickup' | 'delivery';
+
+function getOrderSlotConfig(bookingPageConfig: any, fulfillmentMethod: OrderFulfillmentMethod) {
+  // Capacity limits are an optional, per-restaurant delivery setting. Collection
+  // orders always remain unlimited and keep their existing slot schedule.
+  if (fulfillmentMethod !== 'delivery') {
+    return { enabled: false, capacity: 0, intervalMinutes: 30 };
+  }
+
+  const capacity = Number(bookingPageConfig?.deliveryOrderSlotCapacity ?? 0);
+  const configuredInterval = Number(bookingPageConfig?.deliveryOrderSlotIntervalMinutes ?? 0);
+  const enabled = Number.isInteger(capacity) && capacity > 0;
+
+  return {
+    enabled,
+    capacity: enabled ? capacity : 0,
+    intervalMinutes: Number.isInteger(configuredInterval) && configuredInterval > 0
+      ? configuredInterval
+      : 30,
+  };
+}
+
+function formatOrderSlot(minutes: number) {
+  const hour = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function getOrderSlotStart(time: string | null | undefined, openingHours: any[], intervalMinutes: number) {
+  if (!time) return null;
+  const [hour, minute] = time.split(':').map(Number);
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return null;
+  const timeMinutes = hour * 60 + minute;
+
+  for (const openingHour of openingHours) {
+    const openMinutes = Math.floor(openingHour.open / 100) * 60 + (openingHour.open % 100);
+    const closeMinutes = Math.floor(openingHour.close / 100) * 60 + (openingHour.close % 100);
+    if (timeMinutes < openMinutes || timeMinutes >= closeMinutes) continue;
+    const slotStart = openMinutes + Math.floor((timeMinutes - openMinutes) / intervalMinutes) * intervalMinutes;
+    return formatOrderSlot(slotStart);
+  }
+
+  return null;
+}
+
+function getOrderTimeSlots(openingHours: any[], slotConfig: ReturnType<typeof getOrderSlotConfig>) {
+  const allSlots = new Set<string>();
+  for (const openingHour of openingHours) {
+    const interval = slotConfig.enabled
+      ? slotConfig.intervalMinutes
+      : (openingHour.seatingInterval > 0 ? openingHour.seatingInterval : 30);
+    const duration = slotConfig.enabled
+      ? interval
+      : (openingHour.seatingDuration > 0 ? openingHour.seatingDuration : 30);
+    const openMinutes = Math.floor(openingHour.open / 100) * 60 + (openingHour.open % 100);
+    const closeMinutes = Math.floor(openingHour.close / 100) * 60 + (openingHour.close % 100);
+    const latestStart = closeMinutes - duration;
+
+    for (let minutes = openMinutes; minutes <= latestStart; minutes += interval) {
+      allSlots.add(formatOrderSlot(minutes));
+    }
+  }
+
+  return Array.from(allSlots).sort();
+}
+
+function countOrdersByOrderSlot(orders: any[], openingHours: any[], intervalMinutes: number) {
+  const counts = new Map<string, number>();
+  for (const order of orders) {
+    if (order.status === 'canceled' || order.status === 'no_show') continue;
+    if (order.paymentMethod === 'card' && order.paymentStatus === 'failed') continue;
+    const slotStart = getOrderSlotStart(order.time, openingHours, intervalMinutes);
+    if (slotStart) counts.set(slotStart, (counts.get(slotStart) ?? 0) + 1);
+  }
+  return counts;
+}
+
+class OrderSlotCapacityConflict extends Error {
+  constructor() {
+    super('That order time is no longer available. Please choose another time.');
+    this.name = 'OrderSlotCapacityConflict';
+  }
+}
+
 export default {
   async getPublicStatus(ctx: any) {
     const strapiInstance = strapi as any;
@@ -2024,6 +2109,7 @@ export default {
       .findMany({
         filters: { slug: { $eq: slug } },
         fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'asapAvailabilityMode', 'asapManualUntil', 'timezoneId'],
+        populate: { bookingPageConfig: true },
       });
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
@@ -2037,6 +2123,8 @@ export default {
     const orderHours = (openingHours as any[]).filter(
       (oh) => normalizeOpeningHourMode(oh.mode) === schedule,
     );
+    const fulfillmentMethodKey: OrderFulfillmentMethod = schedule === 'delivery' ? 'delivery' : 'pickup';
+    const slotConfig = getOrderSlotConfig(restaurant.bookingPageConfig, fulfillmentMethodKey);
     const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours, undefined, schedule);
 
     const [yr, mo, dy] = (date as string).split('-').map(Number);
@@ -2054,8 +2142,11 @@ export default {
           date,
           fulfillmentMethod: schedule === 'delivery' ? 'delivery' : 'pickup',
           slots: [],
-          asapAvailable: effectiveAsap.acceptAsapOrders && date === today,
-          asapSlot: effectiveAsap.acceptAsapOrders && date === today ? 'ASAP' : null,
+          slotCapacityEnabled: slotConfig.enabled,
+          slotIntervalMinutes: slotConfig.enabled ? slotConfig.intervalMinutes : null,
+          slotCapacity: slotConfig.enabled ? slotConfig.capacity : null,
+          asapAvailable: !slotConfig.enabled && effectiveAsap.acceptAsapOrders && date === today,
+          asapSlot: !slotConfig.enabled && effectiveAsap.acceptAsapOrders && date === today ? 'ASAP' : null,
           asapAvailabilityMode: effectiveAsap.asapAvailabilityMode,
           asapManualUntil: effectiveAsap.asapManualUntil,
           asapScheduleOpen: effectiveAsap.asapScheduleOpen,
@@ -2064,21 +2155,23 @@ export default {
       return;
     }
 
-    const allSlots = new Set<string>();
-    for (const oh of dayOHs) {
-      const interval = oh.seatingInterval > 0 ? oh.seatingInterval : 30;
-      const duration = oh.seatingDuration > 0 ? oh.seatingDuration : 30;
-      const openMins = Math.floor(oh.open / 100) * 60 + (oh.open % 100);
-      const closeMins = Math.floor(oh.close / 100) * 60 + (oh.close % 100);
-      const latestStart = closeMins - duration;
-      for (let mins = openMins; mins <= latestStart; mins += interval) {
-        const h = Math.floor(mins / 60);
-        const m = mins % 60;
-        allSlots.add(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
-      }
+    const generatedSlots = getOrderTimeSlots(dayOHs, slotConfig);
+    let slots = generatedSlots;
+    let slotCounts = new Map<string, number>();
+    if (slotConfig.enabled) {
+      const orders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+        filters: {
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+          date: { $eq: date },
+          fulfillmentMethod: { $eq: fulfillmentMethodKey },
+          status: { $notIn: ['canceled', 'no_show'] },
+        },
+        fields: ['time', 'status', 'paymentMethod', 'paymentStatus'],
+        pagination: { pageSize: 1000 },
+      });
+      slotCounts = countOrdersByOrderSlot(orders as any[], dayOHs, slotConfig.intervalMinutes);
+      slots = generatedSlots.filter((slot) => (slotCounts.get(slot) ?? 0) < slotConfig.capacity);
     }
-
-    const slots = Array.from(allSlots).sort();
     const tz = restaurant.timezoneId ?? 'UTC';
     const nowParts = new Intl.DateTimeFormat('en-CA', {
       timeZone: tz,
@@ -2092,10 +2185,21 @@ export default {
     const part = (type: string) => nowParts.find((p) => p.type === type)?.value ?? '';
     const today = `${part('year')}-${part('month')}-${part('day')}`;
     const nowHHMM = `${part('hour')}:${part('minute')}`;
-    const asapSlot =
-      effectiveAsap.acceptAsapOrders && date === today
-        ? (slots.find((slot) => slot >= nowHHMM) ?? nowHHMM)
-        : null;
+    const currentOrderSlot = slotConfig.enabled
+      ? getOrderSlotStart(nowHHMM, dayOHs, slotConfig.intervalMinutes)
+      : null;
+    const asapSlot = slotConfig.enabled
+      ? (
+          effectiveAsap.acceptAsapOrders && date === today && currentOrderSlot &&
+          (slotCounts.get(currentOrderSlot) ?? 0) < slotConfig.capacity
+            ? nowHHMM
+            : null
+        )
+      : (
+          effectiveAsap.acceptAsapOrders && date === today
+            ? (slots.find((slot) => slot >= nowHHMM) ?? nowHHMM)
+            : null
+        );
 
     ctx.body = {
       data: {
@@ -2104,6 +2208,9 @@ export default {
         restaurantName: restaurant.name,
         fulfillmentMethod: schedule === 'delivery' ? 'delivery' : 'pickup',
         slots,
+        slotCapacityEnabled: slotConfig.enabled,
+        slotIntervalMinutes: slotConfig.enabled ? slotConfig.intervalMinutes : null,
+        slotCapacity: slotConfig.enabled ? slotConfig.capacity : null,
         asapAvailable: !!asapSlot,
         asapSlot,
         asapAvailabilityMode: effectiveAsap.asapAvailabilityMode,
@@ -2167,6 +2274,8 @@ export default {
         asapManualExpiredToday: effectiveAsap.asapManualExpiredToday,
         allowCollectionOrders: restaurant.bookingPageConfig?.allowCollectionOrders === true,
         allowScheduledCollectionOrders: restaurant.bookingPageConfig?.allowScheduledCollectionOrders !== false,
+        deliveryOrderSlotIntervalMinutes: Number(restaurant.bookingPageConfig?.deliveryOrderSlotIntervalMinutes ?? 0),
+        deliveryOrderSlotCapacity: Number(restaurant.bookingPageConfig?.deliveryOrderSlotCapacity ?? 0),
         deliveryChargePerKm: Number(restaurant.deliveryChargePerKm ?? 0),
         deliveryFlatFee: Number(restaurant.deliveryFlatFee ?? 0),
         deliveryOriginConfigured: isValidCoordinates(coordinatesFromAddress(restaurant.address)),
@@ -2453,6 +2562,9 @@ export default {
       return ctx.notFound('Restaurant not found.');
     }
     const revolutConfig = getRestaurantRevolutConfig(restaurant);
+    const orderSlotConfig = bookingKind === 'order'
+      ? getOrderSlotConfig(restaurant.bookingPageConfig, fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup')
+      : getOrderSlotConfig(null, 'pickup');
     if (bookingKind === 'order' && paymentMethod === 'card' && !revolutConfig.configured) {
       return badOrderRequest('Online card payment is not configured for this restaurant.');
     }
@@ -2651,6 +2763,7 @@ export default {
         ? {
             fulfillmentMethod: fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
             asap: isAsapCollectionOrder,
+            ...(orderSlotConfig.enabled ? { slotCapacityManaged: true } : {}),
             ...(deliveryCoordinates ? {
               deliveryLatitude: deliveryCoordinates.latitude,
               deliveryLongitude: deliveryCoordinates.longitude,
@@ -2706,6 +2819,7 @@ export default {
       const orderTotal = roundMoney(Math.max(0, totals.total - discountAmount));
       const orderMetadata = {
         ...metadata,
+        ...(orderSlotConfig.enabled ? { slotCapacityManaged: true } : {}),
         ...(couponPreview?.valid
           ? {
               coupon: {
@@ -2726,82 +2840,145 @@ export default {
       let paymentProviderOrderId: string | null = null;
       let paymentCheckoutToken: string | null = null;
       try {
-        order = await strapiInstance.documents('api::customer-order.customer-order').create({
-          data: {
-            bookosId,
-            restaurant: restaurant.documentId,
-            openingHour: matchingOH?.documentId ?? null,
-            date,
-            time,
-            dateTime: dateTimeStr,
-            endDateTime: endDateTimeStr,
-            people: Number(people) || 1,
-            duration,
-            status: 'request',
-            source,
-            fulfillmentMethod: fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
-            asap: isAsapCollectionOrder,
-            deliveryAddress: deliveryAddress?.trim() || null,
-            deliveryLocation: deliveryLocation?.trim() || null,
-            deliveryLatitude: deliveryCoordinates?.latitude ?? null,
-            deliveryLongitude: deliveryCoordinates?.longitude ?? null,
-            deliveryDistanceKm: deliveryQuote?.distanceKm ?? 0,
-            deliveryFee: deliveryQuote?.deliveryFee ?? 0,
-            deliveryChargePerKm: deliveryQuote?.deliveryChargePerKm ?? 0,
-            deliveryFlatFee: deliveryQuote?.deliveryFlatFee ?? 0,
-            comment: message || '',
-            guest: {
-              name: guestName,
-              email: guestEmail || null,
-              phone: guestPhone || '',
-              notificationSms: false,
-              notificationEmail: false,
-            },
-            metadata: orderMetadata,
-            subtotal: totals.subtotal,
-            discountAmount,
-            discountCode: couponPreview?.valid ? couponPreview.code : null,
-            paymentMethod,
-            paymentStatus,
-            paymentProvider,
-            paymentAmount: orderTotal,
-            paymentCurrency: currency,
-            paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
-            sendNotification: paymentMethod !== 'card',
-            seenByRestaurant: false,
-            activityAt: new Date().toISOString(),
-          },
-        });
+        const persistOrderRecords = async () => {
+          if (orderSlotConfig.enabled) {
+            const slotOpeningHours = relevantOpeningHours.filter(
+              (openingHour: any) => !openingHour.special && openingHour.day === dayOfWeek,
+            );
+            const requestedSlot = getOrderSlotStart(time, slotOpeningHours, orderSlotConfig.intervalMinutes);
+            const generatedSlots = getOrderTimeSlots(slotOpeningHours, orderSlotConfig);
+            if (
+              !requestedSlot ||
+              !generatedSlots.includes(requestedSlot) ||
+              (!isAsapCollectionOrder && requestedSlot !== time)
+            ) {
+              throw new OrderSlotCapacityConflict();
+            }
 
-        for (const item of preOrderItems) {
-          if (!item.menuItemDocumentId) continue;
-          await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').create({
+            const existingOrders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+              filters: {
+                restaurant: { documentId: { $eq: restaurant.documentId } },
+                date: { $eq: date },
+                fulfillmentMethod: { $eq: fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup' },
+                status: { $notIn: ['canceled', 'no_show'] },
+              },
+              fields: ['time', 'status', 'paymentMethod', 'paymentStatus'],
+              pagination: { pageSize: 1000 },
+            });
+            const slotCounts = countOrdersByOrderSlot(
+              existingOrders as any[],
+              slotOpeningHours,
+              orderSlotConfig.intervalMinutes,
+            );
+            if ((slotCounts.get(requestedSlot) ?? 0) >= orderSlotConfig.capacity) {
+              throw new OrderSlotCapacityConflict();
+            }
+          }
+
+          order = await strapiInstance.documents('api::customer-order.customer-order').create({
             data: {
-              customerOrder: order.documentId,
-              menuItem: item.menuItemDocumentId,
-              variant: item.variantDocumentId ?? null,
-              quantity: item.quantity ?? 1,
-              course: item.course ?? 'main',
-              notes: item.notes ?? '',
-              selectedOptions: item.selectedOptions ?? [],
+              bookosId,
+              restaurant: restaurant.documentId,
+              openingHour: matchingOH?.documentId ?? null,
+              date,
+              time,
+              dateTime: dateTimeStr,
+              endDateTime: endDateTimeStr,
+              people: Number(people) || 1,
+              duration,
+              status: 'request',
+              source,
+              fulfillmentMethod: fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup',
+              asap: isAsapCollectionOrder,
+              deliveryAddress: deliveryAddress?.trim() || null,
+              deliveryLocation: deliveryLocation?.trim() || null,
+              deliveryLatitude: deliveryCoordinates?.latitude ?? null,
+              deliveryLongitude: deliveryCoordinates?.longitude ?? null,
+              deliveryDistanceKm: deliveryQuote?.distanceKm ?? 0,
+              deliveryFee: deliveryQuote?.deliveryFee ?? 0,
+              deliveryChargePerKm: deliveryQuote?.deliveryChargePerKm ?? 0,
+              deliveryFlatFee: deliveryQuote?.deliveryFlatFee ?? 0,
+              comment: message || '',
+              guest: {
+                name: guestName,
+                email: guestEmail || null,
+                phone: guestPhone || '',
+                notificationSms: false,
+                notificationEmail: false,
+              },
+              metadata: orderMetadata,
+              subtotal: totals.subtotal,
+              discountAmount,
+              discountCode: couponPreview?.valid ? couponPreview.code : null,
+              paymentMethod,
+              paymentStatus,
+              paymentProvider,
+              paymentAmount: orderTotal,
+              paymentCurrency: currency,
+              paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
+              sendNotification: paymentMethod !== 'card',
+              seenByRestaurant: false,
+              activityAt: new Date().toISOString(),
             },
           });
-        }
 
-        try {
-          await upsertCustomerProfileForOrder(strapiInstance, restaurant.documentId, order, {
-            guestName,
-            guestPhone,
-            guestEmail,
-            deliveryAddress: deliveryAddress?.trim() || null,
-            deliveryLocation: deliveryLocation?.trim() || null,
-            deliveryLatitude: deliveryCoordinates?.latitude ?? null,
-            deliveryLongitude: deliveryCoordinates?.longitude ?? null,
+          for (const item of preOrderItems) {
+            if (!item.menuItemDocumentId) continue;
+            await strapiInstance.documents('api::booking-pre-order-item.booking-pre-order-item').create({
+              data: {
+                customerOrder: order.documentId,
+                menuItem: item.menuItemDocumentId,
+                variant: item.variantDocumentId ?? null,
+                quantity: item.quantity ?? 1,
+                course: item.course ?? 'main',
+                notes: item.notes ?? '',
+                selectedOptions: item.selectedOptions ?? [],
+              },
+            });
+          }
+
+          try {
+            await upsertCustomerProfileForOrder(strapiInstance, restaurant.documentId, order, {
+              guestName,
+              guestPhone,
+              guestEmail,
+              deliveryAddress: deliveryAddress?.trim() || null,
+              deliveryLocation: deliveryLocation?.trim() || null,
+              deliveryLatitude: deliveryCoordinates?.latitude ?? null,
+              deliveryLongitude: deliveryCoordinates?.longitude ?? null,
+            });
+          } catch (err: any) {
+            strapi.log.warn(`[customer-profile] failed to update profile for order ${order.documentId}: ${err?.message ?? err}`);
+          }
+        };
+
+        if (orderSlotConfig.enabled) {
+          const restaurantRecord = await strapiInstance.db.query('api::restaurant.restaurant').findOne({
+            where: { documentId: restaurant.documentId },
+            select: ['id'],
           });
-        } catch (err: any) {
-          strapi.log.warn(`[customer-profile] failed to update profile for order ${order.documentId}: ${err?.message ?? err}`);
+          const restaurantMetadata = strapiInstance.db.metadata.get('api::restaurant.restaurant');
+          if (!restaurantRecord?.id || !restaurantMetadata?.tableName) {
+            throw new Error('Could not lock the restaurant order slot capacity.');
+          }
+
+          await strapiInstance.db.transaction(async ({ trx }: { trx: any }) => {
+            await strapiInstance.db
+              .getConnection(restaurantMetadata.tableName)
+              .where({ id: restaurantRecord.id })
+              .forUpdate()
+              .transacting(trx)
+              .first();
+            await persistOrderRecords();
+          });
+          await publishOrderCreated(order);
+        } else {
+          await persistOrderRecords();
         }
       } catch (err: any) {
+        if (err instanceof OrderSlotCapacityConflict) {
+          return ctx.conflict(err.message);
+        }
         await notifyOrderRequestFailed('Order persistence failed.', {
           status: 500,
           error: err?.message ?? String(err),

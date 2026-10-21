@@ -153,6 +153,8 @@ export default function CustomerBookingPage() {
   const [allowCollectionOrders, setAllowCollectionOrders] = useState(false)
   const [allowScheduledCollectionOrders, setAllowScheduledCollectionOrders] = useState(true)
   const [scheduledOrderLeadMinutes, setScheduledOrderLeadMinutes] = useState('30')
+  const [deliveryOrderSlotIntervalMinutes, setDeliveryOrderSlotIntervalMinutes] = useState('0')
+  const [deliveryOrderSlotCapacity, setDeliveryOrderSlotCapacity] = useState('0')
   const [questions, setQuestions] = useState<CustomQuestion[]>([])
   const [newQLabel, setNewQLabel] = useState('')
   const [newQType, setNewQType] = useState<'text' | 'select'>('text')
@@ -179,6 +181,8 @@ export default function CustomerBookingPage() {
     setAllowCollectionOrders(existingConfig.allowCollectionOrders ?? false)
     setAllowScheduledCollectionOrders(existingConfig.allowScheduledCollectionOrders ?? true)
     setScheduledOrderLeadMinutes(String(existingConfig.scheduledOrderLeadMinutes ?? 30))
+    setDeliveryOrderSlotIntervalMinutes(String(existingConfig.deliveryOrderSlotIntervalMinutes ?? 0))
+    setDeliveryOrderSlotCapacity(String(existingConfig.deliveryOrderSlotCapacity ?? 0))
     setQuestions(existingConfig.customQuestions ?? [])
     if (existingConfig.coverImage?.id) {
       setExistingCoverImageId(existingConfig.coverImage.id)
@@ -242,6 +246,13 @@ export default function CustomerBookingPage() {
   // ── Save ──────────────────────────────────────────────────────────────────
   const handleSave = async () => {
     try {
+      const deliveryCapacity = Math.min(100, Math.max(0, Number.parseInt(deliveryOrderSlotCapacity || '0', 10) || 0))
+      const deliveryInterval = Math.min(180, Math.max(0, Number.parseInt(deliveryOrderSlotIntervalMinutes || '0', 10) || 0))
+      if (deliveryCapacity > 0 && deliveryInterval === 0) {
+        toast.error('Set a delivery slot interval when a capacity limit is enabled')
+        return
+      }
+
       let coverImageId: number | null | undefined = undefined
       if (coverImageFile) {
         coverImageId = await uploadImage(coverImageFile)
@@ -276,6 +287,8 @@ export default function CustomerBookingPage() {
           180,
           Math.max(0, Number.parseInt(scheduledOrderLeadMinutes || '30', 10) || 30),
         ),
+        deliveryOrderSlotIntervalMinutes: deliveryCapacity > 0 ? deliveryInterval : 0,
+        deliveryOrderSlotCapacity: deliveryCapacity,
         customQuestions: questions,
       })
 
@@ -571,6 +584,42 @@ export default function CustomerBookingPage() {
                     min
                   </span>
                 </div>
+              </div>
+            </div>
+
+            <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-3 space-y-3">
+              <div>
+                <p className="text-sm font-medium text-[var(--color-text-primary)]">Delivery order limit</p>
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                  This setting applies only to this restaurant. Collection orders stay unlimited. Set the maximum number of delivery orders per time slot; 0 means unlimited.
+                </p>
+              </div>
+              <div className="grid max-w-xl grid-cols-2 gap-2">
+                <label className="text-xs text-[var(--color-text-secondary)]">
+                  Interval (min)
+                  <input
+                    type="number"
+                    min={1}
+                    max={180}
+                    step={1}
+                    value={deliveryOrderSlotIntervalMinutes}
+                    onChange={(e) => setDeliveryOrderSlotIntervalMinutes(e.target.value)}
+                    disabled={Number(deliveryOrderSlotCapacity) <= 0}
+                    className="mt-1 h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-base)] px-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  />
+                </label>
+                <label className="text-xs text-[var(--color-text-secondary)]">
+                  Max delivery orders per slot
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={deliveryOrderSlotCapacity}
+                    onChange={(e) => setDeliveryOrderSlotCapacity(e.target.value)}
+                    className="mt-1 h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-base)] px-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]/50"
+                  />
+                </label>
               </div>
             </div>
           </div>

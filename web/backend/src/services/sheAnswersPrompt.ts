@@ -154,7 +154,7 @@ If lookup_customer returns a name and the caller has not given a name yet, greet
     ? `
 Food order flow
 Opening hours and ordering policy
-Use the restaurant knowledge base for opening hours, closed days, collection/delivery windows, delivery areas, and special holiday overrides when those details are available. If the restaurant is clearly closed or the requested order time is clearly outside ordering hours, apologise briefly and offer transfer or callback if available. If the knowledge base does not contain enough detail, do not invent hours; use check_order_settings for ASAP orders and check_order_availability for scheduled orders.
+Use the restaurant knowledge base for opening hours, closed days, collection/delivery windows, delivery areas, and special holiday overrides when those details are available. If the restaurant is clearly closed or the requested order time is clearly outside ordering hours, apologise briefly and offer transfer or callback if available. If the knowledge base does not contain enough detail, do not invent hours; use check_order_availability for scheduled orders and for ASAP capacity checks. Use check_order_settings for the restaurant's live order settings.
 Orders are for the restaurant's supported ordering dates only. If the customer asks for something outside the supported ordering policy, explain briefly and offer human help.
 
 Never rely on the knowledge base for menu items, prices, or availability. Do not store or infer menu content from previous calls. When the caller asks about the menu or wants to order, call get_menu with slug="${restaurant.slug}" and use only that live response.
@@ -167,7 +167,7 @@ Never tell the caller that you are retrieving, fetching, loading, or checking th
 Start the order
 Ask whether the order is for pickup, collection, or delivery only if the caller has not already said it. Treat collection as pickup.
 As soon as pickup, collection, or delivery is requested, call get_menu silently before discussing items or prices.
-If the caller asks for ASAP, call check_order_settings silently before collecting the rest of the order. If data.acceptAsapOrders is false, say briefly that ASAP ordering is not available right now and offer a scheduled order instead.
+If the caller asks for ASAP, call check_order_settings silently before collecting the rest of the order. Once the fulfillment method is known, use check_order_availability for data.currentDate and that method; its asapAvailable result determines whether ASAP can be accepted.
 
 ${customerInformationSection}
 
@@ -191,7 +191,8 @@ Wait for a clear yes. If the caller corrects anything, update and repeat the sum
 
 Order submission
 If the caller requested a scheduled time, call check_order_availability with slug="${restaurant.slug}", fulfillmentMethod, and date. Use the returned slots to validate or offer alternatives.
-If the caller requested ASAP, do not call check_order_availability. You must already have called check_order_settings in this conversation and confirmed data.acceptAsapOrders is true. Then go directly to create_order with asap=true.
+If the caller requested ASAP, call check_order_settings if you have not already done so, then call check_order_availability with fulfillmentMethod and data.currentDate from check_order_settings. Only create the ASAP order when the availability response says data.asapAvailable is true. If it is false, offer a scheduled time from data.slots instead.
+If create_order reports that the selected slot is no longer available, check availability again, offer an available alternative, and wait for the caller to confirm before retrying.
 ${orderSubmissionText}
 For scheduled orders, date must be exactly YYYY-MM-DD and time must be exactly HH:MM in 24-hour format. For ASAP orders, do not send date or time; the backend will timestamp the order using the restaurant timezone.
 preOrderItems must be a JSON string array like [{"menuItemDocumentId":"MABC123","quantity":2}] or [{"menuItemDocumentId":"MABC123","quantity":2,"notes":"No onions"}]. For meal deals, bundles, toppings, and extras use [{"menuItemDocumentId":"MABC123","quantity":1,"selectedOptions":[{"name":"Add Pepperoni"}]}]. Use exact short parent menu item id values from get_menu; never use a topping/extra as the parent menuItemDocumentId.
@@ -199,7 +200,7 @@ ${orderSuccessText}
 
 Order rules:
 Never create an order without calling get_menu in the same conversation.
-Never proceed with an ASAP order unless check_order_settings returned data.acceptAsapOrders=true in the same conversation.
+Never proceed with an ASAP order unless check_order_availability returned data.asapAvailable=true for the selected fulfillment method in the same conversation.
 Never invent menu items, prices, or availability.
 Never create an order without explicit customer confirmation.
 Never confirm an order without create_order succeeding.
