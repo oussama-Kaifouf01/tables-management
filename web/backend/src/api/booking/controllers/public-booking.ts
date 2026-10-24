@@ -189,21 +189,40 @@ function selectedOptionTotal(selectedOptions: unknown): number {
   }, 0);
 }
 
+function selectedVariantPriceDelta(menuItem: any, variantDocumentId: unknown): number {
+  const selectedId = String(variantDocumentId ?? '').trim();
+  if (!selectedId) return 0;
+  const variant = (Array.isArray(menuItem?.variants) ? menuItem.variants : []).find(
+    (entry: any) => String(entry?.documentId ?? '').trim() === selectedId,
+  );
+  const priceDelta = Number(variant?.priceDelta ?? 0);
+  return Number.isFinite(priceDelta) ? priceDelta : 0;
+}
+
 function summarizePreOrderItems(items: any[] | null | undefined, restaurant?: any, date?: string | null, time?: string | null) {
   return (items ?? []).map((item) => {
     const basePrice = effectiveMenuItemBasePrice(item.menuItem, restaurant, date, time);
     const quantity = Number(item.quantity ?? 1);
     const selectedOptions = normalizeSelectedOptions(item.selectedOptions);
+    const variantPriceDelta = Number(item.variant?.priceDelta ?? 0) || 0;
     const optionUnitTotal = selectedOptionTotal(selectedOptions);
-    const unitPrice = basePrice + optionUnitTotal;
+    const unitPrice = basePrice + variantPriceDelta + optionUnitTotal;
     return {
       documentId: item.documentId,
       menuItemDocumentId: item.menuItem?.documentId ?? null,
       name: item.menuItem?.name ?? 'Item',
+      variant: item.variant
+        ? {
+            documentId: item.variant.documentId ?? null,
+            name: item.variant.name ?? null,
+            priceDelta: variantPriceDelta,
+          }
+        : null,
       quantity,
       selectedOptions,
       price: basePrice,
       basePrice,
+      variantPriceDelta,
       optionTotal: optionUnitTotal,
       unitTotal: unitPrice,
       total: unitPrice * quantity,
@@ -258,11 +277,13 @@ async function calculatePreOrderTotal(strapiInstance: any, preOrderItems: any[],
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: item.menuItemDocumentId,
       fields: ['documentId', 'basePrice', 'promotionRules'],
+      populate: { variants: { fields: ['documentId', 'priceDelta'] } },
     });
     const quantity = Math.max(1, Number(item.quantity) || 1);
     const basePrice = effectiveMenuItemBasePrice(menuItem, restaurant, date, time);
+    const variantPriceDelta = selectedVariantPriceDelta(menuItem, item.variantDocumentId);
     const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
-    subtotal += (basePrice + optionUnitTotal) * quantity;
+    subtotal += (basePrice + variantPriceDelta + optionUnitTotal) * quantity;
   }
 
   return {
@@ -453,7 +474,10 @@ async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItem
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: item.menuItemDocumentId,
       fields: ['documentId', 'basePrice', 'promotionRules'],
-      populate: { category: { fields: ['documentId'] } },
+      populate: {
+        category: { fields: ['documentId'] },
+        variants: { fields: ['documentId', 'priceDelta'] },
+      },
     });
     if (!menuItem) continue;
     const categoryDocumentId = String(menuItem?.category?.documentId ?? '');
@@ -465,8 +489,9 @@ async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItem
 
     const quantity = Math.max(1, Number(item.quantity) || 1);
     const basePrice = effectiveMenuItemBasePrice(menuItem, restaurant, date, time);
+    const variantPriceDelta = selectedVariantPriceDelta(menuItem, item.variantDocumentId);
     const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
-    eligibleSubtotal += (basePrice + optionUnitTotal) * quantity;
+    eligibleSubtotal += (basePrice + variantPriceDelta + optionUnitTotal) * quantity;
   }
 
   return roundMoney(eligibleSubtotal);
@@ -1115,9 +1140,9 @@ function toCompactAgentMenuPayload(
 }
 
 function clampAgentMenuPageSize(value: unknown): number {
-  const parsed = Number(value ?? 100);
-  if (!Number.isFinite(parsed)) return 100;
-  return Math.max(1, Math.min(100, Math.floor(parsed)));
+  const parsed = Number(value ?? 200);
+  if (!Number.isFinite(parsed)) return 200;
+  return Math.max(1, Math.min(250, Math.floor(parsed)));
 }
 
 function agentMenuTextMatches(value: unknown, query: string): boolean {
@@ -1226,11 +1251,23 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
         category: { fields: ['documentId', 'name'] },
         restaurant: { fields: ['documentId', 'slug'] },
         modifiers: { fields: ['name', 'priceDelta'] },
+        variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
       },
     });
 
     if (!menuItem) {
       return `Menu item ${item.menuItemDocumentId} was not found.`;
+    }
+
+    const selectedVariantDocumentId = String(item.variantDocumentId ?? '').trim();
+    if (selectedVariantDocumentId) {
+      const selectedVariant = (menuItem.variants ?? []).find(
+        (variant: any) => String(variant?.documentId ?? '').trim() === selectedVariantDocumentId,
+      );
+      if (!selectedVariant || selectedVariant.isAvailable === false) {
+        return 'Selected variant ' + selectedVariantDocumentId + ' is not available for ' + menuItem.name + '.';
+      }
+      item.variantDocumentId = selectedVariant.documentId;
     }
 
     if (isChildOnlyMenuItem(menuItem)) {
@@ -1624,7 +1661,12 @@ export default {
       ],
       populate: {
         restaurant: { fields: ['name', 'slug', 'timezoneId', 'currency'] },
-        preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
+        preOrderItems: {
+          populate: {
+            menuItem: { fields: ['documentId', 'name', 'basePrice'] },
+            variant: { fields: ['documentId', 'name', 'priceDelta'] },
+          },
+        },
       },
     });
 
@@ -1650,7 +1692,12 @@ export default {
       ],
       populate: {
         restaurant: { fields: ['name', 'slug', 'timezoneId', 'currency'] },
-        preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
+        preOrderItems: {
+          populate: {
+            menuItem: { fields: ['documentId', 'name', 'basePrice'] },
+            variant: { fields: ['documentId', 'name', 'priceDelta'] },
+          },
+        },
       },
     });
 
@@ -1701,7 +1748,12 @@ export default {
       ],
       populate: {
         restaurant: true,
-        preOrderItems: { populate: { menuItem: { fields: ['documentId', 'name', 'basePrice'] } } },
+        preOrderItems: {
+          populate: {
+            menuItem: { fields: ['documentId', 'name', 'basePrice'] },
+            variant: { fields: ['documentId', 'name', 'priceDelta'] },
+          },
+        },
       },
     });
 

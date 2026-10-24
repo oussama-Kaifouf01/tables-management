@@ -566,7 +566,7 @@ function buildServerTools(
         {
           name: 'pageSize',
           type: 'number' as const,
-          description: 'Optional page size, maximum 100. Default is 100.',
+          description: 'Optional page size, maximum 250. Default is 200.',
           required: false,
         },
       ],
