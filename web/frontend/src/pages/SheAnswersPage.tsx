@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { slideInRight } from '@/lib/motion'
+import { useBodyScrollLock } from '@/components/ui/Modal'
 import { Conversation } from '@11labs/client'
 import {
   Phone,
@@ -1253,6 +1254,7 @@ function ConversationSidebar({
   conversationId: string | null
   onClose: () => void
 }) {
+  useBodyScrollLock(!!conversationId)
   const { data: detail, isLoading } = useSheAnswersConversation(conversationId)
 
   const successful =
@@ -1268,15 +1270,15 @@ function ConversationSidebar({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black/50 z-40"
+        className="fixed inset-0 z-[900] bg-black/60"
         onClick={onClose}
       />
       {/* Panel */}
       <motion.div
         {...slideInRight}
-        className="fixed right-0 top-0 bottom-0 w-full max-w-md bg-[var(--color-bg-surface)] border-l border-[var(--color-border-subtle)] z-50 flex flex-col shadow-2xl">
+        className="fixed inset-0 z-[901] flex w-full max-w-md flex-col bg-[var(--color-bg-surface)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:border-l sm:border-[var(--color-border-subtle)] sm:pt-0 sm:pb-0">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border-subtle)] shrink-0">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-4 py-3">
           {detail ? (
             <div>
               <p className="text-sm font-semibold text-[var(--color-text-primary)]">
@@ -1298,9 +1300,10 @@ function ConversationSidebar({
           )}
           <button
             onClick={onClose}
-            className="p-1.5 rounded-md hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] transition-colors"
+            aria-label="Close conversation details"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -1309,7 +1312,7 @@ function ConversationSidebar({
             <Loader2 className="h-5 w-5 animate-spin text-[var(--color-text-muted)]" />
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto p-4 space-y-5">
+          <div className="min-h-0 flex-1 touch-pan-y space-y-5 overflow-y-auto overscroll-contain p-4">
             {/* Linked booking */}
             {(detail as any)?.linkedBooking ? (
               <div className="rounded-lg border border-purple-500/30 bg-purple-500/5 p-3 space-y-2">

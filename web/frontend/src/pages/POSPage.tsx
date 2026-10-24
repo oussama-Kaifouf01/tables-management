@@ -131,7 +131,7 @@ export default function POSPage() {
   // featurePOS can still curate the menu they expose via the customer page.
   if (!featurePOS) {
     return (
-      <div className="flex h-[calc(100vh-6.5rem)] min-h-[520px] flex-col overflow-hidden">
+      <div className="flex h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:h-[calc(100dvh-7rem)]">
         <PageHeader title="Menu" description="Manage categories and items" />
         <div className="min-h-0 flex-1 overflow-hidden">
           <POSMenuView />
@@ -146,10 +146,10 @@ export default function POSPage() {
       data-testid="pos-workspace"
       data-pos-fullscreen={posFullscreen ? 'true' : 'false'}
       className={cn(
-        'flex min-h-[520px] flex-col overflow-hidden bg-[var(--color-bg-base)]',
+        'flex min-h-0 flex-col overflow-hidden bg-[var(--color-bg-base)]',
         posFullscreen
           ? 'fixed inset-0 z-[100] h-dvh min-h-0 p-0'
-          : 'h-[calc(100vh-6.5rem)]',
+          : 'h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-7rem)]',
       )}
     >
       {!posFullscreen && (

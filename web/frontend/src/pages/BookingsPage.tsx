@@ -27,7 +27,7 @@ const today = new Date()
 const EMPTY: never[] = []
 
 const navBtn =
-  'flex items-center justify-center h-7 w-7 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] transition-colors'
+  'flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] sm:h-7 sm:w-7 sm:rounded-[var(--radius-sm)]'
 
 export default function BookingsPage() {
   const { t } = useTranslation()
@@ -374,7 +374,7 @@ export default function BookingsPage() {
           <div className="grid grid-cols-7 gap-px border border-[var(--color-border-subtle)] rounded-[var(--radius-lg)] overflow-hidden">
             {calendarDays.map((day, i) => {
               if (day === null) {
-                return <div key={`empty-${i}`} className="min-h-[100px] bg-[var(--color-bg-elevated)]/30" />
+                return <div key={`empty-${i}`} className="min-h-[68px] bg-[var(--color-bg-elevated)]/30 sm:min-h-[100px]" />
               }
               const dateStr = format(day, 'yyyy-MM-dd')
               const dayBookings = bookingsByDate[dateStr] ?? []
@@ -384,24 +384,31 @@ export default function BookingsPage() {
                 <button
                   key={day.toISOString()}
                   onClick={() => { setTimelineDate(day); setView('timeline') }}
-                  className={`min-h-[100px] p-2 text-left transition-colors flex flex-col gap-1 cursor-pointer hover:bg-[var(--color-bg-elevated)] bg-[var(--color-bg-base)] ${
+                  className={`flex min-h-[68px] cursor-pointer flex-col gap-1 bg-[var(--color-bg-base)] p-1 text-left transition-colors hover:bg-[var(--color-bg-elevated)] sm:min-h-[100px] sm:p-2 ${
                     isToday(day) ? 'ring-1 ring-inset ring-[var(--color-accent-amber)]' : ''
                   }`}
                 >
-                  <span className={`text-xs font-semibold ${isToday(day) ? 'text-[var(--color-accent-amber)]' : 'text-[var(--color-text-muted)]'}`}>
+                  <span className={`text-[10px] font-semibold sm:text-xs ${isToday(day) ? 'text-[var(--color-accent-amber)]' : 'text-[var(--color-text-muted)]'}`}>
                     {day.getDate()}
                   </span>
                   {visible.map((b) => (
                     <span
                       key={b.documentId}
-                      className="block w-full truncate text-[0.68rem] leading-tight bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)] rounded px-1 py-0.5 font-medium"
+                      className="hidden w-full truncate rounded bg-[var(--color-accent-amber-dim)] px-1 py-0.5 text-[0.68rem] font-medium leading-tight text-[var(--color-accent-amber)] sm:block"
                     >
                       {b.time ? `${b.time} ` : ''}{b.guest?.name ?? '—'}
                     </span>
                   ))}
+                  {dayBookings.length > 0 && (
+                    <span className="mt-auto flex items-center gap-0.5 py-0.5 sm:hidden" aria-hidden="true">
+                      {dayBookings.slice(0, 3).map((booking) => (
+                        <span key={booking.documentId} className="h-1.5 w-1.5 rounded-full bg-[var(--color-accent-amber)]" />
+                      ))}
+                    </span>
+                  )}
                   {overflow > 0 && (
-                    <span className="text-[0.65rem] text-[var(--color-text-muted)] pl-0.5">
-                      +{overflow} more
+                    <span className="pl-0.5 text-[0.6rem] text-[var(--color-text-muted)] sm:text-[0.65rem]">
+                      +{overflow}<span className="hidden sm:inline"> more</span>
                     </span>
                   )}
                 </button>

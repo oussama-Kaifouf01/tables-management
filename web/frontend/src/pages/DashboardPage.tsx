@@ -64,9 +64,9 @@ export default function DashboardPage() {
         description={`${format(new Date(), 'EEEE, MMMM d', { locale: getDateLocale() })} — ${t('dashboard.bookings', { count: bookings.length })}`}
       />
 
-      <div className="flex gap-4">
+      <div className="flex flex-col gap-4 lg:flex-row">
         {/* Timeline — 8/10 */}
-        <div id="timeline-container" className="flex-[8] min-w-0 rounded-[var(--radius-lg)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] overflow-hidden">
+        <div id="timeline-container" className="w-full min-w-0 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] lg:flex-[8]">
           <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border-subtle)]">
             <div>
               <p className="text-sm font-semibold text-[var(--color-text-primary)]">{t('dashboard.todaysTimeline')}</p>
@@ -100,7 +100,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Widgets — 2/10 */}
-        <div className="flex-[2] min-w-[180px] flex flex-col gap-4">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:flex lg:w-auto lg:flex-[2] lg:flex-col lg:min-w-[180px]">
           <ArrivalsWidget todayBookings={bookings} />
           <RequestsWidget requests={requests} />
         </div>

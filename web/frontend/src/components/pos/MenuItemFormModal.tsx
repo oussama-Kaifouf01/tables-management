@@ -327,11 +327,11 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
       onClose={onClose}
       title={isEdit ? 'Edit Item' : 'Add Item'}
       size="lg"
-      className="max-h-[90vh] overflow-y-auto"
+      className="sm:max-h-[90vh]"
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Basic info */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="col-span-2">
             <POSVisualKeyboardField
               label="Name"
@@ -524,7 +524,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         </div>
 
         {/* Toggles */}
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" {...register('isAvailable')} className="rounded" />
             <span className="text-sm text-[var(--color-text-secondary)]">Available</span>

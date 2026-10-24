@@ -1106,14 +1106,14 @@ export default function FloorPlanPage() {
 
   if (loadingAreas) {
     return (
-      <div className="h-[calc(100vh-8rem)]">
+      <div className="h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-8rem)]">
         <Skeleton variant="rectangular" height="100%" />
       </div>
     )
   }
 
   return (
-    <div className="h-[calc(100vh-8rem)] flex flex-col -m-6">
+    <div className="flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] flex-col -mx-3 -mt-3 -mb-[calc(5rem+env(safe-area-inset-bottom))] md:-m-6 md:h-[calc(100dvh-8rem)]">
       {isMobile && (
         <div className="bg-[var(--color-accent-amber-dim)] px-4 py-2 text-xs text-[var(--color-accent-amber)]">
           Switch to tablet or desktop to edit layout

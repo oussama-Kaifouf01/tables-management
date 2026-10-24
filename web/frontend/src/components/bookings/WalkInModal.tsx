@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { X, UtensilsCrossed, Users, Phone, LayoutGrid, Map } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/Button'
+import { useBodyScrollLock } from '@/components/ui/Modal'
 import { Input } from '@/components/ui/Input'
 import { useBookingActions } from '@/lib/hooks/useBookingActions'
 import { useAreas, useCreateBookingTable, useOccupiedTableIds } from '@/lib/booking/tableAdapter'
@@ -70,6 +71,7 @@ interface WalkInModalProps {
 }
 
 export function WalkInModal({ open, onClose, defaultTableIds }: WalkInModalProps) {
+  useBodyScrollLock(open)
   const bookingActions = useBookingActions()
   const createBookingTable = useCreateBookingTable()
 
@@ -173,17 +175,16 @@ export function WalkInModal({ open, onClose, defaultTableIds }: WalkInModalProps
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end"
-      style={{ background: 'rgba(0,0,0,0.45)' }}
+      className="fixed inset-0 z-[900] flex justify-end bg-black/50 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] sm:pt-0 sm:pb-0"
       onClick={() => { if (!submitting) onClose() }}
     >
       <motion.div
         {...slideInRight}
-        className="relative h-full w-full max-w-sm bg-[var(--color-bg-surface)] border-l border-[var(--color-border-subtle)] flex flex-col shadow-2xl overflow-y-auto"
+        className="relative flex h-auto min-h-0 w-full max-w-none flex-col overflow-hidden border-l border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] shadow-2xl sm:h-full sm:max-w-sm"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[var(--color-border-subtle)] shrink-0">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] p-4">
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/25">
@@ -197,13 +198,14 @@ export function WalkInModal({ open, onClose, defaultTableIds }: WalkInModalProps
           </div>
           <button
             onClick={() => { if (!submitting) onClose() }}
-            className="text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors"
+            aria-label="Close walk-in form"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="flex-1 p-4 space-y-5">
+        <div className="min-h-0 flex-1 space-y-5 touch-pan-y overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {/* Party size */}
           <div>
             <label className="block text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider mb-2">

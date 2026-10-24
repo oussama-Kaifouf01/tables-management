@@ -12,6 +12,7 @@ import { useSyncProgressStore } from '@/lib/store/useSyncProgressStore'
 import { useNetworkStore } from '@/lib/store/useNetworkStore'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import { AssistantWidget } from '@/components/assistant/AssistantWidget'
+import { MobileNavigation } from './MobileNavigation'
 
 export function DashboardLayout() {
   const { sidebarCollapsed, restaurantId, setRestaurantId } = useAppStore()
@@ -45,7 +46,7 @@ export function DashboardLayout() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[var(--color-bg-base)] flex items-center justify-center">
+      <div className="flex min-h-dvh items-center justify-center bg-[var(--color-bg-base)]">
         <div className="space-y-4 w-64">
           <Skeleton variant="rectangular" height={20} />
           <Skeleton variant="rectangular" height={16} width="60%" />
@@ -55,17 +56,18 @@ export function DashboardLayout() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[var(--color-bg-base)]">
+    <div className="min-h-dvh overflow-x-clip bg-[var(--color-bg-base)]">
       <Sidebar />
       <div
         className="min-w-0 max-w-full transition-all duration-200 ease-[var(--ease-smooth)]"
         style={{ marginLeft: isMobile ? 0 : sidebarCollapsed ? 64 : 240 }}
       >
         <Topbar />
-        <main className="min-w-0 max-w-full overflow-x-clip p-3 md:p-6">
+        <main className="min-w-0 max-w-full overflow-x-clip p-3 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-6 md:pb-6">
           <Outlet />
         </main>
       </div>
+      <MobileNavigation />
       <AssistantWidget />
     </div>
   )

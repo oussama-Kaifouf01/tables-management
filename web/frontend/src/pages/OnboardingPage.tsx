@@ -292,7 +292,7 @@ export default function OnboardingPage() {
   const totalSteps = 5
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg-base)] relative overflow-hidden">
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[var(--color-bg-base)]">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(232,168,56,0.06),transparent_70%)]" />
 
       <div className={`relative z-10 w-full px-4 transition-all duration-300 ${step === 3 ? 'max-w-4xl' : 'max-w-lg'}`}>

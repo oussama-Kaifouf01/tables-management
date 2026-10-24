@@ -23,7 +23,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         <input
           id={inputId}
           className={cn(
-            'flex h-10 w-full rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] transition-colors duration-200 ease-[var(--ease-smooth)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 focus:ring-1 focus:ring-[var(--color-accent-amber)]/30 disabled:cursor-not-allowed disabled:opacity-50',
+            'flex h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] transition-colors duration-200 ease-[var(--ease-smooth)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 focus:ring-1 focus:ring-[var(--color-accent-amber)]/30 disabled:cursor-not-allowed disabled:opacity-50 sm:h-10',
             error && 'border-[var(--color-accent-red)] focus:border-[var(--color-accent-red)] focus:ring-[var(--color-accent-red)]/30',
             className,
           )}

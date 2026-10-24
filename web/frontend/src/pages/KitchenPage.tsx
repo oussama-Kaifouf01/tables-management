@@ -179,7 +179,7 @@ export default function KitchenPage() {
   const lastUpdate = dataUpdatedAt ? format(new Date(dataUpdatedAt), 'HH:mm:ss') : '—'
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white flex flex-col">
+    <div className="min-h-dvh bg-zinc-950 text-white flex flex-col">
 
       {/* Top bar */}
       <div className="shrink-0 flex items-center justify-between px-6 py-3 bg-zinc-900 border-b border-zinc-800">

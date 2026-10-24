@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { TimePicker } from '@/components/ui/TimePicker'
+import { useBodyScrollLock } from '@/components/ui/Modal'
 import { GuestFields } from './GuestFields'
 import { useUpdateBooking } from '@/lib/queries/useBookings'
 import { useBookingActions } from '@/lib/hooks/useBookingActions'
@@ -170,6 +171,7 @@ function MiniMapArea({ area, occupiedIds, selectedIds, shakingId, onTableClick }
 // ── Main form ──────────────────────────────────────────────────────────────
 
 export function BookingForm({ open, onClose, booking, defaults, onSwitchToWalkIn }: BookingFormProps) {
+  useBodyScrollLock(open)
   const { t } = useTranslation()
   const isEdit = !!booking
   const bookingActions = useBookingActions()
@@ -360,14 +362,14 @@ const onSubmit: SubmitHandler<BookingFormData> = (data) => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 z-40"
+            className="fixed inset-0 z-[900] bg-black/60"
             onClick={onClose}
           />
           <motion.div
             {...slideInRight}
-            className="fixed right-0 top-0 bottom-0 w-full max-w-md bg-[var(--color-bg-surface)] border-l border-[var(--color-border-subtle)] z-50 flex flex-col shadow-2xl"
+            className="fixed inset-0 z-[901] flex flex-col bg-[var(--color-bg-surface)] shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:w-full sm:max-w-md sm:border-l sm:border-[var(--color-border-subtle)]"
           >
-            <div className="flex items-center justify-between p-4 border-b border-[var(--color-border-subtle)]">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
               <h3 className="font-display font-semibold text-[var(--color-text-primary)]">
                 {isEdit ? t('bookings.editBooking') : t('bookings.newBooking')}
               </h3>
@@ -384,13 +386,13 @@ const onSubmit: SubmitHandler<BookingFormData> = (data) => {
                     </button>
                   </div>
                 )}
-                <button onClick={onClose} className="p-1 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors">
-                  <X className="h-4 w-4" />
+                <button onClick={onClose} aria-label="Close booking form" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]">
+                  <X className="h-5 w-5" />
                 </button>
               </div>
             </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} className="flex-1 overflow-y-auto p-4 space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} className="min-h-0 flex-1 touch-pan-y space-y-4 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <div className="grid grid-cols-2 gap-3">
                 <Controller
                   control={control}

@@ -20,10 +20,10 @@ export default function CustomersPage() {
   return (
     <div className="relative">
       <PageHeader title={t('customers.title')} description={t('customers.description')} />
-      <div className="flex gap-6 h-[calc(100vh-12rem)]">
+      <div className="flex min-w-0 flex-col gap-4 md:h-[calc(100dvh-12rem)] md:flex-row md:gap-6">
 
         {/* Left: guest list */}
-        <div className="w-80 shrink-0 h-full flex flex-col rounded-[var(--radius-lg)] bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] overflow-hidden">
+        <div className="flex h-[min(42dvh,24rem)] min-h-64 w-full shrink-0 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] md:h-full md:w-80">
           <CustomerList
             onSelectGuest={setSelected}
             selectedGuestKey={selected?.key ?? null}
@@ -31,7 +31,7 @@ export default function CustomersPage() {
         </div>
 
         {/* Right: guest profile */}
-        <div className="flex-1 overflow-y-auto">
+        <div className="min-w-0 flex-1 md:overflow-y-auto">
           <div className="space-y-4">
             <PwaInstallSummary
               loading={pwaLoading}

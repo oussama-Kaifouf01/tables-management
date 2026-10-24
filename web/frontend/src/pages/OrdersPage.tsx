@@ -19,6 +19,7 @@ import {
 import { format, formatDistanceToNow, isToday, isTomorrow, isYesterday, parseISO } from 'date-fns'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
+import { useBodyScrollLock } from '@/components/ui/Modal'
 import { Card } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { db } from '@/lib/db/database'
@@ -161,6 +162,7 @@ function ConversationDrawer({
   order: CustomerOrder | null
   onClose: () => void
 }) {
+  useBodyScrollLock(!!conversationId && !!order)
   const { data: detail, isLoading, isError } = useSheAnswersConversation(conversationId)
   const successful =
     detail?.call_successful === 'success' ||
@@ -174,7 +176,7 @@ function ConversationDrawer({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-black/50"
+            className="fixed inset-0 z-[900] bg-black/60"
             onClick={onClose}
           />
           <motion.aside
@@ -182,7 +184,7 @@ function ConversationDrawer({
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ duration: 0.22, ease: [0.25, 0.46, 0.45, 0.94] }}
-            className="fixed bottom-0 right-0 top-0 z-50 flex w-full max-w-md flex-col border-l border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] shadow-2xl"
+            className="fixed inset-0 z-[901] flex w-full max-w-md flex-col bg-[var(--color-bg-surface)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:border-l sm:border-[var(--color-border-subtle)] sm:pt-0 sm:pb-0"
           >
             <div className="flex shrink-0 items-center justify-between border-b border-[var(--color-border-subtle)] px-4 py-3">
               <div className="min-w-0">
@@ -206,7 +208,7 @@ function ConversationDrawer({
                 type="button"
                 onClick={onClose}
                 aria-label="Close conversation"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -221,7 +223,7 @@ function ConversationDrawer({
                 Conversation could not be loaded.
               </div>
             ) : (
-              <div className="flex-1 overflow-y-auto p-4">
+              <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain p-4">
                 <div className="mb-4 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
                     Order created by SheAnswers

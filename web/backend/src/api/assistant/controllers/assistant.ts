@@ -2,6 +2,9 @@ const DEEPSEEK_BASE_URL = 'https://api.deepseek.com';
 const DEFAULT_MODEL = 'deepseek-v4-flash';
 const MAX_HISTORY_MESSAGES = 16;
 const MAX_TOOL_ROUNDS = 3;
+const ASSISTANT_CONVERSATION_UID = 'api::assistant.assistant-conversation';
+const MAX_SAVED_CHAT_MESSAGES = 100;
+const MAX_SAVED_MESSAGE_LENGTH = 8000;
 
 type ChatRole = 'user' | 'assistant' | 'system' | 'tool';
 
@@ -50,6 +53,62 @@ function normalizeMessages(input: unknown): ChatMessage[] {
       content: asText(message?.content),
     }))
     .filter((message) => message.content);
+}
+
+type SavedChatMessage = { id: string; role: 'user' | 'assistant'; content: string };
+
+function currentUserId(ctx: any): number | null {
+  const userId = Number(ctx.state.user?.id);
+  return Number.isInteger(userId) && userId > 0 ? userId : null;
+}
+
+function normalizeSavedChatMessages(input: unknown): SavedChatMessage[] | null {
+  if (!Array.isArray(input) || input.length < 2 || input.length > MAX_SAVED_CHAT_MESSAGES) return null;
+
+  const messages: SavedChatMessage[] = [];
+  for (const [index, message] of input.entries()) {
+    const role = message?.role;
+    const content = typeof message?.content === 'string' ? message.content.trim() : '';
+    if ((role !== 'user' && role !== 'assistant') || !content || content.length > MAX_SAVED_MESSAGE_LENGTH) {
+      return null;
+    }
+    const id = typeof message?.id === 'string' ? message.id.trim().slice(0, 100) : '';
+    messages.push({ id: id || `message-${index + 1}`, role, content });
+  }
+
+  if (!messages.some((message) => message.role === 'user')) return null;
+  return messages;
+}
+
+function savedChatSummary(conversation: any) {
+  const messages = Array.isArray(conversation.messages) ? conversation.messages : [];
+  const firstUserMessage = messages.find((message: any) => message?.role === 'user' && typeof message.content === 'string');
+  const preview = typeof conversation.preview === 'string'
+    ? conversation.preview
+    : typeof firstUserMessage?.content === 'string'
+      ? firstUserMessage.content.slice(0, 180)
+      : '';
+
+  return {
+    documentId: conversation.documentId,
+    title: conversation.title,
+    preview,
+    messageCount: Number(conversation.messageCount) || messages.length,
+    createdAt: conversation.createdAt,
+    updatedAt: conversation.updatedAt,
+  };
+}
+
+async function findOwnedSavedChat(strapiInstance: any, documentId: string, ownerId: number) {
+  const conversations = await strapiInstance.documents(ASSISTANT_CONVERSATION_UID).findMany({
+    filters: {
+      documentId: { $eq: documentId },
+      ownerId: { $eq: ownerId },
+    },
+    fields: ['documentId', 'title', 'preview', 'messageCount', 'messages', 'createdAt', 'updatedAt'],
+    pagination: { page: 1, pageSize: 1 },
+  });
+  return conversations?.[0] ?? null;
 }
 
 function isConfirmed(input: Record<string, any>): boolean {
@@ -565,6 +624,85 @@ async function callDeepSeek(messages: ChatMessage[], tools: any[]) {
 }
 
 export default {
+  async listHistory(ctx: any) {
+    const ownerId = currentUserId(ctx);
+    if (!ownerId) return ctx.unauthorized('Authentication required.');
+
+    const strapiInstance = strapi as any;
+    const conversations = await strapiInstance.documents(ASSISTANT_CONVERSATION_UID).findMany({
+      filters: { ownerId: { $eq: ownerId } },
+      fields: ['documentId', 'title', 'preview', 'messageCount', 'createdAt', 'updatedAt'],
+      sort: ['updatedAt:desc'],
+      pagination: { page: 1, pageSize: 50 },
+    });
+    ctx.body = { data: (conversations ?? []).map(savedChatSummary) };
+  },
+
+  async getHistory(ctx: any) {
+    const ownerId = currentUserId(ctx);
+    if (!ownerId) return ctx.unauthorized('Authentication required.');
+
+    const conversation = await findOwnedSavedChat(strapi as any, String(ctx.params.documentId ?? ''), ownerId);
+    if (!conversation) return ctx.notFound('Saved chat not found.');
+    ctx.body = { data: { ...savedChatSummary(conversation), messages: conversation.messages } };
+  },
+
+  async saveHistory(ctx: any) {
+    const ownerId = currentUserId(ctx);
+    if (!ownerId) return ctx.unauthorized('Authentication required.');
+
+    const body = ctx.request.body as any;
+    const messages = normalizeSavedChatMessages(body?.messages);
+    if (!messages) return ctx.badRequest('A saved chat must contain 2 to 100 valid messages.');
+
+    const requestedTitle = typeof body?.title === 'string' ? body.title.trim().slice(0, 120) : '';
+    const title = requestedTitle || messages.find((message) => message.role === 'user')?.content.slice(0, 100) || 'Assistant chat';
+    const firstUserMessage = messages.find((message) => message.role === 'user')?.content ?? '';
+    const conversation = await (strapi as any).documents(ASSISTANT_CONVERSATION_UID).create({
+      data: { title, preview: firstUserMessage.slice(0, 180), messageCount: messages.length, messages, ownerId },
+    });
+
+    ctx.status = 201;
+    ctx.body = { data: { ...savedChatSummary(conversation), messages: conversation.messages } };
+  },
+
+  async updateHistory(ctx: any) {
+    const ownerId = currentUserId(ctx);
+    if (!ownerId) return ctx.unauthorized('Authentication required.');
+
+    const strapiInstance = strapi as any;
+    const documentId = String(ctx.params.documentId ?? '');
+    const existing = await findOwnedSavedChat(strapiInstance, documentId, ownerId);
+    if (!existing) return ctx.notFound('Saved chat not found.');
+
+    const body = ctx.request.body as any;
+    const messages = normalizeSavedChatMessages(body?.messages);
+    if (!messages) return ctx.badRequest('A saved chat must contain 2 to 100 valid messages.');
+
+    const requestedTitle = typeof body?.title === 'string' ? body.title.trim().slice(0, 120) : '';
+    const title = requestedTitle || messages.find((message) => message.role === 'user')?.content.slice(0, 100) || existing.title;
+    const firstUserMessage = messages.find((message) => message.role === 'user')?.content ?? '';
+    const conversation = await strapiInstance.documents(ASSISTANT_CONVERSATION_UID).update({
+      documentId,
+      data: { title, preview: firstUserMessage.slice(0, 180), messageCount: messages.length, messages },
+    });
+
+    ctx.body = { data: { ...savedChatSummary(conversation), messages: conversation.messages } };
+  },
+
+  async deleteHistory(ctx: any) {
+    const ownerId = currentUserId(ctx);
+    if (!ownerId) return ctx.unauthorized('Authentication required.');
+
+    const strapiInstance = strapi as any;
+    const documentId = String(ctx.params.documentId ?? '');
+    const existing = await findOwnedSavedChat(strapiInstance, documentId, ownerId);
+    if (!existing) return ctx.notFound('Saved chat not found.');
+
+    await strapiInstance.documents(ASSISTANT_CONVERSATION_UID).delete({ documentId });
+    ctx.body = { data: { documentId } };
+  },
+
   async chat(ctx: any) {
     const strapiInstance = strapi as any;
     const restaurant = await getCallerRestaurant(ctx, strapiInstance);

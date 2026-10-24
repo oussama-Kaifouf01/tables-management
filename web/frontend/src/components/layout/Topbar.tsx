@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { Bell, LogOut, Users, Clock, Moon, Sun } from 'lucide-react'
+import { Bell, LogOut, Users, Clock, Moon, Sun, UtensilsCrossed } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/Button'
@@ -47,14 +47,21 @@ export function Topbar() {
   return (
     <>
     <SyncProgressBar />
-    <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center justify-end border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-base)]/80 px-3 backdrop-blur-md sm:px-6">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center justify-between border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-base)]/90 px-3 backdrop-blur-xl sm:px-6">
+      <div className="flex min-w-0 items-center gap-2 md:hidden">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-accent-amber-dim)]">
+          <UtensilsCrossed className="h-5 w-5 text-[var(--color-accent-amber)]" />
+        </div>
+        <span className="font-display text-base font-semibold text-[var(--color-text-primary)]">Ordevo</span>
+      </div>
+
+      <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
 
         <OfflineIndicator />
 
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           onClick={toggleTheme}
           title={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -69,7 +76,7 @@ export function Topbar() {
             onClick={handleOpen}
             aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             aria-expanded={open}
-            className="relative flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] transition-colors"
+            className="relative flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
           >
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
@@ -80,7 +87,7 @@ export function Topbar() {
           </button>
 
           {open && (
-            <div className="absolute right-0 top-10 z-50 w-[min(calc(100vw-1rem),20rem)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-xl">
+            <div className="absolute right-0 top-12 z-50 max-h-[calc(100dvh-5rem)] w-[min(calc(100vw-1rem),20rem)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-xl">
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border-subtle)]">
                 <span className="text-sm font-semibold text-[var(--color-text-primary)]">Notifications</span>
                 {notifications.length > 0 && (
@@ -100,7 +107,7 @@ export function Topbar() {
                   <p className="text-sm">No notifications yet</p>
                 </div>
               ) : (
-                <div className="max-h-96 overflow-y-auto divide-y divide-[var(--color-border-subtle)]">
+                <div className="max-h-[min(24rem,calc(100dvh-9rem))] overflow-y-auto overscroll-contain divide-y divide-[var(--color-border-subtle)]">
                   {notifications.map((n) => (
                     <button
                       type="button"
@@ -131,11 +138,11 @@ export function Topbar() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 pl-2 ml-2 border-l border-[var(--color-border-subtle)]">
+        <div className="ml-1 flex items-center gap-1 border-l border-[var(--color-border-subtle)] pl-2 sm:ml-2 sm:gap-2">
           <div className="h-8 w-8 rounded-full bg-[var(--color-accent-amber-dim)] flex items-center justify-center text-xs font-semibold text-[var(--color-accent-amber)]">
             {(user?.fullName?.charAt(0) || user?.email?.charAt(0) || 'U').toUpperCase()}
           </div>
-          <Button variant="ghost" size="icon-sm" onClick={handleLogout} title="Log out" aria-label="Log out">
+          <Button variant="ghost" size="icon" onClick={handleLogout} title="Log out" aria-label="Log out">
             <LogOut className="h-4 w-4" />
           </Button>
         </div>

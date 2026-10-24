@@ -575,11 +575,11 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
 
   return (
     <Modal open={open} onClose={handleClose} title="Add Items" size="xl" className="max-h-[90vh]">
-      <div className="flex flex-1 min-h-0 -mx-6 -mb-6 divide-x divide-[var(--color-border-subtle)]">
+      <div className="-mx-4 -mb-[calc(1rem+env(safe-area-inset-bottom))] flex min-h-0 flex-1 flex-col divide-y divide-[var(--color-border-subtle)] sm:-mx-6 sm:-mb-6 md:flex-row md:divide-x md:divide-y-0">
 
         {/* ── Column 1: Categories ─────────────────────────────────────────── */}
-        <div className="w-40 shrink-0 flex flex-col overflow-y-auto">
-          <div className="p-2 space-y-0.5">
+        <div className="max-h-24 shrink-0 overflow-y-auto md:max-h-none md:w-40">
+          <div className="grid grid-cols-2 gap-1 p-2 sm:grid-cols-3 md:block md:space-y-0.5">
             <button
               onClick={() => setSelectedCategoryId(null)}
               className={[
@@ -628,13 +628,13 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
           {/* Grid */}
           <div className="flex-1 overflow-y-auto p-2">
             {itemsLoading ? (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} variant="rectangular" height={72} />)}
               </div>
             ) : filteredItems.length === 0 ? (
               <p className="text-xs text-[var(--color-text-muted)] text-center py-8">No items found.</p>
             ) : (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {filteredItems.map((item) => (
                   <ItemTile
                     key={item.documentId}
@@ -651,7 +651,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
         </div>
 
         {/* ── Column 3: Option picker OR cart summary ───────────────────────── */}
-        <div className="w-60 shrink-0 flex flex-col overflow-hidden">
+        <div className="max-h-64 w-full shrink-0 overflow-hidden md:max-h-none md:w-60">
           {optionItem ? (
             <OptionPicker
               item={optionItem}

@@ -14,7 +14,7 @@ export default function ProtectedRoute({ children, requireOnboarding = true }: P
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="flex min-h-dvh items-center justify-center">
         <div className="text-gray-600">Loading...</div>
       </div>
     );

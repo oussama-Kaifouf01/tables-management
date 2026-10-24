@@ -57,14 +57,14 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader title={t('settings.title')} description={t('settings.description')} />
-      <div className="flex gap-6">
-        <nav className="w-48 shrink-0 space-y-1">
+      <div className="flex min-w-0 flex-col gap-4 md:flex-row md:gap-6">
+        <nav aria-label="Settings sections" className="scrollbar-none flex w-full shrink-0 gap-1 overflow-x-auto pb-1 md:w-48 md:flex-col md:overflow-visible md:pb-0">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               onClick={() => setActiveTab(id)}
               className={cn(
-                'flex items-center gap-2 w-full rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer',
+                'flex min-h-11 w-auto shrink-0 items-center gap-2 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer md:w-full',
                 activeTab === id
                   ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]'
                   : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]',
@@ -75,7 +75,7 @@ export default function SettingsPage() {
             </button>
           ))}
         </nav>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           {activeTab === 'identity' && <IdentityTab />}
           {activeTab === 'features' && <FeaturesTab />}
           {activeTab === 'appearance' && <AppearanceTab />}

@@ -61,7 +61,7 @@ export function ActionsWidget({ todayBookings, requests }: Props) {
           Nothing to action right now
         </p>
       ) : (
-        <div className="max-h-[calc(100vh-16rem)] overflow-y-auto">
+        <div className="max-h-[calc(100dvh-16rem)] overflow-y-auto">
 
           {/* Arrivals section */}
           {arrivals.length > 0 && (

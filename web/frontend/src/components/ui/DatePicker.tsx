@@ -35,13 +35,20 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
   const updatePos = useCallback(() => {
     if (!buttonRef.current) return
     const r = buttonRef.current.getBoundingClientRect()
-    const calendarWidth = 256
     const viewportPad = 8
+    const viewportWidth = window.visualViewport?.width ?? window.innerWidth
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight
+    const calendarWidth = Math.min(288, viewportWidth - viewportPad * 2)
+    const calendarHeight = Math.min(340, viewportHeight - viewportPad * 2)
     const left = Math.min(
       Math.max(r.left, viewportPad),
-      Math.max(viewportPad, window.innerWidth - calendarWidth - viewportPad),
+      Math.max(viewportPad, viewportWidth - calendarWidth - viewportPad),
     )
-    setPos({ top: r.bottom + 6, left, width: r.width })
+    const below = r.bottom + 6
+    const top = below + calendarHeight <= viewportHeight - viewportPad
+      ? below
+      : Math.max(viewportPad, r.top - calendarHeight - 6)
+    setPos({ top, left, width: calendarWidth })
   }, [])
 
   const handleOpen = () => {
@@ -58,9 +65,13 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
     const onScroll = () => { updatePos() }
     document.addEventListener('mousedown', close)
     window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onScroll)
+    window.visualViewport?.addEventListener('resize', onScroll)
     return () => {
       document.removeEventListener('mousedown', close)
       window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
+      window.visualViewport?.removeEventListener('resize', onScroll)
     }
   }, [open, updatePos])
 
@@ -83,8 +94,8 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -6, scale: 0.97 }}
           transition={{ duration: 0.15, ease: 'easeOut' }}
-          style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: 9999, width: 256 }}
-          className="bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] rounded-[var(--radius-lg)] shadow-2xl p-3 select-none"
+          style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: 9999, width: pos.width, maxHeight: 'calc(100dvh - 1rem)' }}
+          className="max-h-[min(22rem,calc(100dvh-1rem))] overflow-y-auto overscroll-contain rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3 shadow-2xl select-none"
           onMouseDown={(e) => e.stopPropagation()}
         >
           {/* Month navigation */}
@@ -137,7 +148,7 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
                   onClick={() => handleSelect(day)}
                   disabled={disabled}
                   title={disabled ? 'Closed' : undefined}
-                  className={`h-8 w-8 mx-auto flex items-center justify-center rounded-full text-xs transition-colors ${
+                  className={`mx-auto flex h-9 w-9 items-center justify-center rounded-full text-xs transition-colors ${
                     disabled
                       ? 'text-[var(--color-text-muted)]/30 cursor-not-allowed line-through'
                       : isSelected
@@ -181,7 +192,7 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
         ref={buttonRef}
         type="button"
         onClick={handleOpen}
-        className={`flex items-center gap-2 h-10 w-full rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 text-sm border transition-colors text-left ${
+        className={`flex h-11 w-full items-center gap-2 rounded-[var(--radius-md)] border bg-[var(--color-bg-elevated)] px-3 text-left text-sm transition-colors sm:h-10 ${
           error
             ? 'border-[var(--color-accent-red)]'
             : open

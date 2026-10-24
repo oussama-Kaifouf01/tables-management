@@ -22,7 +22,7 @@ function parseTime(value: string): [number, number] {
 
 export function TimePicker({ value, onChange, label, error, minuteStep = 15, isHourDisabled }: TimePickerProps) {
   const [open, setOpen] = useState(false)
-  const [pos, setPos] = useState({ top: 0, left: 0 })
+  const [pos, setPos] = useState({ top: 0, left: 0, width: 140 })
   const buttonRef = useRef<HTMLButtonElement>(null)
   const hourListRef = useRef<HTMLDivElement>(null)
   const minuteListRef = useRef<HTMLDivElement>(null)
@@ -34,7 +34,17 @@ export function TimePicker({ value, onChange, label, error, minuteStep = 15, isH
   const updatePos = useCallback(() => {
     if (!buttonRef.current) return
     const r = buttonRef.current.getBoundingClientRect()
-    setPos({ top: r.bottom + 6, left: r.left })
+    const viewportPad = 8
+    const viewportWidth = window.visualViewport?.width ?? window.innerWidth
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight
+    const pickerWidth = Math.min(140, viewportWidth - viewportPad * 2)
+    const pickerHeight = Math.min(250, viewportHeight - viewportPad * 2)
+    const left = Math.min(Math.max(r.left, viewportPad), viewportWidth - pickerWidth - viewportPad)
+    const below = r.bottom + 6
+    const top = below + pickerHeight <= viewportHeight - viewportPad
+      ? below
+      : Math.max(viewportPad, r.top - pickerHeight - 6)
+    setPos({ top, left, width: pickerWidth })
   }, [])
 
   const handleOpen = () => {
@@ -51,9 +61,13 @@ export function TimePicker({ value, onChange, label, error, minuteStep = 15, isH
     const onScroll = () => updatePos()
     document.addEventListener('mousedown', close)
     window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onScroll)
+    window.visualViewport?.addEventListener('resize', onScroll)
     return () => {
       document.removeEventListener('mousedown', close)
       window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onScroll)
+      window.visualViewport?.removeEventListener('resize', onScroll)
     }
   }, [open, updatePos])
 
@@ -88,8 +102,8 @@ export function TimePicker({ value, onChange, label, error, minuteStep = 15, isH
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -6, scale: 0.97 }}
           transition={{ duration: 0.15, ease: 'easeOut' }}
-          style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: 9999, width: 140 }}
-          className="bg-[var(--color-bg-surface)] border border-[var(--color-border-subtle)] rounded-[var(--radius-lg)] shadow-2xl overflow-hidden select-none"
+          style={{ position: 'fixed', top: pos.top, left: pos.left, zIndex: 9999, width: pos.width, maxHeight: 'calc(100dvh - 1rem)' }}
+          className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] shadow-2xl select-none"
           onMouseDown={(e) => e.stopPropagation()}
         >
           {/* Live preview header */}
@@ -161,7 +175,7 @@ export function TimePicker({ value, onChange, label, error, minuteStep = 15, isH
         ref={buttonRef}
         type="button"
         onClick={handleOpen}
-        className={`flex items-center gap-2 h-10 w-full rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 text-sm border transition-colors text-left ${
+        className={`flex h-11 w-full items-center gap-2 rounded-[var(--radius-md)] border bg-[var(--color-bg-elevated)] px-3 text-left text-sm transition-colors sm:h-10 ${
           error
             ? 'border-[var(--color-accent-red)]'
             : open

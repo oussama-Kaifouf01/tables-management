@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { slideInRight } from '@/lib/motion'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
-import { Modal } from '@/components/ui/Modal'
+import { Modal, useBodyScrollLock } from '@/components/ui/Modal'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { BookingStatusBadge } from './BookingStatusBadge'
 import { BookingForm } from './BookingForm'
@@ -27,6 +27,7 @@ interface BookingDetailPanelProps {
 }
 
 export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelProps) {
+  useBodyScrollLock(!!documentId)
   const navigate = useNavigate()
   const { t } = useTranslation()
   const currency = usePOSCurrency()
@@ -87,15 +88,15 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 z-40"
+              className="fixed inset-0 z-[900] bg-black/60"
               onClick={onClose}
             />
             <motion.div
               {...slideInRight}
-              className="fixed right-0 top-0 bottom-0 w-full max-w-md bg-[var(--color-bg-surface)] border-l border-[var(--color-border-subtle)] z-50 flex flex-col shadow-2xl"
+              className="fixed inset-0 z-[901] flex flex-col bg-[var(--color-bg-surface)] shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:w-full sm:max-w-md sm:border-l sm:border-[var(--color-border-subtle)]"
             >
               {/* Header */}
-              <div className="flex items-center justify-between p-4 border-b border-[var(--color-border-subtle)] shrink-0">
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
                 {booking ? (
                   <div className="flex items-center gap-3 min-w-0">
                     <div>
@@ -124,15 +125,16 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                   )}
                   <button
                     onClick={onClose}
-                    className="p-1 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
+                    aria-label="Close booking details"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-5 w-5" />
                   </button>
                 </div>
               </div>
 
               {/* Body */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="min-h-0 flex-1 touch-pan-y space-y-4 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
                 {isLoading || !booking ? (
                   <div className="space-y-3">
                     {Array.from({ length: 4 }).map((_, i) => (

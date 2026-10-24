@@ -5,14 +5,18 @@ import {
   CalendarDays,
   Clock3,
   Euro,
+  History,
   Info,
   Loader2,
   MessageCircle,
+  MessageSquarePlus,
   PackageCheck,
+  Save,
   Send,
   Settings2,
   ShieldCheck,
   ShoppingBag,
+  Trash2,
   ToggleLeft,
   ToggleRight,
   UtensilsCrossed,
@@ -23,7 +27,7 @@ import remarkGfm from 'remark-gfm'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
-import { StrapiError, strapiPost } from '@/lib/strapi'
+import { StrapiError, strapiDelete, strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
 import { cn } from '@/lib/utils'
 
 type ChatRole = 'user' | 'assistant'
@@ -43,6 +47,25 @@ interface ChatMessage {
 interface AssistantResponse {
   message: string
   toolResults?: AssistantToolResult[]
+}
+
+interface SavedChatMessage {
+  id: string
+  role: ChatRole
+  content: string
+}
+
+interface SavedChatSummary {
+  documentId: string
+  title: string
+  preview: string
+  messageCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+interface SavedChat extends SavedChatSummary {
+  messages: SavedChatMessage[]
 }
 
 type SelectedModal =
@@ -85,6 +108,27 @@ const SUGGESTIONS = [
 
 function messageId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+function welcomeMessage(): ChatMessage {
+  return {
+    id: 'welcome',
+    role: 'assistant',
+    content:
+      'Ask me to check availability, find menu items, create orders, or update menu items. I will show interactive cards when I find useful actions.',
+  }
+}
+
+function chatTitle(messages: ChatMessage[]) {
+  const firstPrompt = messages.find((message) => message.role === 'user')?.content.trim()
+  if (!firstPrompt) return 'Assistant chat'
+  return firstPrompt.replace(/\s+/g, ' ').slice(0, 100)
+}
+
+function formatSavedChatDate(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
 function hasWriteTool(toolResults: AssistantToolResult[] = []) {
@@ -158,16 +202,17 @@ function AssistantMarkdown({ content }: { content: string }) {
 
 export function AssistantWidget() {
   const [open, setOpen] = useState(false)
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      content:
-        'Ask me to check availability, find menu items, create orders, or update menu items. I will show interactive cards when I find useful actions.',
-    },
-  ])
+  const [messages, setMessages] = useState<ChatMessage[]>([welcomeMessage()])
   const [input, setInput] = useState('')
   const [isSending, setIsSending] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isDirty, setIsDirty] = useState(false)
+  const [activeSavedId, setActiveSavedId] = useState<string | null>(null)
+  const [showHistory, setShowHistory] = useState(false)
+  const [savedChats, setSavedChats] = useState<SavedChatSummary[]>([])
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false)
+  const [loadingChatId, setLoadingChatId] = useState<string | null>(null)
+  const [deletingChatId, setDeletingChatId] = useState<string | null>(null)
   const [selectedModal, setSelectedModal] = useState<SelectedModal>(null)
   const [settingsDraft, setSettingsDraft] = useState<Record<string, any>>({})
   const [priceDraft, setPriceDraft] = useState('')
@@ -198,11 +243,12 @@ export function AssistantWidget() {
 
   async function sendMessage(text: string) {
     const trimmed = text.trim()
-    if (!trimmed || isSending) return
+    if (!trimmed || isSending || isSaving) return
 
     const userMessage: ChatMessage = { id: messageId(), role: 'user', content: trimmed }
     const nextHistory = [...apiHistory, { role: 'user' as const, content: trimmed }]
     setMessages((current) => [...current, userMessage])
+    setIsDirty(true)
     setInput('')
     setIsSending(true)
 
@@ -246,6 +292,109 @@ export function AssistantWidget() {
       setIsSending(false)
       textareaRef.current?.focus()
     }
+  }
+
+  async function loadSavedChats() {
+    setIsLoadingHistory(true)
+    try {
+      const response = await strapiGet<SavedChatSummary[]>('/api/assistant/history')
+      setSavedChats(Array.isArray(response.data) ? response.data : [])
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not load saved chats')
+    } finally {
+      setIsLoadingHistory(false)
+    }
+  }
+
+  async function openSavedChat(documentId: string) {
+    if (isDirty && messages.some((message) => message.role === 'user') &&
+      !window.confirm('This chat has unsaved changes. Open another chat and discard them?')) return
+    setLoadingChatId(documentId)
+    try {
+      const response = await strapiGet<SavedChat>(`/api/assistant/history/${encodeURIComponent(documentId)}`)
+      const chat = response.data
+      const restoredMessages = Array.isArray(chat.messages)
+        ? chat.messages
+            .filter((message) => (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string')
+            .map((message) => ({ id: message.id || messageId(), role: message.role, content: message.content }))
+        : []
+      setMessages(restoredMessages.length > 0 ? restoredMessages : [welcomeMessage()])
+      setActiveSavedId(chat.documentId)
+      setIsDirty(false)
+      setShowHistory(false)
+      setInput('')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not open saved chat')
+    } finally {
+      setLoadingChatId(null)
+    }
+  }
+
+  async function saveConversation() {
+    const savedMessages: SavedChatMessage[] = messages
+      .filter((message) => message.id !== 'welcome')
+      .map(({ id, role, content }) => ({ id, role, content }))
+    if (!savedMessages.some((message) => message.role === 'user') || isSending || isSaving) return
+
+    setIsSaving(true)
+    try {
+      const payload = { title: chatTitle(messages), messages: savedMessages }
+      const response = activeSavedId
+        ? await strapiPut<SavedChat>(`/api/assistant/history/${encodeURIComponent(activeSavedId)}`, payload)
+        : await strapiPost<SavedChat>('/api/assistant/history', payload)
+      const saved = response.data
+      setActiveSavedId(saved.documentId)
+      setIsDirty(false)
+      const summary: SavedChatSummary = {
+        documentId: saved.documentId,
+        title: saved.title,
+        preview: saved.preview,
+        messageCount: saved.messageCount,
+        createdAt: saved.createdAt,
+        updatedAt: saved.updatedAt,
+      }
+      setSavedChats((current) => [summary, ...current.filter((chat) => chat.documentId !== saved.documentId)])
+      toast.success(activeSavedId ? 'Chat saved' : 'Chat added to history')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not save chat')
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function deleteSavedChat(chat: SavedChatSummary) {
+    if (!window.confirm(`Delete “${chat.title}” from saved chat history?`)) return
+    setDeletingChatId(chat.documentId)
+    try {
+      await strapiDelete(`/api/assistant/history/${encodeURIComponent(chat.documentId)}`)
+      setSavedChats((current) => current.filter((item) => item.documentId !== chat.documentId))
+      if (activeSavedId === chat.documentId) {
+        setActiveSavedId(null)
+        if (isDirty) {
+          setIsDirty(messages.some((message) => message.role === 'user'))
+        } else {
+          setMessages([welcomeMessage()])
+          setIsDirty(false)
+          setInput('')
+        }
+      }
+      toast.success('Saved chat deleted')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not delete saved chat')
+    } finally {
+      setDeletingChatId(null)
+    }
+  }
+
+  function startNewChat() {
+    if (isSending || isSaving) return
+    if (isDirty && messages.some((message) => message.role === 'user') &&
+      !window.confirm('This chat has unsaved changes. Start a new chat and discard them?')) return
+    setMessages([welcomeMessage()])
+    setActiveSavedId(null)
+    setIsDirty(false)
+    setInput('')
+    setShowHistory(false)
   }
 
   function submitConfirmedSettings(settings: Record<string, any>) {
@@ -292,17 +441,66 @@ export function AssistantWidget() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 z-50 sm:right-6 md:bottom-6">
       {open && (
-        <section className="mb-3 flex h-[min(720px,calc(100vh-6rem))] w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-2xl sm:w-[430px]">
-          <header className="flex items-center gap-3 border-b border-[var(--color-border-subtle)] px-4 py-3">
+        <section className="mb-3 flex h-[min(720px,calc(100dvh-11rem-env(safe-area-inset-bottom)))] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-2xl sm:w-[430px]">
+          <header className="flex items-center gap-3 border-b border-[var(--color-border-subtle)] px-3 py-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]">
               <Bot className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">Assistant</h2>
-              <p className="truncate text-xs text-[var(--color-text-muted)]">Availability, menu, and orders</p>
+              <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">{showHistory ? 'Saved chats' : 'Assistant'}</h2>
+              <p className="truncate text-xs text-[var(--color-text-muted)]">
+                {showHistory ? 'Only chats you save are kept' : 'Availability, menu, and orders'}
+              </p>
             </div>
+            {showHistory ? (
+              <button
+                type="button"
+                onClick={() => setShowHistory(false)}
+                aria-label="Back to chat"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
+              >
+                <MessageCircle className="h-4 w-4" />
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={saveConversation}
+                  disabled={!messages.some((message) => message.role === 'user') || !isDirty || isSending || isSaving}
+                  aria-label={activeSavedId ? 'Save chat changes' : 'Save chat'}
+                  title={activeSavedId ? 'Save changes to this chat' : 'Save this chat'}
+                  className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[var(--radius-md)] px-2 text-xs font-medium text-[var(--color-accent-amber)] transition-colors hover:bg-[var(--color-bg-elevated)] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  <span>{activeSavedId && !isDirty ? 'Saved' : 'Save'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHistory(true)
+                    void loadSavedChats()
+                  }}
+                  disabled={isSending || isSaving}
+                  aria-label="Saved chat history"
+                  title="Saved chat history"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
+                >
+                  <History className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={startNewChat}
+                  disabled={isSending || isSaving}
+                  aria-label="Start a new chat"
+                  title="New chat"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
+                >
+                  <MessageSquarePlus className="h-4 w-4" />
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -313,6 +511,46 @@ export function AssistantWidget() {
             </button>
           </header>
 
+          {showHistory ? (
+            <div className="flex-1 space-y-2 overflow-y-auto px-3 py-4">
+              {isLoadingHistory ? (
+                <div className="flex items-center justify-center gap-2 py-10 text-sm text-[var(--color-text-muted)]">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading saved chats
+                </div>
+              ) : savedChats.length === 0 ? (
+                <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-subtle)] px-4 py-8 text-center">
+                  <History className="mx-auto h-6 w-6 text-[var(--color-text-muted)]" />
+                  <p className="mt-3 text-sm font-medium text-[var(--color-text-primary)]">No saved chats yet</p>
+                  <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">Chats appear here only after you press Save.</p>
+                </div>
+              ) : savedChats.map((chat) => (
+                <div key={chat.documentId} className="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+                  <button
+                    type="button"
+                    onClick={() => void openSavedChat(chat.documentId)}
+                    disabled={!!loadingChatId || !!deletingChatId || isSending || isSaving}
+                    className="min-w-0 flex-1 text-left disabled:opacity-60"
+                  >
+                    <span className="block truncate text-sm font-medium text-[var(--color-text-primary)]">{chat.title}</span>
+                    <span className="mt-1 block line-clamp-2 text-xs leading-5 text-[var(--color-text-secondary)]">{chat.preview}</span>
+                    <span className="mt-2 block text-[11px] text-[var(--color-text-muted)]">
+                      {loadingChatId === chat.documentId ? 'Opening…' : `${chat.messageCount} messages · ${formatSavedChatDate(chat.updatedAt)}`}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void deleteSavedChat(chat)}
+                    disabled={!!deletingChatId || !!loadingChatId}
+                    aria-label={`Delete ${chat.title}`}
+                    title="Delete saved chat"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-accent-red-dim)] hover:text-[var(--color-accent-red)] disabled:opacity-50"
+                  >
+                    {deletingChatId === chat.documentId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div ref={scrollerRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
             {messages.map((message) => (
               <div
@@ -360,15 +598,16 @@ export function AssistantWidget() {
               </div>
             )}
           </div>
+          )}
 
-          <div className="border-t border-[var(--color-border-subtle)] px-3 py-3">
+          {!showHistory && <div className="border-t border-[var(--color-border-subtle)] px-3 py-3">
             <div className="mb-2 grid grid-cols-4 gap-1.5">
               {SUGGESTIONS.map(({ icon: Icon, label, prompt }) => (
                 <button
                   key={label}
                   type="button"
                   onClick={() => sendMessage(prompt)}
-                  disabled={isSending}
+                  disabled={isSending || isSaving}
                   className="flex h-9 items-center justify-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-2 text-xs font-medium text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-overlay)] hover:text-[var(--color-text-primary)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -382,15 +621,16 @@ export function AssistantWidget() {
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={handleKeyDown}
+                disabled={isSaving}
                 rows={1}
                 placeholder="Ask the assistant..."
                 className="max-h-28 min-h-[42px] flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none transition-colors placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-accent-amber)]"
               />
-              <Button type="submit" size="icon" disabled={!input.trim()} loading={isSending} aria-label="Send message">
+              <Button type="submit" size="icon" disabled={!input.trim() || isSaving} loading={isSending} aria-label="Send message">
                 <Send className="h-4 w-4" />
               </Button>
             </form>
-          </div>
+          </div>}
         </section>
       )}
 

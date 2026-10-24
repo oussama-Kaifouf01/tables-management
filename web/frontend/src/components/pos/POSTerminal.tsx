@@ -795,7 +795,7 @@ export function POSTerminal({
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
 
         {/* ── Left: order panel ─────────────────────────────────────────── */}
-        <div className="w-full lg:w-[340px] xl:w-[380px] lg:shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] min-h-[240px] max-h-[44vh] lg:max-h-none">
+        <div className="w-full lg:w-[340px] xl:w-[380px] lg:shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] min-h-[140px] max-h-[42%] lg:max-h-none lg:min-h-0">
 
           <div className="shrink-0 border-b border-[var(--color-border-subtle)] px-4 py-3">
             <div className="flex items-center justify-between gap-3">

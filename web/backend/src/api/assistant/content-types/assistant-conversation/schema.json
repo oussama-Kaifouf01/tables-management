@@ -1,0 +1,38 @@
+{
+  "kind": "collectionType",
+  "collectionName": "assistant_conversations",
+  "info": {
+    "singularName": "assistant-conversation",
+    "pluralName": "assistant-conversations",
+    "displayName": "Assistant conversation",
+    "description": "Conversations explicitly saved by restaurant users"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "title": {
+      "type": "string",
+      "required": true,
+      "maxLength": 120
+    },
+    "preview": {
+      "type": "string",
+      "maxLength": 180
+    },
+    "messageCount": {
+      "type": "integer",
+      "required": true,
+      "default": 0
+    },
+    "messages": {
+      "type": "json",
+      "required": true
+    },
+    "ownerId": {
+      "type": "integer",
+      "required": true
+    }
+  }
+}
