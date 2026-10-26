@@ -255,6 +255,17 @@ function sendJson(res, status, value) {
 }
 
 async function routeApi(req, res, url) {
+  if (url.pathname === '/api/device/logs' && req.method === 'GET') {
+    const logDirectory = '/android-home/logs';
+    const names = ['device.stdout.log', 'device.stderr.log'];
+    const logs = names.map((name) => {
+      const file = path.join(logDirectory, name);
+      if (!fs.existsSync(file)) return { name, lines: [] };
+      const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).slice(-80);
+      return { name, lines };
+    });
+    return sendJson(res, 200, { logs });
+  }
   if (url.pathname === '/api/state' && req.method === 'GET') return sendJson(res, 200, publicState());
   if (url.pathname === '/api/stream' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
