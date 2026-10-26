@@ -9,10 +9,12 @@ services:
       EMULATOR_NO_SKIN: "true"
       ANDROID_I_WANT_MY_TCG: "yes"
       WEB_VNC: "true"
+      WEB_LOG: "true"
     expose:
       - "5554"
       - "5555"
       - "6080"
+      - "9000"
     volumes:
       - android-data:/home/androidusr
     restart: unless-stopped

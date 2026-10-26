@@ -315,6 +315,13 @@ proxy.on('error', (_error, req, res) => {
     res.end('Android web display is starting');
   } else if (res && typeof res.destroy === 'function') res.destroy();
 });
+const logProxy = httpProxy.createProxyServer({ target: 'http://android:9000', ws: true, changeOrigin: true, xfwd: true });
+logProxy.on('error', (_error, req, res) => {
+  if (res && typeof res.writeHead === 'function' && !res.headersSent) {
+    res.writeHead(502, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Android logs are starting');
+  } else if (res && typeof res.destroy === 'function') res.destroy();
+});
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -324,6 +331,10 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/emulator/')) {
     req.url = req.url.replace(/^\/emulator/, '') || '/';
     return proxy.web(req, res);
+  }
+  if (url.pathname.startsWith('/android-logs/')) {
+    req.url = req.url.replace(/^\/android-logs/, '') || '/';
+    return logProxy.web(req, res);
   }
   if (url.pathname.startsWith('/api/')) return routeApi(req, res, url);
 
