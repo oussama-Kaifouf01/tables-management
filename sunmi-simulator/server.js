@@ -139,11 +139,11 @@ async function provisionDevice() {
       setDevice({ connected: false, installed: false, message: 'Connecting to Android…' });
       await run('adb', ['connect', SERIAL], { timeout: 12000 });
       stage = 'adb-wait-for-device';
-      await adb(['wait-for-device'], { timeout: 300000 });
+      await adb(['wait-for-device'], { timeout: 900000 });
 
       stage = 'android-boot';
       let booted = false;
-      for (let attempt = 0; attempt < 300; attempt++) {
+      for (let attempt = 0; attempt < 900; attempt++) {
         try {
           const { stdout } = await adb(['shell', 'getprop', 'sys.boot_completed'], { timeout: 8000 });
           if (stdout.trim() === '1') { booted = true; break; }

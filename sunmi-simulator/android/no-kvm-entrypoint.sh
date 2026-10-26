@@ -30,6 +30,13 @@ source, changed = re.subn(
 if changed != 1:
     raise SystemExit("Could not patch the upstream KVM startup check")
 
+boot_check = 'booting_cmd, "1", 60, self.interval_waiting)'
+long_boot_check = 'booting_cmd, "1", 300, self.interval_waiting)'
+if boot_check in source:
+    source = source.replace(boot_check, long_boot_check, 1)
+elif long_boot_check not in source:
+    raise SystemExit("Could not extend the upstream Android boot wait")
+
 old_args = 'basic_args = "-gpu swiftshader_indirect -accel on -writable-system -verbose"'
 new_args = 'basic_args = "-gpu swiftshader_indirect -accel off -writable-system -verbose"'
 if old_args in source:
@@ -38,6 +45,26 @@ elif new_args not in source:
     raise SystemExit("Could not patch the upstream emulator acceleration mode")
 
 source_path.write_text(source)
+
+config_path = app_path.parent / "emulator/config.ini"
+if config_path.is_file():
+    config = config_path.read_text().splitlines()
+    overrides = {
+        "hw.lcd.width": "720",
+        "hw.lcd.height": "1440",
+        "hw.lcd.density": "320",
+        "skin.path": "_no_skin",
+    }
+    for key, value in overrides.items():
+        prefix = f"{key}="
+        matches = [i for i, line in enumerate(config) if line.startswith(prefix)]
+        if matches:
+            config[matches[0]] = f"{key}={value}"
+            for i in reversed(matches[1:]):
+                config.pop(i)
+        else:
+            config.append(f"{key}={value}")
+    config_path.write_text("\n".join(config) + "\n")
 PY
 
 exec /home/androidusr/docker-android/mixins/scripts/run.sh

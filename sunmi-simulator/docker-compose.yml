@@ -6,6 +6,7 @@ services:
     environment:
       EMULATOR_DEVICE: Samsung Galaxy S10
       EMULATOR_DATA_PARTITION: 2048m
+      EMULATOR_NO_SKIN: "true"
       ANDROID_I_WANT_MY_TCG: "yes"
       WEB_VNC: "true"
     expose:
