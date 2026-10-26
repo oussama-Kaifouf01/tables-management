@@ -4,7 +4,7 @@ This Coolify Compose application runs the existing order receiver APK in a persi
 
 ## Components
 
-- `android` runs `budtmo/docker-android` with a Samsung phone profile, a 720 × 1440 display, KVM acceleration, and persistent emulator data.
+- `android` runs `budtmo/docker-android` with a Samsung phone profile, software CPU/GPU rendering, a 720 × 1440 display, and persistent emulator data. This mode runs on hosts without `/dev/kvm` and may boot or respond more slowly.
 - `portal` serves the browser UI, proxies noVNC over the same HTTPS origin, and uses private ADB networking to install or relaunch the POS app.
 - `printer/` builds a small Android service against SUNMI printer library 1.0.24. Its package, AIDL action, and method signatures match the AIDL client shipped in the POS APK. It captures text, alignment, font styles, bitmap, QR, barcode, columns, and raw print operations. The portal reads the service's private event file through internal ADB and renders 58 mm receipts.
 
