@@ -4,6 +4,7 @@ set -euo pipefail
 python3 - <<'PY'
 import os
 import re
+import shutil
 from pathlib import Path
 
 app_path = Path(os.environ.get("APP_PATH", "/home/androidusr/docker-android"))
@@ -65,6 +66,18 @@ if config_path.is_file():
         else:
             config.append(f"{key}={value}")
     config_path.write_text("\n".join(config) + "\n")
+
+cleared_locks = 0
+for lock_root in (app_path.parent / "emulator", app_path.parent / ".android/avd"):
+    if not lock_root.exists():
+        continue
+    for lock in lock_root.rglob("*.lock"):
+        if lock.is_dir():
+            shutil.rmtree(lock)
+        elif lock.is_file():
+            lock.unlink()
+        cleared_locks += 1
+print(f"Cleared {cleared_locks} stale Android emulator lock files")
 PY
 
 exec /home/androidusr/docker-android/mixins/scripts/run.sh
