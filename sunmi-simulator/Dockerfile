@@ -21,7 +21,7 @@ RUN bash printer/build-apk.sh
 FROM node:20-bookworm-slim AS app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl libstdc++6 \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip libstdc++6 \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /opt/android-sdk \
     && curl -fsSL https://dl.google.com/android/repository/platform-tools-latest-linux.zip -o /tmp/platform-tools.zip \
