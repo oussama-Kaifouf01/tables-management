@@ -134,11 +134,14 @@ async function ensureReceiverApk() {
 async function provisionDevice() {
   if (bootPromise) return bootPromise;
   bootPromise = (async () => {
+    let stage = 'adb-connect';
     try {
       setDevice({ connected: false, installed: false, message: 'Connecting to Android…' });
       await run('adb', ['connect', SERIAL], { timeout: 12000 });
+      stage = 'adb-wait-for-device';
       await adb(['wait-for-device'], { timeout: 90000 });
 
+      stage = 'android-boot';
       let booted = false;
       for (let attempt = 0; attempt < 90; attempt++) {
         try {
@@ -149,12 +152,17 @@ async function provisionDevice() {
       }
       if (!booted) throw new Error('Android did not finish booting');
 
+      stage = 'download-pos-apk';
       await ensureReceiverApk();
+      stage = 'configure-screen';
       await adb(['shell', 'wm', 'size', '720x1440']);
       await adb(['shell', 'wm', 'density', '320']);
       await adb(['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0']);
+      stage = 'install-printer-service';
       await adb(['install', '-r', HELPER_APK], { timeout: 180000 });
+      stage = 'install-pos-app';
       await adb(['install', '-r', RECEIVER_APK], { timeout: 240000 });
+      stage = 'launch-pos-app';
       await adb(['shell', 'monkey', '-p', RECEIVER_PACKAGE, '1'], { timeout: 30000 });
       setDevice({ connected: true, installed: true, message: 'POS app installed · Android 11 · 720 × 1440' });
     } catch (error) {
@@ -164,7 +172,7 @@ async function provisionDevice() {
             : error.message.includes('booting') ? 'Android has not finished booting yet.'
               : 'Waiting for the emulator and existing POS app to become ready.';
       setDevice({ connected: false, installed: false, message });
-      console.error(`[simulator] provisioning attempt failed (${error.name || 'Error'})`);
+      console.error(`[simulator] provisioning attempt failed stage=${stage} name=${error.name || 'Error'} code=${error.code ?? 'none'} killed=${Boolean(error.killed)}`);
     } finally {
       bootPromise = null;
     }
