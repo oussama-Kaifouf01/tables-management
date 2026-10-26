@@ -1,0 +1,45 @@
+services:
+  android:
+    image: budtmo/docker-android:emulator_11.0
+    devices:
+      - /dev/kvm:/dev/kvm
+    environment:
+      EMULATOR_DEVICE: Samsung Galaxy S10
+      EMULATOR_DATA_PARTITION: 2048m
+      WEB_VNC: "true"
+    expose:
+      - "5554"
+      - "5555"
+      - "6080"
+    volumes:
+      - android-data:/home/androidusr
+    restart: unless-stopped
+
+  portal:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      - android
+    environment:
+      ANDROID_SERIAL: android:5555
+      AUTH_PASSWORD: ${AUTH_PASSWORD:?Set a simulator password in Coolify}
+      AUTH_USERNAME: ${AUTH_USERNAME:-akram}
+      RECEIVER_APK_SHA256: 625FAED27677577D41AF101F4F3D82F84F96FE5A123A98D654E4F6BCF600BD56
+      RECEIVER_APK_URL: ${RECEIVER_APK_URL:?Set the existing EAS APK download URL in Coolify}
+      PORT: "3000"
+    expose:
+      - "3000"
+    volumes:
+      - portal-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 2m
+
+volumes:
+  android-data:
+  portal-data:

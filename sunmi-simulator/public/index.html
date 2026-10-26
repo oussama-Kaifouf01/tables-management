@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>SUNMI V2s Simulator</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand-mark">S</div>
+      <div class="brand-copy"><strong>SUNMI V2s</strong><span>POS simulator</span></div>
+      <div class="device-status offline" id="device-status">Starting Android</div>
+      <button class="icon-button" id="refresh" title="Refresh status" aria-label="Refresh status">↻</button>
+    </header>
+    <main class="layout">
+      <section class="device-panel">
+        <div class="panel-heading">
+          <div><span class="eyebrow">ANDROID DEVICE</span><h1>Virtual handheld</h1><p id="status-message">The emulator is booting and installing the existing POS app.</p></div>
+          <div class="device-actions">
+            <button class="soft-button" id="home" data-action="home">Home</button>
+            <button class="soft-button" id="back" data-action="back">Back</button>
+            <button class="soft-button" id="restart-app" data-action="restart">Open POS</button>
+          </div>
+        </div>
+        <div class="emulator-shell">
+          <div class="emulator-bezel"><div class="sensor"></div><iframe id="emulator" class="offline" src="/emulator/vnc.html?autoconnect=true&amp;resize=scale&amp;path=emulator/websockify" title="Android emulator screen" allow="clipboard-read; clipboard-write"></iframe></div>
+          <div class="device-side-button"></div>
+        </div>
+        <p class="emulator-hint">Click inside the screen to use touch, mouse, and keyboard.</p>
+      </section>
+      <section class="printer-panel">
+        <div class="panel-heading printer-heading">
+          <div><span class="eyebrow">VIRTUAL PRINTER · 58 MM</span><h1>Receipt viewer</h1><p id="receipt-header">Waiting for a print job</p></div>
+          <div class="download-actions">
+            <button class="soft-button" id="download-png" disabled>Download PNG</button>
+            <button class="dark-button" id="download-pdf" disabled>Save PDF</button>
+          </div>
+        </div>
+        <div class="receipt-stage"><article class="receipt-paper" id="current-receipt"><div class="empty-paper">Printed receipts will appear here.</div></article></div>
+        <div class="history-heading"><h2>Print history</h2><span>Newest first</span></div>
+        <div class="history-list" id="history-list"><p class="history-empty">No print jobs yet.</p></div>
+        <p class="privacy-note">Print operations from the installed POS app are captured by the virtual SUNMI printer service.</p>
+      </section>
+    </main>
+    <script src="/app.js" defer></script>
+  </body>
+</html>
