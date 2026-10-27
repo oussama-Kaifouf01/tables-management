@@ -80,6 +80,7 @@ export interface MenuItem {
   extraAppliesToCategories?: string[] | null
   extraAppliesToItems?: string[] | null
   category: MenuCategory | null
+  restaurant?: { timezoneId?: string | null } | null
   variants: MenuItemVariant[]
   modifiers: MenuModifier[]
   dietaryTags: DietaryTag[]

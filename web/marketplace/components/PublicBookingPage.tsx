@@ -2143,7 +2143,6 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       setMode(selected)
       applyAsapSelection()
       setCollectionStep(3)
-      await fetchMenu()
       return
     }
 
@@ -2168,7 +2167,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         }
         setTableDocumentIds(slot.tableDocumentIds ?? '')
         if (allowPreOrder) {
-          await fetchMenu()
+          await fetchMenu({ force: true })
           setStep(4)
         } else {
           setStep(5)
@@ -2200,9 +2199,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     })
   }
 
-  const fetchMenuCategory = async (categoryId: string, options: { replace?: boolean } = {}) => {
-    const selectedDate = date ? `&date=${encodeURIComponent(date)}` : ''
-    const selectedTime = time ? `&time=${encodeURIComponent(time)}` : ''
+  const fetchMenuCategory = async (
+    categoryId: string,
+    options: { replace?: boolean } = {},
+    dateValue = date,
+    timeValue = time,
+  ) => {
+    const selectedDate = dateValue ? `&date=${encodeURIComponent(dateValue)}` : ''
+    const selectedTime = timeValue ? `&time=${encodeURIComponent(timeValue)}` : ''
     const res = await fetch(
       `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}&mode=category&categoryId=${encodeURIComponent(categoryId)}${selectedDate}${selectedTime}`,
     )
@@ -2216,9 +2220,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     return true
   }
 
-  const fetchFullMenuFallback = async () => {
-    const selectedDate = date ? `&date=${encodeURIComponent(date)}` : ''
-    const selectedTime = time ? `&time=${encodeURIComponent(time)}` : ''
+  const fetchFullMenuFallback = async (dateValue = date, timeValue = time) => {
+    const selectedDate = dateValue ? `&date=${encodeURIComponent(dateValue)}` : ''
+    const selectedTime = timeValue ? `&time=${encodeURIComponent(timeValue)}` : ''
     const res = await fetch(
       `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}${selectedDate}${selectedTime}`,
     )
@@ -2237,25 +2241,45 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     return true
   }
 
-  const fetchMenu = async () => {
+  const fetchMenu = async (options: { force?: boolean; date?: string; time?: string } = {}) => {
     if (menuLoading) return
-    if (menuCategories.length > 0) return
+    if (menuCategories.length > 0 && !options.force) return
     setMenuLoading(true)
+    const dateValue = options.date ?? date
+    const timeValue = options.time ?? time
     try {
-      const selectedDate = date ? `&date=${encodeURIComponent(date)}` : ''
-      const selectedTime = time ? `&time=${encodeURIComponent(time)}` : ''
+      if (options.force && menuCategories.length > 0) {
+        const currentCategoryId = menuCategoryId && menuCategories.some((category: any) => category.documentId === menuCategoryId)
+          ? menuCategoryId
+          : menuCategories[0]?.documentId ?? null
+        if (currentCategoryId) {
+          setLoadedMenuCategoryIds([currentCategoryId])
+          const categoryLoaded = await fetchMenuCategory(
+            currentCategoryId,
+            { replace: true },
+            dateValue,
+            timeValue,
+          )
+          if (categoryLoaded) return
+        }
+        await fetchFullMenuFallback(dateValue, timeValue)
+        return
+      }
+
+      const selectedDate = dateValue ? `&date=${encodeURIComponent(dateValue)}` : ''
+      const selectedTime = timeValue ? `&time=${encodeURIComponent(timeValue)}` : ''
       const res = await fetch(
         `${STRAPI_URL}/api/public/menu?slug=${encodeURIComponent(slug)}&mode=categories${selectedDate}${selectedTime}`,
       )
       if (res.ok) {
         const json = await res.json()
         if (json?.meta?.mode !== 'categories') {
-          await fetchFullMenuFallback()
+          await fetchFullMenuFallback(dateValue, timeValue)
           return
         }
         const cats = sortPublicMenuCategories(json?.data ?? [])
         if (cats.length === 0) {
-          await fetchFullMenuFallback()
+          await fetchFullMenuFallback(dateValue, timeValue)
           return
         }
         const nextCategoryId = menuCategoryId && cats.some((category: any) => category.documentId === menuCategoryId)
@@ -2264,11 +2288,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         setMenuCategories(cats)
         setMenuCategoryId(nextCategoryId)
         if (nextCategoryId) {
-          const categoryLoaded = await fetchMenuCategory(nextCategoryId, { replace: true })
-          if (!categoryLoaded) await fetchFullMenuFallback()
+          const categoryLoaded = await fetchMenuCategory(nextCategoryId, { replace: true }, dateValue, timeValue)
+          if (!categoryLoaded) await fetchFullMenuFallback(dateValue, timeValue)
         }
       } else {
-        await fetchFullMenuFallback()
+        await fetchFullMenuFallback(dateValue, timeValue)
       }
     } catch {
       // ignore — empty menu shown
@@ -2302,13 +2326,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     if (confirmed) return
     if (!acceptAsapOrders) return
 
+    const asapSelection = getAsapSelection()
     if (!collectionAsap || !date || !time) {
       applyAsapSelection()
     }
     if (collectionStep < 3) {
       setCollectionStep(3)
     }
-    void fetchMenu()
+    void fetchMenu({ force: true, date: asapSelection.date, time: asapSelection.time })
   }, [
     acceptAsapOrders,
     asapOnlyMode,
@@ -2328,7 +2353,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setCollectionAsap(useAsap)
     setCollectionMenuError(null)
     setCollectionStep(3)
-    await fetchMenu()
+    await fetchMenu({ force: true, date: selectedDate, time: selectedTime })
   }
 
   const renderAsapShortcut = (className = 'mb-4') => {
@@ -2383,7 +2408,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       setCollectionStep(2)
     } else if (collectionStep === 2) {
       if (!time) return
-      await fetchMenu()
+      await fetchMenu({ force: true })
       setCollectionStep(3)
     } else if (collectionStep === 3) {
       if (preOrderItems.length === 0) {

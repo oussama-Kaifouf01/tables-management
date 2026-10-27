@@ -281,7 +281,13 @@ async function refreshMenuStores(restaurantId: string | null) {
     }),
     strapiGetAll<MenuItem>('/api/menu-items', {
       filters: { restaurant: { documentId: { $eq: restaurantId } }, deleted: { $ne: true } },
-      populate: { category: true, variants: true, modifiers: true, dietaryTags: true },
+      populate: {
+        category: true,
+        variants: true,
+        modifiers: true,
+        dietaryTags: true,
+        restaurant: { fields: ['timezoneId'] },
+      },
       sort: ['sortOrder:asc', 'name:asc'],
       pagination: { pageSize: 100 },
     }),
@@ -379,7 +385,13 @@ export function useSetItemAvailability() {
 async function refreshMenuItemInDexie(menuItemDocumentId: string) {
   try {
     const resp = await strapiGet<MenuItem>(`/api/menu-items/${menuItemDocumentId}`, {
-      populate: { category: true, variants: true, modifiers: true, dietaryTags: true },
+      populate: {
+        category: true,
+        variants: true,
+        modifiers: true,
+        dietaryTags: true,
+        restaurant: { fields: ['timezoneId'] },
+      },
     })
     const item = normalizeMenuItem((resp as any)?.data ?? resp)
     if (item?.documentId) await db.menuItems.put(item)

@@ -61,13 +61,46 @@ function normalizePromotionRules(value: unknown): MenuItemPromotionRule[] {
     .filter(Boolean) as MenuItemPromotionRule[]
 }
 
-function todayAsRestaurantDay(now = new Date()) {
-  const day = now.getDay()
-  return day === 0 ? 7 : day
-}
-
 function previousPromotionDay(day: number) {
   return day === 1 ? 7 : day - 1
+}
+
+function getPromotionMoment(now: Date, timezoneId?: string | null) {
+  if (timezoneId) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: timezoneId,
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(now)
+      const part = (type: string) => parts.find((entry) => entry.type === type)?.value
+      const dayMap: Record<string, number> = {
+        Mon: 1,
+        Tue: 2,
+        Wed: 3,
+        Thu: 4,
+        Fri: 5,
+        Sat: 6,
+        Sun: 7,
+      }
+      const day = dayMap[part('weekday') ?? '']
+      const hour = Number(part('hour'))
+      const minute = Number(part('minute'))
+      if (day && Number.isFinite(hour) && Number.isFinite(minute)) {
+        return { day, minutes: hour * 60 + minute }
+      }
+    } catch {
+      // Fall back to the device timezone if the restaurant timezone is invalid.
+    }
+  }
+
+  const jsDay = now.getDay()
+  return {
+    day: jsDay === 0 ? 7 : jsDay,
+    minutes: now.getHours() * 60 + now.getMinutes(),
+  }
 }
 
 function parsePromotionTimeToMinutes(value: unknown) {
@@ -102,10 +135,10 @@ export function getActiveMenuItemPromotion(
   regularBasePrice: number,
   rules: MenuItemPromotionRule[] | null | undefined,
   now = new Date(),
+  timezoneId?: string | null,
 ): ActiveMenuItemPromotion | null {
   if (!Array.isArray(rules) || rules.length === 0) return null
-  const day = todayAsRestaurantDay(now)
-  const minutes = now.getHours() * 60 + now.getMinutes()
+  const { day, minutes } = getPromotionMoment(now, timezoneId)
   const timestamp = now.getTime()
 
   for (const rule of rules) {
@@ -172,9 +205,9 @@ export function normalizeMenuItem(value: unknown): MenuItem {
   const item = (value ?? {}) as Partial<MenuItem>
   const regularBasePrice = toMoneyNumber(item.regularBasePrice ?? item.basePrice)
   const promotionRules = normalizePromotionRules(item.promotionRules)
-  const activePromotion =
-    normalizeActivePromotion(item.activePromotion) ??
-    getActiveMenuItemPromotion(regularBasePrice, promotionRules)
+  const activePromotion = promotionRules.length > 0
+    ? getActiveMenuItemPromotion(regularBasePrice, promotionRules, new Date(), item.restaurant?.timezoneId)
+    : normalizeActivePromotion(item.activePromotion)
 
   return {
     id: item.id ?? 0,
@@ -186,6 +219,7 @@ export function normalizeMenuItem(value: unknown): MenuItem {
     regularBasePrice,
     promotionRules,
     activePromotion,
+    restaurant: item.restaurant ?? null,
     taxClass: isTaxClass(item.taxClass) ? item.taxClass : 'standard',
     isAvailable: item.isAvailable ?? true,
     stockTracking: item.stockTracking ?? false,
