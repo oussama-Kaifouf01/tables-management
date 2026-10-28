@@ -1543,13 +1543,10 @@ function getScheduleForRequest(
 
 type OrderFulfillmentMethod = 'pickup' | 'delivery';
 
-function getOrderSlotConfig(bookingPageConfig: any, fulfillmentMethod: OrderFulfillmentMethod) {
-  // Capacity limits are an optional, per-restaurant delivery setting. Collection
-  // orders always remain unlimited and keep their existing slot schedule.
-  if (fulfillmentMethod !== 'delivery') {
-    return { enabled: false, capacity: 0, intervalMinutes: 30 };
-  }
-
+function getOrderSlotConfig(bookingPageConfig: any) {
+  // The configured interval and capacity apply independently to each
+  // fulfillment method. Availability and order creation filter by method, so
+  // a capacity of 1 allows one delivery and one collection order per slot.
   const capacity = Number(bookingPageConfig?.deliveryOrderSlotCapacity ?? 0);
   const configuredInterval = Number(bookingPageConfig?.deliveryOrderSlotIntervalMinutes ?? 0);
   const enabled = Number.isInteger(capacity) && capacity > 0;
@@ -2176,7 +2173,7 @@ export default {
       (oh) => normalizeOpeningHourMode(oh.mode) === schedule,
     );
     const fulfillmentMethodKey: OrderFulfillmentMethod = schedule === 'delivery' ? 'delivery' : 'pickup';
-    const slotConfig = getOrderSlotConfig(restaurant.bookingPageConfig, fulfillmentMethodKey);
+    const slotConfig = getOrderSlotConfig(restaurant.bookingPageConfig);
     const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours, undefined, schedule);
 
     const [yr, mo, dy] = (date as string).split('-').map(Number);
@@ -2614,9 +2611,9 @@ export default {
       return ctx.notFound('Restaurant not found.');
     }
     const revolutConfig = getRestaurantRevolutConfig(restaurant);
-    const orderSlotConfig = bookingKind === 'order'
-      ? getOrderSlotConfig(restaurant.bookingPageConfig, fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup')
-      : getOrderSlotConfig(null, 'pickup');
+    const orderSlotConfig = getOrderSlotConfig(
+      bookingKind === 'order' ? restaurant.bookingPageConfig : null,
+    );
     if (bookingKind === 'order' && paymentMethod === 'card' && !revolutConfig.configured) {
       return badOrderRequest('Online card payment is not configured for this restaurant.');
     }

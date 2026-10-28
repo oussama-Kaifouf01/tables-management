@@ -249,7 +249,7 @@ export default function CustomerBookingPage() {
       const deliveryCapacity = Math.min(100, Math.max(0, Number.parseInt(deliveryOrderSlotCapacity || '0', 10) || 0))
       const deliveryInterval = Math.min(180, Math.max(0, Number.parseInt(deliveryOrderSlotIntervalMinutes || '0', 10) || 0))
       if (deliveryCapacity > 0 && deliveryInterval === 0) {
-        toast.error('Set a delivery slot interval when a capacity limit is enabled')
+        toast.error('Set a slot interval when an order capacity limit is enabled')
         return
       }
 
@@ -589,14 +589,14 @@ export default function CustomerBookingPage() {
 
             <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-3 space-y-3">
               <div>
-                <p className="text-sm font-medium text-[var(--color-text-primary)]">Delivery order limit</p>
+                <p className="text-sm font-medium text-[var(--color-text-primary)]">Order capacity per fulfillment type</p>
                 <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                  This setting applies only to this restaurant. Collection orders stay unlimited. Set the maximum number of delivery orders per time slot; 0 means unlimited.
+                  This setting applies separately to delivery and collection. For example, a limit of 1 allows one delivery and one collection order in each time slot. 0 means unlimited.
                 </p>
               </div>
               <div className="grid max-w-xl grid-cols-2 gap-2">
                 <label className="text-xs text-[var(--color-text-secondary)]">
-                  Interval (min)
+                  Slot interval (min)
                   <input
                     type="number"
                     min={1}
@@ -609,7 +609,7 @@ export default function CustomerBookingPage() {
                   />
                 </label>
                 <label className="text-xs text-[var(--color-text-secondary)]">
-                  Max delivery orders per slot
+                  Max orders per slot, for each type
                   <input
                     type="number"
                     min={0}

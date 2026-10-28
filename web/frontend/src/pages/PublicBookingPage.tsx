@@ -502,9 +502,7 @@ export default function PublicBookingPage() {
   const config = restaurant?.bookingPageConfig ?? null
   const { data: orderSettingsResp } = usePublicOrderSettings(slug)
   const orderSettings = (orderSettingsResp as any)?.data ?? null
-  const selectedOrderSlotCapacity = Number(
-    collectionFulfillment === 'delivery' ? orderSettings?.deliveryOrderSlotCapacity ?? 0 : 0,
-  )
+  const selectedOrderSlotCapacity = Number(orderSettings?.deliveryOrderSlotCapacity ?? 0)
   const orderSlotCapacityEnabled = selectedOrderSlotCapacity > 0
   const { data: liveOrderAvailability, isLoading: loadingOrderAvailability } = usePublicOrderAvailability(
     slug,
