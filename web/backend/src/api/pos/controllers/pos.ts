@@ -543,6 +543,13 @@ export default {
       return ctx.badRequest(`Cannot add payment to an order with status '${order.status}'`);
     }
 
+    const unweighedItems = (order.orderItems ?? []).filter(
+      (item: any) => item.status !== 'voided' && item.weightGrams != null && item.weightIsEstimate === true,
+    );
+    if (unweighedItems.length > 0) {
+      return ctx.badRequest('Confirm the actual scale weight for every weighed item before taking payment.');
+    }
+
     if (clientRequestId) {
       const existing = await strapi.documents('api::pos-payment.pos-payment').findFirst({
         filters: {
@@ -1323,7 +1330,10 @@ export default {
       for (const item of booking.preOrderItems ?? []) {
         if (!item.menuItem) continue;
         const priceDelta = item.variant?.priceDelta ?? 0;
-        const unitPrice = effectiveMenuItemBasePrice(item.menuItem, restaurant) + priceDelta + selectedOptionTotal(item.selectedOptions);
+        const baseWithVariant = effectiveMenuItemBasePrice(item.menuItem, restaurant) + priceDelta;
+        const unitPrice = item.menuItem.soldByWeight === true && item.weightGrams != null
+          ? baseWithVariant * Number(item.weightGrams) / 1000 + selectedOptionTotal(item.selectedOptions)
+          : baseWithVariant + selectedOptionTotal(item.selectedOptions);
         const taxRate = TAX_RATES[item.menuItem.taxClass ?? 'standard'] ?? 0.20;
 
         await (strapi as any).documents('api::pos-order-item.pos-order-item').create({
@@ -1333,6 +1343,8 @@ export default {
             menuItem: item.menuItem.documentId,
             variant: item.variant?.documentId ?? null,
             quantity: item.quantity ?? 1,
+            weightGrams: item.weightGrams ?? null,
+            weightIsEstimate: item.weightIsEstimate ?? (item.weightGrams != null),
             unitPrice,
             taxRate,
             modifiers: item.selectedOptions ?? [],

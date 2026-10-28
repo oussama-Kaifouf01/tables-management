@@ -100,7 +100,11 @@ function OrderTicket({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1 min-w-0">
                     <span className="font-semibold text-sm leading-tight">
-                      {item.quantity > 1 && (
+                      {item.weightGrams != null ? (
+                        <span className="text-white/60 mr-1">
+                          {item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`}
+                        </span>
+                      ) : item.quantity > 1 && (
                         <span className="text-white/60 mr-1">{item.quantity}×</span>
                       )}
                       {item.menuItem?.name}

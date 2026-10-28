@@ -14,6 +14,16 @@
     "name": { "type": "string", "required": true },
     "description": { "type": "text" },
     "basePrice": { "type": "decimal", "required": true },
+    "soldByWeight": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, basePrice and variant price deltas are per kilogram and order lines require weightGrams."
+    },
+    "estimatedWeightGramsPerPiece": {
+      "type": "integer",
+      "min": 1,
+      "description": "Optional estimated grams per piece for sold-by-weight items when customers order by piece count."
+    },
     "includedComponents": { "type": "json" },
     "promotionRules": { "type": "json" },
     "taxClass": {

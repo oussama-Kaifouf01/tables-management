@@ -98,7 +98,19 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       return ctx.badRequest('One or more modifiers do not belong to this menu item');
     }
     const modifierTotal = modifiers.reduce((sum: number, modifier: any) => sum + Number(modifier.priceDelta ?? 0), 0);
-    const unitPrice = effectiveMenuItemBasePrice(menuItem, order.restaurant) + Number(variant?.priceDelta ?? 0) + modifierTotal;
+    let weightGrams: number | undefined;
+    if (menuItem.soldByWeight === true) {
+      weightGrams = Number(data.weightGrams);
+      if (!Number.isInteger(weightGrams) || weightGrams < 1 || weightGrams > 10000000) {
+        return ctx.badRequest(`Enter a valid weight in grams for ${menuItem.name}`);
+      }
+    } else if (data.weightGrams != null) {
+      return ctx.badRequest(`${menuItem.name} is sold by item, so weight must not be provided`);
+    }
+    const baseWithVariant = effectiveMenuItemBasePrice(menuItem, order.restaurant) + Number(variant?.priceDelta ?? 0);
+    const unitPrice = menuItem.soldByWeight === true
+      ? baseWithVariant * Number(weightGrams) / 1000 + modifierTotal
+      : baseWithVariant + modifierTotal;
     const taxRate = TAX_CLASS_RATE[menuItem.taxClass ?? 'standard'] ?? TAX_CLASS_RATE.standard;
 
     ctx.request.body = {
@@ -108,7 +120,9 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
         order: orderDocumentId,
         menuItem: menuItemDocumentId,
         variant: variantDocumentId ?? null,
-        quantity: Math.max(1, Number(data.quantity ?? 1) || 1),
+        quantity: menuItem.soldByWeight === true ? 1 : Math.max(1, Number(data.quantity ?? 1) || 1),
+        weightGrams: weightGrams ?? null,
+        weightIsEstimate: menuItem.soldByWeight === true ? data.weightIsEstimate !== false : false,
         unitPrice,
         taxRate,
       },
@@ -118,9 +132,13 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
   },
 
   async update(ctx) {
-    const existing = await strapi.documents('api::pos-order-item.pos-order-item').findOne({
+    const existing = await (strapi as any).documents('api::pos-order-item.pos-order-item').findOne({
       documentId: ctx.params.documentId ?? ctx.params.id,
-      populate: { order: { populate: { restaurant: { fields: ['documentId'] } } } },
+      populate: {
+        menuItem: { fields: ['documentId', 'name', 'soldByWeight', 'basePrice', 'taxClass'], populate: { modifiers: { fields: ['documentId', 'priceDelta'] } } },
+        variant: { fields: ['priceDelta'] },
+        order: { populate: { restaurant: { fields: ['documentId', 'timezoneId'] } } },
+      },
     });
 
     if (!existing) return ctx.notFound('Order item not found');
@@ -130,7 +148,32 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
 
     const body = ctx.request.body as any;
     const data = body?.data ?? {};
-    if (data.quantity !== undefined) {
+    if (existing.menuItem?.soldByWeight === true) {
+      if (data.quantity !== undefined && Number(data.quantity) !== 1) {
+        return ctx.badRequest('Weighed items must stay at quantity 1; update the weight in grams.')
+      }
+      if (data.weightGrams !== undefined) {
+        const weightGrams = Number(data.weightGrams)
+        if (!Number.isInteger(weightGrams) || weightGrams < 1 || weightGrams > 10000000) {
+          return ctx.badRequest(`Enter a valid weight in grams for ${existing.menuItem.name}`)
+        }
+        const variantPriceDelta = Number(existing.variant?.priceDelta ?? 0)
+        const modifierIds = modifierDocumentIds(existing.modifiers)
+        const modifierTotal = Array.isArray(existing.modifiers)
+          ? existing.modifiers.reduce((sum: number, option: any) => sum + Number(option?.priceDelta ?? 0) * Math.max(1, Number(option?.quantity) || 1), 0)
+          : (existing.menuItem?.modifiers ?? [])
+              .filter((modifier: any) => modifierIds.includes(String(modifier.documentId)))
+              .reduce((sum: number, modifier: any) => sum + Number(modifier.priceDelta ?? 0), 0)
+        const unitPrice = (effectiveMenuItemBasePrice(existing.menuItem, existing.order?.restaurant) + variantPriceDelta) * weightGrams / 1000 + modifierTotal
+        data.weightGrams = weightGrams
+        data.weightIsEstimate = false
+        data.unitPrice = unitPrice
+      }
+      data.quantity = 1
+    } else if (data.weightGrams != null) {
+      return ctx.badRequest(`${existing.menuItem?.name ?? 'This item'} is sold by item, so weight must not be provided`)
+    }
+    if (data.quantity !== undefined || data.weightGrams !== undefined) {
       ctx.request.body = {
         ...body,
         data: {

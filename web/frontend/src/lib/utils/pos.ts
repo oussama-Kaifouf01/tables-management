@@ -216,6 +216,10 @@ export function normalizeMenuItem(value: unknown): MenuItem {
     name: item.name ?? '',
     description: item.description ?? '',
     basePrice: activePromotion?.price ?? toMoneyNumber(item.basePrice),
+    soldByWeight: item.soldByWeight === true,
+    estimatedWeightGramsPerPiece: item.estimatedWeightGramsPerPiece == null
+      ? null
+      : Math.max(1, Math.round(Number(item.estimatedWeightGramsPerPiece) || 0)),
     regularBasePrice,
     promotionRules,
     activePromotion,

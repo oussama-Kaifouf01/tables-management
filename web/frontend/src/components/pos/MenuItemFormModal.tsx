@@ -27,6 +27,8 @@ const schema = z.object({
   description: z.string().optional(),
   categoryDocumentId: z.string().optional(),
   basePrice: z.coerce.number().min(0, 'Price must be ≥ 0'),
+  soldByWeight: z.boolean(),
+  estimatedWeightGramsPerPiece: z.coerce.number().int().min(0).optional().nullable(),
   taxClass: z.enum(['standard', 'reduced', 'zero']),
   prepStation: z.enum(['kitchen', 'bar', 'grill', 'cold', 'none']),
   isAvailable: z.boolean(),
@@ -123,6 +125,8 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
       description: '',
       categoryDocumentId: '',
       basePrice: 0,
+      soldByWeight: false,
+      estimatedWeightGramsPerPiece: null,
       taxClass: 'standard',
       prepStation: 'kitchen',
       isAvailable: true,
@@ -138,6 +142,8 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
   const name = watch('name')
   const description = watch('description')
   const basePrice = watch('basePrice')
+  const soldByWeight = watch('soldByWeight')
+  const estimatedWeightGramsPerPiece = watch('estimatedWeightGramsPerPiece')
   const sortOrder = watch('sortOrder')
   const stockCount = watch('stockCount')
   const orderRole = watch('orderRole')
@@ -151,6 +157,8 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         description: item.description ?? '',
         categoryDocumentId: item.category?.documentId ?? '',
         basePrice: item.regularBasePrice ?? item.basePrice,
+        soldByWeight: item.soldByWeight === true,
+        estimatedWeightGramsPerPiece: item.estimatedWeightGramsPerPiece ?? null,
         taxClass: item.taxClass,
         prepStation: item.prepStation,
         isAvailable: item.isAvailable,
@@ -176,6 +184,8 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         description: '',
         categoryDocumentId: defaultCategoryDocumentId ?? '',
         basePrice: 0,
+        soldByWeight: false,
+        estimatedWeightGramsPerPiece: null,
         taxClass: 'standard',
         prepStation: 'kitchen',
         isAvailable: true,
@@ -209,6 +219,8 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         name: data.name,
         description: data.description,
         basePrice: data.basePrice,
+        soldByWeight: data.soldByWeight,
+        estimatedWeightGramsPerPiece: data.soldByWeight && Number(data.estimatedWeightGramsPerPiece) > 0 ? Number(data.estimatedWeightGramsPerPiece) : null,
         taxClass: data.taxClass,
         prepStation: data.prepStation,
         isAvailable: data.isAvailable,
@@ -228,6 +240,8 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         name: data.name,
         description: data.description,
         basePrice: data.basePrice,
+        soldByWeight: data.soldByWeight,
+        estimatedWeightGramsPerPiece: data.soldByWeight && Number(data.estimatedWeightGramsPerPiece) > 0 ? Number(data.estimatedWeightGramsPerPiece) : null,
         taxClass: data.taxClass,
         prepStation: data.prepStation,
         isAvailable: data.isAvailable,
@@ -351,13 +365,30 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
             />
           </div>
           <POSVisualNumpadField
-            label={`Base Price (${currency})`}
+            label={soldByWeight ? `Price per kg (${currency})` : `Base Price (${currency})`}
             value={String(basePrice ?? '')}
             onChange={(value) => setValue('basePrice', value as any, { shouldDirty: true, shouldValidate: true })}
             prefix={currency}
           />
           {errors.basePrice?.message && (
             <p className="text-xs text-[var(--color-accent-red)]">{errors.basePrice.message}</p>
+          )}
+          <label className="col-span-2 flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-sm">
+            <input type="checkbox" {...register('soldByWeight')} className="mt-0.5 rounded" />
+            <span>
+              <span className="block font-medium text-[var(--color-text-primary)]">Sold by weight</span>
+              <span className="mt-0.5 block text-xs text-[var(--color-text-muted)]">Customers choose grams or kilograms. Set the price per kilogram above.</span>
+            </span>
+          </label>
+          {soldByWeight && (
+            <POSVisualNumpadField
+              label="Typical grams per piece (AI estimate, optional)"
+              value={String(estimatedWeightGramsPerPiece ?? '')}
+              onChange={(value) => setValue('estimatedWeightGramsPerPiece', value === '' ? null : Number(value), { shouldDirty: true, shouldValidate: true })}
+              mode="integer"
+              placeholder="e.g. 180"
+              className="col-span-2"
+            />
           )}
           <Select
             label="Category"

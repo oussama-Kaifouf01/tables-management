@@ -121,8 +121,14 @@ function selectedOptionTotal(selectedOptions: unknown) {
 }
 
 function orderItemTotal(item: BookingPreOrderItem) {
-  const unit = Number(item.menuItem?.basePrice ?? 0) + selectedOptionTotal(item.selectedOptions)
-  return unit * item.quantity
+  const unit = Number(item.menuItem?.basePrice ?? 0) + Number(item.variant?.priceDelta ?? 0)
+  return item.menuItem?.soldByWeight === true && item.weightGrams != null
+    ? unit * Number(item.weightGrams) / 1000 + selectedOptionTotal(item.selectedOptions)
+    : (unit + selectedOptionTotal(item.selectedOptions)) * item.quantity
+}
+
+function formatWeight(grams: number) {
+  return grams % 1000 === 0 ? `${grams / 1000} kg` : `${grams} g`
 }
 
 function orderTotal(order: CustomerOrder, items: BookingPreOrderItem[]) {
@@ -349,7 +355,7 @@ function OrderRow({
             {items.slice(0, 6).map((item) => (
               <div key={item.documentId} className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] px-3 py-2 text-xs">
                 <span className="min-w-0 truncate text-[var(--color-text-secondary)]">
-                  <span className="font-semibold text-[var(--color-text-primary)]">{item.quantity}x</span>
+                  <span className="font-semibold text-[var(--color-text-primary)]">{item.weightGrams != null ? formatWeight(item.weightGrams) : `${item.quantity}x`}</span>
                   {' '}
                   {item.menuItem?.name ?? 'Item'}
                 </span>

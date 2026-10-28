@@ -271,7 +271,7 @@ function assistantTools() {
       type: 'function',
       function: {
         name: 'list_menu_items',
-        description: 'List live menu items for this restaurant, including document IDs, prices, availability, variants, and modifiers.',
+        description: 'List live menu items for this restaurant, including document IDs, prices, availability, variants, modifiers, soldByWeight, and estimatedWeightGramsPerPiece. A per-piece gram estimate may be set for AI ordering. When soldByWeight is true, basePrice and variant price deltas are per kilogram.',
         parameters: {
           type: 'object',
           properties: {
@@ -294,6 +294,8 @@ function assistantTools() {
             name: { type: 'string' },
             description: { type: 'string' },
             basePrice: { type: 'number' },
+            soldByWeight: { type: 'boolean', description: 'Set true when the item is sold by weight; its basePrice is then per kilogram.' },
+            estimatedWeightGramsPerPiece: { type: 'number', description: 'Optional integer grams per piece for estimating voice orders by piece count. Only applies to sold-by-weight items.' },
             isAvailable: { type: 'boolean' },
             confirmed: { type: 'boolean', description: 'Must be true only after the owner clearly confirmed the exact change.' },
           },
@@ -345,6 +347,7 @@ function assistantTools() {
                 properties: {
                   menuItemDocumentId: { type: 'string' },
                   quantity: { type: 'number' },
+                  weightGrams: { type: 'number', description: 'Required for soldByWeight menu items. Use integer grams, for example 500 for 0.5 kg; if the customer gives pieces, only convert with the configured per-piece estimate. Keep quantity at 1.' },
                   notes: { type: 'string' },
                   selectedOptions: { type: 'array', items: { type: 'object' } },
                 },
@@ -370,7 +373,7 @@ function buildSystemPrompt(restaurant: any) {
     'Before updating a menu item or creating an order, summarize the exact change/order and ask the owner to confirm. Only call the tool with confirmed=true after clear confirmation.',
     'Before changing ordering settings, summarize the exact switch or fee change and ask the owner to confirm. Only call update_order_settings with confirmed=true after clear confirmation.',
     'For scheduled order times, use HH:MM with no seconds. For ASAP orders, set asap=true.',
-    'For toppings, extras, modifiers, and included choices, use selectedOptions under the parent menu item. Use item notes only for free-text removals or kitchen notes.',
+    'For items with soldByWeight=true, explain that the price is per kilogram. Convert grams, kilograms, pounds, or ounces to grams. For piece counts, use estimatedWeightGramsPerPiece only when configured; otherwise ask for a weight. State that weighted totals are estimates until the restaurant weighs the item, final price is confirmed on weighing, and payment is due at collection. Pass weightGrams with quantity 1. For toppings, extras, modifiers, and included choices, use selectedOptions under the parent menu item. Use item notes only for free-text removals or kitchen notes.',
     'When you use tools, keep the text reply short because the frontend renders interactive cards from tool results.',
     'Keep replies short, practical, and written for busy restaurant staff.',
   ].join('\n');
@@ -412,7 +415,7 @@ async function executeTool(name: string, args: Record<string, any>, restaurant: 
         restaurant: { documentId: { $eq: restaurant.documentId } },
         deleted: { $ne: true },
       },
-      fields: ['documentId', 'name', 'description', 'basePrice', 'isAvailable', 'orderRole'],
+      fields: ['documentId', 'name', 'description', 'basePrice', 'isAvailable', 'orderRole', 'soldByWeight', 'estimatedWeightGramsPerPiece'],
       populate: {
         category: { fields: ['documentId', 'name'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
@@ -434,6 +437,11 @@ async function executeTool(name: string, args: Record<string, any>, restaurant: 
         name: item.name,
         description: item.description,
         basePrice: Number(item.basePrice ?? 0),
+        soldByWeight: item.soldByWeight === true,
+        ...(item.soldByWeight === true ? { priceUnit: 'kg' } : {}),
+        ...(item.soldByWeight === true && Number(item.estimatedWeightGramsPerPiece) > 0
+          ? { estimatedWeightGramsPerPiece: Number(item.estimatedWeightGramsPerPiece) }
+          : {}),
         isAvailable: item.isAvailable === true,
         orderRole: item.orderRole ?? 'standalone',
         category: item.category?.name ?? null,
@@ -449,7 +457,7 @@ async function executeTool(name: string, args: Record<string, any>, restaurant: 
 
     const item = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: args.menuItemDocumentId,
-      fields: ['documentId', 'name', 'description', 'basePrice', 'isAvailable'],
+      fields: ['documentId', 'name', 'description', 'basePrice', 'isAvailable', 'soldByWeight', 'estimatedWeightGramsPerPiece'],
       populate: { restaurant: { fields: ['documentId'] } },
     });
     if (!item || item.restaurant?.documentId !== restaurant.documentId) {
@@ -465,6 +473,13 @@ async function executeTool(name: string, args: Record<string, any>, restaurant: 
       data.basePrice = price;
     }
     if (typeof args.isAvailable === 'boolean') data.isAvailable = args.isAvailable;
+    if (typeof args.soldByWeight === 'boolean') data.soldByWeight = args.soldByWeight;
+    if (args.estimatedWeightGramsPerPiece !== undefined) {
+      const estimate = Number(args.estimatedWeightGramsPerPiece);
+      if (args.estimatedWeightGramsPerPiece == null || estimate === 0) data.estimatedWeightGramsPerPiece = null;
+      else if (!Number.isInteger(estimate) || estimate < 1 || estimate > 10000000) throw new Error('estimatedWeightGramsPerPiece must be a positive integer in grams.');
+      else data.estimatedWeightGramsPerPiece = estimate;
+    }
     if (Object.keys(data).length === 0) throw new Error('No menu item changes were provided.');
 
     const updated = await strapiInstance.documents('api::menu-item.menu-item').update({
@@ -476,6 +491,8 @@ async function executeTool(name: string, args: Record<string, any>, restaurant: 
       documentId: updated.documentId,
       name: updated.name,
       basePrice: Number(updated.basePrice ?? 0),
+      soldByWeight: updated.soldByWeight === true,
+      estimatedWeightGramsPerPiece: updated.estimatedWeightGramsPerPiece ?? null,
       isAvailable: updated.isAvailable === true,
     };
   }
@@ -575,6 +592,7 @@ async function executeTool(name: string, args: Record<string, any>, restaurant: 
       preOrderItems: args.items.map((item: any) => ({
         menuItemDocumentId: item.menuItemDocumentId,
         quantity: Math.max(1, Number(item.quantity) || 1),
+        ...(item.weightGrams != null ? { weightGrams: Number(item.weightGrams) } : {}),
         notes: asText(item.notes, 500),
         selectedOptions: Array.isArray(item.selectedOptions) ? item.selectedOptions : [],
       })),

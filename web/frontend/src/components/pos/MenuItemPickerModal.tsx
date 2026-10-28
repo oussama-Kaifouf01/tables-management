@@ -15,6 +15,7 @@ interface CartLine {
   variant:   MenuItemVariant | null
   modifiers: Record<string, MenuModifier>
   quantity:  number
+  weightGrams?: number
   unitPrice: number
   notes:     string
   key:       string
@@ -61,7 +62,7 @@ const ItemTile = memo(function ItemTile({
         {item.name}
       </p>
       <p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-[var(--color-text-secondary)]">
-        <span>{money(item.basePrice)}</span>
+        <span>{money(item.basePrice)}{item.soldByWeight ? '/kg' : ''}</span>
         {item.activePromotion && (
           <>
             <span className="text-[10px] line-through text-[var(--color-text-muted)]">
@@ -92,6 +93,10 @@ function OptionPicker({
   onVariantChange,
   onModifierToggle,
   onQtyChange,
+  weightInput,
+  weightUnit,
+  onWeightInputChange,
+  onWeightUnitChange,
   onNotesChange,
   onConfirm,
   onCancel,
@@ -105,13 +110,21 @@ function OptionPicker({
   onVariantChange:  (v: MenuItemVariant) => void
   onModifierToggle: (m: MenuModifier) => void
   onQtyChange:      (q: number) => void
+  weightInput:      string
+  weightUnit:       'g' | 'kg'
+  onWeightInputChange: (value: string) => void
+  onWeightUnitChange: (unit: 'g' | 'kg') => void
   onNotesChange:    (n: string) => void
   onConfirm:        () => void
   onCancel:         () => void
 }) {
   const variantDelta  = variant?.priceDelta ?? 0
   const modDelta      = Object.values(modifiers).reduce((s, m) => s + m.priceDelta, 0)
-  const unitPrice     = item.basePrice + variantDelta + modDelta
+  const baseUnitPrice = item.basePrice + variantDelta
+  const weightGrams = Math.round((Number(weightInput) || 0) * (weightUnit === 'kg' ? 1000 : 1))
+  const unitPrice = item.soldByWeight
+    ? baseUnitPrice * weightGrams / 1000 + modDelta
+    : baseUnitPrice + modDelta
   const hasVariants   = item.variants.length > 0
   const hasModifiers  = item.modifiers.length > 0
   const variantMissing = hasVariants && !variant
@@ -128,7 +141,7 @@ function OptionPicker({
         </button>
         <p className="text-sm font-semibold text-[var(--color-text-primary)] leading-tight">{item.name}</p>
         <p className="text-base font-bold text-[var(--color-accent-amber)] mt-0.5">
-          {money(unitPrice * qty)}
+          {money(unitPrice * qty)}{item.soldByWeight ? ` · ${weightGrams} g` : ''}
         </p>
       </div>
 
@@ -155,10 +168,10 @@ function OptionPicker({
                 >
                   <span className="font-medium">{v.name}</span>
                   <span>
-                    {money(item.basePrice + v.priceDelta)}
+                    {money(item.basePrice + v.priceDelta)}{item.soldByWeight ? '/kg' : ''}
                     {v.priceDelta !== 0 && (
                       <span className="text-[var(--color-text-muted)] ml-1">
-                        ({v.priceDelta > 0 ? '+' : ''}{money(v.priceDelta)})
+                        ({v.priceDelta > 0 ? '+' : ''}{money(v.priceDelta)}{item.soldByWeight ? '/kg' : ''})
                       </span>
                     )}
                   </span>
@@ -224,8 +237,18 @@ function OptionPicker({
           />
         </div>
 
-        {/* Qty */}
-        <div>
+        {item.soldByWeight && (
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">Weight · {money(baseUnitPrice)}/kg</p>
+            <div className="flex items-center gap-2">
+              <POSVisualNumpadField value={weightInput} onChange={onWeightInputChange} mode="decimal" className="min-w-0 flex-1" />
+              <div className="flex rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] p-1">
+                {(['g', 'kg'] as const).map((unit) => <button key={unit} type="button" onClick={() => onWeightUnitChange(unit)} className={`rounded px-3 py-1.5 text-xs font-semibold ${weightUnit === unit ? 'bg-white text-[var(--color-text-primary)] shadow-sm' : 'text-[var(--color-text-muted)]'}`}>{unit}</button>)}
+              </div>
+            </div>
+          </div>
+        )}
+        {!item.soldByWeight && <div>
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">
             Quantity
           </p>
@@ -251,7 +274,7 @@ function OptionPicker({
               <Plus className="h-3 w-3 text-black" />
             </button>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Footer */}
@@ -323,12 +346,15 @@ function CartPanel({
                 <div className="flex flex-col items-center gap-0.5">
                   <button
                     onClick={() => onAdjust(line.key, 1)}
+                    disabled={line.weightGrams != null}
                     className="h-5 w-5 rounded bg-[var(--color-accent-amber)] flex items-center justify-center"
                   >
                     <Plus className="h-2.5 w-2.5 text-black" />
                   </button>
                   <span className="text-xs font-bold text-[var(--color-text-primary)] leading-none py-0.5 text-center">
-                    {line.quantity}
+                    {line.weightGrams != null
+                      ? (line.weightGrams % 1000 === 0 ? `${line.weightGrams / 1000} kg` : `${line.weightGrams} g`)
+                      : line.quantity}
                   </span>
                   <button
                     onClick={() => onAdjust(line.key, -1)}
@@ -448,6 +474,8 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
   const [optionVariant, setOptionVariant] = useState<MenuItemVariant | null>(null)
   const [optionMods,    setOptionMods]    = useState<Record<string, MenuModifier>>({})
   const [optionQty,     setOptionQty]     = useState(1)
+  const [optionWeight, setOptionWeight] = useState('500')
+  const [optionWeightUnit, setOptionWeightUnit] = useState<'g' | 'kg'>('g')
   const [optionNotes,   setOptionNotes]   = useState('')
 
   const { data: catsResp, isLoading: catsLoading } = useMenuCategories()
@@ -502,12 +530,14 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
 
   const handleItemTap = useCallback((item: MenuItem) => {
     if (!item.isAvailable) return
-    const hasOptions = item.variants.length > 0 || item.modifiers.length > 0
+    const hasOptions = item.variants.length > 0 || item.modifiers.length > 0 || item.soldByWeight === true
     if (hasOptions) {
       setOptionItem(item)
       setOptionVariant(item.variants.length > 0 ? null : null) // force selection
       setOptionMods({})
       setOptionQty(1)
+      setOptionWeight('500')
+      setOptionWeightUnit('g')
       setOptionNotes('')
     } else {
       const key = makeKey(item.documentId)
@@ -527,18 +557,27 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
     if (!optionItem) return
     const variantDelta  = optionVariant?.priceDelta ?? 0
     const modDelta      = Object.values(optionMods).reduce((s, m) => s + m.priceDelta, 0)
-    const unitPrice     = optionItem.basePrice + variantDelta + modDelta
-    const key           = makeKey(optionItem.documentId, optionVariant?.documentId)
+    const weightGrams = optionItem.soldByWeight
+      ? Math.round((Number(optionWeight) || 0) * (optionWeightUnit === 'kg' ? 1000 : 1))
+      : undefined
+    if (optionItem.soldByWeight && (!weightGrams || weightGrams < 1 || weightGrams > 10000000)) return
+    const baseUnitPrice = optionItem.basePrice + variantDelta
+    const unitPrice = optionItem.soldByWeight
+      ? baseUnitPrice * Number(weightGrams) / 1000 + modDelta
+      : baseUnitPrice + modDelta
+    const key = optionItem.soldByWeight
+      ? `${makeKey(optionItem.documentId, optionVariant?.documentId)}::${weightGrams}g::${Date.now()}`
+      : makeKey(optionItem.documentId, optionVariant?.documentId)
 
     setCart((prev) => {
       const next     = new Map(prev)
       const existing = next.get(key)
       if (existing) next.set(key, { ...existing, quantity: existing.quantity + optionQty })
-      else next.set(key, { key, item: optionItem, variant: optionVariant, modifiers: optionMods, quantity: optionQty, unitPrice, notes: optionNotes })
+      else next.set(key, { key, item: optionItem, variant: optionVariant, modifiers: optionMods, quantity: optionItem.soldByWeight ? 1 : optionQty, weightGrams, unitPrice, notes: optionNotes })
       return next
     })
     setOptionItem(null)
-  }, [optionItem, optionVariant, optionMods, optionQty, optionNotes])
+  }, [optionItem, optionVariant, optionMods, optionQty, optionNotes, optionWeight, optionWeightUnit])
 
   // ── Submit ────────────────────────────────────────────────────────────────
 
@@ -550,6 +589,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
           menuItemDocumentId:  line.item.documentId,
           variantDocumentId:   line.variant?.documentId,
           quantity:            line.quantity,
+          weightGrams:         line.weightGrams,
           unitPrice:           line.unitPrice,
           taxRate:             TAX_CLASS_RATE[line.item.taxClass] ?? 0,
           notes:               line.notes || undefined,
@@ -658,6 +698,8 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
               variant={optionVariant}
               modifiers={optionMods}
               qty={optionQty}
+              weightInput={optionWeight}
+              weightUnit={optionWeightUnit}
               notes={optionNotes}
               money={money}
               onVariantChange={setOptionVariant}
@@ -670,6 +712,8 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
                 })
               }
               onQtyChange={setOptionQty}
+              onWeightInputChange={setOptionWeight}
+              onWeightUnitChange={setOptionWeightUnit}
               onNotesChange={setOptionNotes}
               onConfirm={handleOptionConfirm}
               onCancel={() => setOptionItem(null)}

@@ -1,10 +1,10 @@
 import { useState, useMemo, useCallback, memo, useEffect, useRef, type ReactNode } from 'react'
-import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Check } from 'lucide-react'
+import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Check, Scale } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Modal } from '@/components/ui/Modal'
 import { POSCheckoutModal } from './POSCheckoutModal'
-import { POSVisualKeyboard, POSVisualKeyboardField } from './POSVisualInput'
+import { POSVisualKeyboard, POSVisualKeyboardField, POSVisualNumpadField } from './POSVisualInput'
 import { cn } from '@/lib/utils'
 import {
   usePOSOrders,
@@ -167,6 +167,7 @@ const OrderRow = memo(function OrderRow({
   onSelect,
   onQuantityChange,
   onEditNote,
+  onEditWeight,
   onRemove,
 }: {
   item: POSOrderItem
@@ -176,6 +177,7 @@ const OrderRow = memo(function OrderRow({
   onSelect: () => void
   onQuantityChange: (quantity: number) => void
   onEditNote: () => void
+  onEditWeight: () => void
   onRemove: () => void
 }) {
   return (
@@ -196,7 +198,11 @@ const OrderRow = memo(function OrderRow({
     )}>
       <div className={`h-2 w-2 rounded-full shrink-0 ${STATUS_DOT[item.status] ?? 'bg-gray-500'}`} />
       <span className="flex-1 text-sm text-[var(--color-text-primary)] truncate min-w-0">
-        <span className="text-[var(--color-text-muted)] mr-1">{item.quantity}×</span>
+        <span className="text-[var(--color-text-muted)] mr-1">
+          {item.weightGrams != null
+            ? item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`
+            : `${item.quantity}×`}
+        </span>
         {item.menuItem?.name}
         {item.variant && (
           <span className="text-[var(--color-text-muted)] ml-1 text-xs">({item.variant.name})</span>
@@ -207,7 +213,7 @@ const OrderRow = memo(function OrderRow({
       </span>
       {selected && (
         <div className="flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-0.5">
-          <button
+          {item.weightGrams == null && <button
             type="button"
             aria-label="Decrease item quantity"
             onClick={(event) => {
@@ -218,8 +224,8 @@ const OrderRow = memo(function OrderRow({
             className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
+          </button>}
+          {item.weightGrams == null && <button
             type="button"
             aria-label="Increase item quantity"
             onClick={(event) => {
@@ -230,7 +236,7 @@ const OrderRow = memo(function OrderRow({
             className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus className="h-3.5 w-3.5" />
-          </button>
+          </button>}
           <button
             type="button"
             aria-label={`Edit note for ${item.menuItem?.name ?? 'item'}`}
@@ -245,10 +251,23 @@ const OrderRow = memo(function OrderRow({
           >
             <StickyNote className="h-3.5 w-3.5" />
           </button>
+          {item.weightGrams != null && (
+            <button
+              type="button"
+              aria-label={`Confirm weighed amount for ${item.menuItem?.name ?? 'item'}`}
+              title="Enter actual scale weight"
+              onClick={(event) => { event.stopPropagation(); onEditWeight() }}
+              disabled={saving}
+              className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-accent-amber)] transition-colors hover:bg-[var(--color-bg-elevated)] disabled:opacity-50"
+            >
+              <Scale className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       )}
       <span className="text-sm font-medium text-[var(--color-text-primary)] shrink-0">
         {money(item.unitPrice * item.quantity)}
+        {item.weightIsEstimate && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">est.</span>}
       </span>
       <button
         type="button"
@@ -276,6 +295,7 @@ const OrderItemsList = memo(function OrderItemsList({
   onSelectItem,
   onQuantityChange,
   onEditNote,
+  onEditWeight,
   onRemove,
 }: {
   items: POSOrderItem[]
@@ -286,6 +306,7 @@ const OrderItemsList = memo(function OrderItemsList({
   onSelectItem: (documentId: string) => void
   onQuantityChange: (documentId: string, quantity: number) => void
   onEditNote: (documentId: string) => void
+  onEditWeight: (documentId: string) => void
   onRemove: (args: { documentId: string; orderDocumentId: string }) => void
 }) {
   return (
@@ -301,6 +322,7 @@ const OrderItemsList = memo(function OrderItemsList({
           onSelectItem={onSelectItem}
           onQuantityChange={onQuantityChange}
           onEditNote={onEditNote}
+          onEditWeight={onEditWeight}
           onRemove={onRemove}
         />
       ))}
@@ -317,6 +339,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
   onSelectItem,
   onQuantityChange,
   onEditNote,
+  onEditWeight,
   onRemove,
 }: {
   item: POSOrderItem
@@ -327,6 +350,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
   onSelectItem: (documentId: string) => void
   onQuantityChange: (documentId: string, quantity: number) => void
   onEditNote: (documentId: string) => void
+  onEditWeight: (documentId: string) => void
   onRemove: (args: { documentId: string; orderDocumentId: string }) => void
 }) {
   const handleRemove = useCallback(
@@ -339,6 +363,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
     [item.documentId, onQuantityChange],
   )
   const handleEditNote = useCallback(() => onEditNote(item.documentId), [item.documentId, onEditNote])
+  const handleEditWeight = useCallback(() => onEditWeight(item.documentId), [item.documentId, onEditWeight])
 
   return (
     <OrderRow
@@ -349,6 +374,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
       onSelect={handleSelect}
       onQuantityChange={handleQuantityChange}
       onEditNote={handleEditNote}
+      onEditWeight={handleEditWeight}
       onRemove={handleRemove}
     />
   )
@@ -454,6 +480,8 @@ export function POSTerminal({
   const [showCheckout, setShowCheckout] = useState(false)
   const [checkoutOrderDocumentId, setCheckoutOrderDocumentId] = useState<string | null>(null)
   const [variantModal, setVariantModal] = useState<MenuItem | null>(null)
+  const [weightEditorItem, setWeightEditorItem] = useState<POSOrderItem | null>(null)
+  const [weightDraft, setWeightDraft] = useState('')
   const [pickedVariantId, setPickedVariantId] = useState<string>('')
   const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
   const restaurantId = useAppStore((s) => s.restaurantId)
@@ -674,6 +702,14 @@ export function POSTerminal({
     [orderItems],
   )
 
+  const handleEditOrderItemWeight = useCallback((documentId: string) => {
+    const item = orderItems.find((orderItem) => orderItem.documentId === documentId)
+    if (!item || item.weightGrams == null) return
+    setSelectedItemId(documentId)
+    setWeightEditorItem(item)
+    setWeightDraft(String(item.weightGrams))
+  }, [orderItems])
+
   const handleCloseNoteEditor = useCallback(() => {
     setNoteEditorItemId(null)
     setNoteKeyboardOpen(false)
@@ -850,6 +886,7 @@ export function POSTerminal({
                 onSelectItem={setSelectedItemId}
                 onQuantityChange={handleOrderItemQuantityChange}
                 onEditNote={handleEditOrderItemNote}
+                onEditWeight={handleEditOrderItemWeight}
                 onRemove={removeItem.mutate}
               />
             )}
@@ -1065,6 +1102,47 @@ export function POSTerminal({
                 onClick={handleVariantConfirm}
               >
                 Add to order
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+      <Modal
+        open={!!weightEditorItem}
+        onClose={() => setWeightEditorItem(null)}
+        title={`Confirm weight${weightEditorItem ? ` · ${weightEditorItem.menuItem?.name ?? ''}` : ''}`}
+        size="sm"
+      >
+        {weightEditorItem && (
+          <div className="space-y-4">
+            <p className="text-sm text-[var(--color-text-secondary)]">
+              Enter the actual scale weight to confirm the final price.
+            </p>
+            <POSVisualNumpadField
+              label="Actual weight (grams)"
+              value={weightDraft}
+              onChange={setWeightDraft}
+              mode="integer"
+              placeholder="e.g. 500"
+              quickValues={[
+                { label: '250 g', value: '250' },
+                { label: '500 g', value: '500' },
+                { label: '1 kg', value: '1000' },
+              ]}
+            />
+            <div className="flex gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setWeightEditorItem(null)}>Cancel</Button>
+              <Button
+                size="sm"
+                className="flex-1"
+                loading={updateItem.isPending}
+                disabled={!Number.isInteger(Number(weightDraft)) || Number(weightDraft) < 1}
+                onClick={() => updateItem.mutate(
+                  { documentId: weightEditorItem.documentId, patch: { weightGrams: Number(weightDraft) } },
+                  { onSuccess: () => setWeightEditorItem(null) },
+                )}
+              >
+                Confirm weight
               </Button>
             </div>
           </div>

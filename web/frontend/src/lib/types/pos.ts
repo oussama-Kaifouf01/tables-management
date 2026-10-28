@@ -65,6 +65,8 @@ export interface MenuItem {
   name: string
   description: string
   basePrice: number
+  soldByWeight?: boolean
+  estimatedWeightGramsPerPiece?: number | null
   regularBasePrice?: number
   promotionRules?: MenuItemPromotionRule[] | null
   activePromotion?: ActiveMenuItemPromotion | null
@@ -90,6 +92,8 @@ export interface POSOrderItem {
   id: number
   documentId: string
   quantity: number
+  weightGrams?: number | null
+  weightIsEstimate?: boolean
   unitPrice: number
   taxRate: number
   modifiers: Record<string, unknown> | unknown[] | null
@@ -164,6 +168,8 @@ export interface BookingPreOrderItem {
   id: number
   documentId: string
   quantity: number
+  weightGrams?: number | null
+  weightIsEstimate?: boolean
   course: ItemCourse
   notes: string
   selectedOptions?: unknown[]

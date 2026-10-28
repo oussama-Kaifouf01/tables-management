@@ -1668,7 +1668,7 @@ export default {
     const orderPopulate = {
       restaurant: { fields: ['documentId', 'name', 'slug'] },
       guest: true,
-      preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
+      preOrderItems: { populate: { menuItem: { fields: ['name', 'soldByWeight'] } } },
     };
 
     const orders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
@@ -1730,6 +1730,8 @@ export default {
         items: (order.preOrderItems ?? []).map((item: any) => ({
           name: item.menuItem?.name ?? 'Item',
           quantity: item.quantity ?? 1,
+          ...(item.weightGrams != null ? { weightGrams: item.weightGrams } : {}),
+          ...(item.weightGrams != null ? { weightIsEstimate: true } : {}),
         })),
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,

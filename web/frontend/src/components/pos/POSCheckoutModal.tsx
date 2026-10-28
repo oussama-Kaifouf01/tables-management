@@ -65,6 +65,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   )
 
   const processPayment = useProcessPayment()
+  const unweighedItems = (order?.orderItems ?? []).filter((item) => item.status !== 'voided' && item.weightIsEstimate === true)
 
   // Fetch server-computed totals on open; fall back to local computation when offline
   useEffect(() => {
@@ -241,8 +242,11 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                     className={`flex justify-between text-sm ${item.status === 'voided' ? 'line-through opacity-40' : ''}`}
                   >
                     <span className="text-[var(--color-text-primary)]">
-                      {item.quantity}× {item.menuItem?.name}
+                      {item.weightGrams != null
+                        ? `${item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`} `
+                        : `${item.quantity}× `}{item.menuItem?.name}
                       {item.variant ? ` (${item.variant.name})` : ''}
+                      {item.weightIsEstimate === true && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">estimate</span>}
                     </span>
                     <span className="text-[var(--color-text-secondary)] shrink-0 ml-2">
                       {money(item.unitPrice * item.quantity)}
@@ -250,6 +254,12 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                   </div>
                 ))}
               </div>
+            )}
+
+            {unweighedItems.length > 0 && (
+              <p className="rounded-[var(--radius-md)] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                Weigh {unweighedItems.map((item) => item.menuItem?.name).filter(Boolean).join(', ')} and confirm the actual grams in the order before taking payment.
+              </p>
             )}
 
             {totalsLoading ? (
@@ -366,7 +376,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
               className="w-full"
               onClick={handleProcess}
               loading={processPayment.isPending}
-              disabled={!totals || enteredAmount <= 0}
+              disabled={!totals || enteredAmount <= 0 || unweighedItems.length > 0}
             >
               Process Payment
             </Button>

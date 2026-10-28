@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { motion } from 'framer-motion'
-import { X, Send, CreditCard, Trash2, Plus, AlertTriangle } from 'lucide-react'
+import { X, Send, CreditCard, Trash2, Plus, AlertTriangle, Scale } from 'lucide-react'
 import { slideInRight } from '@/lib/motion'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -17,6 +17,7 @@ import {
   useSendToKitchen,
   useVoidOrder,
   useRemoveOrderItem,
+  useUpdateOrderItem,
 } from '@/lib/queries/usePOS'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { POSOrderStatus, POSOrder } from '@/lib/types/pos'
@@ -110,6 +111,9 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
   const [showPicker, setShowPicker] = useState(false)
   const [showCheckout, setShowCheckout] = useState(false)
   const [showVoidConfirm, setShowVoidConfirm] = useState(false)
+  const [weightEditorItem, setWeightEditorItem] = useState<POSOrder['orderItems'][number] | null>(null)
+  const [weightDraft, setWeightDraft] = useState('')
+  const updateOrderItem = useUpdateOrderItem()
 
   if (isLoading && !fullOrder) {
     return (
@@ -175,12 +179,26 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
                   <div key={item.documentId} className="flex items-center gap-2 group">
                     <div className={`h-2 w-2 rounded-full shrink-0 ${ITEM_STATUS_DOT[item.status] ?? 'bg-gray-400'}`} />
                     <span className="flex-1 text-sm text-[var(--color-text-primary)] truncate">
-                      {item.quantity}× {item.menuItem?.name}
+                      {item.weightGrams != null
+                        ? `${item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`} `
+                        : `${item.quantity}× `}{item.menuItem?.name}
                       {item.variant ? ` — ${item.variant.name}` : ''}
                     </span>
                     <span className="text-xs text-[var(--color-text-muted)] shrink-0">
                       {money(item.unitPrice * item.quantity)}
+                      {item.weightIsEstimate && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">est.</span>}
                     </span>
+                    {item.weightGrams != null && (
+                      <button
+                        type="button"
+                        aria-label={`Confirm weighed amount for ${item.menuItem?.name ?? 'item'}`}
+                        title="Enter actual scale weight"
+                        onClick={() => { setWeightEditorItem(item); setWeightDraft(String(item.weightGrams)) }}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-[var(--color-accent-amber)] hover:bg-[var(--color-bg-elevated)]"
+                      >
+                        <Scale className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     {item.status === 'pending' && (
                       <button
                         onClick={() => removeItem.mutate({ documentId: item.documentId, orderDocumentId: fullOrder.documentId })}
@@ -289,6 +307,45 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
         onClose={() => setShowCheckout(false)}
         orderDocumentId={fullOrder.documentId}
       />
+      <Modal
+        open={!!weightEditorItem}
+        onClose={() => setWeightEditorItem(null)}
+        title={`Confirm weight${weightEditorItem ? ` · ${weightEditorItem.menuItem?.name ?? ''}` : ''}`}
+        size="sm"
+      >
+        {weightEditorItem && (
+          <div className="space-y-4">
+            <p className="text-sm text-[var(--color-text-secondary)]">Enter the actual scale weight to confirm the final price.</p>
+            <POSVisualNumpadField
+              label="Actual weight (grams)"
+              value={weightDraft}
+              onChange={setWeightDraft}
+              mode="integer"
+              placeholder="e.g. 500"
+              quickValues={[
+                { label: '250 g', value: '250' },
+                { label: '500 g', value: '500' },
+                { label: '1 kg', value: '1000' },
+              ]}
+            />
+            <div className="flex gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setWeightEditorItem(null)}>Cancel</Button>
+              <Button
+                size="sm"
+                className="flex-1"
+                loading={updateOrderItem.isPending}
+                disabled={!Number.isInteger(Number(weightDraft)) || Number(weightDraft) < 1}
+                onClick={() => updateOrderItem.mutate(
+                  { documentId: weightEditorItem.documentId, patch: { weightGrams: Number(weightDraft) } },
+                  { onSuccess: () => setWeightEditorItem(null) },
+                )}
+              >
+                Confirm weight
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* Void confirm */}
       <Modal open={showVoidConfirm} onClose={() => setShowVoidConfirm(false)} title="Void Order" size="sm">

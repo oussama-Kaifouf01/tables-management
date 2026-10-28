@@ -250,7 +250,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                           {preOrderItems.map((item: any) => (
                             <li key={item.documentId} className="flex items-center justify-between gap-2 text-sm">
                               <span className="text-[var(--color-text-primary)]">
-                                {item.quantity}× {item.menuItem?.name}
+                                {item.weightGrams != null ? `${item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`}` : `${item.quantity}×`} {item.menuItem?.name}
                                 {item.variant ? ` — ${item.variant.name}` : ''}
                               </span>
                               <button

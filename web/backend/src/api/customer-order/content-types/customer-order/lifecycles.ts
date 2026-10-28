@@ -198,7 +198,7 @@ async function getOrderNtfySnapshot(documentId: string) {
       populate: {
         restaurant: { fields: ['documentId', 'name', 'slug'] },
         guest: true,
-        preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
+        preOrderItems: { populate: { menuItem: { fields: ['name', 'soldByWeight'] } } },
       },
     })
   } catch {
@@ -236,6 +236,7 @@ async function notifyOrderCreated(result: any) {
       items: (order.preOrderItems ?? []).map((item: any) => ({
         name: item.menuItem?.name ?? 'Item',
         quantity: item.quantity ?? 1,
+        ...(item.weightGrams != null ? { weightGrams: item.weightGrams } : {}),
       })),
       deliveryFee: order.deliveryFee ?? 0,
       seenByRestaurant: order.seenByRestaurant === true,

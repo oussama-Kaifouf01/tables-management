@@ -118,6 +118,7 @@ type PublicOrderCartItem = {
   cartItemKey?: string
   menuItemDocumentId: string
   quantity: number
+  weightGrams?: number
   name: string
   price: number
   basePrice?: number
@@ -1253,6 +1254,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const [menuCategoryId, setMenuCategoryId] = useState<string | null>(null)
   const [loadedMenuCategoryIds, setLoadedMenuCategoryIds] = useState<string[]>([])
   const [choiceItem, setChoiceItem] = useState<any | null>(null)
+  const [weightItem, setWeightItem] = useState<any | null>(null)
+  const [weightInput, setWeightInput] = useState('500')
+  const [weightUnit, setWeightUnit] = useState<'g' | 'kg'>('g')
   const [choiceSelections, setChoiceSelections] = useState<ChoiceSelectionMap>({})
   const [choiceQuantity, setChoiceQuantity] = useState(1)
   const [choicePieceSelections, setChoicePieceSelections] = useState<ChoiceSelectionMap[]>([{}])
@@ -1306,7 +1310,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     orderSettings?.onlinePaymentsEnabled === true &&
     orderSettings?.onlinePaymentsConfigured === true &&
     orderSettings?.onlinePaymentProvider === 'revolut'
-  const payOnArrivalAvailable = !onlinePaymentsAvailable || orderSettings?.onlinePaymentsOptional !== false
+  const hasWeightedItems = preOrderItems.some((item) => item.weightGrams != null)
+  const payOnArrivalAvailable = hasWeightedItems || !onlinePaymentsAvailable || orderSettings?.onlinePaymentsOptional !== false
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -1360,12 +1365,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       : mode
 
   useEffect(() => {
-    if (!onlinePaymentsAvailable && paymentMethod !== 'pay_on_arrival') {
+    if (hasWeightedItems && paymentMethod !== 'pay_on_arrival') {
+      setPaymentMethod('pay_on_arrival')
+    } else if (!onlinePaymentsAvailable && paymentMethod !== 'pay_on_arrival') {
       setPaymentMethod('pay_on_arrival')
     } else if (onlinePaymentsAvailable && !payOnArrivalAvailable && paymentMethod !== 'card') {
       setPaymentMethod('card')
     }
-  }, [onlinePaymentsAvailable, payOnArrivalAvailable, paymentMethod])
+  }, [hasWeightedItems, onlinePaymentsAvailable, payOnArrivalAvailable, paymentMethod])
 
   const schema = buildContactSchema(showEmail, requireEmail, questions, termsRequired, t)
   const form = useForm<ContactForm>({
@@ -1476,6 +1483,22 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       .join('|')
     return optionsKey ? `${item.menuItemDocumentId}::${optionsKey}` : item.menuItemDocumentId
   }
+
+  const itemWeightGrams = () => {
+    const value = Number(weightInput)
+    return Number.isFinite(value) ? Math.round(value * (weightUnit === 'kg' ? 1000 : 1)) : 0
+  }
+
+  const formatCartQuantity = (item: PublicOrderCartItem) => {
+    if (item.weightGrams != null) {
+      return item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`
+    }
+    return `${item.quantity}×`
+  }
+
+  const getCartLineTotal = (item: PublicOrderCartItem) => item.weightGrams != null
+    ? getDisplayBasePrice(item) * item.weightGrams / 1000 + (item.optionTotal ?? selectedOptionTotal(item.selectedOptions))
+    : item.price * item.quantity
 
   const selectedOptionTotal = (selectedOptions: SelectedMenuOption[] | undefined) =>
     (selectedOptions ?? []).reduce((sum, option) => {
@@ -1679,10 +1702,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setCouponError(null)
     restoredCouponCodeRef.current = restoredCouponCode || null
     setPreOrderItems(
-      (draft.preOrderItems ?? []).map((item) => ({
+      (draft.preOrderItems ?? []).map((item, index) => ({
         ...item,
         selectedOptions: item.selectedOptions ?? [],
-        cartItemKey: item.cartItemKey ?? getCartItemKey(item),
+        cartItemKey: item.cartItemKey ?? `${getCartItemKey(item)}${item.weightGrams != null ? `::weight-${item.weightGrams}-${index}` : ''}`,
       })),
     )
     setDeliveryCoords(draft.deliveryCoords ?? null)
@@ -1795,10 +1818,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setDate(order.date)
     setTime(order.time)
     setPreOrderItems(
-      order.items.map((item) => ({
+      order.items.map((item, index) => ({
         ...item,
         selectedOptions: item.selectedOptions ?? [],
-        cartItemKey: item.cartItemKey ?? getCartItemKey(item),
+        cartItemKey: item.cartItemKey ?? `${getCartItemKey(item)}${item.weightGrams != null ? `::weight-${item.weightGrams}-${index}` : ''}`,
       })),
     )
     setCountdownNow(Date.now())
@@ -1976,6 +1999,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           ? payload.items.map((item: any) => ({
               menuItemDocumentId: item.menuItemDocumentId ?? item.documentId ?? '',
               quantity: Number(item.quantity ?? 1),
+              weightGrams: item.weightGrams == null ? undefined : Number(item.weightGrams),
               name: item.name ?? 'Item',
               price: Number(item.unitTotal ?? item.price ?? 0),
               basePrice: item.basePrice == null && item.price == null ? undefined : Number(item.basePrice ?? item.price),
@@ -1983,8 +2007,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               selectedOptions: Array.isArray(item.selectedOptions) ? item.selectedOptions : [],
             }))
           : []
-        items.forEach((item) => {
-          item.cartItemKey = getCartItemKey(item)
+        items.forEach((item, index) => {
+          item.cartItemKey = `${getCartItemKey(item)}${item.weightGrams != null ? `::weight-${item.weightGrams}-${index}` : ''}`
         })
         const restoredOrder: PersistedPublicOrder = {
           documentId: payload.documentId,
@@ -1997,7 +2021,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           status,
           estimatedReadyMinutes: payload.estimatedReadyMinutes ?? null,
           estimatedReadyAt: payload.estimatedReadyAt ?? null,
-          subtotal: Number(payload.subtotal ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
+          subtotal: Number(payload.subtotal ?? items.reduce((sum, item) => sum + getCartLineTotal(item), 0)),
           deliveryDistanceKm: Number(payload.deliveryDistanceKm ?? 0),
           deliveryFee: Number(payload.deliveryFee ?? 0),
           deliveryChargePerKm: Number(payload.deliveryChargePerKm ?? 0),
@@ -2020,7 +2044,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           discountAmount: payload.discountAmount == null ? undefined : Number(payload.discountAmount),
           discountCode: payload.discountCode ?? null,
           coupon: payload.coupon ?? null,
-          total: Number(payload.total ?? items.reduce((sum, item) => sum + item.price * item.quantity, 0)),
+          total: Number(payload.total ?? items.reduce((sum, item) => sum + getCartLineTotal(item), 0)),
           itemCount: Number(payload.itemCount ?? items.reduce((sum, item) => sum + item.quantity, 0)),
           items,
           createdAt: new Date().toISOString(),
@@ -2611,6 +2635,27 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setCollectionMenuError(null)
   }
 
+  const confirmWeightedCartItem = () => {
+    if (!weightItem) return
+    const weightGrams = itemWeightGrams()
+    if (!Number.isInteger(weightGrams) || weightGrams < 1 || weightGrams > 10000000) return
+    const basePrice = getItemBasePrice(weightItem)
+    const nextItem: PublicOrderCartItem = {
+      menuItemDocumentId: weightItem.documentId,
+      quantity: 1,
+      weightGrams,
+      name: weightItem.name,
+      price: Math.round((basePrice * weightGrams / 1000) * 100) / 100,
+      basePrice,
+      optionTotal: 0,
+      selectedOptions: [],
+    }
+    nextItem.cartItemKey = `${getCartItemKey(nextItem)}::weight-${Date.now()}`
+    setPreOrderItems((current) => [...current, nextItem])
+    setWeightItem(null)
+    setCollectionMenuError(null)
+  }
+
   const removeCartLine = (cartItemKey: string) => {
     setPreOrderItems((prev) =>
       prev.filter((line) => (line.cartItemKey ?? line.menuItemDocumentId) !== cartItemKey),
@@ -2642,6 +2687,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }
 
   const startAddMenuItem = (item: any) => {
+    if (item.soldByWeight === true) {
+      setWeightItem(item)
+      setWeightInput('500')
+      setWeightUnit('g')
+      return
+    }
     const groups = getChoiceGroups(item)
     if (groups.length === 0) {
       addCartItem(item)
@@ -2654,6 +2705,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }
 
   const openMenuItemDetails = (item: any) => {
+    if (item.soldByWeight === true) {
+      startAddMenuItem(item)
+      return
+    }
     setEditingCartLineKey(null)
     setChoiceItem(item)
     resetChoiceSheetState()
@@ -2842,7 +2897,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       })
       return
     }
-    if (effectiveMode === 'collection' && paymentMethod === 'card' && !revolutBillingAddress) {
+    if (effectiveMode === 'collection' && !hasWeightedItems && paymentMethod === 'card' && !revolutBillingAddress) {
       if (collectionFulfillment === 'delivery') {
         form.setError('deliveryAddress', {
           message: t('publicBooking.errors.deliveryBillingAddressRequired'),
@@ -2867,7 +2922,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           bookingKind: 'order',
           source: 'website',
           fulfillmentMethod: collectionFulfillment,
-          paymentMethod: onlinePaymentsAvailable ? paymentMethod : 'pay_on_arrival',
+          paymentMethod: onlinePaymentsAvailable && !hasWeightedItems ? paymentMethod : 'pay_on_arrival',
           guest: { name: data.name, phone: data.phone, email: data.email || undefined },
           message: data.message,
           deliveryAddress:
@@ -2884,6 +2939,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           preOrderItems: orderedCartItems.map((i) => ({
             menuItemDocumentId: i.menuItemDocumentId,
             quantity: i.quantity,
+            ...(i.weightGrams != null ? { weightGrams: i.weightGrams } : {}),
             notes: i.notes?.trim() || undefined,
             selectedOptions: i.selectedOptions?.length ? i.selectedOptions : undefined,
           })),
@@ -2900,7 +2956,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           email: data.email || undefined,
         })
         if (result.data?.documentId) {
-          const subtotal = preOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+          const subtotal = preOrderItems.reduce((sum, item) => sum + getCartLineTotal(item), 0)
           const deliveryFee = Number(result.data.deliveryFee ?? deliveryQuote?.deliveryFee ?? 0)
           const nextPersistedOrder: PersistedPublicOrder = {
             documentId: result.data.documentId,
@@ -2978,6 +3034,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               ? orderedCartItems.map((i) => ({
                   menuItemDocumentId: i.menuItemDocumentId,
                   quantity: i.quantity,
+                  ...(i.weightGrams != null ? { weightGrams: i.weightGrams } : {}),
                   notes: i.notes?.trim() || undefined,
                   selectedOptions: i.selectedOptions?.length ? i.selectedOptions : undefined,
                 }))
@@ -3046,6 +3103,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         preOrderItems: orderedCartItems.map((i) => ({
           menuItemDocumentId: i.menuItemDocumentId,
           quantity: i.quantity,
+          ...(i.weightGrams != null ? { weightGrams: i.weightGrams } : {}),
           notes: i.notes?.trim() || undefined,
           selectedOptions: i.selectedOptions?.length ? i.selectedOptions : undefined,
         })),
@@ -3159,7 +3217,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               )}
             </div>
             <span className="shrink-0 text-sm font-semibold text-gray-900">
-              {formatMoney(item.price * item.quantity)}
+              {formatMoney(getCartLineTotal(item))}
             </span>
           </div>
 
@@ -3240,7 +3298,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           if (group.items.length === 1) return renderCartLine(group.items[0])
 
           const groupQty = group.items.reduce((sum, item) => sum + item.quantity, 0)
-          const groupTotal = group.items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+          const groupTotal = group.items.reduce((sum, item) => sum + getCartLineTotal(item), 0)
           const menuItem = menuItems.find((entry) => entry.documentId === group.key)
           const latestLine = group.items[group.items.length - 1]
           const latestLineKey = latestLine?.cartItemKey ?? latestLine?.menuItemDocumentId
@@ -3921,7 +3979,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               const choiceGroupsForItem = getChoiceGroups(item)
               const hasChoices = choiceGroupsForItem.length > 0
               const matchingLines = preOrderItems.filter((i) => i.menuItemDocumentId === item.documentId)
-              const totalQty = matchingLines.reduce((sum, line) => sum + line.quantity, 0)
+              const totalQty = item.soldByWeight === true
+                ? matchingLines.reduce((sum, line) => sum + Number(line.weightGrams ?? 0), 0)
+                : matchingLines.reduce((sum, line) => sum + line.quantity, 0)
               const itemImage = resolvePublicMenuImage(item.imageUrl)
               const itemDescription = getItemDescription(item)
               return (
@@ -3954,7 +4014,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         {itemDescription}
                       </p>
                     )}
-                    <p className="mb-2 text-xs font-semibold text-gray-500">{formatMoney(getItemBasePrice(item))}</p>
+                    <p className="mb-2 text-xs font-semibold text-gray-500">{formatMoney(getItemBasePrice(item))}{item.soldByWeight === true ? '/kg' : ''}</p>
                     {hasChoices && (
                       <p className="text-[11px] text-gray-500 mb-3">
                         {choiceGroupsForItem.some((group) => group.required)
@@ -3976,7 +4036,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                           <Minus className="h-3 w-3 text-gray-600" />
                         </button>
                         <span className="text-sm font-bold text-gray-900 min-w-[1.25rem] text-center">
-                          {totalQty}
+                          {item.soldByWeight === true ? (totalQty % 1000 === 0 ? `${totalQty / 1000} kg` : `${totalQty} g`) : totalQty}
                         </span>
                         <button
                           type="button"
@@ -4178,9 +4238,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           </div>
         )}
         {effectiveMode === 'collection' && collectionStep === 4 && preOrderItems.length > 0 && renderCouponBox()}
-        {effectiveMode === 'collection' && onlinePaymentsAvailable && (
+        {effectiveMode === 'collection' && (onlinePaymentsAvailable || hasWeightedItems) && (
           <div className="rounded-2xl border border-gray-200 bg-white p-4">
             <p className="mb-3 text-sm font-semibold text-gray-900">Payment</p>
+            {hasWeightedItems && (
+              <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                The amount shown for weighed items is an estimate. The restaurant will confirm the final price after weighing, and payment is due at collection.
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {payOnArrivalAvailable && (
                 <button
@@ -4214,7 +4279,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   </span>
                 </button>
               )}
-              <button
+              {!hasWeightedItems && <button
                 type="button"
                 role="radio"
                 aria-checked={paymentMethod === 'card'}
@@ -4243,7 +4308,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 }`}>
                   <Check className="h-3 w-3" />
                 </span>
-              </button>
+              </button>}
             </div>
             {paymentMethod === 'card' && (
               <p className="mt-3 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600">
@@ -4411,7 +4476,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const addressLine = [address?.address1, address?.city, address?.country]
     .filter(Boolean)
     .join(', ')
-  const orderSubtotal = preOrderItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const orderSubtotal = preOrderItems.reduce((sum, item) => sum + getCartLineTotal(item), 0)
   const orderDeliveryFee =
     collectionFulfillment === 'delivery'
       ? Number(persistedOrder?.deliveryFee ?? deliveryQuote?.deliveryFee ?? deliveryFlatFee)
@@ -4673,11 +4738,17 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       </div>
                     </div>
 
+                    {preOrderItems.some((item) => item.weightGrams != null) && (
+                      <p className="border-b border-gray-100 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        Estimated total. The restaurant confirms the final price after weighing; pay at collection.
+                      </p>
+                    )}
+
                     <div className="divide-y divide-gray-100">
                       {preOrderItems.map((item) => (
                         <div key={item.cartItemKey ?? item.menuItemDocumentId} className="grid grid-cols-[64px_1fr_auto] gap-4 py-4 items-center">
                           <div className="rounded-2xl bg-gray-100 px-3 py-3 text-center">
-                            <span className="block text-2xl font-bold text-gray-900">{item.quantity}</span>
+                            <span className="block text-xl font-bold text-gray-900">{formatCartQuantity(item)}</span>
                             <span className="block text-[11px] uppercase tracking-[0.18em] text-gray-500">{t('publicBooking.collectionConfirmation.qty')}</span>
                           </div>
                           <div>
@@ -4690,14 +4761,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                             {item.notes?.trim() && (
                               <p className="text-sm text-amber-700 mt-1">{item.notes.trim()}</p>
                             )}
-                            <p className="text-sm text-gray-500 mt-1">{formatMoney(getDisplayBasePrice(item))} {t('publicBooking.collectionConfirmation.each')}</p>
+                            <p className="text-sm text-gray-500 mt-1">{formatMoney(getDisplayBasePrice(item))}{item.weightGrams != null ? '/kg' : ` ${t('publicBooking.collectionConfirmation.each')}`}</p>
                           </div>
                           <div className="text-right">
                             <p className="text-2xl font-semibold text-gray-900">
-                              {formatMoney(getDisplayBasePrice(item) * item.quantity)}
+                              {formatMoney(getCartLineTotal(item))}
                             </p>
                             <p className="text-xs text-gray-500 mt-1">
-                              {item.quantity} x {formatMoney(getDisplayBasePrice(item))}
+                              {item.weightGrams != null ? `${formatCartQuantity(item)} × ${formatMoney(getDisplayBasePrice(item))}/kg` : `${item.quantity} x ${formatMoney(getDisplayBasePrice(item))}`}
                             </p>
                           </div>
                         </div>
@@ -4859,9 +4930,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     {preOrderItems.map((i) => (
                       <div key={i.cartItemKey ?? i.menuItemDocumentId} className="flex justify-between gap-3">
                         <span>
-                          {i.quantity}× {i.name}
+                          {formatCartQuantity(i)} {i.name}
                         </span>
-                        <span className="text-gray-400 whitespace-nowrap">{formatMoney(getDisplayBasePrice(i) * i.quantity)}</span>
+                        <span className="text-gray-400 whitespace-nowrap">{formatMoney(getCartLineTotal(i))}</span>
                         {(i.selectedOptions?.length ?? 0) > 0 && (
                           <span className="text-xs text-gray-400">
                             {i.selectedOptions!.map(formatSelectedOptionLabel).join(', ')}
@@ -4946,6 +5017,43 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
   return (
     <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-white lg:flex-row">
+      {weightItem && (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={`Choose weight for ${weightItem.name}`}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Choose weight</h2>
+                <p className="mt-1 text-sm text-gray-600">{weightItem.name} · {formatMoney(getItemBasePrice(weightItem))}/kg</p>
+              </div>
+              <button type="button" onClick={() => setWeightItem(null)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label="Close weight picker"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="mt-5 grid grid-cols-[1fr_auto] gap-3">
+              <label className="text-sm font-medium text-gray-700">
+                Amount
+                <input
+                  type="number"
+                  min="0.001"
+                  step={weightUnit === 'kg' ? '0.001' : '1'}
+                  value={weightInput}
+                  onChange={(event) => setWeightInput(event.target.value)}
+                  className="mt-1 h-11 w-full rounded-xl border border-gray-300 px-3 text-base text-gray-900 focus:border-gray-500 focus:outline-none"
+                  autoFocus
+                />
+              </label>
+              <div className="flex items-end gap-1 rounded-xl bg-gray-100 p-1">
+                {(['g', 'kg'] as const).map((unit) => (
+                  <button key={unit} type="button" onClick={() => setWeightUnit(unit)} className={`h-9 rounded-lg px-3 text-sm font-semibold ${weightUnit === unit ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500'}`}>{unit}</button>
+                ))}
+              </div>
+            </div>
+            <p className="mt-3 text-sm text-gray-500">Estimated item price: <span className="font-semibold text-gray-900">{formatMoney(getItemBasePrice(weightItem) * Math.max(0, itemWeightGrams()) / 1000)}</span></p>
+            <div className="mt-5 flex gap-2">
+              <Button type="button" variant="secondary" className="flex-1" onClick={() => setWeightItem(null)}>Cancel</Button>
+              <Button type="button" className="flex-1" disabled={!Number.isInteger(itemWeightGrams()) || itemWeightGrams() < 1} onClick={confirmWeightedCartItem}>Add to order</Button>
+            </div>
+          </div>
+        </div>
+      )}
       {persistedOrder && !confirmed && (
         <div className="fixed bottom-5 right-5 z-40 flex max-w-[calc(100vw-2.5rem)] items-stretch rounded-2xl border border-green-200 bg-white text-left shadow-2xl shadow-green-950/10 transition hover:-translate-y-0.5 hover:shadow-green-950/20">
           <button
@@ -4967,6 +5075,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               <span className="mt-0.5 block text-xs text-gray-500">
                 {t('publicBooking.persistedOrderBanner.items', { count: persistedOrder.itemCount })} - {formatMoney(persistedOrder.total)}
               </span>
+              {persistedOrder.items.some((item) => item.weightGrams != null) && (
+                <span className="mt-1 block text-[10px] text-amber-700">Estimated total · final price after weighing, paid at collection</span>
+              )}
             </span>
           </button>
           <button

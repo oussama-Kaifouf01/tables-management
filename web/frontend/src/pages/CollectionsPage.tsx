@@ -129,8 +129,22 @@ function selectedOptionTotal(selectedOptions: unknown) {
   }, 0)
 }
 
-function preOrderItemUnitPrice(item: BookingPreOrderItem) {
-  return Number(item.menuItem?.basePrice ?? 0) + selectedOptionTotal(item.selectedOptions)
+function preOrderItemBaseTotal(item: BookingPreOrderItem) {
+  const base = Number(item.menuItem?.basePrice ?? 0) + Number(item.variant?.priceDelta ?? 0)
+  return item.menuItem?.soldByWeight === true && item.weightGrams != null
+    ? base * Number(item.weightGrams) / 1000
+    : base * item.quantity
+}
+
+function preOrderItemTotal(item: BookingPreOrderItem) {
+  const options = selectedOptionTotal(item.selectedOptions)
+  return item.menuItem?.soldByWeight === true && item.weightGrams != null
+    ? preOrderItemBaseTotal(item) + options
+    : preOrderItemBaseTotal(item) + options * item.quantity
+}
+
+function formatWeight(grams: number) {
+  return grams % 1000 === 0 ? `${grams / 1000} kg` : `${grams} g`
 }
 
 function selectedOptionLines(selectedOptions: unknown, currency: string) {
@@ -164,7 +178,7 @@ function OrderCard({
   advancing: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
-  const total = items.reduce((s, i) => s + preOrderItemUnitPrice(i) * i.quantity, 0)
+  const total = items.reduce((s, i) => s + preOrderItemTotal(i), 0)
   const itemCount = items.reduce((s, i) => s + i.quantity, 0)
   const actions = getCollectionActions(order.status as CollectionStatus)
 
@@ -231,7 +245,7 @@ function OrderCard({
                     <div className="flex items-center justify-between">
                       <span className="text-[var(--color-text-primary)]">
                         <span className="mr-1.5 font-medium text-[var(--color-text-muted)]">
-                          {item.quantity}x
+                          {item.weightGrams != null ? formatWeight(item.weightGrams) : `${item.quantity}x`}
                         </span>
                         {item.menuItem?.name ?? '-'}
                         {item.variant?.name ? (
@@ -241,7 +255,7 @@ function OrderCard({
                         ) : null}
                       </span>
                       <span className="text-xs text-[var(--color-text-muted)]">
-                        {formatMoney(Number(item.menuItem?.basePrice ?? 0) * item.quantity, currency)}
+                        {formatMoney(preOrderItemBaseTotal(item), currency)}
                       </span>
                     </div>
                     {selectedOptionLines(item.selectedOptions, currency).map((optionLine, optionIndex) => (

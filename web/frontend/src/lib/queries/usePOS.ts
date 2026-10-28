@@ -770,6 +770,8 @@ export function useAddOrderItem() {
       menuItemSnapshot?: MenuItem
       variantDocumentId?: string
       quantity?: number
+      weightGrams?: number
+      weightIsEstimate?: boolean
       unitPrice: number
       taxRate: number
       modifiers?: Record<string, unknown>
@@ -799,6 +801,8 @@ export function useAddOrderItem() {
         id: -1,
         documentId: tempItemId,
         quantity: rest.quantity ?? 1,
+        weightGrams: rest.weightGrams ?? null,
+        weightIsEstimate: rest.weightGrams != null ? rest.weightIsEstimate !== false : false,
         unitPrice: rest.unitPrice,
         taxRate: rest.taxRate,
         modifiers: rest.modifiers ?? null,
@@ -828,6 +832,8 @@ export function useAddOrderItem() {
           data: {
             ...rest,
             quantity: rest.quantity ?? 1,
+            weightGrams: rest.weightGrams,
+            weightIsEstimate: rest.weightGrams != null ? rest.weightIsEstimate !== false : false,
             order: orderDocumentId,
             menuItem: menuItemDocumentId,
             variant: variantDocumentId ?? null,
@@ -912,10 +918,14 @@ export function useUpdateOrderItem() {
   const qc = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ documentId, patch }: { documentId: string; patch: Partial<Pick<POSOrderItem, 'quantity' | 'notes'>> }) => {
-      const data: Partial<Pick<POSOrderItem, 'quantity' | 'notes'>> = {}
+    mutationFn: async ({ documentId, patch }: { documentId: string; patch: Partial<Pick<POSOrderItem, 'quantity' | 'notes' | 'weightGrams'>> }) => {
+      const data: Partial<Pick<POSOrderItem, 'quantity' | 'notes' | 'weightGrams' | 'weightIsEstimate'>> = {}
       if (patch.quantity !== undefined) data.quantity = Math.max(1, patch.quantity)
       if (patch.notes !== undefined) data.notes = patch.notes
+      if (patch.weightGrams != null) {
+        data.weightGrams = Math.round(patch.weightGrams)
+        data.weightIsEstimate = false
+      }
 
       const isTempItem = documentId.startsWith('temp-')
       let updated = false
@@ -926,9 +936,15 @@ export function useUpdateOrderItem() {
         const parentOrder = allOrders.find((o) => o.orderItems?.some((i) => i.documentId === documentId))
         if (!parentOrder) return
 
-        const nextItems = parentOrder.orderItems.map((item) =>
-          item.documentId === documentId ? { ...item, ...data } : item,
-        )
+        const nextItems = parentOrder.orderItems.map((item) => {
+          if (item.documentId !== documentId) return item
+          const weightGrams = data.weightGrams ?? item.weightGrams
+          const unitPrice = data.weightGrams !== undefined && item.menuItem?.soldByWeight === true
+            ? (Number(item.menuItem.basePrice ?? 0) + Number(item.variant?.priceDelta ?? 0)) * Number(weightGrams) / 1000
+              + selectedOptionTotal(item.modifiers)
+            : item.unitPrice
+          return { ...item, ...data, unitPrice }
+        })
         const nextItem = nextItems.find((item) => item.documentId === documentId)
         await db.posOrders.update(parentOrder.documentId, { orderItems: nextItems })
         updated = true
@@ -946,6 +962,7 @@ export function useUpdateOrderItem() {
                   ...(body?.data ?? {}),
                   quantity: nextItem?.quantity,
                   notes: nextItem?.notes ?? '',
+                  ...(data.weightGrams !== undefined ? { weightGrams: data.weightGrams, weightIsEstimate: false } : {}),
                 },
               },
             })
@@ -1100,6 +1117,7 @@ export function useAddPreOrderItem() {
       menuItemDocumentId: string
       variantDocumentId?: string | null
       quantity?: number
+      weightGrams?: number
       course?: string
       notes?: string
     }) => {
@@ -1113,6 +1131,8 @@ export function useAddPreOrderItem() {
         id: -1,
         documentId: tempId,
         quantity: data.quantity ?? 1,
+        weightGrams: data.weightGrams ?? null,
+        weightIsEstimate: data.weightGrams != null,
         course: (data.course ?? 'main') as any,
         notes: data.notes ?? '',
         menuItem: menuItem ?? normalizeMenuItem({
@@ -1136,6 +1156,7 @@ export function useAddPreOrderItem() {
             menuItem: data.menuItemDocumentId,
             variant: data.variantDocumentId ?? null,
             quantity: data.quantity ?? 1,
+            weightGrams: data.weightGrams,
             course: data.course ?? 'main',
             notes: data.notes ?? '',
           },
@@ -1232,12 +1253,17 @@ export function useEnsurePOSOrderForBooking() {
         .filter((i) => i.bookingDocumentId === bookingDocumentId)
         .toArray()
       const preOrderAsItems: POSOrderItem[] = preOrders.map((poi, idx) => {
-        const unitPrice = (poi.menuItem?.basePrice ?? 0) + (poi.variant?.priceDelta ?? 0) + selectedOptionTotal(poi.selectedOptions)
+        const basePrice = (poi.menuItem?.basePrice ?? 0) + (poi.variant?.priceDelta ?? 0)
+        const unitPrice = poi.menuItem?.soldByWeight === true && poi.weightGrams != null
+          ? basePrice * Number(poi.weightGrams) / 1000 + selectedOptionTotal(poi.selectedOptions)
+          : basePrice + selectedOptionTotal(poi.selectedOptions)
         const taxRate   = TAX_CLASS_RATE[poi.menuItem?.taxClass ?? 'standard'] ?? 0
         return {
           id:               -(idx + 1),
           documentId:       `temp-item-${Date.now()}-${idx}`,
           quantity:         poi.quantity,
+          weightGrams:      poi.weightGrams ?? null,
+          weightIsEstimate: poi.weightIsEstimate ?? (poi.weightGrams != null),
           unitPrice,
           taxRate,
           modifiers:        poi.selectedOptions ?? null,
@@ -1289,6 +1315,8 @@ export function useEnsurePOSOrderForBooking() {
               menuItem: item.menuItem.documentId,
               variant:  item.variant?.documentId ?? null,
               quantity: item.quantity,
+              weightGrams: item.weightGrams ?? null,
+              weightIsEstimate: item.weightIsEstimate ?? (item.weightGrams != null),
               unitPrice: item.unitPrice,
               taxRate:  item.taxRate,
               modifiers: item.modifiers ?? null,

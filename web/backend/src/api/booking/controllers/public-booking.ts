@@ -202,11 +202,14 @@ function selectedVariantPriceDelta(menuItem: any, variantDocumentId: unknown): n
 function summarizePreOrderItems(items: any[] | null | undefined, restaurant?: any, date?: string | null, time?: string | null) {
   return (items ?? []).map((item) => {
     const basePrice = effectiveMenuItemBasePrice(item.menuItem, restaurant, date, time);
-    const quantity = Number(item.quantity ?? 1);
+    const weightGrams = item.menuItem?.soldByWeight === true ? Number(item.weightGrams ?? 0) : null;
+    const quantity = item.menuItem?.soldByWeight === true ? 1 : Number(item.quantity ?? 1);
     const selectedOptions = normalizeSelectedOptions(item.selectedOptions);
     const variantPriceDelta = Number(item.variant?.priceDelta ?? 0) || 0;
     const optionUnitTotal = selectedOptionTotal(selectedOptions);
-    const unitPrice = basePrice + variantPriceDelta + optionUnitTotal;
+    const unitPrice = item.menuItem?.soldByWeight === true
+      ? ((basePrice + variantPriceDelta) * (weightGrams ?? 0)) / 1000 + optionUnitTotal
+      : basePrice + variantPriceDelta + optionUnitTotal;
     return {
       documentId: item.documentId,
       menuItemDocumentId: item.menuItem?.documentId ?? null,
@@ -219,13 +222,15 @@ function summarizePreOrderItems(items: any[] | null | undefined, restaurant?: an
           }
         : null,
       quantity,
+      ...(weightGrams != null ? { weightGrams } : {}),
+      ...(weightGrams != null ? { weightIsEstimate: true } : {}),
       selectedOptions,
       price: basePrice,
       basePrice,
       variantPriceDelta,
       optionTotal: optionUnitTotal,
       unitTotal: unitPrice,
-      total: unitPrice * quantity,
+      total: roundMoney(unitPrice * quantity),
     };
   });
 }
@@ -276,14 +281,18 @@ async function calculatePreOrderTotal(strapiInstance: any, preOrderItems: any[],
   for (const item of preOrderItems) {
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: item.menuItemDocumentId,
-      fields: ['documentId', 'basePrice', 'promotionRules'],
+      fields: ['documentId', 'basePrice', 'promotionRules', 'soldByWeight'],
       populate: { variants: { fields: ['documentId', 'priceDelta'] } },
     });
-    const quantity = Math.max(1, Number(item.quantity) || 1);
+    const quantity = menuItem?.soldByWeight === true ? 1 : Math.max(1, Number(item.quantity) || 1);
     const basePrice = effectiveMenuItemBasePrice(menuItem, restaurant, date, time);
     const variantPriceDelta = selectedVariantPriceDelta(menuItem, item.variantDocumentId);
     const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
-    subtotal += (basePrice + variantPriceDelta + optionUnitTotal) * quantity;
+    const weightGrams = menuItem?.soldByWeight === true ? Number(item.weightGrams ?? 0) : 0;
+    const itemUnitPrice = menuItem?.soldByWeight === true
+      ? ((basePrice + variantPriceDelta) * weightGrams) / 1000 + optionUnitTotal
+      : basePrice + variantPriceDelta + optionUnitTotal;
+    subtotal += itemUnitPrice * quantity;
   }
 
   return {
@@ -473,7 +482,7 @@ async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItem
   for (const item of preOrderItems) {
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: item.menuItemDocumentId,
-      fields: ['documentId', 'basePrice', 'promotionRules'],
+      fields: ['documentId', 'basePrice', 'promotionRules', 'soldByWeight'],
       populate: {
         category: { fields: ['documentId'] },
         variants: { fields: ['documentId', 'priceDelta'] },
@@ -487,11 +496,14 @@ async function calculateCouponEligibleSubtotal(strapiInstance: any, preOrderItem
         : categoryIds.has(categoryDocumentId);
     if (!eligible) continue;
 
-    const quantity = Math.max(1, Number(item.quantity) || 1);
+    const quantity = menuItem.soldByWeight === true ? 1 : Math.max(1, Number(item.quantity) || 1);
     const basePrice = effectiveMenuItemBasePrice(menuItem, restaurant, date, time);
     const variantPriceDelta = selectedVariantPriceDelta(menuItem, item.variantDocumentId);
     const optionUnitTotal = selectedOptionTotal(item.selectedOptions);
-    eligibleSubtotal += (basePrice + variantPriceDelta + optionUnitTotal) * quantity;
+    const lineTotal = menuItem.soldByWeight === true
+      ? ((basePrice + variantPriceDelta) * Number(item.weightGrams ?? 0)) / 1000 + optionUnitTotal
+      : (basePrice + variantPriceDelta + optionUnitTotal) * quantity;
+    eligibleSubtotal += lineTotal;
   }
 
   return roundMoney(eligibleSubtotal);
@@ -1100,6 +1112,13 @@ function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | nul
     id: toAgentMenuItemId(item),
     name: item.name,
     price: basePrice,
+    ...(item.soldByWeight === true ? {
+      soldByWeight: true,
+      priceUnit: 'kg',
+      ...(Number(item.estimatedWeightGramsPerPiece) > 0
+        ? { estimatedWeightGramsPerPiece: Number(item.estimatedWeightGramsPerPiece) }
+        : {}),
+    } : {}),
     ...(activePromotion ? { regularPrice: activePromotion.regularPrice, promotion: activePromotion } : {}),
     ...(includedComponents.length > 0 ? { includes: includedComponents } : {}),
     ...(variants.length > 0 ? { variants } : {}),
@@ -1246,7 +1265,7 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
   for (const item of preOrderItems) {
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: item.menuItemDocumentId,
-      fields: ['documentId', 'name', 'orderRole', 'includedComponents'],
+      fields: ['documentId', 'name', 'orderRole', 'includedComponents', 'soldByWeight', 'estimatedWeightGramsPerPiece'],
       populate: {
         category: { fields: ['documentId', 'name'] },
         restaurant: { fields: ['documentId', 'slug'] },
@@ -1257,6 +1276,18 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
 
     if (!menuItem) {
       return `Menu item ${item.menuItemDocumentId} was not found.`;
+    }
+
+    if (menuItem.soldByWeight === true) {
+      const weightGrams = Number(item.weightGrams);
+      if (!Number.isInteger(weightGrams) || weightGrams < 1 || weightGrams > 10000000) {
+        return `Enter a valid weight in grams for ${menuItem.name}.`;
+      }
+      item.weightGrams = weightGrams;
+      item.quantity = 1;
+      item.weightIsEstimate = true;
+    } else if (item.weightGrams != null) {
+      return `${menuItem.name} is sold by item, so weight must not be provided.`;
     }
 
     const selectedVariantDocumentId = String(item.variantDocumentId ?? '').trim();
@@ -1660,7 +1691,7 @@ export default {
         restaurant: { fields: ['name', 'slug', 'timezoneId', 'currency'] },
         preOrderItems: {
           populate: {
-            menuItem: { fields: ['documentId', 'name', 'basePrice'] },
+            menuItem: { fields: ['documentId', 'name', 'basePrice', 'soldByWeight'] },
             variant: { fields: ['documentId', 'name', 'priceDelta'] },
           },
         },
@@ -1691,7 +1722,7 @@ export default {
         restaurant: { fields: ['name', 'slug', 'timezoneId', 'currency'] },
         preOrderItems: {
           populate: {
-            menuItem: { fields: ['documentId', 'name', 'basePrice'] },
+            menuItem: { fields: ['documentId', 'name', 'basePrice', 'soldByWeight'] },
             variant: { fields: ['documentId', 'name', 'priceDelta'] },
           },
         },
@@ -1747,7 +1778,7 @@ export default {
         restaurant: true,
         preOrderItems: {
           populate: {
-            menuItem: { fields: ['documentId', 'name', 'basePrice'] },
+            menuItem: { fields: ['documentId', 'name', 'basePrice', 'soldByWeight'] },
             variant: { fields: ['documentId', 'name', 'priceDelta'] },
           },
         },
@@ -2528,7 +2559,7 @@ export default {
           ? 'delivery'
           : 'pickup'
         : undefined;
-    const paymentMethod = bookingKind === 'order' && body.paymentMethod === 'card' ? 'card' : 'pay_on_arrival';
+    let paymentMethod: 'card' | 'pay_on_arrival' = bookingKind === 'order' && body.paymentMethod === 'card' ? 'card' : 'pay_on_arrival';
     const source = isLegacyCollectionSource ? 'website' : inputSource;
     let resolvedRestaurantForNtfy: any = null;
     let daSandoOrderNumber: number | null = null;
@@ -2614,12 +2645,6 @@ export default {
     const orderSlotConfig = getOrderSlotConfig(
       bookingKind === 'order' ? restaurant.bookingPageConfig : null,
     );
-    if (bookingKind === 'order' && paymentMethod === 'card' && !revolutConfig.configured) {
-      return badOrderRequest('Online card payment is not configured for this restaurant.');
-    }
-    if (bookingKind === 'order' && revolutConfig.configured && !revolutConfig.optional && paymentMethod !== 'card') {
-      return badOrderRequest('Online card payment is required for this restaurant.');
-    }
     // Internal agent sources bypass the bookingPageConfig gate — always authorised
     const internalSources = ['phone', 'she_answers', 'admin_app'];
     if (!internalSources.includes(source) && !restaurant.bookingPageConfig?.enabled) {
@@ -2848,6 +2873,16 @@ export default {
       if (optionValidationError) {
         return badOrderRequest(optionValidationError, { preOrderItems });
       }
+      const hasWeightedItems = preOrderItems.some((item: any) => item.weightGrams != null);
+      if (hasWeightedItems) {
+        paymentMethod = 'pay_on_arrival';
+        (metadata as any).paymentMethod = paymentMethod;
+      } else if (revolutConfig.configured && !revolutConfig.optional && paymentMethod !== 'card') {
+        return badOrderRequest('Online card payment is required for this restaurant.');
+      }
+      if (paymentMethod === 'card' && !revolutConfig.configured) {
+        return badOrderRequest('Online card payment is not configured for this restaurant.');
+      }
       const currency = String(restaurant.currency ?? 'EUR').trim().toUpperCase() || 'EUR';
       const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryQuote?.deliveryFee ?? 0, restaurant, date, time);
       const couponPreview = await getCouponPreview(
@@ -2979,6 +3014,8 @@ export default {
                 menuItem: item.menuItemDocumentId,
                 variant: item.variantDocumentId ?? null,
                 quantity: item.quantity ?? 1,
+                ...(item.weightGrams != null ? { weightGrams: item.weightGrams } : {}),
+                ...(item.weightGrams != null ? { weightIsEstimate: true } : {}),
                 course: item.course ?? 'main',
                 notes: item.notes ?? '',
                 selectedOptions: item.selectedOptions ?? [],
@@ -3253,6 +3290,7 @@ export default {
           menuItem: item.menuItemDocumentId,
           variant: item.variantDocumentId ?? null,
           quantity: item.quantity ?? 1,
+          ...(item.weightGrams != null ? { weightGrams: item.weightGrams } : {}),
           course: item.course ?? 'main',
           notes: item.notes ?? '',
           selectedOptions: item.selectedOptions ?? [],
@@ -3367,7 +3405,7 @@ export default {
         isAvailable: { $eq: true },
         deleted: { $ne: true },
       },
-      fields: ['documentId', 'name', 'basePrice', 'includedComponents', 'promotionRules', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
+      fields: ['documentId', 'name', 'basePrice', 'soldByWeight', 'estimatedWeightGramsPerPiece', 'includedComponents', 'promotionRules', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
       populate: {
         category: { fields: ['documentId', 'name'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },

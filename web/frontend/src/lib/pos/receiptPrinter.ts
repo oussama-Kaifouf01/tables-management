@@ -51,6 +51,14 @@ function money(n: number, currency = DEFAULT_POS_CURRENCY) {
   return formatPOSMoney(n, currency)
 }
 
+function itemQuantityLabel(item: { quantity: number; weightGrams?: number | null }) {
+  if (item.weightGrams != null) {
+    const grams = Number(item.weightGrams)
+    return grams % 1000 === 0 ? `${grams / 1000} kg` : `${grams} g`
+  }
+  return `${item.quantity} x`
+}
+
 function escapeHtml(value: unknown) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -153,7 +161,7 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
     <div class="divider"></div>
     ${totals.items.map((item) => `
       <div class="row">
-        <span class="item-name">${escapeHtml(item.quantity)} x ${escapeHtml(item.menuItem?.name ?? 'Item')}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
+        <span class="item-name">${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? 'Item')}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
         <span class="item-total">${receiptMoney(item.unitPrice * item.quantity)}</span>
       </div>
       ${item.notes ? `<div class="small muted">${escapeHtml(item.notes)}</div>` : ''}
@@ -196,7 +204,7 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     row('Printed', new Date().toLocaleString()),
     divider,
     ...totals.items.flatMap((item) => [
-      row(`${item.quantity} x ${item.menuItem?.name ?? 'Item'}`, receiptMoney(item.unitPrice * item.quantity)),
+      row(`${itemQuantityLabel(item)} ${item.menuItem?.name ?? 'Item'}`, receiptMoney(item.unitPrice * item.quantity)),
       ...(item.variant ? [`  ${item.variant.name}`] : []),
       ...(item.notes ? [`  ${item.notes}`] : []),
     ]),
