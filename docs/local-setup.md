@@ -103,6 +103,18 @@ For APK builds and OTA updates, see [Mobile Apps](./mobile-apps.md).
 
 ## Common Validation
 
+Enable checks before each local commit once per checkout:
+
+```powershell
+cd C:\TablesManagement
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-git-hooks.ps1
+npx.cmd --prefix web/frontend playwright install chromium
+```
+
+On macOS/Linux or Git Bash, enable the same hook with `sh scripts/install-git-hooks.sh`.
+
+The commit hook runs all checks. To opt out for a single PowerShell commit, set `$env:SKIP_CHECKS = '1'` before `git commit`, then remove it with `Remove-Item Env:SKIP_CHECKS`.
+
 Run these before committing code that touches the web/backend:
 
 ```powershell

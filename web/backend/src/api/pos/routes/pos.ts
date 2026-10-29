@@ -91,6 +91,18 @@ export default {
     },
     {
       method: 'GET',
+      path: '/pos/menu-order',
+      handler: 'pos.getMenuOrder',
+      config: { policies: [] },
+    },
+    {
+      method: 'PUT',
+      path: '/pos/menu-order',
+      handler: 'pos.saveMenuOrder',
+      config: { policies: [] },
+    },
+    {
+      method: 'GET',
       path: '/pos/dietary-tags',
       handler: 'pos.listDietaryTags',
       config: { policies: [] },

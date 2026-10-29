@@ -14,6 +14,8 @@ This directory documents Ordevo: the restaurant web app, Strapi backend, public 
 - [Data Model](./data-model.md)
 - [Product Screens](./screens.md)
 - [Engineering Rules](./engineering-rules.md)
+- [Automated Tests](./testing.md)
+- [UAT Inventory CSV](./uat-inventory.csv)
 - [FAQ](./faq.md)
 - [User Guide](./user-guide/README.md)
 - [LLM User Support Knowledge Base](./user-guide/llm-knowledge-base.md)

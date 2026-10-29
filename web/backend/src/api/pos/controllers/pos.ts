@@ -226,6 +226,109 @@ async function assertCouponTargets(
 // ── Handlers ─────────────────────────────────────────────────────────────────
 
 export default {
+  // GET /pos/menu-order
+  async getMenuOrder(ctx: any) {
+    const restaurant = await assertMenuAccess(ctx, strapi);
+    if (!restaurant) return;
+
+    const [categories, items] = await Promise.all([
+      strapi.documents('api::menu-category.menu-category').findMany({
+        filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+        fields: ['documentId', 'name', 'sortOrder'],
+        sort: ['sortOrder:asc', 'name:asc'],
+        pagination: { page: 1, pageSize: 1000 },
+      }),
+      strapi.documents('api::menu-item.menu-item').findMany({
+        filters: {
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+          deleted: { $ne: true },
+        },
+        fields: ['documentId', 'name', 'sortOrder', 'orderRole'] as any,
+        populate: { category: { fields: ['documentId', 'name'] } },
+        sort: ['sortOrder:asc', 'name:asc'],
+        pagination: { page: 1, pageSize: 1000 },
+      }),
+    ]);
+
+    return ctx.send({
+      data: {
+        categories: (categories ?? []).map((category: any) => ({
+          documentId: category.documentId,
+          name: category.name,
+          sortOrder: Number(category.sortOrder ?? 0),
+        })),
+        items: (items ?? []).map((item: any) => ({
+          documentId: item.documentId,
+          name: item.name,
+          sortOrder: Number(item.sortOrder ?? 0),
+          orderRole: item.orderRole ?? 'standalone',
+          categoryDocumentId: item.category?.documentId ?? null,
+          categoryName: item.category?.name ?? 'Uncategorized',
+        })),
+      },
+    });
+  },
+
+  // PUT /pos/menu-order
+  async saveMenuOrder(ctx: any) {
+    const restaurant = await assertMenuAccess(ctx, strapi);
+    if (!restaurant) return;
+
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const categoryDocumentIds = body.categoryDocumentIds;
+    const itemDocumentIds = body.itemDocumentIds;
+    if (!Array.isArray(categoryDocumentIds) || !Array.isArray(itemDocumentIds)) {
+      return ctx.badRequest('categoryDocumentIds and itemDocumentIds must be arrays.');
+    }
+
+    const normalizeIds = (input: unknown[]) => input.map((id) => String(id ?? '').trim()).filter(Boolean);
+    const categoryIds = normalizeIds(categoryDocumentIds);
+    const itemIds = normalizeIds(itemDocumentIds);
+    if (new Set(categoryIds).size !== categoryIds.length || new Set(itemIds).size !== itemIds.length) {
+      return ctx.badRequest('Menu order contains duplicate document IDs.');
+    }
+
+    const [categories, items] = await Promise.all([
+      strapi.documents('api::menu-category.menu-category').findMany({
+        filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+        fields: ['documentId'],
+        pagination: { page: 1, pageSize: 1000 },
+      }),
+      strapi.documents('api::menu-item.menu-item').findMany({
+        filters: {
+          restaurant: { documentId: { $eq: restaurant.documentId } },
+          deleted: { $ne: true },
+        },
+        fields: ['documentId'],
+        pagination: { page: 1, pageSize: 1000 },
+      }),
+    ]);
+
+    const isExactOrder = (submittedIds: string[], records: any[]) => {
+      const ownedIds = new Set((records ?? []).map((record: any) => String(record.documentId)));
+      return submittedIds.length === ownedIds.size && submittedIds.every((id) => ownedIds.has(id));
+    };
+    if (!isExactOrder(categoryIds, categories) || !isExactOrder(itemIds, items)) {
+      return ctx.badRequest('Menu order must include every current category and menu item exactly once.');
+    }
+
+    const writes = [
+      ...categoryIds.map((documentId, index) => () => strapi.documents('api::menu-category.menu-category').update({
+        documentId,
+        data: { sortOrder: (index + 1) * 10 },
+      })),
+      ...itemIds.map((documentId, index) => () => strapi.documents('api::menu-item.menu-item').update({
+        documentId,
+        data: { sortOrder: (index + 1) * 10 },
+      })),
+    ];
+    for (let offset = 0; offset < writes.length; offset += 25) {
+      await Promise.all(writes.slice(offset, offset + 25).map((write) => write()));
+    }
+
+    return ctx.send({ data: { saved: true } });
+  },
+
   // GET /pos/orders
   async listOrders(ctx: any) {
     const restaurant = await assertPosEnabled(ctx, strapi);

@@ -1,4 +1,4 @@
-name: Build & Deploy Ordevo Marketplace
+name: Verify & Deploy Ordevo Marketplace
 
 on:
   push:
@@ -8,12 +8,36 @@ on:
       - '.github/workflows/marketplace.yml'
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web/marketplace
+    env:
+      STRAPI_URL: http://127.0.0.1:1337
+      MARKETPLACE_API_KEY: ci-placeholder-key
+      NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/marketplace/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+
   build-and-deploy:
+    if: github.event_name == 'push'
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-
     steps:
       - uses: actions/checkout@v4
       - name: Log in to GitHub Container Registry

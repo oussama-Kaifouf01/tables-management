@@ -8,8 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test:e2e": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/run-playwright-e2e.ps1",
-    "test:e2e:headed": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/run-playwright-e2e.ps1 -PlaywrightArgs --headed",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
     "test:e2e:ui": "playwright test --ui",
     "mcp:playwright": "playwright-mcp --headless --isolated --output-dir ./test-results/mcp"
   },

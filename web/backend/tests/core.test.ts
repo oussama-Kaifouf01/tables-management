@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import {
+  getBookingKind,
+  getFulfillmentMethod,
+  getOriginChannel,
+  isDeliveryBooking,
+} from '../src/utils/bookingSemantics'
+import { getEffectiveAsapAvailability, isAsapScheduleOpenNow } from '../src/utils/asapAvailability'
+import { getMonthlyBookingCounts, PLAN_LIMITS } from '../src/utils/planLimits'
+
+test('booking kind uses explicit metadata before the legacy collection source', () => {
+  assert.equal(getBookingKind({ source: 'collection' }), 'order')
+  assert.equal(getBookingKind({ source: 'collection', metadata: { bookingKind: 'reservation' } }), 'reservation')
+  assert.equal(getBookingKind({ metadata: JSON.stringify({ bookingKind: 'order' }) }), 'order')
+  assert.equal(getBookingKind({ metadata: '{invalid json' }), 'reservation')
+  assert.equal(getBookingKind(null), 'reservation')
+})
+
+test('fulfillment method defaults orders to pickup and reservations to dine-in', () => {
+  assert.equal(getFulfillmentMethod({ source: 'collection' }), 'pickup')
+  assert.equal(getFulfillmentMethod({ metadata: { bookingKind: 'order', fulfillmentMethod: 'delivery' } }), 'delivery')
+  assert.equal(getFulfillmentMethod({ metadata: { bookingKind: 'order', fulfillmentMethod: 'collection' } }), 'pickup')
+  assert.equal(getFulfillmentMethod({ metadata: { bookingKind: 'reservation', fulfillmentMethod: 'delivery' } }), 'dine_in')
+  assert.equal(isDeliveryBooking({ metadata: { bookingKind: 'order', fulfillmentMethod: 'delivery' } }), true)
+})
+
+test('origin channel prefers trimmed metadata and ignores the collection transport source', () => {
+  assert.equal(getOriginChannel({ source: 'website', metadata: { originChannel: '  instagram  ' } }), 'instagram')
+  assert.equal(getOriginChannel({ source: 'phone' }), 'phone')
+  assert.equal(getOriginChannel({ source: 'collection' }), null)
+  assert.equal(getOriginChannel({}), null)
+})
+
+test('plan limits keep free features capped and paid POS enabled', () => {
+  assert.equal(PLAN_LIMITS.free.monthlyManualBookings, 100)
+  assert.equal(PLAN_LIMITS.free.monthlyCustomerPageBookings, 50)
+  assert.equal(PLAN_LIMITS.free.posEnabled, false)
+  assert.equal(PLAN_LIMITS.pro.monthlyManualBookings, Infinity)
+  assert.equal(PLAN_LIMITS.pro.posEnabled, true)
+  assert.equal(PLAN_LIMITS.enterprise.sheAnswersMonthlyCallCap, Infinity)
+})
+
+test('monthly request counts split website traffic and exclude SheAnswers calls', async () => {
+  const calls: Array<{ uid: string; query: any }> = []
+  const records: Record<string, Array<{ source?: string }>> = {
+    'api::booking.booking': [
+      { source: 'phone' },
+      { source: 'website' },
+      { source: 'she_answers' },
+      {},
+    ],
+    'api::customer-order.customer-order': [
+      { source: 'website' },
+      { source: 'manual' },
+      { source: 'she_answers' },
+    ],
+  }
+  const strapi = {
+    documents(uid: string) {
+      return {
+        async findMany(query: any) {
+          calls.push({ uid, query })
+          return records[uid]
+        },
+      }
+    },
+  }
+
+  const counts = await getMonthlyBookingCounts(strapi, 'restaurant-1')
+
+  assert.deepEqual(counts, { manual: 3, customerPage: 2 })
+  assert.equal(calls.length, 2)
+  for (const { query } of calls) {
+    assert.deepEqual(query.filters.restaurant.documentId, { $eq: 'restaurant-1' })
+    assert.deepEqual(query.filters.status, { $notIn: ['canceled'] })
+    assert.equal(query.pagination.pageSize, 10000)
+  }
+})
+
+test('ASAP schedule respects local weekday, opening boundary, and schedule mode', () => {
+  const mondayMorning = new Date('2026-06-01T10:00:00.000Z')
+  const hours = [{ day: 1, open: 900, close: 1100, mode: 'order', special: false }]
+
+  assert.equal(isAsapScheduleOpenNow(hours, 'UTC', 'order', mondayMorning), true)
+  assert.equal(isAsapScheduleOpenNow(hours, 'UTC', 'order', new Date('2026-06-01T11:00:00.000Z')), false)
+  assert.equal(isAsapScheduleOpenNow([{ ...hours[0], mode: 'takeaway' }], 'UTC', 'order', mondayMorning), true)
+})
+
+test('ASAP schedule carries an overnight opening into the next weekday', () => {
+  const tuesdayEarlyMorning = new Date('2026-06-02T01:00:00.000Z')
+  const mondayOvernight = [{ day: 1, open: 2200, close: 200, mode: 'order', special: false }]
+
+  assert.equal(isAsapScheduleOpenNow(mondayOvernight, 'UTC', 'order', tuesdayEarlyMorning), true)
+})
+
+test('manual ASAP overrides turn off immediately and expire back to the schedule', () => {
+  const now = new Date('2026-06-01T12:00:00.000Z')
+  const restaurant = { timezoneId: 'UTC', asapAvailabilityMode: 'manual_off' }
+  const hours = [{ day: 1, open: 900, close: 1700, mode: 'order', special: false }]
+
+  assert.deepEqual(getEffectiveAsapAvailability(restaurant, hours, now), {
+    acceptAsapOrders: false,
+    asapAvailabilityMode: 'manual_off',
+    asapManualUntil: null,
+    asapScheduleOpen: true,
+    asapManualExpiredToday: false,
+  })
+
+  const expired = getEffectiveAsapAvailability(
+    { timezoneId: 'UTC', asapAvailabilityMode: 'manual_on', asapManualUntil: '2026-06-01T11:00:00.000Z' },
+    hours,
+    now,
+  )
+  assert.equal(expired.acceptAsapOrders, false)
+  assert.equal(expired.asapAvailabilityMode, 'schedule')
+  assert.equal(expired.asapManualExpiredToday, true)
+})

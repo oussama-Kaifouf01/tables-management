@@ -38,5 +38,11 @@ export default {
         policies: [],
       },
     },
+    {
+      method: 'POST',
+      path: '/assistant/parse-order-message',
+      handler: 'assistant.parseOrderMessage',
+      config: { policies: [] },
+    },
   ],
 };

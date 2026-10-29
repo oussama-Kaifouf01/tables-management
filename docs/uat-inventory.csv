@@ -1,0 +1,46 @@
+ID,Application,Feature,UAT test case,Coverage status,Automation reference,Coverage notes
+FE-001,Restaurant app,Application shell,Load the root app document and render the React root,Covered - existing,web/frontend/e2e/app.spec.ts,Shell rendering only; backend calls are not involved
+FE-002,Restaurant app,Authentication,Submit the login form empty and show required field errors,Covered - added,web/frontend/e2e/pages.spec.ts,Validation UI only; credential acceptance is not tested
+FE-003,Restaurant app,Dashboard,Open the dashboard and render its primary heading,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test with mocked API responses
+FE-004,Restaurant app,Floor plan,Create an area and send its name to the API,Covered - added,web/frontend/e2e/pages.spec.ts,Playwright captures the request; API response is mocked
+FE-005,Restaurant app,Opening hours,Switch the active schedule between bookings orders and delivery,Covered - added,web/frontend/e2e/pages.spec.ts,Schedule selection UI only; persistence is not tested
+FE-006,Restaurant app,Bookings,Render a reservation in the timeline without areas or tables,Covered - existing,web/frontend/e2e/bookings.spec.ts,Fixture-backed Playwright scenario
+FE-007,Restaurant app,Bookings,Keep the bookings page within a 390px mobile viewport,Covered - existing,web/frontend/e2e/bookings.spec.ts,Checks horizontal overflow only
+FE-008,Restaurant app,Bookings,Create a reservation and persist it locally with a sync queue entry,Covered - added,web/frontend/e2e/bookings.spec.ts,Offline-first local persistence; remote sync response is mocked as unavailable
+FE-009,Restaurant app,Theme,Switch to light theme and preserve it after reload,Covered - existing,web/frontend/e2e/theme.spec.ts,Checks persisted browser preference
+FE-010,Restaurant app,POS,Keep checkout available while hybrid sync is pending,Covered - existing,web/frontend/e2e/pos.spec.ts,Local UI flow with API requests stubbed
+FE-011,Restaurant app,POS,Complete and queue a standalone cash sale while offline,Covered - existing,web/frontend/e2e/pos.spec.ts,Checks local order persistence and queued sync
+FE-012,Restaurant app,POS,Prevent horizontal page overflow on a mobile viewport,Covered - existing,web/frontend/e2e/pos.spec.ts,Layout check at mobile width
+FE-013,Restaurant app,POS,Open standalone POS directly as a counter terminal without tables,Covered - existing,web/frontend/e2e/pos.spec.ts,Fixture-backed Playwright scenario
+FE-014,Restaurant app,POS,Highlight the line item that was just added,Covered - existing,web/frontend/e2e/pos.spec.ts,Checks selected item UI state
+FE-015,Restaurant app,POS,Enter fullscreen terminal mode,Covered - existing,web/frontend/e2e/pos.spec.ts,Checks browser fullscreen interaction
+FE-016,Restaurant app,POS,Render category controls without horizontal scrolling,Covered - existing,web/frontend/e2e/pos.spec.ts,Checks category layout
+FE-017,Restaurant app,POS,Open an order without configuring covers,Covered - existing,web/frontend/e2e/pos.spec.ts,Checks order setup UI
+FE-018,Restaurant app,POS,Focus an order item and edit its quantity and note,Covered - existing,web/frontend/e2e/pos.spec.ts,Checks order editing UI
+FE-019,Restaurant app,POS,Show restaurant-specific editable order type options,Covered - existing,web/frontend/e2e/pos.spec.ts,Preference fixture is local to the browser test
+FE-020,Restaurant app,Menu management,Toggle menu item availability and preserve its category locally,Covered - existing,web/frontend/e2e/pos.spec.ts,Checks local menu state
+FE-021,Restaurant app,Menu management,Delete a category while retaining its items uncategorized,Covered - existing,web/frontend/e2e/pos.spec.ts,Checks confirmation flow and local item state
+FE-022,Restaurant app,POS,Hide counter sales and preserve table flow in integrated mode,Covered - existing,web/frontend/e2e/pos.spec.ts,Checks integrated-mode controls
+FE-023,Restaurant app,Customers,Open the customer management screen,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test with empty API fixtures
+FE-024,Restaurant app,Orders,Open the order management screen,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test with empty API fixtures
+FE-025,Restaurant app,Settings,Open the restaurant settings screen,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test with empty API fixtures
+FE-026,Restaurant app,Customer page,Open customer page configuration,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test with empty API fixtures
+FE-027,Restaurant app,Collection orders,Open the collection and delivery queue,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test with empty API fixtures
+FE-028,Restaurant app,Kitchen display,Open the kitchen display and its primary view,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test with an empty local order store
+FE-029,Restaurant app,Coupons,Open coupon management,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test with empty API fixtures
+FE-030,Restaurant app,SheAnswers,Open SheAnswers management,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test with empty API fixtures
+FE-031,Restaurant app,Ordevo Network,Open receiver device pairing and monitoring,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test; QR and device API responses are mocked
+FE-032,Restaurant app,Platform admin,Open platform administration,Covered - added,web/frontend/e2e/pages.spec.ts,Route smoke test with empty API fixtures
+BE-001,Strapi backend,Booking semantics,Prefer explicit booking kind metadata over legacy collection source,Covered - existing,web/backend/tests/core.test.ts,Unit test; no Strapi instance
+BE-002,Strapi backend,Order fulfillment,Default orders to pickup and reservations to dine-in and honor delivery metadata,Covered - existing,web/backend/tests/core.test.ts,Unit test of classification helpers
+BE-003,Strapi backend,Origin channel,Trim metadata origin channel and ignore collection transport source,Covered - existing,web/backend/tests/core.test.ts,Unit test of classification helper
+BE-004,Strapi backend,Plan limits,Keep free plan caps and paid POS access aligned with plan limits,Covered - existing,web/backend/tests/core.test.ts,Unit test of plan constants
+BE-005,Strapi backend,Monthly usage,Count monthly manual and customer page requests while excluding SheAnswers calls,Covered - existing,web/backend/tests/core.test.ts,Uses a fake Strapi document service
+BE-006,Strapi backend,ASAP availability,Respect local weekday opening boundary and schedule mode,Covered - existing,web/backend/tests/core.test.ts,Unit test with fixed UTC timestamps
+BE-007,Strapi backend,ASAP availability,Carry an overnight opening schedule into the next weekday,Covered - existing,web/backend/tests/core.test.ts,Unit test with fixed UTC timestamps
+BE-008,Strapi backend,ASAP availability,Apply manual off override and expire manual on back to schedule,Covered - existing,web/backend/tests/core.test.ts,Unit test with fixed UTC timestamps
+MP-001,Customer marketplace,Opening hours,Map JavaScript weekdays to stored Monday through Sunday numbering,Covered - existing,web/marketplace/tests/availability.test.ts,Unit test of availability helpers
+MP-002,Customer marketplace,Opening hours,Filter special hours and map restaurant and takeaway modes,Covered - existing,web/marketplace/tests/availability.test.ts,Unit test of availability helpers
+MP-003,Customer marketplace,Booking slots,Generate slots at the configured interval and keep booking duration inside closing time,Covered - existing,web/marketplace/tests/availability.test.ts,Unit test of availability helpers
+MP-004,Customer marketplace,Booking slots,Exclude special hours and deduplicate matching schedules for a date,Covered - existing,web/marketplace/tests/availability.test.ts,Unit test of availability aggregation
+MP-005,Customer marketplace,Booking duration,Choose the largest matching party-size duration threshold and fall back safely,Covered - existing,web/marketplace/tests/availability.test.ts,Unit test of duration helper

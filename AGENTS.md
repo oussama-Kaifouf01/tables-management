@@ -86,3 +86,11 @@ npm.cmd run build
 ```
 
 On Windows, use `npm.cmd` rather than `npm` in PowerShell to avoid script execution policy errors.
+
+## Automated Checks And Commit Hook
+
+- The full local check command is `node scripts/verify-all.mjs`. It runs the frontend build and Playwright tests, backend tests and build, and marketplace tests, typecheck, and build.
+- The pre-commit hook is in `.githooks/pre-commit`. Enable it once per checkout with `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-git-hooks.ps1` on Windows, or `sh scripts/install-git-hooks.sh` on macOS/Linux or Git Bash.
+- GitHub Actions runs the checks on every branch push and pull request. Manual workflow runs also run by default; skipping requires selecting the explicit `skip_checks` input.
+- The local hook can be skipped for one commit with `SKIP_CHECKS=1`. Do not bypass the hook or set this variable unless the user explicitly asks to skip checks.
+- See [docs/testing.md](docs/testing.md) for setup details and [docs/uat-inventory.csv](docs/uat-inventory.csv) for the automated UAT scenarios.

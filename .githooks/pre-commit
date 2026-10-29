@@ -1,0 +1,11 @@
+#!/bin/sh
+
+case "$(printf '%s' "${SKIP_CHECKS:-}" | tr '[:upper:]' '[:lower:]')" in
+  1|true|yes)
+    printf '%s\n' 'Skipping repository checks because SKIP_CHECKS is enabled.'
+    exit 0
+    ;;
+esac
+
+repository_root=$(git rev-parse --show-toplevel) || exit 1
+node "$repository_root/scripts/verify-all.mjs"

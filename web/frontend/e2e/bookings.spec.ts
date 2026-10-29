@@ -114,6 +114,11 @@ async function seedBookingOnlyApp(page: Page) {
       }),
     )
   }, date)
+  await page.evaluate(async () => {
+    const { db } = await import('/src/lib/db/database.ts')
+    await db.bookings.clear()
+    await db.syncQueue.clear()
+  })
 }
 
 test('booking timeline works without configured tables or areas', async ({ page }) => {
@@ -142,4 +147,22 @@ test('booking page does not create mobile horizontal overflow', async ({ page })
   }))
 
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.viewportWidth)
+})
+
+test('new reservation is saved locally and queued for synchronization', async ({ page }) => {
+  await stubBookingOnlyApi(page)
+  await seedBookingOnlyApp(page)
+  await page.goto('/bookings', { waitUntil: 'domcontentloaded' })
+
+  await page.getByRole('button', { name: 'New Booking' }).click()
+  await page.getByLabel('Guest Name').fill('UAT Guest')
+  await page.getByRole('button', { name: 'Create Booking' }).click()
+
+  await expect.poll(async () => page.evaluate(async () => {
+    const { db } = await import('/src/lib/db/database.ts')
+    const booking = (await db.bookings.toArray()).find((item) => item.guest?.name === 'UAT Guest')
+    const queued = (await db.syncQueue.toArray()).find((item) => item.path === '/api/bookings')
+    return Boolean(booking && queued && (queued.body as any)?.data?.guest?.name === 'UAT Guest')
+  })).toBe(true)
+  await expect(page.getByRole('heading', { name: 'New Booking' })).toHaveCount(0)
 })

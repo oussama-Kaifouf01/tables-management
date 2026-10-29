@@ -1,4 +1,4 @@
-name: Build & Deploy Backend
+name: Verify & Deploy Backend
 
 on:
   push:
@@ -8,22 +8,39 @@ on:
       - '.github/workflows/backend.yml'
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
   build-and-deploy:
+    if: github.event_name == 'push'
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
-
     steps:
       - uses: actions/checkout@v4
-
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Build and push backend image
         uses: docker/build-push-action@v5
         with:
@@ -31,9 +48,8 @@ jobs:
           file: ./web/backend/Dockerfile
           push: true
           tags: ghcr.io/oussama-kaifouf01/tables-management-backend:latest
-
       - name: Trigger Coolify deploy
         run: |
-          curl -s -X POST \
+          curl --fail --silent --show-error -X POST \
             -H "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
             "http://31.97.56.24:8000/api/v1/deploy?uuid=isk0okwgw0o888440cssskwg&force=true"

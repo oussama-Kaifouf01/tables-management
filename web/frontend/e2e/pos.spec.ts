@@ -175,7 +175,7 @@ test('standalone POS completes and queues a cash sale fully offline', async ({ p
   await page.getByRole('button', { name: 'Process Payment' }).click()
   await expect(page.getByText('Order Paid')).toBeVisible()
 
-  const state = await page.evaluate(async () => {
+  await expect.poll(async () => page.evaluate(async () => {
     const { db } = await import('/src/lib/db/database.ts')
     const order = (await db.posOrders.toArray())[0]
     const queued = await db.syncQueue.orderBy('createdAt').toArray()
@@ -184,10 +184,11 @@ test('standalone POS completes and queues a cash sale fully offline', async ({ p
       paymentStatus: order?.payments?.[0]?.status,
       paths: queued.map((op: any) => op.path),
     }
+  })).toEqual({
+    status: 'paid',
+    paymentStatus: 'completed',
+    paths: ['/api/pos/orders', '/api/pos-order-items', '/api/pos/payments'],
   })
-  expect(state.status).toBe('paid')
-  expect(state.paymentStatus).toBe('completed')
-  expect(state.paths).toEqual(['/api/pos/orders', '/api/pos-order-items', '/api/pos/payments'])
 })
 
 test('mobile POS does not create horizontal page overflow', async ({ page }) => {
@@ -412,9 +413,11 @@ test('deleting a menu category keeps its items uncategorized', async ({ page }) 
   await page.route('**/api/menu-categories/cat-food', (route) => route.fulfill({ status: 204 }))
   await seedApp(page, 'hybrid')
 
-  page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: /^Menu$/ }).click()
   await page.getByRole('button', { name: 'Delete category Food' }).click()
+  const deleteDialog = page.getByRole('dialog', { name: 'Delete Category' })
+  await deleteDialog.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(deleteDialog).toHaveCount(0)
 
   const state = await page.evaluate(async () => {
     const { db } = await import('/src/lib/db/database.ts')

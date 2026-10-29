@@ -1,0 +1,104 @@
+name: Pull Request CI
+
+on:
+  # Verify every branch update and every pull request.
+  push:
+    branches: ['**']
+  pull_request:
+  # Manual runs execute checks by default; skipping requires an explicit choice.
+  workflow_dispatch:
+    inputs:
+      skip_checks:
+        description: Skip all checks for this manual run
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_checks) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+    defaults:
+      run:
+        working-directory: web/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: frontend-playwright-results
+          path: |
+            web/frontend/test-results/
+            web/frontend/playwright-report/
+          retention-days: 7
+
+  backend:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_checks) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  marketplace:
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_checks) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web/marketplace
+    env:
+      STRAPI_URL: http://127.0.0.1:1337
+      MARKETPLACE_API_KEY: ci-placeholder-key
+      NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/marketplace/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+
+  verify:
+    if: always()
+    needs: [frontend, backend, marketplace]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if any project checks failed
+        if: ${{ needs.frontend.result == 'failure' || needs.frontend.result == 'cancelled' || needs.backend.result == 'failure' || needs.backend.result == 'cancelled' || needs.marketplace.result == 'failure' || needs.marketplace.result == 'cancelled' }}
+        run: exit 1
+      - name: Report explicitly skipped manual run
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_checks }}
+        run: echo "Checks were explicitly skipped for this manual run."
+      - name: All project checks passed
+        if: ${{ ! (github.event_name == 'workflow_dispatch' && inputs.skip_checks) && needs.frontend.result == 'success' && needs.backend.result == 'success' && needs.marketplace.result == 'success' }}
+        run: echo "All project checks passed."
