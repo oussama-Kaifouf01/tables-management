@@ -76,7 +76,15 @@ const SHE_ANSWERS_ACTIONS = [
 
 const API_KEY_ACTIONS = ['list', 'generate', 'revoke'];
 
-const ASSISTANT_ACTIONS = ['chat'];
+const ASSISTANT_ACTIONS = [
+  'chat',
+  'parseOrderMessage',
+  'listHistory',
+  'saveHistory',
+  'getHistory',
+  'updateHistory',
+  'deleteHistory',
+];
 
 const RECEIVER_LOGIN_ACTIONS = ['create'];
 
@@ -813,7 +821,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v45' });
+  const marker = await pluginStore.get({ key: 'permissions_v46' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -993,7 +1001,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v45', value: true });
+  await pluginStore.set({ key: 'permissions_v46', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 
