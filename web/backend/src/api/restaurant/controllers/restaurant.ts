@@ -57,8 +57,8 @@ function pickAsapSettings(data: Record<string, any> | undefined | null) {
 
 function pickReceiptSettings(data: Record<string, any> | undefined | null) {
   const receiptTemplate = data?.receiptTemplate;
-  if (receiptTemplate !== 'classic' && receiptTemplate !== 'category_grouped') {
-    return { error: 'receiptTemplate must be classic or category_grouped.' };
+  if (receiptTemplate !== 'classic' && receiptTemplate !== 'category_grouped' && receiptTemplate !== 'category_grouped_prices') {
+    return { error: 'receiptTemplate must be classic, category_grouped, or category_grouped_prices.' };
   }
   return { data: { receiptTemplate } };
 }

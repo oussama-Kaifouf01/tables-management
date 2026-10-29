@@ -37,7 +37,7 @@
     },
     "receiptTemplate": {
       "type": "enumeration",
-      "enum": ["classic", "category_grouped"],
+      "enum": ["classic", "category_grouped", "category_grouped_prices"],
       "default": "classic"
     },
     "languageCode": {
