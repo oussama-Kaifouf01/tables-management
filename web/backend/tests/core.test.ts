@@ -9,6 +9,7 @@ import {
 } from '../src/utils/bookingSemantics'
 import { getEffectiveAsapAvailability, isAsapScheduleOpenNow } from '../src/utils/asapAvailability'
 import { getMonthlyBookingCounts, PLAN_LIMITS } from '../src/utils/planLimits'
+import { buildReadyTimeSmsMessage } from '../src/services/twilioSmsDiagnostics'
 
 test('booking kind uses explicit metadata before the legacy collection source', () => {
   assert.equal(getBookingKind({ source: 'collection' }), 'order')
@@ -116,4 +117,41 @@ test('manual ASAP overrides turn off immediately and expire back to the schedule
   assert.equal(expired.acceptAsapOrders, false)
   assert.equal(expired.asapAvailabilityMode, 'schedule')
   assert.equal(expired.asapManualExpiredToday, true)
+})
+
+test('Da Sando ready-time SMS uses Italian for delivery and pickup estimates', () => {
+  const daSando = { slug: 'da-sando', name: 'Pizzeria da Sando' }
+
+  assert.equal(buildReadyTimeSmsMessage({
+    documentId: 'order-1',
+    estimatedReadyMinutes: 20,
+    fulfillmentMethod: 'delivery',
+    restaurant: daSando,
+  }), 'Il tuo ordine da Pizzeria da Sando è stato accettato. Sarà pronto tra 20 minuti per la consegna.')
+
+  assert.equal(buildReadyTimeSmsMessage({
+    documentId: 'order-2',
+    estimatedReadyMinutes: 1,
+    fulfillmentMethod: 'pickup',
+    restaurant: daSando,
+  }), 'Il tuo ordine da Pizzeria da Sando è stato accettato. Sarà pronto tra 1 minuto per il ritiro.')
+})
+
+test('Da Sando scheduled ready-time SMS formats the date in Italian', () => {
+  assert.equal(buildReadyTimeSmsMessage({
+    documentId: 'order-3',
+    date: '2026-10-29',
+    time: '19:30',
+    fulfillmentMethod: 'pickup',
+    restaurant: { slug: 'da-sando', name: 'Pizzeria da Sando', timezoneId: 'Europe/Rome' },
+  }), 'Il tuo ordine da Pizzeria da Sando è stato accettato. Sarà pronto giovedì 29 ottobre 2026 alle 19:30 per il ritiro.')
+})
+
+test('ready-time SMS for other restaurants keeps the English default', () => {
+  assert.equal(buildReadyTimeSmsMessage({
+    documentId: 'order-4',
+    estimatedReadyMinutes: 20,
+    fulfillmentMethod: 'delivery',
+    restaurant: { slug: 'other-restaurant', name: 'Example Restaurant' },
+  }), 'Your order from Example Restaurant has been accepted. It will be ready for delivery in 20 minutes.')
 })

@@ -5,6 +5,15 @@ import { sendSms } from './twilio';
 export const DEFAULT_READY_TIME_MESSAGE_TEMPLATE =
   'Your order from {restaurant_name} has been accepted. It will be ready for {fulfillment_method} {ready_time_phrase}.';
 
+const DA_SANDO_READY_TIME_MESSAGE_TEMPLATE =
+  'Il tuo ordine da {restaurant_name} è stato accettato. Sarà pronto {ready_time_phrase} per {fulfillment_method}.';
+
+type SmsLanguage = 'en' | 'it';
+
+function getSmsLanguage(restaurantSlug: unknown): SmsLanguage {
+  return String(restaurantSlug ?? '').trim().toLowerCase() === 'da-sando' ? 'it' : 'en';
+}
+
 export interface TwilioSmsDiagnosticLogEntry {
   id: string;
   timestamp: string;
@@ -151,35 +160,48 @@ function normalizeSmsRecipient(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function fulfillmentLabel(value: unknown): string {
+function fulfillmentLabel(value: unknown, language: SmsLanguage = 'en'): string {
+  if (language === 'it') return value === 'delivery' ? 'la consegna' : 'il ritiro';
   return value === 'delivery' ? 'delivery' : 'collection';
 }
 
-function readyTimeLabel(minutes: number): string {
+function readyTimeLabel(minutes: number, language: SmsLanguage = 'en'): string {
+  if (language === 'it') return minutes === 1 ? '1 minuto' : `${minutes} minuti`;
   return minutes === 1 ? '1 minute' : `${minutes} minutes`;
 }
 
-function formatScheduledReadyTime(date: unknown, time: unknown, dateTime: unknown, timezoneId: unknown): string | null {
+function formatScheduledReadyTime(
+  date: unknown,
+  time: unknown,
+  dateTime: unknown,
+  timezoneId: unknown,
+  language: SmsLanguage = 'en',
+): string | null {
+  const locale = language === 'it' ? 'it-IT' : 'en-IE';
   if (typeof date === 'string' && date.trim() && typeof time === 'string' && time.trim()) {
     const dateAtNoon = new Date(`${date.trim()}T12:00:00.000Z`);
     if (Number.isFinite(dateAtNoon.getTime())) {
-      const dateLabel = new Intl.DateTimeFormat('en-IE', {
+      const dateLabel = new Intl.DateTimeFormat(locale, {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
         year: 'numeric',
         timeZone: 'UTC',
       }).format(dateAtNoon);
-      return `${dateLabel} at ${time.trim()}`;
+      return language === 'it'
+        ? `${dateLabel} alle ${time.trim()}`
+        : `${dateLabel} at ${time.trim()}`;
     }
 
-    return `${date.trim()} at ${time.trim()}`;
+    return language === 'it'
+      ? `${date.trim()} alle ${time.trim()}`
+      : `${date.trim()} at ${time.trim()}`;
   }
 
   if (typeof dateTime === 'string' && dateTime.trim()) {
     const parsed = new Date(dateTime);
     if (Number.isFinite(parsed.getTime())) {
-      return new Intl.DateTimeFormat('en-IE', {
+      return new Intl.DateTimeFormat(locale, {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -195,20 +217,21 @@ function formatScheduledReadyTime(date: unknown, time: unknown, dateTime: unknow
   return null;
 }
 
-function resolveReadyTime(order: any): {
+export function resolveReadyTime(order: any): {
   kind: 'relative_minutes' | 'scheduled_time';
   label: string;
   phrase: string;
   estimatedReadyMinutes: number | null;
 } | null {
+  const language = getSmsLanguage(order?.restaurant?.slug);
   if (order?.estimatedReadyMinutes != null) {
     const minutes = Math.max(0, Math.round(Number(order.estimatedReadyMinutes)));
     if (Number.isFinite(minutes)) {
-      const label = readyTimeLabel(minutes);
+      const label = readyTimeLabel(minutes, language);
       return {
         kind: 'relative_minutes',
         label,
-        phrase: `in ${label}`,
+        phrase: language === 'it' ? `tra ${label}` : `in ${label}`,
         estimatedReadyMinutes: minutes,
       };
     }
@@ -219,19 +242,21 @@ function resolveReadyTime(order: any): {
     order?.time,
     order?.dateTime,
     order?.restaurant?.timezoneId,
+    language,
   );
   if (!scheduledLabel) return null;
 
   return {
     kind: 'scheduled_time',
     label: scheduledLabel,
-    phrase: `on ${scheduledLabel}`,
+    phrase: language === 'it' ? scheduledLabel : `on ${scheduledLabel}`,
     estimatedReadyMinutes: null,
   };
 }
 
 function renderReadyTimeMessage(args: {
   template?: string | null;
+  restaurantSlug?: unknown;
   restaurantName: string;
   customerName: string;
   orderDocumentId: string;
@@ -250,7 +275,12 @@ function renderReadyTimeMessage(args: {
     order_id: args.orderDocumentId,
   };
 
-  const template = (args.template?.trim() || DEFAULT_READY_TIME_MESSAGE_TEMPLATE);
+  const language = getSmsLanguage(args.restaurantSlug);
+  const template = args.template?.trim() || (
+    language === 'it'
+      ? DA_SANDO_READY_TIME_MESSAGE_TEMPLATE
+      : DEFAULT_READY_TIME_MESSAGE_TEMPLATE
+  );
   const normalizedTemplate =
     args.estimatedReadyMinutes == null
       ? template.replace(/\bin\s+\{ready_time\}/gi, '{ready_time_phrase}')
@@ -258,6 +288,24 @@ function renderReadyTimeMessage(args: {
 
   return normalizedTemplate
     .replace(/\{([a-zA-Z0-9_]+)\}/g, (_match, key) => replacements[key] ?? '');
+}
+
+export function buildReadyTimeSmsMessage(order: any): string | null {
+  const readyTime = resolveReadyTime(order);
+  if (!readyTime) return null;
+
+  const language = getSmsLanguage(order?.restaurant?.slug);
+  return renderReadyTimeMessage({
+    template: order?.restaurant?.readyTimeMessageTemplate,
+    restaurantSlug: order?.restaurant?.slug,
+    restaurantName: order?.restaurant?.name ?? 'the restaurant',
+    customerName: order?.guest?.name ?? 'Guest',
+    orderDocumentId: order?.documentId ?? '',
+    fulfillmentMethod: fulfillmentLabel(order?.fulfillmentMethod, language),
+    readyTimeLabel: readyTime.label,
+    readyTimePhrase: readyTime.phrase,
+    estimatedReadyMinutes: readyTime.estimatedReadyMinutes,
+  });
 }
 
 async function markApprovalSmsSent(order: any, messageSid?: string | null) {
@@ -442,16 +490,8 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
       ? order.restaurant.readyTimeSmsFromNumber.trim()
       : '';
     fromForFailure = from || null;
-    const body = renderReadyTimeMessage({
-      template: order.restaurant?.readyTimeMessageTemplate,
-      restaurantName: order.restaurant?.name ?? 'the restaurant',
-      customerName: order.guest?.name ?? 'Guest',
-      orderDocumentId: order.documentId,
-      fulfillmentMethod: fulfillmentLabel(order.fulfillmentMethod),
-      readyTimeLabel: readyTime.label,
-      readyTimePhrase: readyTime.phrase,
-      estimatedReadyMinutes: readyTime.estimatedReadyMinutes,
-    });
+    const body = buildReadyTimeSmsMessage(order);
+    if (!body) return;
     bodyForFailure = body;
 
     recordTwilioSmsDiagnosticEvent({
@@ -570,16 +610,16 @@ export async function sendReadyTimeSmsTest(args: {
   const from = typeof args.restaurant?.readyTimeSmsFromNumber === 'string'
     ? args.restaurant.readyTimeSmsFromNumber.trim()
     : '';
-  const body = renderReadyTimeMessage({
-    template: args.restaurant?.readyTimeMessageTemplate,
-    restaurantName: args.restaurant?.name ?? 'the restaurant',
-    customerName: 'Test customer',
-    orderDocumentId: 'TEST',
-    fulfillmentMethod: fulfillmentLabel(args.fulfillmentMethod),
-    readyTimeLabel: readyTimeLabel(minutes),
-    readyTimePhrase: `in ${readyTimeLabel(minutes)}`,
+  const language = getSmsLanguage(args.restaurant?.slug);
+  const fulfillmentMethod = fulfillmentLabel(args.fulfillmentMethod, language);
+  const body = buildReadyTimeSmsMessage({
+    documentId: 'TEST',
     estimatedReadyMinutes: minutes,
+    fulfillmentMethod: args.fulfillmentMethod,
+    restaurant: args.restaurant,
+    guest: { name: 'Test customer' },
   });
+  if (!body) throw new Error('Could not resolve ready time for the test SMS.');
 
   try {
     recordTwilioSmsDiagnosticEvent({
@@ -588,7 +628,7 @@ export async function sendReadyTimeSmsTest(args: {
       restaurant: args.restaurant,
       recipient: to,
       from: from || null,
-      fulfillmentMethod: fulfillmentLabel(args.fulfillmentMethod),
+      fulfillmentMethod,
       body,
       message: 'Sending platform test SMS through Twilio.',
       details: { estimatedReadyMinutes: minutes },
@@ -602,7 +642,7 @@ export async function sendReadyTimeSmsTest(args: {
       recipient: to,
       from: result?.from ?? (from || null),
       messageSid: result?.sid ?? null,
-      fulfillmentMethod: fulfillmentLabel(args.fulfillmentMethod),
+      fulfillmentMethod,
       body,
       message: 'Twilio accepted platform test SMS.',
       details: {
@@ -620,7 +660,7 @@ export async function sendReadyTimeSmsTest(args: {
       restaurant: args.restaurant,
       recipient: to,
       from: from || null,
-      fulfillmentMethod: fulfillmentLabel(args.fulfillmentMethod),
+      fulfillmentMethod,
       body,
       message: err?.message ?? String(err),
     });
