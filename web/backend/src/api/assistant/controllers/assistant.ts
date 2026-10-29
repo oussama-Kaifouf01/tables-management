@@ -671,7 +671,7 @@ export default {
       populate: {
         category: { fields: ['documentId', 'name'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
-        modifiers: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
+        modifiers: { fields: ['documentId', 'name', 'priceDelta'] },
       },
       sort: ['sortOrder:asc', 'name:asc'],
       pagination: { page: 1, pageSize: 1000 },
