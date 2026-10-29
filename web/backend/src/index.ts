@@ -91,6 +91,8 @@ const RECEIVER_LOGIN_ACTIONS = ['create'];
 const POS_ACTIONS = [
   'scanMenu',
   'bulkImportMenu',
+  'getMenuOrder',
+  'saveMenuOrder',
   'listOrders',
   'createOrder',
   'getOrder',
@@ -821,7 +823,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v46' });
+  const marker = await pluginStore.get({ key: 'permissions_v47' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -1001,7 +1003,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v46', value: true });
+  await pluginStore.set({ key: 'permissions_v47', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 
