@@ -38,6 +38,24 @@ export default {
     },
     {
       method: 'GET',
+      path: '/restaurants/:documentId/receiver-day-sessions',
+      handler: 'restaurant.receiverDaySessions',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/restaurants/:documentId/receiver-day-sessions/start',
+      handler: 'restaurant.startReceiverDay',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/restaurants/:documentId/receiver-day-sessions/close',
+      handler: 'restaurant.closeReceiverDay',
+      config: { policies: [] },
+    },
+    {
+      method: 'GET',
       path: '/restaurants/:documentId/ticket-logo',
       handler: 'restaurant.getTicketLogo',
       config: { auth: false, policies: [] },

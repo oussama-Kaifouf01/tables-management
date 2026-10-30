@@ -90,6 +90,10 @@
       "target": "api::customer-order.customer-order",
       "mappedBy": "restaurant"
     },
+    "receiverDaySessions": {
+      "type": "json",
+      "private": true
+    },
     "pwaInstalls": {
       "type": "relation",
       "relation": "oneToMany",

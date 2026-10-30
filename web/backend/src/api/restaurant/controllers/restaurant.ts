@@ -28,6 +28,34 @@ function isReceiverAdmin(ctx: any): boolean {
   return !!email && getReceiverAdminEmails().includes(email);
 }
 
+function isValidBusinessDate(value: unknown): value is string {
+  return typeof value === 'string'
+    && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`));
+}
+
+function isValidIsoDate(value: unknown): value is string {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
+}
+
+async function getReceiverScopedRestaurant(ctx: any, strapiInstance: any) {
+  const documentId = ctx.params?.documentId;
+  if (!documentId) return null;
+  const filters = isReceiverAdmin(ctx)
+    ? { documentId: { $eq: documentId } }
+    : { documentId: { $eq: documentId }, user: { id: { $eq: ctx.state.user.id } } };
+  const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+    filters,
+    fields: ['documentId', 'receiverDaySessions'],
+    pagination: { pageSize: 1 },
+  });
+  return restaurants?.[0] ?? null;
+}
+
+function receiverDaySessionList(restaurant: any): any[] {
+  return Array.isArray(restaurant?.receiverDaySessions) ? restaurant.receiverDaySessions : [];
+}
+
 function pickAsapSettings(data: Record<string, any> | undefined | null) {
   const mode = data?.asapAvailabilityMode;
   const acceptAsapOrders = data?.acceptAsapOrders;
@@ -316,6 +344,76 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
   },
 
   // ── Debug helpers (auth-scoped, only deletes own restaurant's data) ─────────
+
+  async receiverDaySessions(ctx) {
+    const restaurant = await getReceiverScopedRestaurant(ctx, strapi);
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+    return ctx.send({ data: { sessions: receiverDaySessionList(restaurant) } });
+  },
+
+  async startReceiverDay(ctx) {
+    const restaurant = await getReceiverScopedRestaurant(ctx, strapi);
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+    const body = ctx.request.body?.data ?? {};
+    if (!isValidBusinessDate(body.date)) return ctx.badRequest('A valid date (YYYY-MM-DD) is required.');
+    if (body.openedAt != null && !isValidIsoDate(body.openedAt)) return ctx.badRequest('openedAt must be an ISO date string.');
+
+    const sessions = receiverDaySessionList(restaurant);
+    const openSession = [...sessions].reverse().find((session) => session?.date === body.date && session?.status === 'open');
+    if (openSession) return ctx.send({ data: { session: openSession, sessions } });
+
+    const session = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      date: body.date,
+      status: 'open',
+      openedAt: body.openedAt ?? new Date().toISOString(),
+      closedAt: null,
+      summary: null,
+    };
+    const nextSessions = [...sessions, session].slice(-365);
+    await (strapi as any).documents('api::restaurant.restaurant').update({
+      documentId: restaurant.documentId,
+      data: { receiverDaySessions: nextSessions },
+    });
+    return ctx.send({ data: { session, sessions: nextSessions } });
+  },
+
+  async closeReceiverDay(ctx) {
+    const restaurant = await getReceiverScopedRestaurant(ctx, strapi);
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+    const body = ctx.request.body?.data ?? {};
+    const summary = body.summary;
+    if (!isValidBusinessDate(body.date)) return ctx.badRequest('A valid date (YYYY-MM-DD) is required.');
+    if (!summary || !Number.isFinite(Number(summary.revenue)) || !Number.isFinite(Number(summary.orderCount))) {
+      return ctx.badRequest('A valid analytics summary is required.');
+    }
+
+    const sessions = receiverDaySessionList(restaurant);
+    const openIndex = sessions.map((session) => session?.date === body.date && session?.status === 'open')
+      .lastIndexOf(true);
+    if (openIndex < 0) return ctx.badRequest('There is no open day to close.');
+
+    const closedSession = {
+      ...sessions[openIndex],
+      status: 'closed',
+      closedAt: new Date().toISOString(),
+      summary: {
+        revenue: Math.max(0, Number(summary.revenue)),
+        orderCount: Math.max(0, Math.floor(Number(summary.orderCount))),
+        paidRevenue: Math.max(0, Number(summary.paidRevenue) || 0),
+        unpaidRevenue: Math.max(0, Number(summary.unpaidRevenue) || 0),
+        averageOrder: Math.max(0, Number(summary.averageOrder) || 0),
+        currency: typeof summary.currency === 'string' ? summary.currency.slice(0, 8) : 'EUR',
+      },
+    };
+    const nextSessions = [...sessions];
+    nextSessions[openIndex] = closedSession;
+    await (strapi as any).documents('api::restaurant.restaurant').update({
+      documentId: restaurant.documentId,
+      data: { receiverDaySessions: nextSessions },
+    });
+    return ctx.send({ data: { session: closedSession, sessions: nextSessions } });
+  },
 
   async debugClearBookings(ctx) {
     const strapiInstance = strapi as any;
