@@ -384,18 +384,33 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     const body = ctx.request.body?.data ?? {};
     const summary = body.summary;
     if (!isValidBusinessDate(body.date)) return ctx.badRequest('A valid date (YYYY-MM-DD) is required.');
+    if (body.openedAt != null && !isValidIsoDate(body.openedAt)) return ctx.badRequest('openedAt must be an ISO date string.');
     if (!summary || !Number.isFinite(Number(summary.revenue)) || !Number.isFinite(Number(summary.orderCount))) {
       return ctx.badRequest('A valid analytics summary is required.');
     }
 
     const sessions = receiverDaySessionList(restaurant);
-    const openIndex = sessions.map((session) => session?.date === body.date && session?.status === 'open')
-      .lastIndexOf(true);
-    if (openIndex < 0) return ctx.badRequest('There is no open day to close.');
+    const dateSessions = sessions.filter((session) => session?.date === body.date);
+    const closedSessions = dateSessions
+      .filter((session) => session?.status === 'closed')
+      .sort((a, b) => String(a?.closedAt ?? '').localeCompare(String(b?.closedAt ?? '')));
+    const latestClosedSession = closedSessions[closedSessions.length - 1] ?? null;
+    const legacyOpenSession = [...dateSessions].reverse().find((session) => session?.status === 'open') ?? null;
+    const currentPhase = closedSessions.reduce((phase, session, index) => {
+      const storedPhase = Number(session?.phase);
+      return Math.max(phase, Number.isInteger(storedPhase) && storedPhase > 0 ? storedPhase : index + 1);
+    }, 0) + 1;
+    const openedAt = legacyOpenSession?.openedAt
+      ?? latestClosedSession?.closedAt
+      ?? body.openedAt
+      ?? new Date(`${body.date}T00:00:00.000Z`).toISOString();
 
     const closedSession = {
-      ...sessions[openIndex],
+      id: legacyOpenSession?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       status: 'closed',
+      phase: currentPhase,
+      date: body.date,
+      openedAt,
       closedAt: new Date().toISOString(),
       summary: {
         revenue: Math.max(0, Number(summary.revenue)),
@@ -406,8 +421,10 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         currency: typeof summary.currency === 'string' ? summary.currency.slice(0, 8) : 'EUR',
       },
     };
-    const nextSessions = [...sessions];
-    nextSessions[openIndex] = closedSession;
+    const nextSessions = sessions
+      .filter((session) => !(session?.date === body.date && session?.status === 'open'))
+      .concat(closedSession)
+      .slice(-1000);
     await (strapi as any).documents('api::restaurant.restaurant').update({
       documentId: restaurant.documentId,
       data: { receiverDaySessions: nextSessions },
