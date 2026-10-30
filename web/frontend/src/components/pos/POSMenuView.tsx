@@ -26,6 +26,7 @@ import {
 import { useUIStore } from '@/lib/store/useUIStore'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import { resolveMenuCategoryImageUrl, resolveMenuItemImageUrl } from '@/lib/pos/images'
+import { searchMenuItems } from '@/lib/pos/menuSearch'
 import type { DietaryTag, MenuCategory, MenuItem } from '@/lib/types/pos'
 
 const EMPTY_MENU_CATEGORIES: MenuCategory[] = []
@@ -378,8 +379,11 @@ export function POSMenuView() {
 
   const { data: itemsResp, isLoading: itemsLoading } = useMenuItems(selectedCategoryId)
   const items: MenuItem[] = (itemsResp as { data?: MenuItem[] } | undefined)?.data ?? EMPTY_MENU_ITEMS
-  const { data: allItemsResp } = useMenuItems()
+  const { data: allItemsResp, isLoading: allItemsLoading } = useMenuItems()
   const allItems: MenuItem[] = (allItemsResp as { data?: MenuItem[] } | undefined)?.data ?? EMPTY_MENU_ITEMS
+  const isSearching = searchQuery.trim().length > 0
+  const displayedItems = isSearching ? allItems : items
+  const displayedItemsLoading = isSearching ? allItemsLoading : itemsLoading
   const deletingCategoryItemCount = useMemo(
     () =>
       deletingCategory
@@ -388,20 +392,9 @@ export function POSMenuView() {
     [allItems, deletingCategory],
   )
 
-  const trimmedQuery = searchQuery.trim().toLowerCase()
   const filteredItems = useMemo(() => {
-    if (!trimmedQuery) return items
-    return items.filter((item) => {
-      const name = item.name?.toLowerCase() ?? ''
-      const description = item.description?.toLowerCase() ?? ''
-      const categoryName = item.category?.name?.toLowerCase() ?? ''
-      return (
-        name.includes(trimmedQuery) ||
-        description.includes(trimmedQuery) ||
-        categoryName.includes(trimmedQuery)
-      )
-    })
-  }, [items, trimmedQuery])
+    return isSearching ? searchMenuItems(allItems, searchQuery) : items
+  }, [allItems, isSearching, items, searchQuery])
 
   const setAvailability = useSetItemAvailability()
   const deleteItem = useDeleteMenuItem()
@@ -461,10 +454,13 @@ export function POSMenuView() {
             <>
               <button
                 type="button"
-                onClick={() => setSelectedCategoryId(null)}
+                onClick={() => {
+                  setSelectedCategoryId(null)
+                  if (isSearching) setSearchQuery('')
+                }}
                 className={[
                   'w-full flex items-center gap-2 px-3 py-2 text-sm rounded-[var(--radius-sm)] transition-colors text-left',
-                  selectedCategoryId === null
+                  selectedCategoryId === null || isSearching
                     ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]'
                     : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]/50',
                 ].join(' ')}
@@ -481,14 +477,17 @@ export function POSMenuView() {
                   key={cat.documentId}
                   className={[
                     'group flex w-full items-center gap-2 rounded-[var(--radius-sm)] text-sm transition-colors',
-                    selectedCategoryId === cat.documentId
+                    selectedCategoryId === cat.documentId && !isSearching
                       ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]'
                       : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]/50',
                   ].join(' ')}
                 >
                   <button
                     type="button"
-                    onClick={() => setSelectedCategoryId(cat.documentId)}
+                    onClick={() => {
+                      setSelectedCategoryId(cat.documentId)
+                      if (isSearching) setSearchQuery('')
+                    }}
                     className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left"
                   >
                     {categoryImage && (
@@ -547,7 +546,7 @@ export function POSMenuView() {
               <POSVisualKeyboardField
                 value={searchQuery}
                 onChange={setSearchQuery}
-                placeholder="Search items..."
+                placeholder="Search items or categories..."
                 className="w-56"
                 inputClassName="h-8 text-xs rounded-[var(--radius-md)]"
               />
@@ -572,16 +571,16 @@ export function POSMenuView() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
-          {itemsLoading ? (
+          {displayedItemsLoading ? (
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
               {Array.from({ length: 6 }).map((_, i) => (
                 <Skeleton key={i} variant="rectangular" height={120} />
               ))}
             </div>
-          ) : items.length === 0 ? (
+          ) : displayedItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <p className="text-sm text-[var(--color-text-muted)]">
-                {selectedCategoryId
+                {selectedCategoryId && !isSearching
                   ? 'No items in this category. Add your first item.'
                   : 'No menu items yet. Add your first item.'}
               </p>

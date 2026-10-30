@@ -23,6 +23,7 @@ import {
 import { usePOSPreferencesStore, getPOSRestaurantPreferences, type POSOrderTypeKey, type POSOrderTypeOption } from '@/lib/store/usePOSPreferencesStore'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
+import { searchMenuItems } from '@/lib/pos/menuSearch'
 import type { MenuItem, POSOrder, POSOrderItem, POSServiceMode } from '@/lib/types/pos'
 import { toast } from 'sonner'
 
@@ -107,6 +108,11 @@ const ProductTile = memo(function ProductTile({
         item.isAvailable ? `${color} cursor-pointer active:scale-[0.97]` : 'bg-zinc-700 opacity-40 cursor-not-allowed',
       ].join(' ')}
     >
+      {item.category?.name && (
+        <span className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-white/70 text-left truncate">
+          {item.category.name}
+        </span>
+      )}
       <span className="font-semibold text-sm leading-tight line-clamp-2 text-left">{item.name}</span>
       <span className="mt-0.5 flex flex-wrap items-center gap-1 text-left text-xs text-white/75">
         <span>{money(item.basePrice)}</span>
@@ -530,8 +536,12 @@ export function POSTerminal({
   const { data: catsResp } = useMenuCategories()
   const categories: any[] = (catsResp as any)?.data ?? []
 
-  const { data: itemsResp, isLoading: itemsLoading } = useMenuItems(selectedCategoryId)
-  const allItems: MenuItem[] = (itemsResp as any)?.data ?? []
+  const { data: itemsResp, isLoading: categoryItemsLoading } = useMenuItems(selectedCategoryId)
+  const categoryItems: MenuItem[] = (itemsResp as any)?.data ?? []
+  const { data: allItemsResp, isLoading: allItemsLoading } = useMenuItems()
+  const allItems: MenuItem[] = (allItemsResp as any)?.data ?? []
+  const isSearching = search.trim().length > 0
+  const itemsLoading = isSearching ? allItemsLoading : categoryItemsLoading
 
   // ── Mutations ─────────────────────────────────────────────────────────────
 
@@ -552,9 +562,8 @@ export function POSTerminal({
   }, [categories])
 
   const filteredItems = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return q ? allItems.filter((i) => i.name.toLowerCase().includes(q)) : allItems
-  }, [allItems, search])
+    return isSearching ? searchMenuItems(allItems, search) : categoryItems
+  }, [allItems, categoryItems, isSearching, search])
 
   const orderItems = order?.orderItems?.filter((i) => i.status !== 'voided') ?? []
   const pendingCount = orderItems.filter((i) => i.status === 'pending').length
@@ -982,7 +991,7 @@ export function POSTerminal({
               <POSVisualKeyboardField
                 value={search}
                 onChange={setSearch}
-                placeholder="Search..."
+                placeholder="Search items or categories..."
                 inputClassName="pl-8 text-xs"
               />
             </div>
@@ -997,8 +1006,11 @@ export function POSTerminal({
                 <CategoryFilterButton
                   label="All"
                   swatchClass="bg-[var(--color-accent-amber)]"
-                  active={selectedCategoryId === null}
-                  onClick={() => setSelectedCategoryId(null)}
+                  active={selectedCategoryId === null || isSearching}
+                  onClick={() => {
+                    setSelectedCategoryId(null)
+                    if (isSearching) setSearch('')
+                  }}
                 />
                 {categories.map((cat: any) => {
                   const color = catColorMap.get(cat.documentId) ?? 'bg-zinc-600 active:bg-zinc-500'
@@ -1007,8 +1019,11 @@ export function POSTerminal({
                       key={cat.documentId}
                       label={cat.name}
                       swatchClass={tileSwatch(color)}
-                      active={selectedCategoryId === cat.documentId}
-                      onClick={() => setSelectedCategoryId(cat.documentId)}
+                      active={selectedCategoryId === cat.documentId && !isSearching}
+                      onClick={() => {
+                        setSelectedCategoryId(cat.documentId)
+                        if (isSearching) setSearch('')
+                      }}
                     />
                   )
                 })}

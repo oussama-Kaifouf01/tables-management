@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useMenuCategories, useMenuItems, useAddOrderItem, TAX_CLASS_RATE } from '@/lib/queries/usePOS'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
+import { searchMenuItems } from '@/lib/pos/menuSearch'
 import { POSVisualKeyboardField, POSVisualNumpadField } from './POSVisualInput'
 import type { MenuItem, MenuItemVariant, MenuModifier } from '@/lib/types/pos'
 
@@ -57,6 +58,11 @@ const ItemTile = memo(function ItemTile({
     >
       {inCart && !isActive && (
         <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--color-accent-amber)]" />
+      )}
+      {item.category?.name && (
+        <p className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--color-text-muted)] truncate">
+          {item.category.name}
+        </p>
       )}
       <p className="text-xs font-semibold text-[var(--color-text-primary)] leading-tight line-clamp-2 pr-2">
         {item.name}
@@ -481,15 +487,18 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
   const { data: catsResp, isLoading: catsLoading } = useMenuCategories()
   const categories = (catsResp as any)?.data ?? []
 
-  const { data: itemsResp, isLoading: itemsLoading } = useMenuItems(selectedCategoryId)
-  const allItems: MenuItem[] = (itemsResp as any)?.data ?? []
+  const { data: itemsResp, isLoading: categoryItemsLoading } = useMenuItems(selectedCategoryId)
+  const categoryItems: MenuItem[] = (itemsResp as any)?.data ?? []
+  const { data: allItemsResp, isLoading: allItemsLoading } = useMenuItems()
+  const allItems: MenuItem[] = (allItemsResp as any)?.data ?? []
+  const isSearching = search.trim().length > 0
+  const itemsLoading = isSearching ? allItemsLoading : categoryItemsLoading
 
   const addItem = useAddOrderItem()
 
   const filteredItems = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return q ? allItems.filter((i) => i.name.toLowerCase().includes(q)) : allItems
-  }, [allItems, search])
+    return isSearching ? searchMenuItems(allItems, search) : categoryItems
+  }, [allItems, categoryItems, isSearching, search])
 
   // ── Cart helpers ──────────────────────────────────────────────────────────
 
@@ -621,10 +630,13 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
         <div className="max-h-24 shrink-0 overflow-y-auto md:max-h-none md:w-40">
           <div className="grid grid-cols-2 gap-1 p-2 sm:grid-cols-3 md:block md:space-y-0.5">
             <button
-              onClick={() => setSelectedCategoryId(null)}
+              onClick={() => {
+                setSelectedCategoryId(null)
+                if (isSearching) setSearch('')
+              }}
               className={[
                 'w-full text-left px-3 py-2 rounded-[var(--radius-sm)] text-xs font-medium transition-colors',
-                selectedCategoryId === null
+                selectedCategoryId === null || isSearching
                   ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]'
                   : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]/50',
               ].join(' ')}
@@ -636,10 +648,13 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
               : categories.map((cat: any) => (
                   <button
                     key={cat.documentId}
-                    onClick={() => setSelectedCategoryId(cat.documentId)}
+                    onClick={() => {
+                      setSelectedCategoryId(cat.documentId)
+                      if (isSearching) setSearch('')
+                    }}
                     className={[
                       'w-full text-left px-3 py-2 rounded-[var(--radius-sm)] text-xs font-medium transition-colors',
-                      selectedCategoryId === cat.documentId
+                      selectedCategoryId === cat.documentId && !isSearching
                         ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]'
                         : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]/50',
                     ].join(' ')}
@@ -659,7 +674,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
               <POSVisualKeyboardField
                 value={search}
                 onChange={setSearch}
-                placeholder="Search items…"
+                placeholder="Search items and categories…"
                 inputClassName="h-8 pl-8 pr-3 text-xs"
               />
             </div>

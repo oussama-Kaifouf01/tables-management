@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useBookingMenuCategories, useBookingMenuItems, useAddPreOrderItem } from '@/lib/booking/preOrderAdapter'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
+import { searchMenuItems } from '@/lib/pos/menuSearch'
 import type { MenuItem, MenuItemVariant } from '@/lib/types/pos'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -59,6 +60,11 @@ const ItemTile = memo(function ItemTile({
     >
       {inCart && !isActive && (
         <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--color-accent-amber)]" />
+      )}
+      {item.category?.name && (
+        <p className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--color-text-muted)] truncate">
+          {item.category.name}
+        </p>
       )}
       <p className="text-xs font-semibold text-[var(--color-text-primary)] leading-tight line-clamp-2 pr-2">
         {item.name}
@@ -339,15 +345,18 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
   const { data: catsResp, isLoading: catsLoading } = useBookingMenuCategories()
   const categories = (catsResp as any)?.data ?? []
 
-  const { data: itemsResp, isLoading: itemsLoading } = useBookingMenuItems(selectedCategoryId)
-  const allItems: MenuItem[] = (itemsResp as any)?.data ?? []
+  const { data: itemsResp, isLoading: categoryItemsLoading } = useBookingMenuItems(selectedCategoryId)
+  const categoryItems: MenuItem[] = (itemsResp as any)?.data ?? []
+  const { data: allItemsResp, isLoading: allItemsLoading } = useBookingMenuItems()
+  const allItems: MenuItem[] = (allItemsResp as any)?.data ?? []
+  const isSearching = search.trim().length > 0
+  const itemsLoading = isSearching ? allItemsLoading : categoryItemsLoading
 
   const addPreOrder = useAddPreOrderItem()
 
   const filteredItems = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return q ? allItems.filter((i) => i.name.toLowerCase().includes(q)) : allItems
-  }, [allItems, search])
+    return isSearching ? searchMenuItems(allItems, search) : categoryItems
+  }, [allItems, categoryItems, isSearching, search])
 
   function cartQtyFor(item: MenuItem) {
     let total = 0
@@ -447,10 +456,13 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
           <div className="grid grid-cols-2 gap-1 p-2 sm:grid-cols-3 md:block md:space-y-0.5">
             <button
               type="button"
-              onClick={() => setSelectedCategoryId(null)}
+              onClick={() => {
+                setSelectedCategoryId(null)
+                if (isSearching) setSearch('')
+              }}
               className={[
                 'w-full text-left px-3 py-2 rounded-[var(--radius-sm)] text-xs font-medium transition-colors',
-                selectedCategoryId === null
+                selectedCategoryId === null || isSearching
                   ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]'
                   : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]/50',
               ].join(' ')}
@@ -463,10 +475,13 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
                   <button
                     type="button"
                     key={cat.documentId}
-                    onClick={() => setSelectedCategoryId(cat.documentId)}
+                    onClick={() => {
+                      setSelectedCategoryId(cat.documentId)
+                      if (isSearching) setSearch('')
+                    }}
                     className={[
                       'w-full text-left px-3 py-2 rounded-[var(--radius-sm)] text-xs font-medium transition-colors',
-                      selectedCategoryId === cat.documentId
+                      selectedCategoryId === cat.documentId && !isSearching
                         ? 'bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)]'
                         : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]/50',
                     ].join(' ')}
@@ -485,7 +500,7 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search items…"
+                placeholder="Search items and categories…"
                 className="w-full h-8 pl-8 pr-3 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
               />
             </div>
