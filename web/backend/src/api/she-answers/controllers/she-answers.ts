@@ -529,7 +529,7 @@ function buildServerTools(
   if (options.allowOrders === true) {
     tools.push({
       name: 'get_menu',
-      description: `Fetch the compact live menu for this restaurant. The response is paginated and searchable: meta.hasMore means more items exist, so call again with page, q, or category if needed. Returns data[].id, name, price, optional regularPrice and promotion, includes, variants, and optionGroupId, plus top-level optionGroups. Treat price as the current price to quote and charge. When promotion is present, regularPrice is the non-promotional price and promotion.label describes the active offer. Always call this before answering questions about menu prices, discounts, or promotions, and before discussing menu items or creating an order. If the caller asks about a weekday offer, include the date when known and use the returned price; do not quote regularPrice as the current price while promotion is active. If the caller asks for a menu section or item not present in the current page, call get_menu again with q or category instead of saying it is unavailable. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Fetch the compact live menu for this restaurant. An unfiltered call returns the entire available menu in one response, regardless of page or pageSize, and meta.hasMore is false. Use q or category to narrow the menu for a targeted lookup; those filtered results may be paginated, so use page when meta.hasMore is true. Returns data[].id, name, price, optional regularPrice and promotion, includes, variants, and optionGroupId, plus top-level optionGroups. Treat price as the current price to quote and charge. When promotion is present, regularPrice is the non-promotional price and promotion.label describes the active offer. Always call this before answering questions about menu prices, discounts, or promotions, and before discussing menu items or creating an order. If the caller asks about a weekday offer, include the date when known and use the returned price; do not quote regularPrice as the current price while promotion is active. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/agent-menu`,
       method: 'GET' as const,
       parameters: [
@@ -560,13 +560,13 @@ function buildServerTools(
         {
           name: 'page',
           type: 'number' as const,
-          description: 'Optional page number. Use when meta.hasMore is true and you need more results.',
+          description: 'Optional page number for filtered searches when meta.hasMore is true; ignored for a full-menu request.',
           required: false,
         },
         {
           name: 'pageSize',
           type: 'number' as const,
-          description: 'Optional page size, maximum 250. Default is 200.',
+          description: 'Optional page size for filtered searches, maximum 250; ignored for a full-menu request.',
           required: false,
         },
       ],

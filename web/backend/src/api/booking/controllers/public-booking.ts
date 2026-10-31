@@ -3423,9 +3423,15 @@ export default {
       agentMenuItemMatchesQuery(item, normalizedQuery),
     );
     const currentPage = Math.max(1, Math.floor(Number(page ?? 1) || 1));
-    const currentPageSize = clampAgentMenuPageSize(pageSize);
-    const start = (currentPage - 1) * currentPageSize;
-    const pagedItems = filteredItems.slice(start, start + currentPageSize);
+    const requestedPageSize = clampAgentMenuPageSize(pageSize);
+    const returnsFullMenu = !normalizedQuery && !normalizedCategory && !categoryDocumentId;
+    const currentPageSize = returnsFullMenu
+      ? Math.max(requestedPageSize, filteredItems.length)
+      : requestedPageSize;
+    const start = returnsFullMenu ? 0 : (currentPage - 1) * currentPageSize;
+    const pagedItems = returnsFullMenu
+      ? filteredItems
+      : filteredItems.slice(start, start + currentPageSize);
     type AgentMenuCategoryMeta = { id: string | null; name: string; count: number };
     const categoryCounts = allItems.reduce((acc: Record<string, AgentMenuCategoryMeta>, item: any) => {
       const name = typeof item?.category?.name === 'string' && item.category.name.trim()
@@ -3451,9 +3457,9 @@ export default {
         totalItems: allItems.length,
         matchedItems: filteredItems.length,
         returnedItems: pagedItems.length,
-        page: currentPage,
+        page: returnsFullMenu ? 1 : currentPage,
         pageSize: currentPageSize,
-        hasMore: start + pagedItems.length < filteredItems.length,
+        hasMore: !returnsFullMenu && start + pagedItems.length < filteredItems.length,
         ...(normalizedQuery ? { q } : {}),
         ...(normalizedCategory ? { category } : {}),
         ...(categoryDocumentId ? { categoryId: categoryDocumentId } : {}),
