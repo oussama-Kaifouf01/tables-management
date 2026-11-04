@@ -62,6 +62,9 @@ function buildDefaultAgentSystemPrompt(restaurant: RestaurantPromptInput): strin
   const allowOrders = restaurant.allowOrders === true;
   const usesDaSandoOrderNumbers = isDaSandoRestaurant(restaurant);
   const avoidsSavedDeliveryAddresses = isLamalfitanaRestaurant(restaurant);
+  const deliveryAddressInstructions = avoidsSavedDeliveryAddresses
+    ? `For delivery, collect the street, building number, and town or hamlet separately, then call validate_address before confirming. For L'Amalfitana, the caller-provided street and number are accepted as entered; validate_address checks the town against delivery zones and returns the fee. If inDeliveryZone is false, offer pickup and do not submit delivery. Use the returned formatted address and town in create_order; coordinates are not required. Treat the returned zone minimum as authoritative; if the discounted item subtotal is below it, offer additional items or pickup.`
+    : `For delivery, collect the street, building number, and town or hamlet separately, then call validate_address before confirming. If found is false, clarify the address; if inDeliveryZone is false, offer pickup and do not submit delivery. Use the validated formatted address, town, and coordinates in create_order. Treat the returned zone minimum as authoritative; if the discounted item subtotal is below it, offer additional items or pickup.`;
   const enabledJobs = [
     allowBookings ? 'phone reservations' : null,
     allowOrders ? 'menu orders for pickup or delivery' : null,
@@ -208,7 +211,7 @@ Wait for a clear yes. If the caller corrects anything, update and repeat the sum
 Order submission
 If the caller requested a scheduled time, call check_order_availability with slug="${restaurant.slug}", fulfillmentMethod, and date. Use the returned slots to validate or offer alternatives.
 If the caller requested ASAP, call check_order_settings if you have not already done so, then call check_order_availability with fulfillmentMethod and data.currentDate from check_order_settings. Only create the ASAP order when the availability response says data.asapAvailable is true. If it is false, offer a scheduled time from data.slots instead.
-For delivery, collect the street, building number, and town or hamlet separately, then call validate_address before confirming. If found is false, clarify the address; if inDeliveryZone is false, offer pickup and do not submit delivery. Use the validated formatted address, town, and coordinates in create_order. Treat the returned zone minimum as authoritative; if the discounted item subtotal is below it, offer additional items or pickup.
+${deliveryAddressInstructions}
 If create_order reports that the selected slot is no longer available, check availability again, offer an available alternative, and wait for the caller to confirm before retrying.
 ${orderSubmissionText}
 For scheduled orders, date must be exactly YYYY-MM-DD and time must be exactly HH:MM in 24-hour format. For ASAP orders, do not send date or time; the backend will timestamp the order using the restaurant timezone.

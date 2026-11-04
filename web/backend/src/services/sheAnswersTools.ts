@@ -7,6 +7,7 @@ export function buildSheAnswersServerTools(
 ): ElevenLabsServerTool[] {
   const tools: ElevenLabsServerTool[] = [];
   const usesDaSandoOrderNumbers = restaurantSlug.trim().toLowerCase() === 'da-sando';
+  const usesTownOnlyDeliveryValidation = restaurantSlug.trim().toLowerCase() === 'lamalfitana';
 
   if (options.allowBookings === true) {
     tools.push({
@@ -106,7 +107,9 @@ export function buildSheAnswersServerTools(
 
     tools.push({
       name: 'validate_address',
-      description: `Validate a delivery street address before creating a delivery order. Ask for the street, building number, and town, then call this tool. Use data.formattedAddress, data.town, data.lat, and data.lng in create_order. If found is false, ask the caller to repeat or spell the street. If inDeliveryZone is false, offer pickup and do not create a delivery order. If minimumOrder is returned, ensure the discounted item subtotal meets it before confirming. The restaurant slug is always "${restaurantSlug}".`,
+      description: usesTownOnlyDeliveryValidation
+        ? `Collect the street, building number, and town, then call this tool. For L'Amalfitana, the caller-provided street and number are accepted without map matching; only the town is checked against delivery zones. Use data.formattedAddress and data.town in create_order; coordinates are not required. If inDeliveryZone is false, offer pickup and do not create a delivery order. If minimumOrder is returned, ensure the discounted item subtotal meets it before confirming. The restaurant slug is always "${restaurantSlug}".`
+        : `Validate a delivery street address before creating a delivery order. Ask for the street, building number, and town, then call this tool. Use data.formattedAddress, data.town, data.lat, and data.lng in create_order. If found is false, ask the caller to repeat or spell the street. If inDeliveryZone is false, offer pickup and do not create a delivery order. If minimumOrder is returned, ensure the discounted item subtotal meets it before confirming. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/validate-address`,
       method: 'POST',
       parameters: [
@@ -119,7 +122,9 @@ export function buildSheAnswersServerTools(
 
     tools.push({
       name: 'create_order',
-      description: `Create a pickup or delivery menu order after confirming all details with the caller. Always call get_menu first. For delivery, call validate_address and pass its formatted address, town, and coordinates. If the server rejects the subtotal for a zone minimum, offer to add items or switch to pickup. The restaurantSlug is always "${restaurantSlug}".`,
+      description: usesTownOnlyDeliveryValidation
+        ? `Create a pickup or delivery menu order after confirming all details with the caller. Always call get_menu first. For delivery, call validate_address and pass its formatted address and town; coordinates are not required for L'Amalfitana. If the server rejects the subtotal for a zone minimum, offer to add items or switch to pickup. The restaurantSlug is always "${restaurantSlug}".`
+        : `Create a pickup or delivery menu order after confirming all details with the caller. Always call get_menu first. For delivery, call validate_address and pass its formatted address, town, and coordinates. If the server rejects the subtotal for a zone minimum, offer to add items or switch to pickup. The restaurantSlug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/orders`,
       method: 'POST',
       parameters: [

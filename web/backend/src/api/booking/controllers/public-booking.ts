@@ -17,6 +17,7 @@ type Coordinates = { latitude: number; longitude: number };
 
 const ROAD_DISTANCE_FACTOR = 1.25;
 const DA_SANDO_SLUG = 'da-sando';
+const LAMALFITANA_SLUG = 'lamalfitana';
 
 function getMarketplaceUrl() {
   return (process.env.MARKETPLACE_URL || 'https://sheanswers.com').replace(/\/+$/, '');
@@ -24,6 +25,10 @@ function getMarketplaceUrl() {
 
 function isDaSandoSlug(slug: unknown): boolean {
   return String(slug ?? '').trim().toLowerCase() === DA_SANDO_SLUG;
+}
+
+function isLamalfitanaSlug(slug: unknown): boolean {
+  return String(slug ?? '').trim().toLowerCase() === LAMALFITANA_SLUG;
 }
 
 async function nextDaSandoPhoneOrderNumber(strapiInstance: any, restaurantDocumentId: string) {
@@ -2491,6 +2496,35 @@ export default {
     if (!restaurant) return ctx.notFound('Restaurant not found.');
 
     try {
+      if (isLamalfitanaSlug(restaurant.slug)) {
+        const formattedAddress = `${street} ${number}, ${town}`;
+        const zones = getDeliveryZones(restaurant);
+        const zone = findDeliveryZone(zones, { town });
+        const quote = zone
+          ? await calculateDeliveryCharge(restaurant, null, formattedAddress, zone.town, true)
+          : null;
+
+        ctx.body = {
+          data: {
+            // L'Amalfitana accepts the caller-provided street and number; only
+            // the town is checked against configured delivery zones.
+            found: true,
+            formattedAddress,
+            street,
+            number,
+            town: zone?.town ?? town,
+            lat: null,
+            lng: null,
+            inDeliveryZone: zone != null,
+            zoneName: quote?.zoneName ?? null,
+            deliveryFee: quote?.deliveryFee ?? null,
+            minimumOrder: quote?.minimumOrder ?? null,
+            alternatives: [],
+          },
+        };
+        return;
+      }
+
       const results = await geocodeDeliveryAddress({ street, number, town, restaurant });
       const zones = getDeliveryZones(restaurant);
       const requestedZone = findDeliveryZone(zones, { town });
