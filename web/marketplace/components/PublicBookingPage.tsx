@@ -1305,6 +1305,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const orderSettings = (orderSettingsResp as any)?.data ?? null
   const deliveryChargePerKm = Number(orderSettings?.deliveryChargePerKm ?? restaurant?.deliveryChargePerKm ?? 0) || 0
   const deliveryFlatFee = Number(orderSettings?.deliveryFlatFee ?? restaurant?.deliveryFlatFee ?? 0) || 0
+  const hasDeliveryZones = (orderSettings?.deliveryZones?.length ?? 0) > 0
   const deliveryRequiresGps = deliveryFlatFee <= 0 && deliveryChargePerKm > 0
   const onlinePaymentsAvailable =
     orderSettings?.onlinePaymentsEnabled === true &&
@@ -1633,7 +1634,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     : 0
 
   const requestDeliveryQuote = async (coords: { latitude: number; longitude: number }) => {
-    if (deliveryFlatFee > 0) {
+    if (deliveryFlatFee > 0 && !hasDeliveryZones) {
       setDeliveryQuote({
         distanceKm: 0,
         deliveryFee: deliveryFlatFee,
@@ -1644,7 +1645,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       return
     }
 
-    if (deliveryChargePerKm <= 0) {
+    if (deliveryChargePerKm <= 0 && !hasDeliveryZones) {
       setDeliveryQuote(null)
       return
     }
@@ -1652,7 +1653,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setDeliveryQuoteLoading(true)
     setLocationError(null)
     try {
-      const quote = await fetchPublicDeliveryQuote(slug, coords.latitude, coords.longitude)
+      const quote = await fetchPublicDeliveryQuote(
+        slug,
+        coords.latitude,
+        coords.longitude,
+        form.getValues('deliveryAddress'),
+      )
       setDeliveryQuote({
         distanceKm: Number(quote.data.distanceKm ?? 0),
         deliveryFee: Number(quote.data.deliveryFee ?? 0),

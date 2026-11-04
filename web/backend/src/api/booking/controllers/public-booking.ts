@@ -2457,7 +2457,7 @@ export default {
         isValidCoordinates(destination) ? destination : null,
         address,
         town,
-        Boolean(address?.trim() || town?.trim()),
+        getDeliveryZones(restaurant).length > 0,
       );
       ctx.body = {
         data: {

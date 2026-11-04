@@ -42,6 +42,13 @@ export interface PublicOrderSettings {
   acceptAsapOrders: boolean
   deliveryChargePerKm: number
   deliveryFlatFee: number
+  deliveryZones?: Array<{
+    town: string
+    aliases: string[]
+    deliveryFee: number | null
+    minimumOrder: number | null
+    usesRestaurantFeeFallback?: boolean
+  }>
   onlinePaymentsEnabled?: boolean
   onlinePaymentsOptional?: boolean
   onlinePaymentProvider?: 'revolut'
@@ -52,8 +59,10 @@ export interface PublicOrderSettings {
 export function usePublicOrderSettings(slug: string) {
   return useQuery({ queryKey: ['publicOrderSettings', slug], queryFn: () => json<PublicOrderSettings>(`/api/public/order-settings?slug=${encodeURIComponent(slug)}`), enabled: !!slug, staleTime: 60_000 })
 }
-export function fetchPublicDeliveryQuote(slug: string, latitude: number, longitude: number) {
-  return json<any>(`/api/public/delivery-quote?slug=${encodeURIComponent(slug)}&latitude=${latitude}&longitude=${longitude}`)
+export function fetchPublicDeliveryQuote(slug: string, latitude: number, longitude: number, address?: string) {
+  const query = new URLSearchParams({ slug, latitude: String(latitude), longitude: String(longitude) })
+  if (address?.trim()) query.set('address', address.trim())
+  return json<any>(`/api/public/delivery-quote?${query.toString()}`)
 }
 
 export interface PublicCouponPreview {
