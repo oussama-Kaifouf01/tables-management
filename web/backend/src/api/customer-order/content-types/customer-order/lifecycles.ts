@@ -1,5 +1,5 @@
 import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
-import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
+import { recordNativeFcmSkippedTargets, recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
 import { isFcmConfigured, isFcmUnregisteredError, sendFcmDataMessage } from '../../../../services/fcm'
 import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
 import { notifyOrderEvent } from '../../../../services/ntfy'
@@ -390,6 +390,16 @@ async function dispatchPushForNewOrder(orderDocumentId: string) {
 
     const nativeSucceededPushTokenIds = new Set<string>()
     const nativeTargets = tokens.filter((t) => t.platform === 'android' && typeof t.nativeToken === 'string' && t.nativeToken.trim())
+    const getReceiverConnections = (strapi as any).getReceiverConnections
+    const liveReceivers = typeof getReceiverConnections === 'function'
+      ? getReceiverConnections([order.restaurant.documentId])
+      : []
+    recordNativeFcmSkippedTargets({
+      restaurant: order.restaurant,
+      orderDocumentId: order.documentId,
+      tokenDevices: tokens,
+      liveReceivers,
+    })
     if (nativeTargets.length > 0 && isFcmConfigured()) {
       const strapiPublicBase = (process.env.STRAPI_PUBLIC_URL || 'http://localhost:1337').replace(/\/+$/, '')
       for (const target of nativeTargets) {

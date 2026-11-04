@@ -1,7 +1,7 @@
 import { rebuildDayLayouts } from '../../../../utils/rebuildDayLayouts'
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../../utils/planLimits'
 import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
-import { recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
+import { recordNativeFcmSkippedTargets, recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
 import { isFcmConfigured, isFcmUnregisteredError, sendFcmDataMessage } from '../../../../services/fcm'
 import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
 import {
@@ -75,6 +75,16 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
 
     const nativeSucceededPushTokenIds = new Set<string>()
     const nativeTargets = tokens.filter((t) => t.platform === 'android' && typeof t.nativeToken === 'string' && t.nativeToken.trim())
+    const getReceiverConnections = (strapi as any).getReceiverConnections
+    const liveReceivers = typeof getReceiverConnections === 'function'
+      ? getReceiverConnections([booking.restaurant.documentId])
+      : []
+    recordNativeFcmSkippedTargets({
+      restaurant: booking.restaurant,
+      orderDocumentId: booking.documentId,
+      tokenDevices: tokens,
+      liveReceivers,
+    })
     if (nativeTargets.length > 0 && isFcmConfigured()) {
       const strapiPublicBase = (process.env.STRAPI_PUBLIC_URL || 'http://localhost:1337').replace(/\/+$/, '')
       for (const target of nativeTargets) {

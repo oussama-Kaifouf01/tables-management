@@ -42,6 +42,22 @@ interface RecordSunmiDiagnosticArgs {
   details?: unknown;
 }
 
+interface PushTokenDevice {
+  documentId?: string | null;
+  deviceId?: string | null;
+  deviceName?: string | null;
+  platform?: string | null;
+  appVersion?: string | null;
+  nativeToken?: string | null;
+}
+
+interface LiveAndroidReceiver {
+  deviceId?: string | null;
+  deviceName?: string | null;
+  platform?: string | null;
+  appVersion?: string | null;
+}
+
 const LOG_PATH = path.join(__dirname, '../../config/sunmiDiagnosticsLog.json');
 const MAX_LOGS = 1000;
 
@@ -109,6 +125,70 @@ export function recordSunmiDiagnosticEvent(args: RecordSunmiDiagnosticArgs): Sun
   writeLogs([entry, ...logs]);
   void notifySunmiDiagnostic(entry);
   return entry;
+}
+
+export function recordNativeFcmSkippedTargets(args: {
+  restaurant: { documentId: string; name?: string | null; slug?: string | null };
+  orderDocumentId: string;
+  tokenDevices: PushTokenDevice[];
+  liveReceivers?: LiveAndroidReceiver[];
+}): void {
+  const androidRows = args.tokenDevices.filter((device) => device.platform === 'android');
+  const liveByDeviceId = new Map(
+    (args.liveReceivers ?? [])
+      .filter((receiver) => receiver.platform === 'android' && receiver.deviceId)
+      .map((receiver) => [receiver.deviceId as string, receiver]),
+  );
+  const rowsByDeviceId = new Map(
+    androidRows
+      .filter((device) => device.deviceId)
+      .map((device) => [device.deviceId as string, device]),
+  );
+  const devicesWithNativeTokens = new Set(
+    androidRows
+      .filter((device) => typeof device.nativeToken === 'string' && device.nativeToken.trim() && device.deviceId)
+      .map((device) => device.deviceId as string),
+  );
+  const skipped = new Map<string, {
+    device: PushTokenDevice | LiveAndroidReceiver;
+    row?: PushTokenDevice;
+    isWebSocketConnected: boolean;
+  }>();
+
+  for (const row of androidRows) {
+    if (typeof row.nativeToken === 'string' && row.nativeToken.trim()) continue;
+    if (row.deviceId && devicesWithNativeTokens.has(row.deviceId)) continue;
+    const key = row.deviceId || `push-token:${row.documentId ?? 'unknown'}`;
+    skipped.set(key, { device: row, row, isWebSocketConnected: Boolean(row.deviceId && liveByDeviceId.has(row.deviceId)) });
+  }
+
+  for (const receiver of args.liveReceivers ?? []) {
+    if (receiver.platform !== 'android' || !receiver.deviceId || rowsByDeviceId.has(receiver.deviceId)) continue;
+    skipped.set(receiver.deviceId, { device: receiver, isWebSocketConnected: true });
+  }
+
+  for (const { device, row, isWebSocketConnected } of skipped.values()) {
+    const hasNativeToken = typeof row?.nativeToken === 'string' && Boolean(row.nativeToken.trim());
+    recordSunmiDiagnosticEvent({
+      eventType: 'server_native_fcm_skipped',
+      ok: false,
+      restaurant: args.restaurant,
+      deviceId: device.deviceId ?? null,
+      deviceName: device.deviceName ?? null,
+      platform: device.platform ?? 'android',
+      appVersion: device.appVersion ?? null,
+      pushTokenDocumentId: row?.documentId ?? null,
+      orderDocumentId: args.orderDocumentId,
+      message: row
+        ? 'Android receiver has no registered native FCM token; native push was skipped.'
+        : 'Online Android receiver has no push-token registration; native push was skipped.',
+      details: {
+        reason: row ? 'NATIVE_TOKEN_MISSING' : 'NO_PUSH_TOKEN_REGISTRATION',
+        hasNativeToken,
+        isWebSocketConnected,
+      },
+    });
+  }
 }
 
 export function listSunmiDiagnosticLogs(filters: {
