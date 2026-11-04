@@ -5,13 +5,20 @@ import { sendSms } from './twilio';
 export const DEFAULT_READY_TIME_MESSAGE_TEMPLATE =
   'Your order from {restaurant_name} has been accepted. It will be ready for {fulfillment_method} {ready_time_phrase}.';
 
-const DA_SANDO_READY_TIME_MESSAGE_TEMPLATE =
-  'Il tuo ordine da {restaurant_name} è stato accettato. Pronto {ready_time_phrase}. Per informazioni: {restaurant_phone}.';
+const ITALIAN_READY_TIME_MESSAGE_TEMPLATE =
+  'Il tuo ordine da {restaurant_name} è stato accettato. Pronto {ready_time_phrase}.{restaurant_phone_suffix}';
+
+const ITALIAN_RESTAURANT_SENDER_IDS: Record<string, string> = {
+  'da-sando': 'Da Sando',
+  lamalfitana: 'Amalfitana',
+  'da-ciro': 'Da Ciro',
+};
 
 type SmsLanguage = 'en' | 'it';
 
 function getSmsLanguage(restaurantSlug: unknown): SmsLanguage {
-  return String(restaurantSlug ?? '').trim().toLowerCase() === 'da-sando' ? 'it' : 'en';
+  const slug = String(restaurantSlug ?? '').trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(ITALIAN_RESTAURANT_SENDER_IDS, slug) ? 'it' : 'en';
 }
 
 export interface TwilioSmsDiagnosticLogEntry {
@@ -160,10 +167,12 @@ function normalizeSmsRecipient(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function readyTimeSmsSender(restaurant: any, recipient: string): string | null {
+export function resolveReadyTimeSmsSender(restaurant: any, recipient: string): string | null {
   const slug = String(restaurant?.slug ?? '').trim().toLowerCase();
   const normalizedRecipient = recipient.replace(/[^0-9+]/g, '');
-  if (slug === 'da-sando' && normalizedRecipient.startsWith('+39')) return 'Da Sando';
+  if (normalizedRecipient.startsWith('+39') && ITALIAN_RESTAURANT_SENDER_IDS[slug]) {
+    return ITALIAN_RESTAURANT_SENDER_IDS[slug];
+  }
 
   const configured = typeof restaurant?.readyTimeSmsFromNumber === 'string'
     ? restaurant.readyTimeSmsFromNumber.trim()
@@ -280,7 +289,9 @@ function renderReadyTimeMessage(args: {
 }): string {
   const replacements: Record<string, string> = {
     restaurant_name: args.restaurantName,
-    restaurant_phone: args.restaurantPhone,
+    restaurant_phone_suffix: args.restaurantPhone.trim()
+      ? ` Per informazioni: ${args.restaurantPhone.trim()}.`
+      : '',
     customer_name: args.customerName,
     ready_time: args.readyTimeLabel,
     ready_time_phrase: args.readyTimePhrase,
@@ -291,7 +302,7 @@ function renderReadyTimeMessage(args: {
 
   const language = getSmsLanguage(args.restaurantSlug);
   const template = language === 'it'
-    ? DA_SANDO_READY_TIME_MESSAGE_TEMPLATE
+    ? ITALIAN_READY_TIME_MESSAGE_TEMPLATE
     : args.template?.trim() || DEFAULT_READY_TIME_MESSAGE_TEMPLATE;
   const normalizedTemplate =
     args.estimatedReadyMinutes == null
@@ -500,7 +511,7 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
       return;
     }
 
-    const from = readyTimeSmsSender(order.restaurant, to) ?? '';
+    const from = resolveReadyTimeSmsSender(order.restaurant, to) ?? '';
     fromForFailure = from || null;
     const body = buildReadyTimeSmsMessage(order);
     if (!body) return;
@@ -619,7 +630,7 @@ export async function sendReadyTimeSmsTest(args: {
   if (!to) throw new Error('Recipient phone number is required.');
 
   const minutes = Math.max(0, Math.round(Number(args.estimatedReadyMinutes)));
-  const from = readyTimeSmsSender(args.restaurant, to) ?? '';
+  const from = resolveReadyTimeSmsSender(args.restaurant, to) ?? '';
   const language = getSmsLanguage(args.restaurant?.slug);
   const fulfillmentMethod = fulfillmentLabel(args.fulfillmentMethod, language);
   const body = buildReadyTimeSmsMessage({

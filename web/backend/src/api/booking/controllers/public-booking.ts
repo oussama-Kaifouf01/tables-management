@@ -11,7 +11,7 @@ import {
 import { refreshRevolutOrderPaymentStatus } from '../../../services/revolutOrderReconciliation';
 import { publishOrderCreated } from '../../customer-order/content-types/customer-order/lifecycles';
 import { geocodeDeliveryAddress } from '../../../services/deliveryAddressValidation';
-import { findDeliveryZone, getDeliveryZones } from '../../../utils/deliveryZones';
+import { findDeliveryZone, getDeliveryZones, normalizeDeliveryZoneText } from '../../../utils/deliveryZones';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
 type Coordinates = { latitude: number; longitude: number };
 
@@ -366,6 +366,7 @@ async function upsertCustomerProfileForOrder(
     deliveryLocation?: string | null;
     deliveryLatitude?: number | null;
     deliveryLongitude?: number | null;
+    persistDeliveryAddress?: boolean;
   },
 ) {
   const phone = normalizeCustomerPhone(args.guestPhone);
@@ -383,9 +384,10 @@ async function upsertCustomerProfileForOrder(
   const now = new Date().toISOString();
   const addressText = String(args.deliveryAddress ?? '').trim();
   const locationText = String(args.deliveryLocation ?? '').trim();
-  const nextAddresses = [...existingAddresses];
+  const shouldPersistDeliveryAddress = args.persistDeliveryAddress !== false;
+  const nextAddresses = shouldPersistDeliveryAddress ? [...existingAddresses] : [];
 
-  if (addressText) {
+  if (shouldPersistDeliveryAddress && addressText) {
     const addressKey = normalizeAddressKey(addressText, locationText);
     const filtered = nextAddresses.filter((entry: any) => normalizeAddressKey(entry?.address, entry?.location) !== addressKey);
     filtered.unshift({
@@ -2500,7 +2502,17 @@ export default {
         const numberMatches = result.number != null && normalizedKey(result.number) === normalizedNumber;
         if (!streetMatches || !numberMatches) return false;
         if (zones.length === 0) return true;
-        if (requestedZone) return findDeliveryZone(zones, { town: result.town }) === requestedZone;
+        if (requestedZone) {
+          const resultZone = findDeliveryZone(zones, { town: result.town, address: result.formattedAddress });
+          if (resultZone === requestedZone) return true;
+          const formattedAddress = normalizeDeliveryZoneText(result.formattedAddress);
+          const paddedAddress = ` ${formattedAddress} `;
+          return [requestedZone.town, ...requestedZone.aliases]
+            .some((label) => {
+              const normalizedLabel = normalizeDeliveryZoneText(label);
+              return normalizedLabel && paddedAddress.includes(` ${normalizedLabel} `);
+            });
+        }
         return normalizedKey(result.town) === normalizedKey(town);
       }) ?? null;
 
@@ -2565,7 +2577,7 @@ export default {
 
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
       filters: { slug: { $eq: slug } },
-      fields: ['documentId'],
+      fields: ['documentId', 'slug'],
       pagination: { pageSize: 1 },
     });
     const restaurant = restaurants?.[0];
@@ -2581,7 +2593,8 @@ export default {
       return ctx.send({ data: { found: false, defaultDeliveryAddress: null, deliveryAddresses: [] } });
     }
 
-    const deliveryAddresses = (Array.isArray(customer.deliveryAddresses) ? customer.deliveryAddresses : [])
+    const keepDeliveryAddresses = String(restaurant.slug ?? '').trim().toLowerCase() !== 'lamalfitana';
+    const deliveryAddresses = (keepDeliveryAddresses && Array.isArray(customer.deliveryAddresses) ? customer.deliveryAddresses : [])
       .filter((entry: any) => String(entry?.address ?? '').trim())
       .sort((a: any, b: any) => String(b?.lastUsedAt ?? '').localeCompare(String(a?.lastUsedAt ?? '')))
       .slice(0, 5)
@@ -3214,6 +3227,7 @@ export default {
               deliveryLocation: deliveryLocation?.trim() || null,
               deliveryLatitude: deliveryCoordinates?.latitude ?? null,
               deliveryLongitude: deliveryCoordinates?.longitude ?? null,
+              persistDeliveryAddress: String(restaurant.slug ?? '').trim().toLowerCase() !== 'lamalfitana',
             });
           } catch (err: any) {
             strapi.log.warn(`[customer-profile] failed to update profile for order ${order.documentId}: ${err?.message ?? err}`);

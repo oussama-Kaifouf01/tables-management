@@ -9,7 +9,24 @@ import {
 } from '../src/utils/bookingSemantics'
 import { getEffectiveAsapAvailability, isAsapScheduleOpenNow } from '../src/utils/asapAvailability'
 import { getMonthlyBookingCounts, PLAN_LIMITS } from '../src/utils/planLimits'
-import { buildReadyTimeSmsMessage } from '../src/services/twilioSmsDiagnostics'
+import { buildReadyTimeSmsMessage, resolveReadyTimeSmsSender } from '../src/services/twilioSmsDiagnostics'
+import { findDeliveryZone, getDeliveryZones } from '../src/utils/deliveryZones'
+
+test('L\'Amalfitana delivery zones use the supplied fees and accept the unclear town spellings', () => {
+  const zones = getDeliveryZones({ slug: 'lamalfitana' })
+  assert.equal(zones.length, 13)
+  assert.ok(zones.every((zone) => zone.minimumOrder == null))
+  assert.equal(findDeliveryZone(zones, { town: 'Polcraine' })?.deliveryFee, 1.5)
+  assert.equal(findDeliveryZone(zones, { town: 'Carriano del Colle' })?.town, 'Capriano del Colle')
+  assert.equal(findDeliveryZone(zones, { town: 'Formaci' })?.town, 'Fornaci')
+  assert.equal(findDeliveryZone(zones, { town: 'VILLAGGIO SERENO' })?.deliveryFee, 3)
+})
+
+test('Italian alphanumeric sender IDs are selected only for Italian recipients', () => {
+  assert.equal(resolveReadyTimeSmsSender({ slug: 'lamalfitana' }, '+39 030 123 4567'), 'Amalfitana')
+  assert.equal(resolveReadyTimeSmsSender({ slug: 'da-ciro' }, '+390301234567'), 'Da Ciro')
+  assert.equal(resolveReadyTimeSmsSender({ slug: 'lamalfitana', readyTimeSmsFromNumber: '+15550001111' }, '+1 555 123 4567'), '+15550001111')
+})
 
 test('booking kind uses explicit metadata before the legacy collection source', () => {
   assert.equal(getBookingKind({ source: 'collection' }), 'order')
@@ -119,32 +136,48 @@ test('manual ASAP overrides turn off immediately and expire back to the schedule
   assert.equal(expired.asapManualExpiredToday, true)
 })
 
-test('Da Sando ready-time SMS uses Italian for delivery and pickup estimates', () => {
-  const daSando = { slug: 'da-sando', name: 'Pizzeria da Sando' }
+test('Italian restaurant ready-time SMS includes the ready time and contact number', () => {
+  const daSando = { slug: 'da-sando', name: 'Pizzeria da Sando', phone: '0300000000' }
 
   assert.equal(buildReadyTimeSmsMessage({
     documentId: 'order-1',
     estimatedReadyMinutes: 20,
     fulfillmentMethod: 'delivery',
     restaurant: daSando,
-  }), 'Il tuo ordine da Pizzeria da Sando è stato accettato. Sarà pronto tra 20 minuti per la consegna.')
+  }), 'Il tuo ordine da Pizzeria da Sando \u00e8 stato accettato. Pronto tra 20 minuti. Per informazioni: 0300000000.')
 
   assert.equal(buildReadyTimeSmsMessage({
     documentId: 'order-2',
     estimatedReadyMinutes: 1,
     fulfillmentMethod: 'pickup',
     restaurant: daSando,
-  }), 'Il tuo ordine da Pizzeria da Sando è stato accettato. Sarà pronto tra 1 minuto per il ritiro.')
+  }), 'Il tuo ordine da Pizzeria da Sando \u00e8 stato accettato. Pronto tra 1 minuto. Per informazioni: 0300000000.')
 })
 
-test('Da Sando scheduled ready-time SMS formats the date in Italian', () => {
+test('Italian scheduled ready-time SMS formats the date in Italian', () => {
   assert.equal(buildReadyTimeSmsMessage({
     documentId: 'order-3',
     date: '2026-10-29',
     time: '19:30',
     fulfillmentMethod: 'pickup',
-    restaurant: { slug: 'da-sando', name: 'Pizzeria da Sando', timezoneId: 'Europe/Rome' },
-  }), 'Il tuo ordine da Pizzeria da Sando è stato accettato. Sarà pronto giovedì 29 ottobre 2026 alle 19:30 per il ritiro.')
+    restaurant: { slug: 'da-sando', name: 'Pizzeria da Sando', timezoneId: 'Europe/Rome', phone: '0300000000' },
+  }), 'Il tuo ordine da Pizzeria da Sando \u00e8 stato accettato. Pronto gioved\u00ec 29 ottobre 2026 alle 19:30. Per informazioni: 0300000000.')
+})
+
+test('L\'Amalfitana and Da Ciro receive Italian ready-time SMS', () => {
+  assert.equal(buildReadyTimeSmsMessage({
+    documentId: 'order-4',
+    estimatedReadyMinutes: 15,
+    fulfillmentMethod: 'pickup',
+    restaurant: { slug: 'lamalfitana', name: "L'Amalfitana", phone: '0300000001' },
+  }), "Il tuo ordine da L'Amalfitana \u00e8 stato accettato. Pronto tra 15 minuti. Per informazioni: 0300000001.")
+
+  assert.equal(buildReadyTimeSmsMessage({
+    documentId: 'order-5',
+    estimatedReadyMinutes: 15,
+    fulfillmentMethod: 'delivery',
+    restaurant: { slug: 'da-ciro', name: 'Da Ciro' },
+  }), 'Il tuo ordine da Da Ciro \u00e8 stato accettato. Pronto tra 15 minuti.')
 })
 
 test('ready-time SMS for other restaurants keeps the English default', () => {

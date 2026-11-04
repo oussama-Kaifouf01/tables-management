@@ -33,6 +33,22 @@ const DA_SANDO_DELIVERY_ZONES: DeliveryZone[] = [
   { town: 'Predore', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: null },
 ];
 
+const LAMALFITANA_DELIVERY_ZONES: DeliveryZone[] = [
+  { town: 'Poncarale', aliases: ['Polcraine'], postalCodes: [], deliveryFee: 1.5, minimumOrder: null },
+  { town: 'Montirone', aliases: [], postalCodes: [], deliveryFee: 2.5, minimumOrder: null },
+  { town: 'Flero', aliases: [], postalCodes: [], deliveryFee: 2.5, minimumOrder: null },
+  { town: 'Bagnolo Mella', aliases: [], postalCodes: [], deliveryFee: 2.5, minimumOrder: null },
+  { town: 'Borgosatollo', aliases: [], postalCodes: [], deliveryFee: 2.5, minimumOrder: null },
+  { town: 'Capriano del Colle', aliases: ['Carriano del Colle'], postalCodes: [], deliveryFee: 3, minimumOrder: null },
+  { town: 'Fenili Belasi', aliases: [], postalCodes: [], deliveryFee: 3, minimumOrder: null },
+  { town: 'San Zeno Naviglio', aliases: [], postalCodes: [], deliveryFee: 3, minimumOrder: null },
+  { town: 'Villaggio Sereno', aliases: ['Villaggio Sereno Brescia'], postalCodes: [], deliveryFee: 3, minimumOrder: null },
+  { town: 'Castel Mella', aliases: [], postalCodes: [], deliveryFee: 3, minimumOrder: null },
+  { town: 'Fornaci', aliases: ['Formaci', 'Fornaci Brescia'], postalCodes: [], deliveryFee: 3, minimumOrder: null },
+  { town: 'Azzano Mella', aliases: [], postalCodes: [], deliveryFee: 3, minimumOrder: null },
+  { town: 'Folzano', aliases: ['Folzano Brescia'], postalCodes: [], deliveryFee: 3, minimumOrder: null },
+];
+
 function optionalMoney(value: unknown): number | null {
   if (value == null || value === '') return null;
   const amount = Number(value);
@@ -78,9 +94,13 @@ export function getDeliveryZones(restaurant: any): DeliveryZone[] {
     return restaurant.deliveryZones.map(normalizeZone).filter((zone: DeliveryZone | null): zone is DeliveryZone => zone != null);
   }
 
-  return String(restaurant?.slug ?? '').trim().toLowerCase() === 'da-sando'
-    ? DA_SANDO_DELIVERY_ZONES.map((zone) => ({ ...zone, aliases: [...zone.aliases], postalCodes: [...zone.postalCodes] }))
-    : [];
+  const slug = String(restaurant?.slug ?? '').trim().toLowerCase();
+  const defaults = slug === 'da-sando'
+    ? DA_SANDO_DELIVERY_ZONES
+    : slug === 'lamalfitana'
+      ? LAMALFITANA_DELIVERY_ZONES
+      : [];
+  return defaults.map((zone) => ({ ...zone, aliases: [...zone.aliases], postalCodes: [...zone.postalCodes] }));
 }
 
 export function normalizeDeliveryZoneText(value: unknown): string {
