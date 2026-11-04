@@ -180,6 +180,7 @@ function buildContactSchema(
       : z.string().optional(),
     message: z.string().optional(),
     deliveryAddress: z.string().optional(),
+    deliveryTown: z.string().optional(),
     deliveryLocation: z.string().optional(),
     acceptedTerms: requireTerms
       ? z.literal(true, { message: t('publicBooking.errors.termsRequired') })
@@ -200,6 +201,7 @@ type ContactForm = {
   email?: string
   message?: string
   deliveryAddress?: string
+  deliveryTown?: string
   deliveryLocation?: string
   acceptedTerms: true
   [key: string]: unknown
@@ -477,6 +479,8 @@ export default function PublicBookingPage() {
     deliveryChargePerKm: number
     deliveryFlatFee: number
     method: string
+    zoneName?: string | null
+    minimumOrder?: number | null
   } | null>(null)
   const [deliveryQuoteLoading, setDeliveryQuoteLoading] = useState(false)
 
@@ -521,6 +525,7 @@ export default function PublicBookingPage() {
   )
   const deliveryChargePerKm = Number(orderSettings?.deliveryChargePerKm ?? restaurant?.deliveryChargePerKm ?? 0) || 0
   const deliveryFlatFee = Number(orderSettings?.deliveryFlatFee ?? restaurant?.deliveryFlatFee ?? 0) || 0
+  const hasDeliveryZones = (orderSettings?.deliveryZones?.length ?? 0) > 0
   const deliveryRequiresGps = deliveryFlatFee <= 0 && deliveryChargePerKm > 0
 
   const { data: ohResp, isLoading: loadingOH } = usePublicOpeningHours(
@@ -577,6 +582,7 @@ export default function PublicBookingPage() {
       email: '',
       message: '',
       deliveryAddress: '',
+      deliveryTown: '',
       deliveryLocation: '',
       acceptedTerms: false as any,
     },
@@ -779,8 +785,8 @@ export default function PublicBookingPage() {
     return typeof selected === 'string' && selected.trim().length > 0
   }) && (choiceItem?.soldByWeight !== true || Number.isInteger(selectedWeightGrams) && selectedWeightGrams >= 1 && selectedWeightGrams <= 10000000)
 
-  const requestDeliveryQuote = async (coords: { latitude: number; longitude: number }) => {
-    if (deliveryFlatFee > 0) {
+  const requestDeliveryQuote = async (coords: { latitude: number; longitude: number } | null = deliveryCoords) => {
+    if (deliveryFlatFee > 0 && !hasDeliveryZones) {
       setDeliveryQuote({
         distanceKm: 0,
         deliveryFee: deliveryFlatFee,
@@ -791,7 +797,13 @@ export default function PublicBookingPage() {
       return
     }
 
-    if (deliveryChargePerKm <= 0) {
+    if (deliveryChargePerKm <= 0 && !hasDeliveryZones) {
+      setDeliveryQuote(null)
+      return
+    }
+
+    const deliveryTown = form.getValues('deliveryTown')?.trim()
+    if (!coords && (!hasDeliveryZones || !deliveryTown)) {
       setDeliveryQuote(null)
       return
     }
@@ -799,13 +811,21 @@ export default function PublicBookingPage() {
     setDeliveryQuoteLoading(true)
     setLocationError(null)
     try {
-      const quote = await fetchPublicDeliveryQuote(slug, coords.latitude, coords.longitude)
+      const quote = await fetchPublicDeliveryQuote(
+        slug,
+        coords?.latitude ?? null,
+        coords?.longitude ?? null,
+        form.getValues('deliveryAddress'),
+        deliveryTown,
+      )
       setDeliveryQuote({
         distanceKm: Number(quote.data.distanceKm ?? 0),
         deliveryFee: Number(quote.data.deliveryFee ?? 0),
         deliveryChargePerKm: Number(quote.data.deliveryChargePerKm ?? 0),
         deliveryFlatFee: Number(quote.data.deliveryFlatFee ?? 0),
         method: quote.data.method,
+        zoneName: quote.data.zoneName ?? null,
+        minimumOrder: quote.data.minimumOrder ?? null,
       })
     } catch (err) {
       setDeliveryQuote(null)
@@ -954,7 +974,7 @@ export default function PublicBookingPage() {
 
     setCollectionFulfillment(nextFulfillment)
     setLocationError(null)
-    form.clearErrors(['deliveryAddress', 'root'])
+    form.clearErrors(['deliveryAddress', 'deliveryTown', 'root'])
     if (nextFulfillment === 'pickup') {
       setDeliveryCoords(null)
       setDeliveryQuote(null)
@@ -1007,6 +1027,7 @@ export default function PublicBookingPage() {
     setDeliveryQuote(null)
     setDeliveryQuoteLoading(false)
     form.setValue('deliveryAddress', '')
+    form.setValue('deliveryTown', '')
     form.setValue('deliveryLocation', '')
     form.clearErrors(['deliveryAddress', 'root'])
 
@@ -1416,6 +1437,15 @@ export default function PublicBookingPage() {
     if (
       effectiveMode === 'collection' &&
       collectionFulfillment === 'delivery' &&
+      hasDeliveryZones &&
+      !data.deliveryTown?.trim()
+    ) {
+      form.setError('deliveryTown', { message: 'Enter the delivery town or hamlet.' })
+      return
+    }
+    if (
+      effectiveMode === 'collection' &&
+      collectionFulfillment === 'delivery' &&
       deliveryRequiresGps &&
       !deliveryCoords
     ) {
@@ -1440,6 +1470,8 @@ export default function PublicBookingPage() {
           message: data.message,
           deliveryAddress:
             collectionFulfillment === 'delivery' ? data.deliveryAddress?.trim() || undefined : undefined,
+          deliveryTown:
+            collectionFulfillment === 'delivery' ? data.deliveryTown?.trim() || undefined : undefined,
           deliveryLocation:
             collectionFulfillment === 'delivery' ? data.deliveryLocation?.trim() || undefined : undefined,
           deliveryLatitude:
@@ -1844,13 +1876,34 @@ export default function PublicBookingPage() {
                   setDeliveryQuote(null)
                   form.clearErrors('deliveryAddress')
                 },
+                onBlur: () => {
+                  if (hasDeliveryZones && form.getValues('deliveryTown')?.trim()) {
+                    void requestDeliveryQuote(null)
+                  }
+                },
               })}
             />
+            {hasDeliveryZones && (
+              <Input
+                label="Delivery town / hamlet"
+                placeholder="Credaro, Villongo, or a nearby hamlet"
+                error={(form.formState.errors as any).deliveryTown?.message}
+                className={PUBLIC_INPUT_CLASS}
+                {...form.register('deliveryTown', {
+                  onChange: () => {
+                    setLocationError(null)
+                    setDeliveryQuote(null)
+                    form.clearErrors('deliveryTown')
+                  },
+                  onBlur: () => void requestDeliveryQuote(null),
+                })}
+              />
+            )}
             <div className="rounded-xl bg-blue-50 px-3 py-2 text-xs text-blue-700">
               {t('publicBooking.form.deliveryAgentNote')}
             </div>
             <div className="space-y-2">
-              {deliveryFlatFee > 0 ? (
+              {deliveryFlatFee > 0 && !hasDeliveryZones ? (
                 <p className="text-xs text-gray-600">
                   {t('publicBooking.collectionConfirmation.deliveryFee')}: {formatMoney(deliveryFlatFee)}
                 </p>
@@ -1877,10 +1930,15 @@ export default function PublicBookingPage() {
                     <p className="text-xs text-gray-500">{t('publicBooking.form.deliveryQuoteLoading')}</p>
                   ) : deliveryQuote ? (
                     <p className="text-xs text-gray-600">
-                      {t('publicBooking.form.deliveryQuote', {
-                        distance: deliveryQuote.distanceKm.toFixed(2),
-                        fee: formatMoney(deliveryQuote.deliveryFee),
-                      })}
+                      {deliveryQuote.zoneName
+                        ? `Delivery to ${deliveryQuote.zoneName}: ${formatMoney(deliveryQuote.deliveryFee)}`
+                        : t('publicBooking.form.deliveryQuote', {
+                            distance: deliveryQuote.distanceKm.toFixed(2),
+                            fee: formatMoney(deliveryQuote.deliveryFee),
+                          })}
+                      {deliveryQuote.minimumOrder != null && (
+                        <> · Minimum for {deliveryQuote.zoneName ?? 'this area'}: {formatMoney(deliveryQuote.minimumOrder)}</>
+                      )}
                     </p>
                   ) : (
                     <p className="text-xs text-gray-500">

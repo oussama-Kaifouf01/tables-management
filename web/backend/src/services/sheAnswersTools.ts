@@ -57,12 +57,13 @@ export function buildSheAnswersServerTools(
   if (options.allowOrders === true) {
     tools.push({
       name: 'get_menu',
-      description: `Fetch the compact live menu for this restaurant. An unfiltered call returns the entire available menu in one response, regardless of page or pageSize, and meta.hasMore is false. Use q or category to narrow the menu for a targeted lookup; those filtered results may be paginated, so use page when meta.hasMore is true. Returns data[].id, name, price, optional soldByWeight, priceUnit and estimatedWeightGramsPerPiece, regularPrice and promotion, includes, variants, and optionGroupId, plus top-level optionGroups. Treat price as the current price to quote. For soldByWeight items, priceUnit is kg and both item and variant prices are per kilogram. If the caller gives a piece count, only estimate grams when estimatedWeightGramsPerPiece is present. Explain that weighted prices are estimates until weighing and are paid at collection. When promotion is present, regularPrice is the non-promotional price and promotion.label describes the active offer. Always call this before answering questions about menu prices, discounts, or promotions, and before discussing menu items or creating an order. If the caller asks about a weekday offer, include the date when known and use the returned price; do not quote regularPrice as the current price while promotion is active. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Fetch the compact live menu for this restaurant. An unfiltered call returns the entire available menu in one response, regardless of page or pageSize, and meta.hasMore is false. Use q or category to narrow the menu for a targeted lookup; those filtered results may be paginated, so use page when meta.hasMore is true. Returns data[].id, name, price, optional soldByWeight, priceUnit and estimatedWeightGramsPerPiece, regularPrice and promotion, includes, variants, and optionGroupId, plus top-level optionGroups. Treat price as the authoritative current price to quote and charge. For soldByWeight items, priceUnit is kg and both item and variant prices are per kilogram. If the caller gives a piece count, only estimate grams when estimatedWeightGramsPerPiece is present. Explain that weighted prices are estimates until weighing and are paid at collection. When promotion is present, regularPrice is the non-promotional price and promotion.label describes the active offer. Always call this before answering questions about menu prices, discounts, or promotions, and before discussing menu items or creating an order. Always send the order's local date, using currentDate from check_order_settings for an order today and the requested date for a scheduled order; send the order time when known. Quote the returned price, never regularPrice, while a promotion is active. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/agent-menu`,
       method: 'GET',
       parameters: [
         { name: 'slug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
-        { name: 'date', type: 'string', description: 'Order date in YYYY-MM-DD format when known, used for weekday promotions', required: false },
+        { name: 'date', type: 'string', description: 'Order date in YYYY-MM-DD format in the restaurant timezone. For an order today, use currentDate from check_order_settings.', required: false },
+        { name: 'time', type: 'string', description: 'Order time in HH:MM 24-hour format when known, used for time-limited promotions.', required: false },
         { name: 'q', type: 'string', description: 'Optional search text for an item, deal, topping, or menu section, e.g. "arancini", "dessert", "pizza"', required: false },
         { name: 'category', type: 'string', description: 'Optional category/section name from meta.categories, e.g. "Pizza", "Desserts", "Drinks"', required: false },
         { name: 'page', type: 'number', description: 'Optional page number for filtered searches when meta.hasMore is true; ignored for a full-menu request.', required: false },
@@ -72,7 +73,7 @@ export function buildSheAnswersServerTools(
 
     tools.push({
       name: 'check_order_settings',
-      description: `Check whether pickup or delivery ordering is currently enabled, including whether ASAP orders are accepted right now and whether delivery has a flat fee or per-km charge. Use this before proceeding with an ASAP order. The restaurant slug is always "${restaurantSlug}".`,
+      description: `Check pickup and delivery settings, local date/time, ASAP availability, and delivery fees/minimums by town. For delivery, use the returned deliveryZones to quote the destination's fee and minimum. The restaurant slug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/order-settings`,
       method: 'GET',
       parameters: [
@@ -104,8 +105,21 @@ export function buildSheAnswersServerTools(
     });
 
     tools.push({
+      name: 'validate_address',
+      description: `Validate a delivery street address before creating a delivery order. Ask for the street, building number, and town, then call this tool. Use data.formattedAddress, data.town, data.lat, and data.lng in create_order. If found is false, ask the caller to repeat or spell the street. If inDeliveryZone is false, offer pickup and do not create a delivery order. If minimumOrder is returned, ensure the discounted item subtotal meets it before confirming. The restaurant slug is always "${restaurantSlug}".`,
+      url: `${strapiPublicBase}/api/public/validate-address`,
+      method: 'POST',
+      parameters: [
+        { name: 'restaurantSlug', type: 'string', description: `Restaurant slug - always use: ${restaurantSlug}`, required: true },
+        { name: 'town', type: 'string', description: 'Destination town or hamlet as spoken by the caller', required: true },
+        { name: 'street', type: 'string', description: 'Street name as spoken by the caller', required: true },
+        { name: 'number', type: 'string', description: 'Building number as spoken by the caller', required: true },
+      ],
+    });
+
+    tools.push({
       name: 'create_order',
-      description: `Create a pickup or delivery menu order after confirming all details with the caller. Always call get_menu first. The restaurantSlug is always "${restaurantSlug}".`,
+      description: `Create a pickup or delivery menu order after confirming all details with the caller. Always call get_menu first. For delivery, call validate_address and pass its formatted address, town, and coordinates. If the server rejects the subtotal for a zone minimum, offer to add items or switch to pickup. The restaurantSlug is always "${restaurantSlug}".`,
       url: `${strapiPublicBase}/api/public/orders`,
       method: 'POST',
       parameters: [
@@ -127,6 +141,7 @@ export function buildSheAnswersServerTools(
         { name: 'guestPhone', type: 'string', description: "Guest's phone number", required: true },
         { name: 'guestEmail', type: 'string', description: "Guest's email address (optional)", required: false },
         { name: 'deliveryAddress', type: 'string', description: 'Full delivery address. Required for delivery orders.', required: false },
+        { name: 'deliveryTown', type: 'string', description: 'Validated destination town or hamlet for a delivery order.', required: false },
         { name: 'deliveryLocation', type: 'string', description: 'Optional map link or delivery location detail. Required only when delivery is charged per km, not when the restaurant has a flat delivery fee.', required: false },
         { name: 'deliveryLatitude', type: 'number', description: 'Optional delivery latitude. Required only when the restaurant charges delivery per km.', required: false },
         { name: 'deliveryLongitude', type: 'number', description: 'Optional delivery longitude. Required only when the restaurant charges delivery per km.', required: false },

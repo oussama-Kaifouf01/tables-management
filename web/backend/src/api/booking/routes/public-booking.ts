@@ -109,6 +109,15 @@ export default {
       },
     },
     {
+      method: 'POST',
+      path: '/public/validate-address',
+      handler: 'public-booking.validateDeliveryAddress',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
       method: 'GET',
       path: '/public/customer-profile',
       handler: 'public-booking.lookupCustomerProfile',

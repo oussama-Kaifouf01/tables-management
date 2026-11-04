@@ -108,6 +108,13 @@
     "deliveryLocation": {
       "type": "string"
     },
+    "deliveryZoneName": {
+      "type": "string"
+    },
+    "deliveryMinimumOrder": {
+      "type": "decimal",
+      "min": 0
+    },
     "deliveryLatitude": {
       "type": "decimal"
     },

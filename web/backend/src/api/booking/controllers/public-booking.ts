@@ -10,6 +10,8 @@ import {
 } from '../../../services/revolutMerchant';
 import { refreshRevolutOrderPaymentStatus } from '../../../services/revolutOrderReconciliation';
 import { publishOrderCreated } from '../../customer-order/content-types/customer-order/lifecycles';
+import { geocodeDeliveryAddress } from '../../../services/deliveryAddressValidation';
+import { findDeliveryZone, getDeliveryZones } from '../../../utils/deliveryZones';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
 type Coordinates = { latitude: number; longitude: number };
 
@@ -258,6 +260,8 @@ function orderStatusPayload(order: any) {
     subtotal,
     deliveryDistanceKm: Number(order.deliveryDistanceKm ?? 0),
     deliveryFee,
+    deliveryZoneName: order.deliveryZoneName ?? order.metadata?.deliveryZone?.town ?? null,
+    deliveryMinimumOrder: order.deliveryMinimumOrder ?? order.metadata?.deliveryZone?.minimumOrder ?? null,
     discountAmount,
     discountCode: order.discountCode ?? order.metadata?.coupon?.code ?? null,
     coupon: order.metadata?.coupon ?? null,
@@ -792,9 +796,41 @@ async function getRouteDistanceKm(origin: Coordinates, destination: Coordinates)
   };
 }
 
-async function calculateDeliveryCharge(restaurant: any, destination: Coordinates | null) {
+async function calculateDeliveryCharge(
+  restaurant: any,
+  destination: Coordinates | null,
+  deliveryAddress?: string | null,
+  deliveryTown?: string | null,
+  requireConfiguredZone = false,
+) {
+  const zones = getDeliveryZones(restaurant);
+  const zone = findDeliveryZone(zones, {
+    town: deliveryTown,
+    address: deliveryAddress,
+    coordinates: destination,
+  });
+  if (zones.length > 0 && (requireConfiguredZone || deliveryAddress || deliveryTown) && !zone) {
+    throw new Error('Delivery address outside delivery zones');
+  }
+
   const flatFee = Math.max(0, Number(restaurant?.deliveryFlatFee ?? 0) || 0);
   const rate = Math.max(0, Number(restaurant?.deliveryChargePerKm ?? 0) || 0);
+  if (zone?.deliveryFee != null) {
+    const deliveryFee = roundMoney(zone.deliveryFee);
+    return {
+      enabled: true,
+      originConfigured: isValidCoordinates(coordinatesFromAddress(restaurant?.address)),
+      destinationConfigured: isValidCoordinates(destination),
+      distanceKm: 0,
+      deliveryFee,
+      deliveryChargePerKm: 0,
+      deliveryFlatFee: deliveryFee,
+      method: 'zone' as const,
+      zoneName: zone.town,
+      minimumOrder: zone.minimumOrder,
+    };
+  }
+
   if (flatFee > 0) {
     return {
       enabled: true,
@@ -805,6 +841,7 @@ async function calculateDeliveryCharge(restaurant: any, destination: Coordinates
       deliveryChargePerKm: 0,
       deliveryFlatFee: roundMoney(flatFee),
       method: 'flat' as const,
+      ...(zone ? { zoneName: zone.town, minimumOrder: zone.minimumOrder } : {}),
     };
   }
 
@@ -818,6 +855,7 @@ async function calculateDeliveryCharge(restaurant: any, destination: Coordinates
       deliveryChargePerKm: 0,
       deliveryFlatFee: 0,
       method: 'disabled',
+      ...(zone ? { zoneName: zone.town, minimumOrder: zone.minimumOrder } : {}),
     };
   }
 
@@ -840,6 +878,7 @@ async function calculateDeliveryCharge(restaurant: any, destination: Coordinates
     deliveryChargePerKm: rate,
     deliveryFlatFee: 0,
     method: route.method,
+    ...(zone ? { zoneName: zone.town, minimumOrder: zone.minimumOrder } : {}),
   };
 }
 
@@ -2322,6 +2361,7 @@ export default {
           'timezoneId',
           'deliveryChargePerKm',
           'deliveryFlatFee',
+          'deliveryZones',
           'onlinePaymentsEnabled',
           'onlinePaymentsOptional',
           'onlinePaymentProvider',
@@ -2358,6 +2398,13 @@ export default {
         deliveryOrderSlotCapacity: Number(restaurant.bookingPageConfig?.deliveryOrderSlotCapacity ?? 0),
         deliveryChargePerKm: Number(restaurant.deliveryChargePerKm ?? 0),
         deliveryFlatFee: Number(restaurant.deliveryFlatFee ?? 0),
+        deliveryZones: getDeliveryZones(restaurant).map((zone) => ({
+          ...zone,
+          deliveryFee: zone.deliveryFee ?? (Number(restaurant.deliveryFlatFee ?? 0) > 0
+            ? Number(restaurant.deliveryFlatFee)
+            : null),
+          usesRestaurantFeeFallback: zone.deliveryFee == null,
+        })),
         deliveryOriginConfigured: isValidCoordinates(coordinatesFromAddress(restaurant.address)),
         onlinePaymentsEnabled: revolutConfig.enabled,
         onlinePaymentsOptional: revolutConfig.optional,
@@ -2373,12 +2420,14 @@ export default {
 
   async getDeliveryQuote(ctx: any) {
     const strapiInstance = strapi as any;
-    const { slug, latitude, longitude, lat, lng } = ctx.query as {
+    const { slug, latitude, longitude, lat, lng, address, town } = ctx.query as {
       slug?: string;
       latitude?: string;
       longitude?: string;
       lat?: string;
       lng?: string;
+      address?: string;
+      town?: string;
     };
 
     if (!slug) return ctx.badRequest('Missing required query param: slug.');
@@ -2386,22 +2435,28 @@ export default {
       latitude: parseCoordinate(latitude ?? lat) ?? NaN,
       longitude: parseCoordinate(longitude ?? lng) ?? NaN,
     };
-    if (!isValidCoordinates(destination)) {
-      return ctx.badRequest('Valid latitude and longitude are required.');
-    }
 
     const restaurants = await strapiInstance
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee'],
+        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryZones'],
         populate: { address: true },
       });
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
+    if (!isValidCoordinates(destination) && !address?.trim() && !town?.trim()) {
+      return ctx.badRequest('A delivery address or valid latitude and longitude are required.');
+    }
 
     try {
-      const quote = await calculateDeliveryCharge(restaurant, destination);
+      const quote = await calculateDeliveryCharge(
+        restaurant,
+        isValidCoordinates(destination) ? destination : null,
+        address,
+        town,
+        Boolean(address?.trim() || town?.trim()),
+      );
       ctx.body = {
         data: {
           ...quote,
@@ -2410,6 +2465,95 @@ export default {
       };
     } catch (err: any) {
       return ctx.badRequest(err?.message ?? 'Could not calculate delivery fee.');
+    }
+  },
+
+  async validateDeliveryAddress(ctx: any) {
+    const strapiInstance = strapi as any;
+    const body = ctx.request.body ?? {};
+    const slug = String(body.restaurantSlug ?? body.slug ?? '').trim();
+    const street = String(body.street ?? '').trim();
+    const number = String(body.number ?? '').trim();
+    const town = String(body.town ?? '').trim();
+    if (!slug || !street || !number || !town) {
+      return ctx.badRequest('restaurantSlug, street, number, and town are required.');
+    }
+
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      filters: { slug: { $eq: slug } },
+      fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryZones'],
+      populate: { address: true },
+      pagination: { pageSize: 1 },
+    });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    try {
+      const results = await geocodeDeliveryAddress({ street, number, town, restaurant });
+      const zones = getDeliveryZones(restaurant);
+      const requestedZone = findDeliveryZone(zones, { town });
+      const normalizedStreet = normalizedKey(street);
+      const normalizedNumber = normalizedKey(number);
+      const match = results.find((result) => {
+        const resultStreet = normalizedKey(result.street);
+        const streetMatches = resultStreet.includes(normalizedStreet) || normalizedStreet.includes(resultStreet);
+        const numberMatches = result.number != null && normalizedKey(result.number) === normalizedNumber;
+        if (!streetMatches || !numberMatches) return false;
+        if (zones.length === 0) return true;
+        if (requestedZone) return findDeliveryZone(zones, { town: result.town }) === requestedZone;
+        return normalizedKey(result.town) === normalizedKey(town);
+      }) ?? null;
+
+      if (!match) {
+        ctx.body = {
+          data: {
+            found: false,
+            formattedAddress: null,
+            street: null,
+            number: null,
+            town: null,
+            lat: null,
+            lng: null,
+            inDeliveryZone: false,
+            zoneName: null,
+            deliveryFee: null,
+            minimumOrder: null,
+            alternatives: results.map((result) => result.formattedAddress),
+          },
+        };
+        return;
+      }
+
+      const zone = zones.length > 0 ? requestedZone : null;
+      const quote = zone || zones.length === 0
+        ? await calculateDeliveryCharge(
+            restaurant,
+            { latitude: match.latitude, longitude: match.longitude },
+            match.formattedAddress,
+            zone?.town ?? match.town,
+          )
+        : null;
+      ctx.body = {
+        data: {
+          found: true,
+          formattedAddress: match.formattedAddress,
+          street: match.street,
+          number: match.number,
+          town: zone?.town ?? match.town,
+          lat: match.latitude,
+          lng: match.longitude,
+          inDeliveryZone: zones.length === 0 || zone != null,
+          zoneName: zone?.town ?? null,
+          deliveryFee: quote?.deliveryFee ?? null,
+          minimumOrder: zone?.minimumOrder ?? null,
+          alternatives: results
+            .filter((result) => result !== match)
+            .map((result) => result.formattedAddress),
+        },
+      };
+    } catch (err: any) {
+      strapiInstance.log?.warn?.(`[delivery-address] validation failed for restaurant ${slug}: ${err?.message ?? 'unknown error'}`);
+      return ctx.internalServerError('Address validation is temporarily unavailable.');
     }
   },
 
@@ -2545,6 +2689,7 @@ export default {
     const fulfillmentMethodInput = body.fulfillmentMethod as 'pickup' | 'collection' | 'delivery' | undefined;
     const deliveryAddress = body.deliveryAddress as string | undefined;
     const deliveryLocation = body.deliveryLocation as string | undefined;
+    const deliveryTown = typeof body.deliveryTown === 'string' ? body.deliveryTown.trim() : undefined;
     const asap = body.asap === true || body.asap === 'true';
     const isLegacyCollectionSource = inputSource === 'collection';
     const bookingKind =
@@ -2589,7 +2734,7 @@ export default {
 
     const badOrderRequest = async (message: string, details: Record<string, unknown> = {}) => {
       await notifyOrderRequestFailed(message, { status: 400, ...details });
-      return ctx.badRequest(message);
+      return ctx.badRequest(message, details);
     };
 
     const forbiddenOrderRequest = async (message: string, details: Record<string, unknown> = {}) => {
@@ -2624,6 +2769,7 @@ export default {
         'sheAnswersAllowOrders',
         'deliveryChargePerKm',
         'deliveryFlatFee',
+        'deliveryZones',
         'currency',
         'onlinePaymentsEnabled',
         'onlinePaymentsOptional',
@@ -2700,9 +2846,18 @@ export default {
     let deliveryQuote: Awaited<ReturnType<typeof calculateDeliveryCharge>> | null = null;
     if (bookingKind === 'order' && fulfillmentMethod === 'delivery') {
       try {
-        deliveryQuote = await calculateDeliveryCharge(restaurant, deliveryCoordinates);
+        deliveryQuote = await calculateDeliveryCharge(
+          restaurant,
+          deliveryCoordinates,
+          deliveryAddress,
+          deliveryTown,
+          true,
+        );
       } catch (err: any) {
-        return badOrderRequest(err?.message ?? 'Could not calculate delivery fee.');
+        const message = err?.message ?? 'Could not calculate delivery fee.';
+        return badOrderRequest(message, message === 'Delivery address outside delivery zones'
+          ? { code: 'outside_delivery_zone', town: deliveryTown ?? null }
+          : {});
       }
     }
 
@@ -2725,7 +2880,7 @@ export default {
     });
 
     let isImmediateFallback = false;
-    if (bookingKind === 'order' && effectiveAsap.acceptAsapOrders && !asap && !matchingOH) {
+    if (bookingKind === 'order' && fulfillmentMethod !== 'delivery' && effectiveAsap.acceptAsapOrders && !asap && !matchingOH) {
       const selectedAt = new Date(`${date}T${time}:00`);
       const now = new Date();
       const diffMs = Math.abs(selectedAt.getTime() - now.getTime());
@@ -2734,6 +2889,7 @@ export default {
 
     const isAsapCollectionOrder =
       bookingKind === 'order' &&
+      fulfillmentMethod !== 'delivery' &&
       effectiveAsap.acceptAsapOrders &&
       (asap || isImmediateFallback);
 
@@ -2885,6 +3041,21 @@ export default {
       }
       const currency = String(restaurant.currency ?? 'EUR').trim().toUpperCase() || 'EUR';
       const totals = await calculatePreOrderTotal(strapiInstance, preOrderItems, deliveryQuote?.deliveryFee ?? 0, restaurant, date, time);
+      const deliveryMinimum = deliveryQuote?.minimumOrder == null
+        ? null
+        : Math.max(0, Number(deliveryQuote.minimumOrder) || 0);
+      if (fulfillmentMethod === 'delivery' && deliveryMinimum != null && totals.subtotal < deliveryMinimum) {
+        const town = deliveryQuote?.zoneName ?? deliveryTown ?? 'this area';
+        const missing = roundMoney(deliveryMinimum - totals.subtotal);
+        const minimumLabel = new Intl.NumberFormat('it-IT', { style: 'currency', currency }).format(deliveryMinimum);
+        return badOrderRequest(`Minimum order for ${town} is ${minimumLabel}`, {
+          code: 'minimum_order_not_met',
+          town,
+          minimumOrder: deliveryMinimum,
+          subtotal: totals.subtotal,
+          missing,
+        });
+      }
       const couponPreview = await getCouponPreview(
         strapiInstance,
         restaurant,
@@ -2904,6 +3075,15 @@ export default {
       const orderMetadata = {
         ...metadata,
         ...(orderSlotConfig.enabled ? { slotCapacityManaged: true } : {}),
+        ...(deliveryQuote?.zoneName
+          ? {
+              deliveryZone: {
+                town: deliveryQuote.zoneName,
+                minimumOrder: deliveryQuote.minimumOrder ?? null,
+                deliveryFee: deliveryQuote.deliveryFee ?? null,
+              },
+            }
+          : {}),
         ...(couponPreview?.valid
           ? {
               coupon: {
@@ -2976,6 +3156,8 @@ export default {
               asap: isAsapCollectionOrder,
               deliveryAddress: deliveryAddress?.trim() || null,
               deliveryLocation: deliveryLocation?.trim() || null,
+              deliveryZoneName: deliveryQuote?.zoneName ?? null,
+              deliveryMinimumOrder: deliveryQuote?.minimumOrder ?? null,
               deliveryLatitude: deliveryCoordinates?.latitude ?? null,
               deliveryLongitude: deliveryCoordinates?.longitude ?? null,
               deliveryDistanceKm: deliveryQuote?.distanceKm ?? 0,
@@ -3182,6 +3364,8 @@ export default {
           entity: 'customer-order',
           deliveryDistanceKm: deliveryQuote?.distanceKm ?? 0,
           deliveryFee: deliveryQuote?.deliveryFee ?? 0,
+          deliveryZoneName: deliveryQuote?.zoneName ?? null,
+          deliveryMinimumOrder: deliveryQuote?.minimumOrder ?? null,
           deliveryChargePerKm: deliveryQuote?.deliveryChargePerKm ?? 0,
           deliveryFlatFee: deliveryQuote?.deliveryFlatFee ?? 0,
           paymentMethod,

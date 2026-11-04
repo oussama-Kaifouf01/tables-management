@@ -5,6 +5,17 @@ import { toast } from 'sonner'
 export type Plan = 'free' | 'pro' | 'enterprise'
 export type POSMode = 'integrated' | 'standalone' | 'hybrid'
 
+export interface DeliveryZone {
+  town: string
+  aliases?: string[]
+  postalCodes?: string[]
+  deliveryFee: number | string | null
+  minimumOrder: number | string | null
+  center?: { latitude: number; longitude: number } | null
+  radiusKm?: number | null
+  polygon?: Array<{ latitude: number; longitude: number }>
+}
+
 export interface Restaurant {
   id: number
   documentId: string
@@ -26,6 +37,7 @@ export interface Restaurant {
   asapManualUntil?: string | null
   deliveryChargePerKm?: number | string
   deliveryFlatFee?: number | string
+  deliveryZones?: DeliveryZone[] | null
   onlinePaymentsEnabled?: boolean
   onlinePaymentsOptional?: boolean
   onlinePaymentProvider?: 'revolut'

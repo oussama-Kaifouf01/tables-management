@@ -4,6 +4,7 @@ import fs from 'fs/promises';
 import sharp from 'sharp';
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
 import { getEffectiveAsapAvailability } from '../../../utils/asapAvailability';
+import { getDeliveryZones } from '../../../utils/deliveryZones';
 import { getGlobalRevolutSandboxStatus } from '../../../services/revolutMerchant';
 
 const DEFAULT_RECEIVER_ADMIN_EMAILS = ['paulo@gmail.com'];
@@ -178,6 +179,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       return {
         ...restaurant,
         receiptTemplate: source?.receiptTemplate ?? 'classic',
+        deliveryZones: getDeliveryZones(source ?? restaurant),
         ...(asap
           ? {
               asapScheduleOpen: asap.asapScheduleOpen,

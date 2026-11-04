@@ -175,6 +175,7 @@ interface PublicBookingPayload {
   source?: string
   fulfillmentMethod?: 'pickup' | 'delivery'
   deliveryAddress?: string
+  deliveryTown?: string
   deliveryLocation?: string
   deliveryLatitude?: number
   deliveryLongitude?: number
@@ -211,7 +212,9 @@ export interface PublicDeliveryQuote {
   deliveryFee: number
   deliveryChargePerKm: number
   deliveryFlatFee: number
-  method: 'route' | 'estimated' | 'flat' | 'disabled'
+  method: 'route' | 'estimated' | 'flat' | 'zone' | 'disabled'
+  zoneName?: string | null
+  minimumOrder?: number | null
   currency: string
 }
 
@@ -220,6 +223,13 @@ export interface PublicOrderSettings {
   currentDate: string
   deliveryChargePerKm: number
   deliveryFlatFee: number
+  deliveryZones?: Array<{
+    town: string
+    aliases: string[]
+    deliveryFee: number | null
+    minimumOrder: number | null
+    usesRestaurantFeeFallback?: boolean
+  }>
   deliveryOrderSlotIntervalMinutes: number
   deliveryOrderSlotCapacity: number
 }
@@ -267,11 +277,19 @@ export function usePublicOrderAvailability(
   })
 }
 
-export async function fetchPublicDeliveryQuote(slug: string, latitude: number, longitude: number) {
+export async function fetchPublicDeliveryQuote(
+  slug: string,
+  latitude: number | null,
+  longitude: number | null,
+  address?: string,
+  town?: string,
+) {
   return strapiGet<PublicDeliveryQuote>('/api/public/delivery-quote', {
     slug,
-    latitude,
-    longitude,
+    ...(latitude != null ? { latitude } : {}),
+    ...(longitude != null ? { longitude } : {}),
+    ...(address?.trim() ? { address: address.trim() } : {}),
+    ...(town?.trim() ? { town: town.trim() } : {}),
   })
 }
 

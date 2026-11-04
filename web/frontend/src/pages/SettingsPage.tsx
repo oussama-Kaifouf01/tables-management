@@ -10,7 +10,7 @@ import { Tooltip } from '@/components/ui/Tooltip'
 import { fadeInUp } from '@/lib/motion'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { useMyRestaurant, useUpdateRestaurant, useMyUsage, type Plan, type POSMode } from '@/lib/queries/useRestaurants'
+import { useMyRestaurant, useUpdateRestaurant, useMyUsage, type DeliveryZone, type Plan, type POSMode } from '@/lib/queries/useRestaurants'
 import { useApiKeys, useGenerateApiKey, useRevokeApiKey } from '@/lib/queries/useApiKeys'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useUIStore } from '@/lib/store/useUIStore'
@@ -31,6 +31,7 @@ import type { POSOrder } from '@/lib/types/pos'
 
 type SettingsTab = 'identity' | 'features' | 'appearance' | 'api-keys' | 'notifications' | 'usage'
 type RestaurantSettingsTab = 'profile' | 'location' | 'delivery' | 'payments' | 'public-link' | 'receipt'
+type DeliveryZoneFormRow = { town: string; aliases: string; postalCodes: string; deliveryFee: string; minimumOrder: string }
 
 function normalizeDeliveryPricing(flatFee?: number, chargePerKm?: number) {
   const deliveryFlatFee = Math.max(0, Number(flatFee ?? 0) || 0)
@@ -177,6 +178,7 @@ function IdentityTab() {
   const restaurant = Array.isArray((resp as any)?.data) ? (resp as any).data[0] : null
   const { setLanguageCode } = useAppStore()
   const [restaurantTab, setRestaurantTab] = useState<RestaurantSettingsTab>('profile')
+  const [deliveryZones, setDeliveryZones] = useState<DeliveryZoneFormRow[]>([])
   const timezoneOptions = useMemo(
     () => timezoneOptionsFor(restaurant?.timezoneId),
     [restaurant?.timezoneId],
@@ -241,6 +243,13 @@ function IdentityTab() {
         latitude: restaurant.address?.latitude != null ? String(restaurant.address.latitude) : '',
         longitude: restaurant.address?.longitude != null ? String(restaurant.address.longitude) : '',
       })
+      setDeliveryZones((Array.isArray(restaurant.deliveryZones) ? restaurant.deliveryZones : []).map((zone: DeliveryZone) => ({
+        town: zone.town ?? '',
+        aliases: (zone.aliases ?? []).join(', '),
+        postalCodes: (zone.postalCodes ?? []).join(', '),
+        deliveryFee: zone.deliveryFee == null ? '' : String(zone.deliveryFee),
+        minimumOrder: zone.minimumOrder == null ? '' : String(zone.minimumOrder),
+      })))
     }
   }, [restaurant?.documentId])
 
@@ -260,6 +269,15 @@ function IdentityTab() {
       timezoneId: data.timezoneId || 'UTC',
       deliveryFlatFee: deliveryPricing.deliveryFlatFee,
       deliveryChargePerKm: deliveryPricing.deliveryChargePerKm,
+      deliveryZones: deliveryZones
+        .filter((zone) => zone.town.trim())
+        .map((zone) => ({
+          town: zone.town.trim(),
+          aliases: zone.aliases.split(',').map((value) => value.trim()).filter(Boolean),
+          postalCodes: zone.postalCodes.split(',').map((value) => value.trim()).filter(Boolean),
+          deliveryFee: optionalNumber(zone.deliveryFee) ?? null,
+          minimumOrder: optionalNumber(zone.minimumOrder) ?? null,
+        })),
       onlinePaymentsEnabled: data.onlinePaymentsEnabled === true,
       onlinePaymentsOptional: data.onlinePaymentsOptional !== false,
       onlinePaymentProvider: 'revolut',
@@ -484,6 +502,81 @@ function IdentityTab() {
                   </p>
                   <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-xs text-[var(--color-text-secondary)]">
                     Delivery distance is calculated from the restaurant GPS in the Location tab to the customer's pinned delivery location.
+                  </div>
+                  <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">Delivery zones</h3>
+                        <p className="mt-1 max-w-2xl text-xs text-[var(--color-text-muted)]">
+                          Match by town or alias. A blank zone fee uses the restaurant's existing fee. The minimum is checked against the discounted item subtotal, excluding delivery.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setDeliveryZones((zones) => [...zones, { town: '', aliases: '', postalCodes: '', deliveryFee: '', minimumOrder: '' }])}
+                      >
+                        <Plus className="mr-1 h-4 w-4" /> Add zone
+                      </Button>
+                    </div>
+                    {deliveryZones.length === 0 ? (
+                      <p className="text-xs text-[var(--color-text-muted)]">No delivery zones configured. The restaurant's existing delivery fee applies to all addresses.</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {deliveryZones.map((zone, index) => (
+                          <div key={index} className="grid gap-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-3 sm:grid-cols-2 xl:grid-cols-[1.1fr_1.4fr_1.2fr_0.8fr_0.8fr_auto]">
+                            <Input
+                              label="Town / hamlet"
+                              value={zone.town}
+                              onChange={(event) => setDeliveryZones((zones) => zones.map((entry, row) => row === index ? { ...entry, town: event.target.value } : entry))}
+                              placeholder="Credaro"
+                            />
+                            <Input
+                              label="Aliases"
+                              value={zone.aliases}
+                              onChange={(event) => setDeliveryZones((zones) => zones.map((entry, row) => row === index ? { ...entry, aliases: event.target.value } : entry))}
+                              placeholder="Frazione names, comma separated"
+                            />
+                            <Input
+                              label="Postcodes"
+                              value={zone.postalCodes}
+                              onChange={(event) => setDeliveryZones((zones) => zones.map((entry, row) => row === index ? { ...entry, postalCodes: event.target.value } : entry))}
+                              placeholder="Optional, comma separated"
+                            />
+                            <Input
+                              label="Fee"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={zone.deliveryFee}
+                              onChange={(event) => setDeliveryZones((zones) => zones.map((entry, row) => row === index ? { ...entry, deliveryFee: event.target.value } : entry))}
+                              placeholder="Use default"
+                            />
+                            <Input
+                              label="Minimum"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={zone.minimumOrder}
+                              onChange={(event) => setDeliveryZones((zones) => zones.map((entry, row) => row === index ? { ...entry, minimumOrder: event.target.value } : entry))}
+                              placeholder="No minimum"
+                            />
+                            <div className="flex items-end">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                aria-label={`Remove ${zone.town || `zone ${index + 1}`}`}
+                                onClick={() => setDeliveryZones((zones) => zones.filter((_entry, row) => row !== index))}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

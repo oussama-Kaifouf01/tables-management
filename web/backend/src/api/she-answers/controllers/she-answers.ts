@@ -1902,6 +1902,7 @@ export default {
           'documentId',
           'name',
           'slug',
+          'phone',
           'readyTimeSmsFromNumber',
           'readyTimeMessageTemplate',
         ],
@@ -1912,7 +1913,7 @@ export default {
 
       restaurant = await (strapi as any).documents('api::restaurant.restaurant').findOne({
         documentId: restaurantDocumentId,
-        fields: ['documentId', 'name', 'slug'],
+        fields: ['documentId', 'name', 'slug', 'phone'],
       });
     }
     if (!restaurant) return ctx.notFound('Restaurant not found.');
