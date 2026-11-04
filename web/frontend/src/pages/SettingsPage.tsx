@@ -508,7 +508,7 @@ function IdentityTab() {
                       <div>
                         <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">Delivery zones</h3>
                         <p className="mt-1 max-w-2xl text-xs text-[var(--color-text-muted)]">
-                          Match by town or alias. A blank zone fee uses the restaurant's existing fee. The minimum is checked against the discounted item subtotal, excluding delivery.
+                          Edit towns, aliases, fees, and minimums here. After saving, customer quotes and order checks use these zones. A blank zone fee uses the restaurant's existing fee. The minimum is checked against the discounted item subtotal, excluding delivery.
                         </p>
                       </div>
                       <Button

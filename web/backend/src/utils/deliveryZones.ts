@@ -15,22 +15,22 @@ export interface DeliveryZone {
 }
 
 const DA_SANDO_DELIVERY_ZONES: DeliveryZone[] = [
-  { town: 'Credaro', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: 10 },
-  { town: 'Villongo', aliases: ['San Filastro', "Sant'Alessandro"], postalCodes: [], deliveryFee: null, minimumOrder: 10 },
-  { town: 'Gandosso Basso', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: 15 },
-  { town: 'Castelli Calepio', aliases: ['Tagliuno', 'Cividino', 'Quintano'], postalCodes: [], deliveryFee: null, minimumOrder: 15 },
-  { town: 'Sarnico', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: 20 },
-  { town: 'Viadanica', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: 20 },
-  { town: 'Adrara San Martino', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: 20 },
-  { town: 'Capriolo', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: 20 },
-  { town: 'Gandosso Alto', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: null },
-  { town: 'Adrara San Rocco', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: null },
-  { town: 'Foresto Sparso', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: null },
-  { town: 'Paratico', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: null },
-  { town: 'Telgate', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: null },
-  { town: 'Grumello del Monte', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: null },
-  { town: 'Bolgare', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: null },
-  { town: 'Predore', aliases: [], postalCodes: [], deliveryFee: null, minimumOrder: null },
+  { town: 'Credaro', aliases: [], postalCodes: [], deliveryFee: 1, minimumOrder: 10 },
+  { town: 'Villongo', aliases: ['San Filastro', "Sant'Alessandro"], postalCodes: [], deliveryFee: 2, minimumOrder: 10 },
+  { town: 'Gandosso Basso', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: 15 },
+  { town: 'Castelli Calepio', aliases: ['Tagliuno', 'Cividino', 'Quintano'], postalCodes: [], deliveryFee: 2, minimumOrder: 15 },
+  { town: 'Sarnico', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: 20 },
+  { town: 'Viadanica', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: 20 },
+  { town: 'Adrara San Martino', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: 20 },
+  { town: 'Capriolo', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: 20 },
+  { town: 'Gandosso Alto', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: 25 },
+  { town: 'Adrara San Rocco', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: 40 },
+  { town: 'Foresto Sparso', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: null },
+  { town: 'Paratico', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: null },
+  { town: 'Telgate', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: null },
+  { town: 'Grumello del Monte', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: null },
+  { town: 'Bolgare', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: null },
+  { town: 'Predore', aliases: [], postalCodes: [], deliveryFee: 2, minimumOrder: null },
 ];
 
 const LAMALFITANA_DELIVERY_ZONES: DeliveryZone[] = [
