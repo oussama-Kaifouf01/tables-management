@@ -182,7 +182,8 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
     const pushTargets = tokens
       .filter((t) => !nativeSucceededPushTokenIds.has(t.documentId))
       .filter((t) => {
-        const valid = t.token && Expo.isExpoPushToken(t.token)
+        if (typeof t.token !== 'string' || !t.token.trim()) return false
+        const valid = Expo.isExpoPushToken(t.token)
         if (!valid) {
           recordSunmiDiagnosticEvent({
             eventType: 'server_push_invalid_token',

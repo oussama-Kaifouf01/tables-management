@@ -5,7 +5,7 @@
     "singularName": "device-push-token",
     "pluralName": "device-push-tokens",
     "displayName": "Device Push Token",
-    "description": "Expo push token for the sheanswers-order-receiver mobile app"
+    "description": "Expo and native push tokens for the sheanswers-order-receiver mobile app"
   },
   "options": {
     "draftAndPublish": false
@@ -14,7 +14,7 @@
   "attributes": {
     "token": {
       "type": "string",
-      "required": true,
+      "required": false,
       "unique": true
     },
     "platform": {

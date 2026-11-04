@@ -39,7 +39,7 @@ export default factories.createCoreController(
       if (!user) return ctx.unauthorized();
 
       const body = (ctx.request.body?.data ?? ctx.request.body) as Record<string, unknown>;
-      const token = body.token as string | undefined;
+      const token = typeof body.token === 'string' && body.token.trim() ? body.token.trim() : null;
       const platform = body.platform as 'ios' | 'android' | undefined;
       const deviceName = (body.deviceName as string | undefined) ?? '';
       const deviceId = (body.deviceId as string | undefined) ?? null;
@@ -50,8 +50,8 @@ export default factories.createCoreController(
         ? body.restaurantDocumentId.trim()
         : '';
 
-      if (!token || !platform) {
-        return ctx.badRequest('token and platform are required');
+      if ((!token && !nativeToken) || !platform) {
+        return ctx.badRequest('an Expo or native push token and platform are required');
       }
 
       const filters = requestedRestaurantDocumentId
@@ -74,18 +74,33 @@ export default factories.createCoreController(
       }
 
       // Upsert: if a row already exists for this token, update it; else create
-      const existing = await (strapi as any)
-        .documents('api::device-push-token.device-push-token')
-        .findMany({ filters: { token: { $eq: token } }, fields: ['documentId'] });
+      let existing = token
+        ? await (strapi as any)
+            .documents('api::device-push-token.device-push-token')
+            .findMany({ filters: { token: { $eq: token } }, fields: ['documentId', 'token', 'nativeToken', 'nativeTokenType'] })
+        : [];
+      if (!existing?.[0] && deviceId) {
+        existing = await (strapi as any)
+          .documents('api::device-push-token.device-push-token')
+          .findMany({
+            filters: {
+              restaurant: { documentId: { $eq: restaurant.documentId } },
+              deviceId: { $eq: deviceId },
+            },
+            fields: ['documentId', 'token', 'nativeToken', 'nativeTokenType'],
+            sort: ['lastSeenAt:desc'],
+            pagination: { pageSize: 1 },
+          });
+      }
 
       const data = {
-        token,
+        token: token ?? existing?.[0]?.token ?? null,
         platform,
         deviceName,
         deviceId,
         appVersion,
-        nativeToken,
-        nativeTokenType,
+        nativeToken: nativeToken ?? existing?.[0]?.nativeToken ?? null,
+        nativeTokenType: nativeTokenType ?? existing?.[0]?.nativeTokenType ?? null,
         lastSeenAt: new Date().toISOString(),
         restaurant: restaurant.documentId,
         user: user.id,
@@ -163,10 +178,12 @@ export default factories.createCoreController(
         pushTokenDocumentId: saved.documentId,
         ipAddress: ctx.ip ?? null,
         userAgent: ctx.get?.('user-agent') ?? null,
-        message: nativeToken
+        message: nativeToken && token
           ? 'Sunmi device registered Expo and native push tokens.'
-          : 'Sunmi device registered an Expo push token.',
-        details: { nativeTokenType, hasNativeToken: Boolean(nativeToken) },
+          : nativeToken
+            ? 'Sunmi device registered a native push token without an Expo token.'
+            : 'Sunmi device registered an Expo push token.',
+        details: { nativeTokenType, hasExpoToken: Boolean(token), hasNativeToken: Boolean(nativeToken) },
       });
 
       ctx.status = 201;
