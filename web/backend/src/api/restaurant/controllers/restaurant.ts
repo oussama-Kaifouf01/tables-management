@@ -86,8 +86,8 @@ function pickAsapSettings(data: Record<string, any> | undefined | null) {
 
 function pickReceiptSettings(data: Record<string, any> | undefined | null) {
   const receiptTemplate = data?.receiptTemplate;
-  if (receiptTemplate !== 'classic' && receiptTemplate !== 'category_grouped' && receiptTemplate !== 'category_grouped_prices') {
-    return { error: 'receiptTemplate must be classic, category_grouped, or category_grouped_prices.' };
+  if (receiptTemplate !== 'classic' && receiptTemplate !== 'category_grouped' && receiptTemplate !== 'category_grouped_prices' && receiptTemplate !== 'large_text') {
+    return { error: 'receiptTemplate must be classic, category_grouped, category_grouped_prices, or large_text.' };
   }
   return { data: { receiptTemplate } };
 }
