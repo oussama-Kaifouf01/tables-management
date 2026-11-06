@@ -30,7 +30,10 @@ export default ({ env }) => {
     },
     'strapi::poweredBy',
     'strapi::query',
-    'strapi::body',
+    {
+      name: 'strapi::body',
+      config: { includeUnparsed: true },
+    },
     'global::she-answers-debug-logger',
     'strapi::session',
     'strapi::favicon',

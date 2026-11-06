@@ -167,8 +167,59 @@
     },
     "onlinePaymentProvider": {
       "type": "enumeration",
-      "enum": ["revolut"],
+      "enum": ["revolut", "stripe"],
       "default": "revolut"
+    },
+    "stripeEnvironment": {
+      "type": "enumeration",
+      "enum": ["sandbox", "production"],
+      "default": "sandbox"
+    },
+    "stripeTestAccountId": {
+      "type": "string",
+      "private": true
+    },
+    "stripeTestAccountCountry": {
+      "type": "string"
+    },
+    "stripeTestChargesEnabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "stripeTestPayoutsEnabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "stripeTestDetailsSubmitted": {
+      "type": "boolean",
+      "default": false
+    },
+    "stripeTestVerificationRequired": {
+      "type": "boolean",
+      "default": true
+    },
+    "stripeLiveAccountId": {
+      "type": "string",
+      "private": true
+    },
+    "stripeLiveAccountCountry": {
+      "type": "string"
+    },
+    "stripeLiveChargesEnabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "stripeLivePayoutsEnabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "stripeLiveDetailsSubmitted": {
+      "type": "boolean",
+      "default": false
+    },
+    "stripeLiveVerificationRequired": {
+      "type": "boolean",
+      "default": true
     },
     "revolutEnvironment": {
       "type": "enumeration",

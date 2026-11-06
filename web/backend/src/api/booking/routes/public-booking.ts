@@ -64,6 +64,15 @@ export default {
       },
     },
     {
+      method: 'POST',
+      path: '/public/stripe-webhook',
+      handler: 'public-booking.handleStripeWebhook',
+      config: {
+        auth: false,
+        policies: [],
+      },
+    },
+    {
       method: 'GET',
       path: '/public/reservations/:documentId/status',
       handler: 'public-booking.getPublicStatus',

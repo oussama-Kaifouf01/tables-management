@@ -40,7 +40,8 @@ export interface Restaurant {
   deliveryZones?: DeliveryZone[] | null
   onlinePaymentsEnabled?: boolean
   onlinePaymentsOptional?: boolean
-  onlinePaymentProvider?: 'revolut'
+  onlinePaymentProvider?: 'revolut' | 'stripe'
+  stripeEnvironment?: 'sandbox' | 'production'
   revolutEnvironment?: 'sandbox' | 'production'
   revolutProductionApiKey?: string
   revolutProductionPublicKey?: string
@@ -48,6 +49,17 @@ export interface Restaurant {
   revolutProductionConfigured?: boolean
   revolutSandboxPublicConfigured?: boolean
   revolutProductionPublicConfigured?: boolean
+  stripeStatus?: {
+    mode: 'test' | 'live'
+    platformConfigured: boolean
+    webhookConfigured: boolean
+    accountStatus: 'not_connected' | 'verification_required' | 'connected'
+    connected: boolean
+    chargesEnabled: boolean
+    payoutsEnabled: boolean
+    detailsSubmitted: boolean
+    countryCode: string | null
+  }
   elevenlabsAgentId?: string
   elevenlabsPhoneNumberId?: string
   sheAnswersPhoneNumber?: string
@@ -135,6 +147,31 @@ export function useUpdateRestaurant() {
       qc.invalidateQueries({ queryKey: ['my-restaurant'] })
     },
     onError: () => toast.error('Failed to update restaurant'),
+  })
+}
+
+export function useConnectStripe() {
+  return useMutation({
+    mutationFn: (environment: 'sandbox' | 'production') =>
+      strapiPost<{ url: string; mode: 'test' | 'live' }>('/api/restaurants/me/stripe/connect', { environment }),
+    onSuccess: (response) => {
+      const url = response.data?.url
+      if (url) window.location.assign(url)
+    },
+    onError: (error: any) => toast.error(error?.message ?? 'Could not start Stripe onboarding'),
+  })
+}
+
+export function useRefreshStripeStatus() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => strapiPost('/api/restaurants/me/stripe/refresh', {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['restaurants'] })
+      qc.invalidateQueries({ queryKey: ['my-restaurant'] })
+      toast.success('Stripe account status refreshed')
+    },
+    onError: (error: any) => toast.error(error?.message ?? 'Could not refresh Stripe account status'),
   })
 }
 

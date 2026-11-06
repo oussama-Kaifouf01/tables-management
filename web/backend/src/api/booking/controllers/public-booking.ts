@@ -9,6 +9,15 @@ import {
   getRevolutOrderToken,
 } from '../../../services/revolutMerchant';
 import { refreshRevolutOrderPaymentStatus } from '../../../services/revolutOrderReconciliation';
+import {
+  createStripeCheckoutSession,
+  getRestaurantStripeConfig,
+  getStripePlatformStatus,
+  retrieveStripeCheckoutSession,
+  verifyStripeWebhookSignature,
+  type StripeMode,
+} from '../../../services/stripeConnect';
+import { processStripeWebhookEvent } from '../../../services/stripeWebhook';
 import { publishOrderCreated } from '../../customer-order/content-types/customer-order/lifecycles';
 import { geocodeDeliveryAddress } from '../../../services/deliveryAddressValidation';
 import { findDeliveryZone, getDeliveryZones, normalizeDeliveryZoneText } from '../../../utils/deliveryZones';
@@ -1692,6 +1701,52 @@ function countOrdersByOrderSlot(orders: any[], openingHours: any[], intervalMinu
   return counts;
 }
 
+class StripeWebhookBusyError extends Error {
+  constructor() {
+    super('Stripe webhook event is already being processed.');
+    this.name = 'StripeWebhookBusyError';
+  }
+}
+
+async function claimStripeWebhookEvent(strapiInstance: any, event: any, mode: StripeMode) {
+  const eventId = String(event?.id ?? '').trim();
+  const eventType = String(event?.type ?? '').trim();
+  if (!eventId || !eventType) throw new Error('Stripe webhook is missing its event ID or type.');
+  const uid = 'api::stripe-webhook-event.stripe-webhook-event';
+  let existing = (await strapiInstance.documents(uid).findMany({
+    filters: { eventId: { $eq: eventId } },
+    fields: ['documentId', 'status', 'updatedAt'],
+    pagination: { pageSize: 1 },
+  }))?.[0] ?? null;
+
+  if (!existing) {
+    try {
+      const created = await strapiInstance.documents(uid).create({
+        data: { eventId, eventType, mode, status: 'processing' },
+      });
+      return { documentId: created.documentId, shouldProcess: true };
+    } catch (error) {
+      existing = (await strapiInstance.documents(uid).findMany({
+        filters: { eventId: { $eq: eventId } },
+        fields: ['documentId', 'status', 'updatedAt'],
+        pagination: { pageSize: 1 },
+      }))?.[0] ?? null;
+      if (!existing) throw error;
+    }
+  }
+
+  if (existing.status === 'processed') return { documentId: existing.documentId, shouldProcess: false };
+  const updatedAt = new Date(existing.updatedAt ?? 0).getTime();
+  if (existing.status === 'processing' && Date.now() - updatedAt < 5 * 60_000) {
+    throw new StripeWebhookBusyError();
+  }
+  await strapiInstance.documents(uid).update({
+    documentId: existing.documentId,
+    data: { eventType, mode, status: 'processing', lastError: null },
+  });
+  return { documentId: existing.documentId, shouldProcess: true };
+}
+
 class OrderSlotCapacityConflict extends Error {
   constructor() {
     super('That order time is no longer available. Please choose another time.');
@@ -1812,8 +1867,11 @@ export default {
         'paymentStatus',
         'paymentProvider',
         'paymentProviderOrderId',
+        'paymentProviderAccountId',
+        'paymentProviderIntentId',
         'paymentCheckoutUrl',
         'paymentAmount',
+        'paymentRefundedAmount',
         'paymentCurrency',
         'paymentEnvironment',
         'paidAt',
@@ -1832,7 +1890,59 @@ export default {
     });
 
     if (!order) return ctx.notFound('Order not found.');
-    if (order.paymentMethod !== 'card' || order.paymentProvider !== 'revolut' || !order.paymentProviderOrderId) {
+    if (order.paymentMethod !== 'card') {
+      ctx.body = { data: orderStatusPayload(order) };
+      return;
+    }
+
+    if (order.paymentProvider === 'stripe' && order.paymentProviderOrderId && order.paymentProviderAccountId) {
+      const mode: StripeMode = order.paymentEnvironment === 'production' ? 'live' : 'test';
+      if (getStripePlatformStatus(mode).apiConfigured && order.paymentStatus === 'pending') {
+        try {
+          const session = await retrieveStripeCheckoutSession({
+            sessionId: order.paymentProviderOrderId,
+            accountId: order.paymentProviderAccountId,
+            mode,
+          });
+          const paymentIntentId = String(session?.payment_intent?.id ?? session?.payment_intent ?? '').trim();
+          const metadata = {
+            ...(order.metadata ?? {}),
+            stripe: {
+              ...(order.metadata?.stripe ?? {}),
+              paymentIntentId: paymentIntentId || order.metadata?.stripe?.paymentIntentId || null,
+              checkoutSessionId: session?.id ?? order.paymentProviderOrderId,
+            },
+          };
+          if (session?.payment_status === 'paid') {
+            const refreshed = await strapiInstance.documents('api::customer-order.customer-order').update({
+              documentId,
+              data: {
+                paymentStatus: 'paid',
+                paidAt: order.paidAt ?? new Date().toISOString(),
+                ...(paymentIntentId ? { paymentProviderIntentId: paymentIntentId } : {}),
+                metadata,
+              },
+            });
+            ctx.body = { data: orderStatusPayload(refreshed) };
+            return;
+          }
+          if (session?.status === 'expired') {
+            const refreshed = await strapiInstance.documents('api::customer-order.customer-order').update({
+              documentId,
+              data: { paymentStatus: 'failed', metadata },
+            });
+            ctx.body = { data: orderStatusPayload(refreshed) };
+            return;
+          }
+        } catch (error: any) {
+          strapiInstance.log.warn(`[stripe-payment-status] ${documentId} refresh failed: ${error?.message ?? error}`);
+        }
+      }
+      ctx.body = { data: orderStatusPayload(order) };
+      return;
+    }
+
+    if (order.paymentProvider !== 'revolut' || !order.paymentProviderOrderId) {
       ctx.body = { data: orderStatusPayload(order) };
       return;
     }
@@ -1921,6 +2031,65 @@ export default {
     });
 
     ctx.status = 204;
+  },
+
+  async handleStripeWebhook(ctx: any) {
+    const strapiInstance = strapi as any;
+    const rawBody = (ctx.request.body as any)?.[Symbol.for('unparsedBody')];
+    if (!rawBody) return ctx.badRequest('Missing raw Stripe webhook body.');
+
+    let mode: StripeMode;
+    try {
+      const rawText = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody);
+      const unverifiedEvent = JSON.parse(rawText);
+      mode = unverifiedEvent?.livemode === true ? 'live' : 'test';
+    } catch {
+      return ctx.badRequest('Invalid Stripe webhook payload.');
+    }
+
+    if (!getStripePlatformStatus(mode).webhookConfigured) {
+      ctx.status = 503;
+      ctx.body = { error: `Stripe ${mode} webhook secret is not configured.` };
+      return;
+    }
+
+    let event: any;
+    try {
+      event = verifyStripeWebhookSignature(rawBody, ctx.get('Stripe-Signature'), mode);
+    } catch (error: any) {
+      strapiInstance.log.warn(`[stripe-webhook] rejected request: ${error?.message ?? error}`);
+      return ctx.badRequest('Invalid Stripe webhook signature.');
+    }
+
+    let eventLogDocumentId: string | null = null;
+    try {
+      const claim = await claimStripeWebhookEvent(strapiInstance, event, mode);
+      eventLogDocumentId = claim.documentId;
+      if (!claim.shouldProcess) {
+        ctx.status = 204;
+        return;
+      }
+
+      await processStripeWebhookEvent(strapiInstance, event, mode);
+      await strapiInstance.documents('api::stripe-webhook-event.stripe-webhook-event').update({
+        documentId: eventLogDocumentId,
+        data: { status: 'processed', processedAt: new Date().toISOString(), lastError: null },
+      });
+      ctx.status = 204;
+    } catch (error: any) {
+      if (eventLogDocumentId) {
+        await strapiInstance.documents('api::stripe-webhook-event.stripe-webhook-event').update({
+          documentId: eventLogDocumentId,
+          data: {
+            status: 'failed',
+            lastError: String(error?.message ?? error).slice(0, 500),
+          },
+        }).catch(() => undefined);
+      }
+      strapiInstance.log.warn(`[stripe-webhook] ${event?.type ?? 'unknown'} (${event?.id ?? 'no-id'}) failed: ${error?.message ?? error}`);
+      ctx.status = 500;
+      ctx.body = { error: 'Stripe webhook processing failed.' };
+    }
   },
 
   async checkAvailability(ctx: any) {
@@ -2372,9 +2541,22 @@ export default {
           'onlinePaymentsEnabled',
           'onlinePaymentsOptional',
           'onlinePaymentProvider',
+          'stripeEnvironment',
           'revolutEnvironment',
           'revolutProductionApiKey',
           'revolutProductionPublicKey',
+          'stripeTestAccountId',
+          'stripeTestAccountCountry',
+          'stripeTestChargesEnabled',
+          'stripeTestPayoutsEnabled',
+          'stripeTestDetailsSubmitted',
+          'stripeTestVerificationRequired',
+          'stripeLiveAccountId',
+          'stripeLiveAccountCountry',
+          'stripeLiveChargesEnabled',
+          'stripeLivePayoutsEnabled',
+          'stripeLiveDetailsSubmitted',
+          'stripeLiveVerificationRequired',
         ],
         populate: { bookingPageConfig: true, address: true },
       });
@@ -2389,6 +2571,9 @@ export default {
       });
     const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours);
     const revolutConfig = getRestaurantRevolutConfig(restaurant);
+    const stripeConfig = getRestaurantStripeConfig(restaurant);
+    const selectedProvider = restaurant.onlinePaymentProvider === 'stripe' ? 'stripe' : 'revolut';
+    const selectedPaymentConfig = selectedProvider === 'stripe' ? stripeConfig : revolutConfig;
     const now = getLocalDateTimeParts(restaurant.timezoneId);
     ctx.body = {
       data: {
@@ -2413,12 +2598,15 @@ export default {
           usesRestaurantFeeFallback: zone.deliveryFee == null,
         })),
         deliveryOriginConfigured: isValidCoordinates(coordinatesFromAddress(restaurant.address)),
-        onlinePaymentsEnabled: revolutConfig.enabled,
-        onlinePaymentsOptional: revolutConfig.optional,
-        onlinePaymentProvider: revolutConfig.provider,
-        revolutEnvironment: revolutConfig.environment,
-        revolutPublicToken: revolutConfig.configured ? revolutConfig.publicKey : null,
-        onlinePaymentsConfigured: revolutConfig.configured,
+        onlinePaymentsEnabled: selectedPaymentConfig.enabled,
+        onlinePaymentsOptional: selectedPaymentConfig.optional,
+        onlinePaymentProvider: selectedProvider,
+        stripeEnvironment: stripeConfig.environment,
+        revolutEnvironment: selectedProvider === 'stripe' ? stripeConfig.environment : revolutConfig.environment,
+        revolutPublicToken: selectedProvider === 'revolut' && revolutConfig.configured ? revolutConfig.publicKey : null,
+        stripeMode: stripeConfig.mode,
+        stripeAccountStatus: stripeConfig.accountStatus,
+        onlinePaymentsConfigured: selectedPaymentConfig.configured,
         currentDate: now.date,
         currentTime: now.time,
       },
@@ -2821,9 +3009,22 @@ export default {
         'onlinePaymentsEnabled',
         'onlinePaymentsOptional',
         'onlinePaymentProvider',
+        'stripeEnvironment',
         'revolutEnvironment',
         'revolutProductionApiKey',
         'revolutProductionPublicKey',
+        'stripeTestAccountId',
+        'stripeTestAccountCountry',
+        'stripeTestChargesEnabled',
+        'stripeTestPayoutsEnabled',
+        'stripeTestDetailsSubmitted',
+        'stripeTestVerificationRequired',
+        'stripeLiveAccountId',
+        'stripeLiveAccountCountry',
+        'stripeLiveChargesEnabled',
+        'stripeLivePayoutsEnabled',
+        'stripeLiveDetailsSubmitted',
+        'stripeLiveVerificationRequired',
       ],
       populate: { bookingPageConfig: true, address: true },
     });
@@ -2835,6 +3036,9 @@ export default {
       return ctx.notFound('Restaurant not found.');
     }
     const revolutConfig = getRestaurantRevolutConfig(restaurant);
+    const stripeConfig = getRestaurantStripeConfig(restaurant);
+    const onlinePaymentProvider = restaurant.onlinePaymentProvider === 'stripe' ? 'stripe' : 'revolut';
+    const selectedPaymentConfig = onlinePaymentProvider === 'stripe' ? stripeConfig : revolutConfig;
     const orderSlotConfig = getOrderSlotConfig(
       bookingKind === 'order' ? restaurant.bookingPageConfig : null,
     );
@@ -3080,10 +3284,10 @@ export default {
       if (hasWeightedItems) {
         paymentMethod = 'pay_on_arrival';
         (metadata as any).paymentMethod = paymentMethod;
-      } else if (revolutConfig.configured && !revolutConfig.optional && paymentMethod !== 'card') {
+      } else if (selectedPaymentConfig.configured && !selectedPaymentConfig.optional && paymentMethod !== 'card') {
         return badOrderRequest('Online card payment is required for this restaurant.');
       }
-      if (paymentMethod === 'card' && !revolutConfig.configured) {
+      if (paymentMethod === 'card' && !selectedPaymentConfig.configured) {
         return badOrderRequest('Online card payment is not configured for this restaurant.');
       }
       const currency = String(restaurant.currency ?? 'EUR').trim().toUpperCase() || 'EUR';
@@ -3143,7 +3347,12 @@ export default {
             }
           : {}),
       };
-      const paymentProvider = paymentMethod === 'card' ? 'revolut' : 'none';
+      const paymentProvider = paymentMethod === 'card' ? onlinePaymentProvider : 'none';
+      const paymentEnvironment = paymentMethod !== 'card'
+        ? null
+        : paymentProvider === 'stripe'
+          ? stripeConfig.environment
+          : revolutConfig.environment;
       const paymentStatus = paymentMethod === 'card' ? 'pending' : 'unpaid';
 
       let order: any;
@@ -3226,9 +3435,10 @@ export default {
               paymentMethod,
               paymentStatus,
               paymentProvider,
+              ...(paymentProvider === 'stripe' ? { paymentProviderAccountId: stripeConfig.accountId } : {}),
               paymentAmount: orderTotal,
               paymentCurrency: currency,
-              paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
+              paymentEnvironment,
               sendNotification: paymentMethod !== 'card',
               seenByRestaurant: false,
               activityAt: new Date().toISOString(),
@@ -3307,55 +3517,103 @@ export default {
       if (paymentMethod === 'card') {
         try {
           const statusUrl = getPublicOrderStatusUrl(restaurant.slug, order.documentId);
-          const revolutOrder = await createRevolutOrder({
-            apiKey: revolutConfig.apiKey,
-            environment: revolutConfig.environment,
-            amount: orderTotal,
-            currency,
-            description: `${restaurant.name ?? 'Restaurant'} order ${String(order.bookosId ?? order.documentId).slice(-8)}`,
-            redirectUrl: statusUrl ? `${statusUrl}?payment=return` : getMarketplaceUrl(),
-            merchantOrderExtRef: order.documentId,
-            metadata: {
-              restaurantDocumentId: restaurant.documentId,
+          if (paymentProvider === 'stripe') {
+            const stripeSession = await createStripeCheckoutSession({
+              accountId: stripeConfig.accountId,
+              mode: stripeConfig.mode,
               orderDocumentId: order.documentId,
-              bookosId: order.bookosId,
-              fulfillmentMethod,
-              source,
-            },
-          });
-          paymentProviderOrderId = getRevolutOrderId(revolutOrder);
-          paymentCheckoutUrl = getRevolutCheckoutUrl(revolutOrder);
-          paymentCheckoutToken = getRevolutOrderToken(revolutOrder);
-          if (!paymentProviderOrderId || !paymentCheckoutToken) {
-            throw new Error('Revolut did not return a checkout token.');
-          }
-          order = await strapiInstance.documents('api::customer-order.customer-order').update({
-            documentId: order.documentId,
-            data: {
-              paymentProviderOrderId,
-              paymentCheckoutUrl,
-              metadata: {
-                ...orderMetadata,
-                revolut: {
-                  id: paymentProviderOrderId,
-                  token: paymentCheckoutToken,
-                  environment: revolutConfig.environment,
-                  checkoutCreatedAt: new Date().toISOString(),
+              restaurantDocumentId: restaurant.documentId,
+              bookosId: String(order.bookosId ?? order.documentId),
+              restaurantName: String(restaurant.name ?? 'Restaurant'),
+              amount: orderTotal,
+              currency,
+              customerEmail: guestEmail || null,
+              successUrl: statusUrl
+                ? `${statusUrl}?payment=return&session_id={CHECKOUT_SESSION_ID}`
+                : `${getMarketplaceUrl()}/restaurants/${encodeURIComponent(String(restaurant.slug ?? ''))}`,
+              cancelUrl: statusUrl ? `${statusUrl}?payment=cancel` : getMarketplaceUrl(),
+            });
+            paymentProviderOrderId = String(stripeSession?.id ?? '').trim();
+            paymentCheckoutUrl = String(stripeSession?.url ?? '').trim();
+            const paymentIntentId = String(stripeSession?.payment_intent?.id ?? stripeSession?.payment_intent ?? '').trim();
+            if (!paymentProviderOrderId || !paymentCheckoutUrl) {
+              throw new Error('Stripe did not return a hosted checkout session.');
+            }
+            const currentOrder = await strapiInstance.documents('api::customer-order.customer-order').findOne({
+              documentId: order.documentId,
+              fields: ['metadata'],
+            });
+            order = await strapiInstance.documents('api::customer-order.customer-order').update({
+              documentId: order.documentId,
+              data: {
+                paymentProviderOrderId,
+                ...(paymentIntentId ? { paymentProviderIntentId: paymentIntentId } : {}),
+                paymentProviderAccountId: stripeConfig.accountId,
+                paymentCheckoutUrl,
+                metadata: {
+                  ...(currentOrder?.metadata ?? orderMetadata),
+                  stripe: {
+                    ...(currentOrder?.metadata?.stripe ?? {}),
+                    checkoutSessionId: paymentProviderOrderId,
+                    ...(paymentIntentId ? { paymentIntentId } : {}),
+                    environment: stripeConfig.mode,
+                    checkoutCreatedAt: new Date().toISOString(),
+                  },
                 },
               },
-            },
-          });
+            });
+          } else {
+            const revolutOrder = await createRevolutOrder({
+              apiKey: revolutConfig.apiKey,
+              environment: revolutConfig.environment,
+              amount: orderTotal,
+              currency,
+              description: `${restaurant.name ?? 'Restaurant'} order ${String(order.bookosId ?? order.documentId).slice(-8)}`,
+              redirectUrl: statusUrl ? `${statusUrl}?payment=return` : getMarketplaceUrl(),
+              merchantOrderExtRef: order.documentId,
+              metadata: {
+                restaurantDocumentId: restaurant.documentId,
+                orderDocumentId: order.documentId,
+                bookosId: order.bookosId,
+                fulfillmentMethod,
+                source,
+              },
+            });
+            paymentProviderOrderId = getRevolutOrderId(revolutOrder);
+            paymentCheckoutUrl = getRevolutCheckoutUrl(revolutOrder);
+            paymentCheckoutToken = getRevolutOrderToken(revolutOrder);
+            if (!paymentProviderOrderId || !paymentCheckoutToken) {
+              throw new Error('Revolut did not return a checkout token.');
+            }
+            order = await strapiInstance.documents('api::customer-order.customer-order').update({
+              documentId: order.documentId,
+              data: {
+                paymentProviderOrderId,
+                paymentCheckoutUrl,
+                metadata: {
+                  ...orderMetadata,
+                  revolut: {
+                    id: paymentProviderOrderId,
+                    token: paymentCheckoutToken,
+                    environment: revolutConfig.environment,
+                    checkoutCreatedAt: new Date().toISOString(),
+                  },
+                },
+              },
+            });
+          }
         } catch (err: any) {
+          const failedAt = new Date().toISOString();
           await strapiInstance.documents('api::customer-order.customer-order').update({
             documentId: order.documentId,
             data: {
               paymentStatus: 'failed',
               metadata: {
                 ...orderMetadata,
-                revolut: {
-                  environment: revolutConfig.environment,
+                [paymentProvider]: {
+                  environment: paymentProvider === 'stripe' ? stripeConfig.mode : revolutConfig.environment,
                   error: err?.message ?? String(err),
-                  failedAt: new Date().toISOString(),
+                  failedAt,
                 },
               },
             },
@@ -3365,9 +3623,7 @@ export default {
             error: err?.message ?? String(err),
             orderDocumentId: order.documentId,
           });
-          return ctx.badGateway(
-            `Payment setup failed${err?.message ? `: ${err.message}` : ''}. Please try again or choose pay on arrival.`,
-          );
+          return ctx.badGateway('Card payment could not be started. Please try again or choose pay on arrival.');
         }
       }
 
@@ -3422,7 +3678,7 @@ export default {
           paymentProviderOrderId,
           paymentCheckoutUrl,
           paymentCheckoutToken,
-          paymentPublicToken: paymentMethod === 'card' ? revolutConfig.publicKey : null,
+          paymentPublicToken: paymentMethod === 'card' && paymentProvider === 'revolut' ? revolutConfig.publicKey : null,
           subtotal: totals.subtotal,
           discountAmount,
           discountCode: couponPreview?.valid ? couponPreview.code : null,
@@ -3433,7 +3689,7 @@ export default {
           } : null,
           paymentAmount: orderTotal,
           paymentCurrency: currency,
-          paymentEnvironment: paymentMethod === 'card' ? revolutConfig.environment : null,
+          paymentEnvironment,
           total: orderTotal,
           statusUrl: getPublicOrderStatusUrl(restaurant.slug, order.documentId),
           customerNumber: daSandoOrderNumber,

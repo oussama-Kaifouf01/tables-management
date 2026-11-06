@@ -11,6 +11,7 @@ export type CustomerOrderStatus =
   | 'canceled'
 
 export type FulfillmentMethod = 'pickup' | 'delivery'
+export type CustomerOrderPaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'partially_refunded' | 'refunded'
 
 export interface CustomerOrder {
   id: number
@@ -35,6 +36,12 @@ export interface CustomerOrder {
   deliveryChargePerKm?: number | string | null
   deliveryFlatFee?: number | string | null
   subtotal?: number | string | null
+  paymentMethod?: 'pay_on_arrival' | 'card'
+  paymentStatus?: CustomerOrderPaymentStatus
+  paymentProvider?: 'none' | 'revolut' | 'stripe' | string
+  paymentAmount?: number | string | null
+  paymentRefundedAmount?: number | string | null
+  paymentCurrency?: string | null
   discountAmount?: number | string | null
   discountCode?: string | null
   languageCode?: string

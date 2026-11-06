@@ -1,0 +1,343 @@
+import { createHmac, timingSafeEqual } from 'crypto';
+
+export type StripeMode = 'test' | 'live';
+
+type StripeAccountState = {
+  id?: string;
+  countryCode?: string;
+  chargesEnabled?: boolean;
+  payoutsEnabled?: boolean;
+  detailsSubmitted?: boolean;
+  verificationRequired?: boolean;
+};
+
+function configuredMode(): StripeMode {
+  const configured = String(process.env.STRIPE_MODE ?? '').trim().toLowerCase();
+  if (configured === 'live' || configured === 'production') return 'live';
+  if (configured === 'test' || configured === 'sandbox') return 'test';
+  const genericKey = String(process.env.STRIPE_SECRET_KEY ?? '').trim();
+  return genericKey.startsWith('sk_live_') ? 'live' : 'test';
+}
+
+export function getStripeMode(environment?: unknown): StripeMode {
+  const selected = String(environment ?? '').trim().toLowerCase();
+  if (selected === 'live' || selected === 'production') return 'live';
+  if (selected === 'test' || selected === 'sandbox') return 'test';
+  return configuredMode();
+}
+
+export function getStripeEnvironment(mode = getStripeMode()) {
+  return mode === 'live' ? 'production' : 'sandbox';
+}
+
+function secretKeyForMode(mode: StripeMode) {
+  const modeSpecific = mode === 'live' ? process.env.STRIPE_LIVE_SECRET_KEY : process.env.STRIPE_TEST_SECRET_KEY;
+  return String(modeSpecific || process.env.STRIPE_SECRET_KEY || '').trim();
+}
+
+function webhookSecretForMode(mode: StripeMode) {
+  const modeSpecific = mode === 'live' ? process.env.STRIPE_LIVE_WEBHOOK_SECRET : process.env.STRIPE_TEST_WEBHOOK_SECRET;
+  return String(modeSpecific || process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+}
+
+export function getStripePlatformStatus(mode = getStripeMode()) {
+  return {
+    mode,
+    apiConfigured: Boolean(secretKeyForMode(mode)),
+    webhookConfigured: Boolean(webhookSecretForMode(mode)),
+  };
+}
+
+export function getStripeAccountState(
+  restaurant: any,
+  mode = getStripeMode(restaurant?.stripeEnvironment),
+): StripeAccountState {
+  const prefix = mode === 'live' ? 'stripeLive' : 'stripeTest';
+  const id = String(restaurant?.[`${prefix}AccountId`] ?? '').trim();
+  return {
+    id: id || undefined,
+    countryCode: String(restaurant?.[`${prefix}AccountCountry`] ?? '').trim().toUpperCase() || undefined,
+    chargesEnabled: restaurant?.[`${prefix}ChargesEnabled`] === true,
+    payoutsEnabled: restaurant?.[`${prefix}PayoutsEnabled`] === true,
+    detailsSubmitted: restaurant?.[`${prefix}DetailsSubmitted`] === true,
+    verificationRequired: restaurant?.[`${prefix}VerificationRequired`] === true,
+  };
+}
+
+export function getRestaurantStripeConfig(restaurant: any, mode = getStripeMode(restaurant?.stripeEnvironment)) {
+  const state = getStripeAccountState(restaurant, mode);
+  const platform = getStripePlatformStatus(mode);
+  const enabled = restaurant?.onlinePaymentsEnabled === true;
+  return {
+    provider: 'stripe' as const,
+    mode,
+    environment: getStripeEnvironment(mode),
+    enabled,
+    optional: restaurant?.onlinePaymentsOptional !== false,
+    accountId: state.id ?? '',
+    accountCountry: state.countryCode ?? '',
+    apiConfigured: platform.apiConfigured,
+    webhookConfigured: platform.webhookConfigured,
+    accountConnected: Boolean(state.id && state.chargesEnabled),
+    accountStatus: !state.id
+      ? 'not_connected'
+      : state.verificationRequired
+        ? 'verification_required'
+        : state.chargesEnabled
+          ? 'connected'
+          : 'verification_required',
+    configured: enabled && platform.apiConfigured && platform.webhookConfigured && Boolean(state.id && state.chargesEnabled),
+  };
+}
+
+function appendFormValue(form: URLSearchParams, key: string, value: unknown) {
+  if (value == null) return;
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => appendFormValue(form, `${key}[${index}]`, item));
+    return;
+  }
+  if (typeof value === 'object') {
+    for (const [childKey, childValue] of Object.entries(value as Record<string, unknown>)) {
+      appendFormValue(form, key ? `${key}[${childKey}]` : childKey, childValue);
+    }
+    return;
+  }
+  form.append(key, String(value));
+}
+
+function formEncode(data: Record<string, unknown>) {
+  const form = new URLSearchParams();
+  for (const [key, value] of Object.entries(data)) appendFormValue(form, key, value);
+  return form;
+}
+
+async function stripeRequest<T = any>(
+  mode: StripeMode,
+  method: 'GET' | 'POST',
+  path: string,
+  data?: Record<string, unknown>,
+  options: { connectedAccountId?: string; idempotencyKey?: string } = {},
+): Promise<T> {
+  const secretKey = secretKeyForMode(mode);
+  if (!secretKey) throw new Error(`Stripe ${mode} API key is not configured.`);
+  if (mode === 'test' && secretKey.startsWith('sk_live_')) throw new Error('Stripe mode is test, but a live API key is configured.');
+  if (mode === 'live' && secretKey.startsWith('sk_test_')) throw new Error('Stripe mode is live, but a test API key is configured.');
+  const form = data ? formEncode(data) : null;
+  const response = await fetch(`https://api.stripe.com${path}`, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${secretKey}`,
+      ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+      ...(options.connectedAccountId ? { 'Stripe-Account': options.connectedAccountId } : {}),
+      ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
+    },
+    ...(form ? { body: form.toString() } : {}),
+  });
+  const responseText = await response.text();
+  let body: any = null;
+  try {
+    body = responseText ? JSON.parse(responseText) : null;
+  } catch {
+    body = null;
+  }
+  if (!response.ok) {
+    const message = body?.error?.message ?? `Stripe request failed (${response.status}).`;
+    throw new Error(String(message));
+  }
+  return body as T;
+}
+
+export async function createStripeConnectedAccount(input: {
+  restaurantDocumentId: string;
+  restaurantName: string;
+  restaurantEmail?: string | null;
+  countryCode: string;
+  mode?: StripeMode;
+}) {
+  const mode = input.mode ?? getStripeMode();
+  return stripeRequest(mode, 'POST', '/v1/accounts', {
+    type: 'express',
+    country: input.countryCode,
+    ...(input.restaurantEmail ? { email: input.restaurantEmail } : {}),
+    capabilities: {
+      card_payments: { requested: true },
+      transfers: { requested: true },
+    },
+    metadata: {
+      restaurantDocumentId: input.restaurantDocumentId,
+      restaurantName: input.restaurantName,
+    },
+  }, {
+    idempotencyKey: `restaurant_${input.restaurantDocumentId}_${mode}_connect_account`,
+  });
+}
+
+export async function createStripeAccountLink(input: {
+  accountId: string;
+  refreshUrl: string;
+  returnUrl: string;
+  mode?: StripeMode;
+}) {
+  return stripeRequest(input.mode ?? getStripeMode(), 'POST', '/v1/account_links', {
+    account: input.accountId,
+    refresh_url: input.refreshUrl,
+    return_url: input.returnUrl,
+    type: 'account_onboarding',
+  });
+}
+
+export async function retrieveStripeAccount(accountId: string, mode = getStripeMode()) {
+  return stripeRequest(mode, 'GET', `/v1/accounts/${encodeURIComponent(accountId)}`);
+}
+
+export function stripeAccountRestaurantFields(account: any, mode: StripeMode) {
+  const prefix = mode === 'live' ? 'stripeLive' : 'stripeTest';
+  const requirements = account?.requirements ?? {};
+  const due = [
+    ...(Array.isArray(requirements.currently_due) ? requirements.currently_due : []),
+    ...(Array.isArray(requirements.past_due) ? requirements.past_due : []),
+  ];
+  return {
+    [`${prefix}AccountCountry`]: String(account?.country ?? '').trim().toUpperCase() || null,
+    [`${prefix}ChargesEnabled`]: account?.charges_enabled === true,
+    [`${prefix}PayoutsEnabled`]: account?.payouts_enabled === true,
+    [`${prefix}DetailsSubmitted`]: account?.details_submitted === true,
+    [`${prefix}VerificationRequired`]: due.length > 0 || account?.charges_enabled !== true,
+  };
+}
+
+export async function createStripeCheckoutSession(input: {
+  accountId: string;
+  orderDocumentId: string;
+  restaurantDocumentId: string;
+  bookosId: string;
+  restaurantName: string;
+  amount: number;
+  currency: string;
+  customerEmail?: string | null;
+  successUrl: string;
+  cancelUrl: string;
+  mode?: StripeMode;
+}) {
+  const mode = input.mode ?? getStripeMode();
+  const currency = input.currency.toLowerCase();
+  const amount = toStripeMinorUnits(input.amount, currency);
+  return stripeRequest(mode, 'POST', '/v1/checkout/sessions', {
+    mode: 'payment',
+    payment_method_types: ['card'],
+    success_url: input.successUrl,
+    cancel_url: input.cancelUrl,
+    expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
+    ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
+    line_items: [{
+      quantity: 1,
+      price_data: {
+        currency,
+        unit_amount: amount,
+        product_data: {
+          name: `${input.restaurantName} order ${input.bookosId.slice(-8)}`,
+        },
+      },
+    }],
+    metadata: {
+      restaurantDocumentId: input.restaurantDocumentId,
+      orderDocumentId: input.orderDocumentId,
+      bookosId: input.bookosId,
+    },
+    payment_intent_data: {
+      description: `${input.restaurantName} order ${input.bookosId.slice(-8)}`,
+      metadata: {
+        restaurantDocumentId: input.restaurantDocumentId,
+        orderDocumentId: input.orderDocumentId,
+        bookosId: input.bookosId,
+      },
+    },
+  }, {
+    connectedAccountId: input.accountId,
+    idempotencyKey: `order_${input.orderDocumentId}_${mode}_checkout`,
+  });
+}
+
+export async function retrieveStripeCheckoutSession(input: {
+  sessionId: string;
+  accountId: string;
+  mode: StripeMode;
+}) {
+  return stripeRequest(input.mode, 'GET', `/v1/checkout/sessions/${encodeURIComponent(input.sessionId)}`, undefined, {
+    connectedAccountId: input.accountId,
+  });
+}
+
+export async function retrieveStripePaymentIntent(input: {
+  paymentIntentId: string;
+  accountId: string;
+  mode: StripeMode;
+}) {
+  return stripeRequest(input.mode, 'GET', `/v1/payment_intents/${encodeURIComponent(input.paymentIntentId)}`, undefined, {
+    connectedAccountId: input.accountId,
+  });
+}
+
+export async function refundStripePayment(input: {
+  paymentIntentId: string;
+  accountId: string;
+  idempotencyKey: string;
+  mode: StripeMode;
+  amount?: number;
+  currency?: string;
+}) {
+  return stripeRequest(input.mode, 'POST', '/v1/refunds', {
+    payment_intent: input.paymentIntentId,
+    ...(input.amount != null && input.currency
+      ? { amount: toStripeMinorUnits(input.amount, input.currency) }
+      : {}),
+  }, {
+    connectedAccountId: input.accountId,
+    idempotencyKey: input.idempotencyKey,
+  });
+}
+
+export function toStripeMinorUnits(amount: number, currency: string) {
+  const zeroDecimalCurrencies = new Set([
+    'bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf',
+  ]);
+  const factor = zeroDecimalCurrencies.has(currency.toLowerCase()) ? 1 : 100;
+  return Math.max(0, Math.round(amount * factor));
+}
+
+export function fromStripeMinorUnits(amount: number, currency: string) {
+  const zeroDecimalCurrencies = new Set([
+    'bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf',
+  ]);
+  const factor = zeroDecimalCurrencies.has(currency.toLowerCase()) ? 1 : 100;
+  return Math.max(0, Number(amount ?? 0) / factor);
+}
+
+export function verifyStripeWebhookSignature(
+  payload: string | Buffer,
+  signatureHeader: string | undefined,
+  mode: StripeMode,
+  now = Date.now(),
+) {
+  const secret = webhookSecretForMode(mode);
+  if (!secret) throw new Error(`Stripe ${mode} webhook secret is not configured.`);
+  if (!signatureHeader) throw new Error('Missing Stripe-Signature header.');
+  const parts = signatureHeader.split(',').map((part) => part.trim().split('=', 2));
+  const timestampValue = parts.find(([key]) => key === 't')?.[1];
+  const signatures = parts.filter(([key]) => key === 'v1').map(([, value]) => value).filter(Boolean);
+  const timestamp = Number(timestampValue);
+  if (!Number.isFinite(timestamp) || Math.abs(Math.floor(now / 1000) - timestamp) > 300 || signatures.length === 0) {
+    throw new Error('Invalid or expired Stripe webhook signature.');
+  }
+
+  const rawPayload = Buffer.isBuffer(payload) ? payload.toString('utf8') : payload;
+  const expected = createHmac('sha256', secret).update(`${timestamp}.${rawPayload}`, 'utf8').digest();
+  const valid = signatures.some((signature) => {
+    if (!/^[a-f0-9]{64}$/i.test(signature)) return false;
+    const supplied = Buffer.from(signature, 'hex');
+    return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+  });
+  if (!valid) throw new Error('Invalid Stripe webhook signature.');
+  return JSON.parse(rawPayload);
+}

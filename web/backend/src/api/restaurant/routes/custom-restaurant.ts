@@ -13,6 +13,18 @@ export default {
       config: { policies: [] },
     },
     {
+      method: 'POST',
+      path: '/restaurants/me/stripe/connect',
+      handler: 'restaurant.connectStripe',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/restaurants/me/stripe/refresh',
+      handler: 'restaurant.refreshStripeStatus',
+      config: { policies: [] },
+    },
+    {
       method: 'GET',
       path: '/restaurants/receiver-switch-options',
       handler: 'restaurant.receiverSwitchRestaurants',

@@ -161,21 +161,34 @@
     },
     "paymentStatus": {
       "type": "enumeration",
-      "enum": ["unpaid", "pending", "paid", "failed", "refunded"],
+      "enum": ["unpaid", "pending", "paid", "failed", "partially_refunded", "refunded"],
       "default": "unpaid"
     },
     "paymentProvider": {
       "type": "enumeration",
-      "enum": ["none", "revolut"],
+      "enum": ["none", "revolut", "stripe"],
       "default": "none"
     },
     "paymentProviderOrderId": {
       "type": "string"
     },
+    "paymentProviderAccountId": {
+      "type": "string",
+      "private": true
+    },
+    "paymentProviderIntentId": {
+      "type": "string",
+      "private": true
+    },
     "paymentCheckoutUrl": {
       "type": "text"
     },
     "paymentAmount": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
+    "paymentRefundedAmount": {
       "type": "decimal",
       "default": 0,
       "min": 0

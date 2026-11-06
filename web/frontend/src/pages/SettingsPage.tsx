@@ -10,7 +10,7 @@ import { Tooltip } from '@/components/ui/Tooltip'
 import { fadeInUp } from '@/lib/motion'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
-import { useMyRestaurant, useUpdateRestaurant, useMyUsage, type DeliveryZone, type Plan, type POSMode } from '@/lib/queries/useRestaurants'
+import { useMyRestaurant, useUpdateRestaurant, useMyUsage, useConnectStripe, useRefreshStripeStatus, type DeliveryZone, type Plan, type POSMode } from '@/lib/queries/useRestaurants'
 import { useApiKeys, useGenerateApiKey, useRevokeApiKey } from '@/lib/queries/useApiKeys'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useUIStore } from '@/lib/store/useUIStore'
@@ -45,6 +45,24 @@ function normalizeDeliveryPricing(flatFee?: number, chargePerKm?: number) {
 export default function SettingsPage() {
   const { t } = useTranslation()
   const { settingsTab: activeTab, setSettingsTab: setActiveTab } = useUIStore()
+  const refreshStripeOnReturn = useRefreshStripeStatus()
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    const stripeReturn = params.get('stripe')
+    if (stripeReturn !== 'return' && stripeReturn !== 'refresh') return
+    params.delete('stripe')
+    const remainingQuery = params.toString()
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${remainingQuery ? `?${remainingQuery}` : ''}${window.location.hash}`,
+    )
+    refreshStripeOnReturn.mutate()
+    // This should run once when Stripe sends the restaurant back from onboarding.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: React.ElementType }> = [
     { id: 'identity', label: t('settings.tabs.identity'), icon: Building2 },
@@ -102,6 +120,8 @@ const identitySchema = z.object({
   deliveryChargePerKm: z.string().optional(),
   onlinePaymentsEnabled: z.boolean().optional(),
   onlinePaymentsOptional: z.boolean().optional(),
+  onlinePaymentProvider: z.enum(['revolut', 'stripe']).optional(),
+  stripeEnvironment: z.enum(['sandbox', 'production']).optional(),
   revolutEnvironment: z.enum(['sandbox', 'production']).optional(),
   revolutProductionApiKey: z.string().optional(),
   revolutProductionPublicKey: z.string().optional(),
@@ -175,6 +195,8 @@ function IdentityTab() {
   const { t } = useTranslation()
   const { data: resp, isLoading } = useMyRestaurant()
   const updateRestaurant = useUpdateRestaurant()
+  const connectStripe = useConnectStripe()
+  const refreshStripeStatus = useRefreshStripeStatus()
   const restaurant = Array.isArray((resp as any)?.data) ? (resp as any).data[0] : null
   const { setLanguageCode } = useAppStore()
   const [restaurantTab, setRestaurantTab] = useState<RestaurantSettingsTab>('profile')
@@ -202,6 +224,8 @@ function IdentityTab() {
       deliveryChargePerKm: '',
       onlinePaymentsEnabled: false,
       onlinePaymentsOptional: true,
+      onlinePaymentProvider: 'revolut',
+      stripeEnvironment: 'sandbox',
       revolutEnvironment: 'sandbox',
       revolutProductionApiKey: '',
       revolutProductionPublicKey: '',
@@ -231,6 +255,8 @@ function IdentityTab() {
           restaurant.deliveryChargePerKm != null ? String(restaurant.deliveryChargePerKm) : '',
         onlinePaymentsEnabled: restaurant.onlinePaymentsEnabled === true,
         onlinePaymentsOptional: restaurant.onlinePaymentsOptional !== false,
+        onlinePaymentProvider: restaurant.onlinePaymentProvider === 'stripe' ? 'stripe' : 'revolut',
+        stripeEnvironment: restaurant.stripeEnvironment === 'production' ? 'production' : 'sandbox',
         revolutEnvironment: restaurant.revolutEnvironment === 'production' ? 'production' : 'sandbox',
         revolutProductionApiKey: '',
         revolutProductionPublicKey: '',
@@ -280,7 +306,8 @@ function IdentityTab() {
         })),
       onlinePaymentsEnabled: data.onlinePaymentsEnabled === true,
       onlinePaymentsOptional: data.onlinePaymentsOptional !== false,
-      onlinePaymentProvider: 'revolut',
+      onlinePaymentProvider: data.onlinePaymentProvider === 'stripe' ? 'stripe' : 'revolut',
+      stripeEnvironment: data.stripeEnvironment === 'production' ? 'production' : 'sandbox',
       revolutEnvironment: data.revolutEnvironment === 'production' ? 'production' : 'sandbox',
       address: {
         address1: data.address1 || undefined,
@@ -584,7 +611,17 @@ function IdentityTab() {
               {restaurantTab === 'payments' && (
                 <div className="space-y-4">
                   <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-sm text-[var(--color-text-secondary)]">
-                    Revolut card payments are optional and disabled by default. Sandbox mode uses the shared platform test keys from the backend environment; only production keys are stored per restaurant.
+                    Choose the payment provider this restaurant will use for online card orders. Customers are sent to the selected provider after placing an order.
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">Payment provider</label>
+                    <select
+                      {...form.register('onlinePaymentProvider')}
+                      className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
+                    >
+                      <option value="revolut">Revolut</option>
+                      <option value="stripe">Stripe</option>
+                    </select>
                   </div>
                   <label className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">
                     <input
@@ -594,7 +631,7 @@ function IdentityTab() {
                     />
                     <span>
                       <span className="block text-sm font-medium text-[var(--color-text-primary)]">Enable online card payments</span>
-                      <span className="block text-xs text-[var(--color-text-muted)]">Customers will see a card payment option after the selected Revolut secret and public keys are configured.</span>
+                      <span className="block text-xs text-[var(--color-text-muted)]">Customers see card payment after the selected provider is ready.</span>
                     </span>
                   </label>
                   <label className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">
@@ -608,51 +645,137 @@ function IdentityTab() {
                       <span className="block text-xs text-[var(--color-text-muted)]">When disabled, customers must pay by card once online payments are configured.</span>
                     </span>
                   </label>
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">Revolut environment</label>
-                    <select
-                      {...form.register('revolutEnvironment')}
-                      className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
-                    >
-                      <option value="sandbox">Sandbox</option>
-                      <option value="production">Production</option>
-                    </select>
-                  </div>
-                  <div className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 sm:grid-cols-2">
-                    <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-                      <span className={cn(
-                        'h-2.5 w-2.5 rounded-full',
-                        restaurant?.revolutSandboxPublicConfigured ? 'bg-[var(--color-accent-green)]' : 'bg-[var(--color-accent-red)]',
-                      )} />
-                      Sandbox public key
-                      <span className="ml-auto text-xs font-medium text-[var(--color-text-muted)]">
-                        {restaurant?.revolutSandboxPublicConfigured ? 'Configured' : 'Missing env'}
-                      </span>
+                  {form.watch('onlinePaymentProvider') === 'stripe' ? (
+                    <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
+                      <div className="space-y-1.5">
+                        <label className="text-sm font-medium text-[var(--color-text-secondary)]">Stripe environment</label>
+                        <select
+                          {...form.register('stripeEnvironment')}
+                          className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
+                        >
+                          <option value="sandbox">Sandbox (test)</option>
+                          <option value="production">Production (live)</option>
+                        </select>
+                        <p className="text-xs text-[var(--color-text-muted)]">Sandbox and production use separate Stripe connected accounts and credentials. Connect the selected environment below.</p>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-semibold text-[var(--color-text-primary)]">Stripe Connect</p>
+                          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                            {form.watch('stripeEnvironment') === 'production' ? 'Live' : 'Test'} environment
+                            {restaurant?.stripeStatus?.countryCode ? ` · ${restaurant.stripeStatus.countryCode}` : ''}
+                          </p>
+                        </div>
+                        <span className={cn(
+                          'rounded-full px-2.5 py-1 text-xs font-semibold',
+                          restaurant?.stripeStatus?.accountStatus === 'connected'
+                            ? 'bg-[var(--color-accent-green)]/15 text-[var(--color-accent-green)]'
+                            : 'bg-amber-500/15 text-amber-600',
+                        )}>
+                          {restaurant?.stripeStatus?.accountStatus === 'connected'
+                            ? 'Connected'
+                            : restaurant?.stripeStatus?.accountStatus === 'verification_required'
+                              ? 'Verification required'
+                              : 'Not connected'}
+                        </span>
+                      </div>
+                      <div className="grid gap-2 text-xs text-[var(--color-text-muted)] sm:grid-cols-2">
+                        <span>Stripe API: {restaurant?.stripeStatus?.platformConfigured ? 'Configured' : 'Missing'}</span>
+                        <span>Webhook: {restaurant?.stripeStatus?.webhookConfigured ? 'Configured' : 'Missing'}</span>
+                      </div>
+                      {restaurant?.stripeStatus?.accountStatus !== 'connected' ? (
+                        <div className="space-y-2">
+                          <p className="text-xs text-[var(--color-text-muted)]">
+                            Business country comes from the country selected in Location settings. Stripe opens its secure onboarding form to collect the restaurant and bank details.
+                          </p>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            loading={connectStripe.isPending}
+                            disabled={connectStripe.isPending}
+                            onClick={() => connectStripe.mutate(form.getValues('stripeEnvironment') ?? 'sandbox')}
+                          >
+                            {restaurant?.stripeStatus?.accountStatus === 'verification_required' ? 'Complete Stripe setup' : 'Connect Stripe'}
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <p className="text-xs text-[var(--color-text-muted)]">
+                            Stripe can accept card payments for this restaurant. Payments are processed on the restaurant's connected account.
+                          </p>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            loading={refreshStripeStatus.isPending}
+                            disabled={refreshStripeStatus.isPending}
+                            onClick={() => refreshStripeStatus.mutate()}
+                          >
+                            Refresh Stripe status
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            loading={connectStripe.isPending}
+                            disabled={connectStripe.isPending}
+                            onClick={() => connectStripe.mutate(form.getValues('stripeEnvironment') ?? 'sandbox')}
+                          >
+                            Connect another environment
+                          </Button>
+                        </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
-                      <span className={cn(
-                        'h-2.5 w-2.5 rounded-full',
-                        restaurant?.revolutSandboxConfigured ? 'bg-[var(--color-accent-green)]' : 'bg-[var(--color-accent-red)]',
-                      )} />
-                      Sandbox secret key
-                      <span className="ml-auto text-xs font-medium text-[var(--color-text-muted)]">
-                        {restaurant?.revolutSandboxConfigured ? 'Configured' : 'Missing env'}
-                      </span>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-sm text-[var(--color-text-secondary)]">
+                        Sandbox mode uses the shared platform test keys from the backend environment; production keys are stored per restaurant.
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-sm font-medium text-[var(--color-text-secondary)]">Revolut environment</label>
+                        <select
+                          {...form.register('revolutEnvironment')}
+                          className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
+                        >
+                          <option value="sandbox">Sandbox</option>
+                          <option value="production">Production</option>
+                        </select>
+                      </div>
+                      <div className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 sm:grid-cols-2">
+                        <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+                          <span className={cn(
+                            'h-2.5 w-2.5 rounded-full',
+                            restaurant?.revolutSandboxPublicConfigured ? 'bg-[var(--color-accent-green)]' : 'bg-[var(--color-accent-red)]',
+                          )} />
+                          Sandbox public key
+                          <span className="ml-auto text-xs font-medium text-[var(--color-text-muted)]">
+                            {restaurant?.revolutSandboxPublicConfigured ? 'Configured' : 'Missing env'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+                          <span className={cn(
+                            'h-2.5 w-2.5 rounded-full',
+                            restaurant?.revolutSandboxConfigured ? 'bg-[var(--color-accent-green)]' : 'bg-[var(--color-accent-red)]',
+                          )} />
+                          Sandbox secret key
+                          <span className="ml-auto text-xs font-medium text-[var(--color-text-muted)]">
+                            {restaurant?.revolutSandboxConfigured ? 'Configured' : 'Missing env'}
+                          </span>
+                        </div>
+                      </div>
+                      <Input
+                        label={`Production public key${restaurant?.revolutProductionPublicConfigured ? ' (configured)' : ''}`}
+                        placeholder={restaurant?.revolutProductionPublicConfigured ? 'Leave blank to keep existing public key' : 'Paste Revolut production public key'}
+                        autoComplete="off"
+                        {...form.register('revolutProductionPublicKey')}
+                      />
+                      <Input
+                        label={`Production secret key${restaurant?.revolutProductionConfigured ? ' (configured)' : ''}`}
+                        type="password"
+                        placeholder={restaurant?.revolutProductionConfigured ? 'Leave blank to keep existing secret key' : 'Paste Revolut production secret key'}
+                        autoComplete="off"
+                        {...form.register('revolutProductionApiKey')}
+                      />
                     </div>
-                  </div>
-                  <Input
-                    label={`Production public key${restaurant?.revolutProductionPublicConfigured ? ' (configured)' : ''}`}
-                    placeholder={restaurant?.revolutProductionPublicConfigured ? 'Leave blank to keep existing public key' : 'Paste Revolut production public key'}
-                    autoComplete="off"
-                    {...form.register('revolutProductionPublicKey')}
-                  />
-                  <Input
-                    label={`Production secret key${restaurant?.revolutProductionConfigured ? ' (configured)' : ''}`}
-                    type="password"
-                    placeholder={restaurant?.revolutProductionConfigured ? 'Leave blank to keep existing secret key' : 'Paste Revolut production secret key'}
-                    autoComplete="off"
-                    {...form.register('revolutProductionApiKey')}
-                  />
+                  )}
                 </div>
               )}
 

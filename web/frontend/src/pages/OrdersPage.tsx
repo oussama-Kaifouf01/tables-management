@@ -10,6 +10,7 @@ import {
   Package,
   Phone,
   RefreshCw,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   Truck,
@@ -24,12 +25,14 @@ import { Card } from '@/components/ui/Card'
 import { Select } from '@/components/ui/Select'
 import { db } from '@/lib/db/database'
 import { strapiGet } from '@/lib/strapi'
+import { strapiPost } from '@/lib/strapi'
 import { todayISO } from '@/lib/utils/date'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { useSheAnswersConversation, useSheAnswersConversations } from '@/lib/queries/useSheAnswers'
 import type { BookingPreOrderItem } from '@/lib/types/pos'
 import type { CustomerOrder } from '@/lib/types/customerOrder'
+import { toast } from 'sonner'
 
 type OrderSourceFilter = 'all' | 'she_answers' | 'admin_app' | 'manual'
 
@@ -287,6 +290,36 @@ function OrderRow({
 }) {
   const total = orderTotal(order, items)
   const count = itemCount(items)
+  const [refundPending, setRefundPending] = useState(false)
+  const [localPaymentStatus, setLocalPaymentStatus] = useState(order.paymentStatus)
+  const paymentStatus = localPaymentStatus ?? order.paymentStatus
+  const remainingRefund = Math.max(0, Number(order.paymentAmount ?? total) - Number(order.paymentRefundedAmount ?? 0))
+  const canRefundStripePayment =
+    order.paymentProvider === 'stripe' &&
+    (paymentStatus === 'paid' || paymentStatus === 'partially_refunded') &&
+    remainingRefund > 0
+
+  const refundStripeOrder = async () => {
+    const amountLabel = formatMoney(remainingRefund, order.paymentCurrency ?? currency)
+    if (!window.confirm(`Refund ${amountLabel} to this customer?`)) return
+    setRefundPending(true)
+    try {
+      const response = await strapiPost<{ paymentStatus?: string; refundStatus?: string }>(
+        `/api/customer-orders/${order.documentId}/refund`,
+        {},
+      )
+      if (response.data?.paymentStatus) setLocalPaymentStatus(response.data.paymentStatus as CustomerOrder['paymentStatus'])
+      if (response.data?.refundStatus === 'succeeded') {
+        toast.success('Stripe refund completed')
+      } else {
+        toast.success('Refund submitted to Stripe')
+      }
+    } catch (error: any) {
+      toast.error(error?.message ?? 'Could not refund this payment')
+    } finally {
+      setRefundPending(false)
+    }
+  }
 
   return (
     <Card className="overflow-hidden shadow-sm">
@@ -298,6 +331,11 @@ function OrderRow({
             </p>
             {sourceBadge(order.source)}
             {statusBadge(order.status)}
+            {order.paymentMethod === 'card' && (
+              <span className="inline-flex items-center rounded-full border border-[var(--color-border-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-muted)]">
+                {(order.paymentProvider ?? 'card').replace(/_/g, ' ')} · {paymentStatus ?? 'pending'}
+              </span>
+            )}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--color-text-muted)]">
             <span className="inline-flex items-center gap-1">
@@ -346,6 +384,12 @@ function OrderRow({
           ) : order.source === 'she_answers' ? (
             <span className="text-xs text-[var(--color-text-muted)]">Conversation pending</span>
           ) : null}
+          {canRefundStripePayment && (
+            <Button size="sm" variant="secondary" disabled={refundPending} loading={refundPending} onClick={refundStripeOrder}>
+              {!refundPending && <RotateCcw className="h-3.5 w-3.5" />}
+              Refund {formatMoney(remainingRefund, order.paymentCurrency ?? currency)}
+            </Button>
+          )}
         </div>
       </div>
 

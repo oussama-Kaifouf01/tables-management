@@ -6,6 +6,15 @@ import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/
 import { getEffectiveAsapAvailability } from '../../../utils/asapAvailability';
 import { getDeliveryZones } from '../../../utils/deliveryZones';
 import { getGlobalRevolutSandboxStatus } from '../../../services/revolutMerchant';
+import {
+  createStripeAccountLink,
+  createStripeConnectedAccount,
+  getStripeAccountState,
+  getStripeMode,
+  getStripePlatformStatus,
+  retrieveStripeAccount,
+  stripeAccountRestaurantFields,
+} from '../../../services/stripeConnect';
 
 const DEFAULT_RECEIVER_ADMIN_EMAILS = ['paulo@gmail.com'];
 
@@ -27,6 +36,24 @@ function isReceiverAdmin(ctx: any): boolean {
     ? ctx.state.user.email.trim().toLowerCase()
     : '';
   return !!email && getReceiverAdminEmails().includes(email);
+}
+
+function stripeDashboardUrl() {
+  return String(process.env.FRONTEND_URL || 'https://app.sheanswers.com').trim().replace(/\/+$/, '');
+}
+
+async function getOwnedStripeRestaurant(strapiInstance: any, userId: number) {
+  const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+    filters: { user: { id: { $eq: userId } } },
+    fields: [
+      'documentId', 'name', 'email',
+      'stripeTestAccountId', 'stripeTestAccountCountry', 'stripeTestChargesEnabled', 'stripeTestPayoutsEnabled', 'stripeTestDetailsSubmitted', 'stripeTestVerificationRequired',
+      'stripeLiveAccountId', 'stripeLiveAccountCountry', 'stripeLiveChargesEnabled', 'stripeLivePayoutsEnabled', 'stripeLiveDetailsSubmitted', 'stripeLiveVerificationRequired',
+    ],
+    populate: { address: true },
+    pagination: { pageSize: 1 },
+  });
+  return restaurants?.[0] ?? null;
 }
 
 function isValidBusinessDate(value: unknown): value is string {
@@ -156,6 +183,9 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         restaurant,
         openingHoursByRestaurant.get(restaurant.documentId) ?? [],
       );
+      const stripeMode = getStripeMode(restaurant.stripeEnvironment);
+      const stripePlatform = getStripePlatformStatus(stripeMode);
+      const stripe = getStripeAccountState(restaurant, stripeMode);
       effectiveAsapByRestaurant.set(restaurant.documentId, asap);
       return {
         ...restaurant,
@@ -168,6 +198,23 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         revolutProductionConfigured: Boolean(String(restaurant.revolutProductionApiKey ?? '').trim()),
         revolutSandboxPublicConfigured: sandboxRevolut.publicKeyConfigured,
         revolutProductionPublicConfigured: Boolean(String(restaurant.revolutProductionPublicKey ?? '').trim()),
+        stripeStatus: {
+          mode: stripeMode,
+          platformConfigured: stripePlatform.apiConfigured,
+          webhookConfigured: stripePlatform.webhookConfigured,
+          accountStatus: !stripe.id
+            ? 'not_connected'
+            : stripe.verificationRequired
+              ? 'verification_required'
+              : stripe.chargesEnabled
+                ? 'connected'
+                : 'verification_required',
+          connected: Boolean(stripe.id && stripe.chargesEnabled),
+          chargesEnabled: stripe.chargesEnabled === true,
+          payoutsEnabled: stripe.payoutsEnabled === true,
+          detailsSubmitted: stripe.detailsSubmitted === true,
+          countryCode: stripe.countryCode ?? null,
+        },
       };
     });
 
@@ -180,6 +227,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         ...restaurant,
         receiptTemplate: source?.receiptTemplate ?? 'classic',
         deliveryZones: getDeliveryZones(source ?? restaurant),
+        stripeStatus: (withEffectiveAsap as any[]).find((entity) => entity.documentId === restaurant.documentId)?.stripeStatus ?? null,
         ...(asap
           ? {
               asapScheduleOpen: asap.asapScheduleOpen,
@@ -201,6 +249,128 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       };
     });
     return response;
+  },
+
+  async connectStripe(ctx) {
+    const strapiInstance = strapi as any;
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized('Authentication required.');
+    const restaurant = await getOwnedStripeRestaurant(strapiInstance, userId);
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+
+    const requestedEnvironment = String(ctx.request.body?.environment ?? restaurant.stripeEnvironment ?? 'sandbox').trim().toLowerCase();
+    if (!['sandbox', 'production'].includes(requestedEnvironment)) {
+      return ctx.badRequest('Stripe environment must be sandbox or production.');
+    }
+    const mode = getStripeMode(requestedEnvironment);
+    const platform = getStripePlatformStatus(mode);
+    if (!platform.apiConfigured) {
+      ctx.status = 503;
+      ctx.body = { error: `Stripe ${mode} payments are not configured.` };
+      return;
+    }
+    const countryCode = String(restaurant.address?.countryCode ?? '').trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(countryCode)) {
+      return ctx.badRequest('Add the restaurant business country using its two-letter ISO country code in settings before connecting Stripe.');
+    }
+
+    const prefix = mode === 'live' ? 'stripeLive' : 'stripeTest';
+    let accountId = String(restaurant[`${prefix}AccountId`] ?? '').trim();
+    const savedCountry = String(restaurant[`${prefix}AccountCountry`] ?? '').trim().toUpperCase();
+    if (accountId && savedCountry && savedCountry !== countryCode) {
+      return ctx.badRequest('A connected Stripe account cannot change its registered country. Contact support to connect the restaurant under a different country.');
+    }
+    try {
+      await strapiInstance.documents('api::restaurant.restaurant').update({
+        documentId: restaurant.documentId,
+        data: { onlinePaymentProvider: 'stripe', stripeEnvironment: requestedEnvironment },
+      });
+      restaurant.stripeEnvironment = requestedEnvironment;
+      if (!accountId) {
+        const account = await createStripeConnectedAccount({
+          restaurantDocumentId: restaurant.documentId,
+          restaurantName: restaurant.name ?? 'Restaurant',
+          restaurantEmail: restaurant.email,
+          countryCode,
+          mode,
+        });
+        accountId = String(account?.id ?? '').trim();
+        if (!accountId) throw new Error('Stripe did not return a connected account ID.');
+        await strapiInstance.documents('api::restaurant.restaurant').update({
+          documentId: restaurant.documentId,
+          data: {
+            [`${prefix}AccountId`]: accountId,
+            [`${prefix}AccountCountry`]: countryCode,
+            [`${prefix}ChargesEnabled`]: account?.charges_enabled === true,
+            [`${prefix}PayoutsEnabled`]: account?.payouts_enabled === true,
+            [`${prefix}DetailsSubmitted`]: account?.details_submitted === true,
+            [`${prefix}VerificationRequired`]: true,
+          },
+        });
+      }
+
+      const settingsUrl = `${stripeDashboardUrl()}/settings`;
+      const link = await createStripeAccountLink({
+        accountId,
+        mode,
+        refreshUrl: `${settingsUrl}?stripe=refresh`,
+        returnUrl: `${settingsUrl}?stripe=return`,
+      });
+      const url = String(link?.url ?? '').trim();
+      if (!url) throw new Error('Stripe did not return an onboarding link.');
+      ctx.body = { data: { url, mode } };
+    } catch (error: any) {
+      strapiInstance.log.warn(`[stripe-connect] onboarding link failed for ${restaurant.documentId}: ${error?.message ?? error}`);
+      return ctx.badGateway(error?.message ?? 'Could not start Stripe onboarding.');
+    }
+  },
+
+  async refreshStripeStatus(ctx) {
+    const strapiInstance = strapi as any;
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized('Authentication required.');
+    const restaurant = await getOwnedStripeRestaurant(strapiInstance, userId);
+    if (!restaurant) return ctx.notFound('Restaurant not found.');
+    const mode = getStripeMode(restaurant.stripeEnvironment);
+    const platform = getStripePlatformStatus(mode);
+    if (!platform.apiConfigured) {
+      ctx.status = 503;
+      ctx.body = { error: `Stripe ${mode} payments are not configured.` };
+      return;
+    }
+
+    const state = getStripeAccountState(restaurant, mode);
+    if (!state.id) return ctx.badRequest('Connect the restaurant to Stripe first.');
+    try {
+      const account = await retrieveStripeAccount(state.id, mode);
+      const fields = stripeAccountRestaurantFields(account, mode);
+      await strapiInstance.documents('api::restaurant.restaurant').update({
+        documentId: restaurant.documentId,
+        data: fields,
+      });
+      const updated = { ...restaurant, ...fields };
+      const next = getStripeAccountState(updated, mode);
+      ctx.body = {
+        data: {
+          mode,
+          accountStatus: !next.id
+            ? 'not_connected'
+            : next.verificationRequired
+              ? 'verification_required'
+              : next.chargesEnabled
+                ? 'connected'
+                : 'verification_required',
+          connected: Boolean(next.id && next.chargesEnabled),
+          chargesEnabled: next.chargesEnabled === true,
+          payoutsEnabled: next.payoutsEnabled === true,
+          detailsSubmitted: next.detailsSubmitted === true,
+          countryCode: next.countryCode ?? null,
+        },
+      };
+    } catch (error: any) {
+      strapiInstance.log.warn(`[stripe-connect] status refresh failed for ${restaurant.documentId}: ${error?.message ?? error}`);
+      return ctx.badGateway(error?.message ?? 'Could not refresh Stripe account status.');
+    }
   },
 
   async receiverSwitchRestaurants(ctx) {

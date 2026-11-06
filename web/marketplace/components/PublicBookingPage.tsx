@@ -1310,7 +1310,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const onlinePaymentsAvailable =
     orderSettings?.onlinePaymentsEnabled === true &&
     orderSettings?.onlinePaymentsConfigured === true &&
-    orderSettings?.onlinePaymentProvider === 'revolut'
+    (orderSettings?.onlinePaymentProvider === 'revolut' || orderSettings?.onlinePaymentProvider === 'stripe')
   const hasWeightedItems = preOrderItems.some((item) => item.weightGrams != null)
   const payOnArrivalAvailable = hasWeightedItems || !onlinePaymentsAvailable || orderSettings?.onlinePaymentsOptional !== false
 
@@ -3016,7 +3016,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               return
             }
             form.setError('root', {
-              message: 'Card payment was created, but Revolut checkout is not available. Please contact the restaurant.',
+              message: 'Card payment was created, but checkout is not available. Please contact the restaurant.',
             })
             return
           }

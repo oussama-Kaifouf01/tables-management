@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import test from 'node:test'
 
 import {
@@ -11,6 +12,52 @@ import { getEffectiveAsapAvailability, isAsapScheduleOpenNow } from '../src/util
 import { getMonthlyBookingCounts, PLAN_LIMITS } from '../src/utils/planLimits'
 import { buildReadyTimeSmsMessage, resolveReadyTimeSmsSender } from '../src/services/twilioSmsDiagnostics'
 import { findDeliveryZone, getDeliveryZones } from '../src/utils/deliveryZones'
+import {
+  fromStripeMinorUnits,
+  getStripeMode,
+  toStripeMinorUnits,
+  verifyStripeWebhookSignature,
+} from '../src/services/stripeConnect'
+
+test('Stripe environment selection maps sandbox and production to separate API modes', () => {
+  assert.equal(getStripeMode('sandbox'), 'test')
+  assert.equal(getStripeMode('production'), 'live')
+})
+
+test('Stripe amounts use the correct minor-unit scale', () => {
+  assert.equal(toStripeMinorUnits(12.34, 'EUR'), 1234)
+  assert.equal(fromStripeMinorUnits(1234, 'eur'), 12.34)
+  assert.equal(toStripeMinorUnits(1234, 'JPY'), 1234)
+  assert.equal(fromStripeMinorUnits(1234, 'jpy'), 1234)
+})
+
+test('Stripe webhook signatures are verified against the raw body and timestamp', () => {
+  const originalSecret = process.env.STRIPE_TEST_WEBHOOK_SECRET
+  const secret = 'whsec_test_for_unit_test_only'
+  const payload = JSON.stringify({ id: 'evt_test_123', type: 'payment_intent.succeeded' })
+  const now = 1_730_000_000_000
+  const timestamp = Math.floor(now / 1000)
+  const digest = createHmac('sha256', secret).update(`${timestamp}.${payload}`, 'utf8').digest('hex')
+
+  process.env.STRIPE_TEST_WEBHOOK_SECRET = secret
+  try {
+    assert.deepEqual(
+      verifyStripeWebhookSignature(Buffer.from(payload), `t=${timestamp},v1=${digest}`, 'test', now),
+      { id: 'evt_test_123', type: 'payment_intent.succeeded' },
+    )
+    assert.throws(
+      () => verifyStripeWebhookSignature(payload, `t=${timestamp},v1=${'0'.repeat(64)}`, 'test', now),
+      /Invalid Stripe webhook signature/,
+    )
+    assert.throws(
+      () => verifyStripeWebhookSignature(payload, `t=${timestamp - 301},v1=${digest}`, 'test', now),
+      /Invalid or expired Stripe webhook signature/,
+    )
+  } finally {
+    if (originalSecret === undefined) delete process.env.STRIPE_TEST_WEBHOOK_SECRET
+    else process.env.STRIPE_TEST_WEBHOOK_SECRET = originalSecret
+  }
+})
 
 test('L\'Amalfitana delivery zones use the supplied fees and accept the unclear town spellings', () => {
   const zones = getDeliveryZones({ slug: 'lamalfitana' })

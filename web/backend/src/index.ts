@@ -47,6 +47,8 @@ const ACTIONS = ['find', 'findOne', 'create', 'update', 'delete'];
 const RESTAURANT_EXTRA_ACTIONS = [
   'findMe',
   'findMeUsage',
+  'connectStripe',
+  'refreshStripeStatus',
   'receiverSwitchRestaurants',
   'receiverActiveRestaurant',
   'updateReceiverAsapSettings',
@@ -62,6 +64,8 @@ const RESTAURANT_EXTRA_ACTIONS = [
   'debugClearMenu',
   'debugClearCustomerOrders',
 ];
+
+const CUSTOMER_ORDER_EXTRA_ACTIONS = ['refundStripeOrder'];
 
 const SHE_ANSWERS_ACTIONS = [
   'provision',
@@ -854,6 +858,18 @@ async function configurePermissions(strapi: Core.Strapi) {
     // Grant extra custom actions on restaurant
     for (const action of RESTAURANT_EXTRA_ACTIONS) {
       const actionStr = `api::restaurant.restaurant.${action}`;
+      const existing = await permissionQuery.findOne({
+        where: { action: actionStr, role: authenticatedRole.id },
+      });
+      if (!existing) {
+        await permissionQuery.create({
+          data: { action: actionStr, role: authenticatedRole.id },
+        });
+      }
+    }
+
+    for (const action of CUSTOMER_ORDER_EXTRA_ACTIONS) {
+      const actionStr = `api::customer-order.customer-order.${action}`;
       const existing = await permissionQuery.findOne({
         where: { action: actionStr, role: authenticatedRole.id },
       });

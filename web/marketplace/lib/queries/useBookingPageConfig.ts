@@ -51,7 +51,10 @@ export interface PublicOrderSettings {
   }>
   onlinePaymentsEnabled?: boolean
   onlinePaymentsOptional?: boolean
-  onlinePaymentProvider?: 'revolut'
+  onlinePaymentProvider?: 'revolut' | 'stripe'
+  stripeMode?: 'test' | 'live'
+  stripeEnvironment?: 'sandbox' | 'production'
+  stripeAccountStatus?: 'not_connected' | 'verification_required' | 'connected'
   revolutEnvironment?: 'sandbox' | 'production'
   revolutPublicToken?: string | null
   onlinePaymentsConfigured?: boolean
