@@ -1,3 +1,4 @@
+import { buildAgentTemplatePayload, type AgentTemplateContext } from './sheAnswersTemplate';
 const BASE_URL = 'https://api.elevenlabs.io/v1';
 
 function getHeaders() {
@@ -40,6 +41,7 @@ export interface ElevenLabsServerTool {
     type: 'string' | 'number' | 'boolean';
     description: string;
     required: boolean;
+    constantValue?: string;
   }>;
 }
 
@@ -96,7 +98,9 @@ export interface ElevenLabsConversationDetail extends ElevenLabsConversation {
 function serverToolToWebhookToolConfig(tool: ElevenLabsServerTool): ElevenLabsWebhookToolConfig {
   const params = tool.parameters || [];
   const properties = Object.fromEntries(
-    params.map((param) => [param.name, { type: param.type, description: param.description }]),
+    params.map((param) => [param.name, param.constantValue !== undefined
+      ? { type: param.type, constant_value: param.constantValue }
+      : { type: param.type, description: param.description }]),
   );
   const required = params.filter((param) => param.required).map((param) => param.name);
 
@@ -182,32 +186,12 @@ async function ensureToolIds(toolConfigs: ElevenLabsWebhookToolConfig[]): Promis
   return ids;
 }
 
-export async function createAgent(payload: {
-  name: string;
-  systemPrompt: string;
+export async function createAgent(payload: AgentTemplateContext & {
   serverTools: ElevenLabsServerTool[];
-  voiceId?: string;
 }): Promise<{ agent_id: string }> {
+  if (payload.serverTools.length === 0) throw new Error('Enable orders or reservations before provisioning a voice agent.');
   const toolIds = await ensureToolIds(payload.serverTools.map(serverToolToWebhookToolConfig));
-  const body: Record<string, unknown> = {
-    name: payload.name,
-    conversation_config: {
-      agent: {
-        prompt: {
-          prompt: payload.systemPrompt,
-          ignore_default_personality: true,
-          rag: { enabled: true },
-          tool_ids: toolIds,
-        },
-        first_message: `Hello! You've reached ${payload.name}. How can I help you today?`,
-      },
-      tts: payload.voiceId
-        ? { voice_id: payload.voiceId }
-        : undefined,
-    },
-  };
-
-  return elRequest('POST', '/convai/agents/create', body);
+  return elRequest('POST', '/convai/agents/create', buildAgentTemplatePayload(payload, toolIds));
 }
 
 export async function updateAgentSystemPrompt(agentId: string, systemPrompt: string): Promise<void> {

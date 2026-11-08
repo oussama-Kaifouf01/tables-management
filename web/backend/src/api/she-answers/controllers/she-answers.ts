@@ -1,3 +1,4 @@
+import { provisionRestaurantAgent } from '../../../services/sheAnswersProvision';
 import fs from 'fs';
 import path from 'path';
 import * as el from '../../../services/elevenlabs';
@@ -723,63 +724,18 @@ export default {
       return ctx.badRequest('SheAnswers is already provisioned for this restaurant.');
     }
 
+    const body = ctx.request.body ?? {};
+    for (const key of ['allowOrders', 'allowBookings']) {
+      if (body[key] !== undefined && typeof body[key] !== 'boolean') return ctx.badRequest(`${key} must be a boolean.`);
+    }
+    const allowOrders = body.allowOrders ?? (restaurant.sheAnswersAllowOrders === true);
+    const allowBookings = body.allowBookings ?? (restaurant.sheAnswersAllowBookings === true);
+    if (!allowOrders && !allowBookings) {
+      return ctx.badRequest('Select phone orders or reservations before activating the agent.');
+    }
     const voiceId: string | undefined = (ctx.request.body as any)?.voiceId || undefined;
-
-    // Load full restaurant data for knowledge base generation
-    const fullRestaurant = await strapiInstance
-      .documents('api::restaurant.restaurant')
-      .findOne({
-        documentId: restaurant.documentId,
-        populate: {
-          openingHours: { populate: { areas: true } },
-          areas: { populate: { tables: true } },
-          address: true,
-        },
-      });
-
-    const strapiPublicBase =
-      process.env.STRAPI_PUBLIC_URL || 'http://localhost:1337';
-
-    // Tools and prompt are derived from restaurant-level SheAnswers settings so
-    // disabled workflows cannot be called by existing agents.
-    const serverTools = buildSheAnswersServerTools(strapiPublicBase, restaurant.slug, {
-      allowBookings: restaurant.sheAnswersAllowBookings === true,
-      allowOrders: restaurant.sheAnswersAllowOrders === true,
-    });
-
-    const systemPrompt = buildAgentSystemPrompt({
-      name: restaurant.name,
-      slug: restaurant.slug,
-      phone: restaurant.phone,
-      languageCode: restaurant.languageCode,
-      timezoneId: (restaurant as any).timezoneId ?? 'UTC',
-      allowBookings: restaurant.sheAnswersAllowBookings === true,
-      allowOrders: restaurant.sheAnswersAllowOrders === true,
-      promptTemplate: loadGlobalConfig().promptTemplate,
-    });
-
-    // Create ElevenLabs agent
-    const { agent_id } = await el.createAgent({
-      name: `${restaurant.name} — SheAnswers`,
-      systemPrompt,
-      serverTools,
-      voiceId,
-    });
-
-    // Add knowledge base document
-    const knowledgeText = generateKnowledgeBaseText(fullRestaurant);
-    const kb = await el.addKnowledgeBase(agent_id, `${restaurant.name} Info`, knowledgeText);
-
-    // Persist ElevenLabs IDs back to the restaurant
-    await strapiInstance.documents('api::restaurant.restaurant').update({
-      documentId: restaurant.documentId,
-      data: {
-        elevenlabsAgentId: agent_id,
-        elevenlabsPhoneNumberId: null,
-        sheAnswersPhoneNumber: null,
-        elevenlabsKnowledgeBaseId: kb?.id ?? null,
-        featureSheAnswers: true,
-      },
+    const agent_id = await provisionRestaurantAgent(strapiInstance, restaurant.documentId, {
+      voiceId, allowOrders, allowBookings, promptTemplate: loadGlobalConfig().promptTemplate,
     });
 
     ctx.status = 201;

@@ -1,3 +1,4 @@
+import { provisionRestaurantAgent } from '../../../../services/sheAnswersProvision';
 import { triggerSheAnswersSync } from '../../../../services/sheAnswersSync';
 import { notifyRestaurantTopicReady } from '../../../../services/ntfy';
 
@@ -53,9 +54,21 @@ export default {
 
   async afterCreate(event: any) {
     await notifyRestaurantTopicReady(event.result);
+    if (event.result?.featureSheAnswers && event.result?.onboardingCompleted && !event.result?.elevenlabsAgentId) {
+      try { await provisionRestaurantAgent(strapi, event.result.documentId, { allowOrders: true }); }
+      catch (error) { strapi.log.error('[SheAnswers] Onboarding activation failed:', error); }
+    }
   },
 
   async afterUpdate(event: any) {
+    // Provision opted-in customers once onboarding context (hours/address) is complete.
+    if (!event.result?.elevenlabsAgentId && event.result?.featureSheAnswers && event.result?.onboardingCompleted) {
+      try { await provisionRestaurantAgent(strapi, event.result.documentId, { allowOrders: true }); }
+      catch (error) { strapi.log.error('[SheAnswers] Onboarding activation failed:', error); }
+      return;
+    }
+    // ID persistence is part of provisioning, not an edit to restaurant context.
+    if (Object.prototype.hasOwnProperty.call(event.params?.data ?? {}, 'elevenlabsAgentId')) return;
     // Only sync if SheAnswers is provisioned for this restaurant
     if (!event.result?.elevenlabsAgentId) return;
 

@@ -12,6 +12,8 @@ import { getEffectiveAsapAvailability, isAsapScheduleOpenNow } from '../src/util
 import { getMonthlyBookingCounts, PLAN_LIMITS } from '../src/utils/planLimits'
 import { buildReadyTimeSmsMessage, resolveReadyTimeSmsSender } from '../src/services/twilioSmsDiagnostics'
 import { findDeliveryZone, getDeliveryZones } from '../src/utils/deliveryZones'
+import { buildAgentTemplatePayload } from '../src/services/sheAnswersTemplate'
+import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from '../src/services/sheAnswersTools'
 import {
   fromStripeMinorUnits,
   getStripeMode,
@@ -234,4 +236,50 @@ test('ready-time SMS for other restaurants keeps the English default', () => {
     fulfillmentMethod: 'delivery',
     restaurant: { slug: 'other-restaurant', name: 'Example Restaurant' },
   }), 'Your order from Example Restaurant has been accepted. It will be ready for delivery in 20 minutes.')
+})
+
+test('SheAnswers provisioning binds tools to one restaurant and keeps template context isolated', () => {
+  const serverTools = buildSheAnswersServerTools('https://api.sheanswers.com', 'pizzeria-daiu', {
+    allowBookings: false,
+    allowOrders: true,
+  })
+  const webhookTools = toElevenLabsWebhookTools(serverTools)
+
+  assert.deepEqual(webhookTools.map((tool) => tool.name).sort(), [
+    'check_order_availability',
+    'check_order_settings',
+    'create_order',
+    'get_menu',
+    'lookup_customer',
+    'validate_address',
+  ])
+  for (const tool of webhookTools) {
+    const properties = (tool.api_schema.request_body_schema?.properties
+      ?? tool.api_schema.query_params_schema?.properties) as any
+    const slug = properties.slug ?? properties.restaurantSlug
+    assert.equal(slug.constant_value, 'pizzeria-daiu')
+  }
+
+  const payload = buildAgentTemplatePayload({
+    name: 'Pizzeria Daiù',
+    slug: 'pizzeria-daiu',
+    languageCode: 'it',
+    timezoneId: 'Europe/Rome',
+    phone: '+39 328 081 0500',
+    systemPrompt: 'Only use this restaurant configuration.',
+    knowledgeText: 'Menu: Pizza Daiù.',
+  }, ['tool-1']) as any
+
+  assert.equal(payload.name, 'Pizzeria Daiù — SheAnswers')
+  assert.equal(payload.conversation_config.agent.language, 'it')
+  assert.equal(payload.conversation_config.agent.prompt.timezone, 'Europe/Rome')
+  assert.deepEqual(payload.conversation_config.agent.prompt.tool_ids, ['tool-1'])
+  assert.equal(
+    payload.conversation_config.agent.prompt.built_in_tools.transfer_to_number.params.transfers[0].phone_number,
+    '+393280810500',
+  )
+  const prompt = payload.conversation_config.agent.prompt.prompt
+  assert.match(prompt, /Pizzeria Daiù/)
+  assert.match(prompt, /Pizza Daiù/)
+  assert.doesNotMatch(prompt, /L'Amalfitana|Poncarale|Folzano/)
 })

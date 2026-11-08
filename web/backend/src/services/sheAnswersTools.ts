@@ -163,6 +163,11 @@ export function buildSheAnswersServerTools(
     });
   }
 
+  for (const tool of tools) {
+    for (const param of tool.parameters ?? []) {
+      if (param.name === 'slug' || param.name === 'restaurantSlug') param.constantValue = restaurantSlug;
+    }
+  }
   return tools;
 }
 
@@ -170,7 +175,9 @@ export function toElevenLabsWebhookTools(tools: ElevenLabsServerTool[]) {
   return tools.map((tool) => {
     const params = tool.parameters || [];
     const properties = Object.fromEntries(
-      params.map((param) => [param.name, { type: param.type, description: param.description }]),
+      params.map((param) => [param.name, param.constantValue !== undefined
+        ? { type: param.type, constant_value: param.constantValue }
+        : { type: param.type, description: param.description }]),
     );
     const required = params.filter((param) => param.required).map((param) => param.name);
     return {

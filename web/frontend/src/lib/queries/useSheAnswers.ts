@@ -99,8 +99,8 @@ export function useSheAnswersConversation(conversationId: string | null) {
 export function useProvisionSheAnswers() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (voiceId?: string) => {
-      const res = await strapiPost<ProvisionResult>('/api/she-answers/provision', voiceId ? { voiceId } : {})
+    mutationFn: async (options: { voiceId?: string; allowOrders: boolean; allowBookings: boolean }) => {
+      const res = await strapiPost<ProvisionResult>('/api/she-answers/provision', options)
       return res.data
     },
     onSuccess: () => {

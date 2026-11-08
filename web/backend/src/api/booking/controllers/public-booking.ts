@@ -380,7 +380,6 @@ async function upsertCustomerProfileForOrder(
     deliveryLocation?: string | null;
     deliveryLatitude?: number | null;
     deliveryLongitude?: number | null;
-    persistDeliveryAddress?: boolean;
   },
 ) {
   const phone = normalizeCustomerPhone(args.guestPhone);
@@ -398,10 +397,9 @@ async function upsertCustomerProfileForOrder(
   const now = new Date().toISOString();
   const addressText = String(args.deliveryAddress ?? '').trim();
   const locationText = String(args.deliveryLocation ?? '').trim();
-  const shouldPersistDeliveryAddress = args.persistDeliveryAddress !== false;
-  const nextAddresses = shouldPersistDeliveryAddress ? [...existingAddresses] : [];
+  const nextAddresses = [...existingAddresses];
 
-  if (shouldPersistDeliveryAddress && addressText) {
+  if (addressText) {
     const addressKey = normalizeAddressKey(addressText, locationText);
     const filtered = nextAddresses.filter((entry: any) => normalizeAddressKey(entry?.address, entry?.location) !== addressKey);
     filtered.unshift({
@@ -2815,8 +2813,7 @@ export default {
       return ctx.send({ data: { found: false, defaultDeliveryAddress: null, deliveryAddresses: [] } });
     }
 
-    const keepDeliveryAddresses = String(restaurant.slug ?? '').trim().toLowerCase() !== 'lamalfitana';
-    const deliveryAddresses = (keepDeliveryAddresses && Array.isArray(customer.deliveryAddresses) ? customer.deliveryAddresses : [])
+    const deliveryAddresses = (Array.isArray(customer.deliveryAddresses) ? customer.deliveryAddresses : [])
       .filter((entry: any) => String(entry?.address ?? '').trim())
       .sort((a: any, b: any) => String(b?.lastUsedAt ?? '').localeCompare(String(a?.lastUsedAt ?? '')))
       .slice(0, 5)
@@ -3471,7 +3468,6 @@ export default {
               deliveryLocation: deliveryLocation?.trim() || null,
               deliveryLatitude: deliveryCoordinates?.latitude ?? null,
               deliveryLongitude: deliveryCoordinates?.longitude ?? null,
-              persistDeliveryAddress: String(restaurant.slug ?? '').trim().toLowerCase() !== 'lamalfitana',
             });
           } catch (err: any) {
             strapi.log.warn(`[customer-profile] failed to update profile for order ${order.documentId}: ${err?.message ?? err}`);

@@ -203,9 +203,11 @@ function ActivationWizard({
   onActivate,
   isPending,
 }: {
-  onActivate: (voiceId: string) => void
+  onActivate: (options: { voiceId: string; allowOrders: boolean; allowBookings: boolean }) => void
   isPending: boolean
 }) {
+  const [allowOrders, setAllowOrders] = useState(true)
+  const [allowBookings, setAllowBookings] = useState(false)
   const [step, setStep] = useState(1)
   const [selectedVoiceId, setSelectedVoiceId] = useState(DEFAULT_VOICE_ID)
   const [previewLoading, setPreviewLoading] = useState<string | null>(null)
@@ -634,14 +636,27 @@ function ActivationWizard({
               </p>
             </div>
 
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold">What should the agent handle?</legend>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={allowOrders} onChange={(event) => setAllowOrders(event.target.checked)} disabled={isPending} />
+                Pickup and delivery orders
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={allowBookings} onChange={(event) => setAllowBookings(event.target.checked)} disabled={isPending} />
+                Table reservations
+              </label>
+              {!allowOrders && !allowBookings && <p className="text-sm">Select at least one service to activate.</p>}
+            </fieldset>
+
             <div className="flex items-center justify-between pt-1">
               <Button variant="secondary" onClick={() => setStep(3)} disabled={isPending}>
                 <ArrowLeft className="h-4 w-4 mr-1.5" />
                 Back
               </Button>
               <Button
-                onClick={() => onActivate(selectedVoiceId)}
-                disabled={isPending}
+                onClick={() => onActivate({ voiceId: selectedVoiceId, allowOrders, allowBookings })}
+                disabled={isPending || (!allowOrders && !allowBookings)}
                 className="bg-purple-600 hover:bg-purple-500 text-white"
               >
                 {isPending ? (
@@ -1643,7 +1658,7 @@ export default function SheAnswersPage() {
         {/* Not provisioned — activation wizard */}
         {!isLoadingRestaurant && !isProvisioned && (
           <ActivationWizard
-            onActivate={(voiceId) => provision.mutate(voiceId)}
+            onActivate={(options) => provision.mutate(options)}
             isPending={provision.isPending}
           />
         )}

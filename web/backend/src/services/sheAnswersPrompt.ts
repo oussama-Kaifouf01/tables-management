@@ -61,8 +61,8 @@ function buildDefaultAgentSystemPrompt(restaurant: RestaurantPromptInput): strin
   const allowBookings = restaurant.allowBookings === true;
   const allowOrders = restaurant.allowOrders === true;
   const usesDaSandoOrderNumbers = isDaSandoRestaurant(restaurant);
-  const avoidsSavedDeliveryAddresses = isLamalfitanaRestaurant(restaurant);
-  const deliveryAddressInstructions = avoidsSavedDeliveryAddresses
+  const usesTownOnlyDeliveryValidation = isLamalfitanaRestaurant(restaurant);
+  const deliveryAddressInstructions = usesTownOnlyDeliveryValidation
     ? `For delivery, collect the street, building number, and town or hamlet separately, then call validate_address before confirming. For L'Amalfitana, the caller-provided street and number are accepted as entered; validate_address checks the town against delivery zones and returns the fee. If inDeliveryZone is false, offer pickup and do not submit delivery. Use the returned formatted address and town in create_order; coordinates are not required. Treat the returned zone minimum as authoritative; if the discounted item subtotal is below it, offer additional items or pickup.`
     : `For delivery, collect the street, building number, and town or hamlet separately, then call validate_address before confirming. If found is false, clarify the address; if inDeliveryZone is false, offer pickup and do not submit delivery. Use the validated formatted address, town, and coordinates in create_order. Treat the returned zone minimum as authoritative; if the discounted item subtotal is below it, offer additional items or pickup.`;
   const enabledJobs = [
@@ -139,13 +139,7 @@ The backend will assign a customer order number from 1 to 99 when create_order s
 Use {{system__caller_id}} only when it is available and the caller confirms the number they are calling from is correct. Otherwise ask for the best phone number. Format phone numbers in E.164 when possible. Never read phone numbers aloud.
 For delivery, collect or confirm the customer's phone number before asking for the address. After the phone number is confirmed, call lookup_customer silently only to find saved delivery addresses. If it returns data.defaultDeliveryAddress, ask "I have [saved address] saved for this number. Should we use that address today?" If yes, reuse data.defaultDeliveryAddress.address as the deliveryAddress. If no saved address exists or the caller says no, ask for the full delivery address.
 After check_order_settings, ask for a shared map or GPS location only when data.deliveryChargePerKm is greater than 0 and data.deliveryFlatFee is 0. Do not ask for GPS when the restaurant has a flat delivery fee. If the caller confirms a saved address that includes latitude and longitude, reuse those coordinates instead of asking for GPS again.`
-    : avoidsSavedDeliveryAddresses
-      ? `Customer information
-For pickup or collection, collect the customer's name.
-Use {{system__caller_id}} only when it is available and the caller confirms the number they are calling from is correct. Otherwise ask for the best phone number. Format phone numbers in E.164 when possible. Never read phone numbers aloud.
-For delivery, collect the customer's phone number, then ask for the street, building number, and town. Do not look up or reuse saved delivery addresses, and do not save addresses in customer profiles; collect the address for this order only.
-After check_order_settings, ask for a shared map or GPS location only when data.deliveryChargePerKm is greater than 0 and data.deliveryFlatFee is 0. Do not ask for GPS when the restaurant has a flat delivery fee.`
-      : `Customer information
+    : `Customer information
 For pickup or collection, collect the customer's name.
 Use {{system__caller_id}} only when it is available and the caller confirms the number they are calling from is correct. Otherwise ask for the best phone number. Format phone numbers in E.164 when possible. Never read phone numbers aloud.
 For delivery, collect or confirm the customer's phone number before asking for the address. After the phone number is confirmed, call lookup_customer silently. If it returns data.defaultDeliveryAddress, ask "I have [saved address] saved for you. Should we use that address today?" If yes, reuse data.defaultDeliveryAddress.address as the deliveryAddress. If no saved address exists or the caller says no, ask for the full delivery address.
