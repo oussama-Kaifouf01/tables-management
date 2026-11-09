@@ -223,7 +223,7 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
             isCollection,
           },
           priority: 'high',
-          ttl: 0,
+          ttl: 300,
           channelId: ORDERS_NOTIFICATION_CHANNEL_ID,
         } as ExpoPushMessage,
       }))
@@ -251,7 +251,7 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
             pushTokenDocumentId: target?.documentId ?? null,
             orderDocumentId: booking.documentId,
             message: ticket?.status === 'ok' ? 'Expo accepted push notification.' : (ticket?.message ?? 'Expo rejected push notification.'),
-            details: { ticket, ttl: 0, lastSeenAt: target?.lastSeenAt ?? null },
+            details: { ticket, ttl: 300, lastSeenAt: target?.lastSeenAt ?? null },
           })
         })
       } catch (err: any) {
@@ -268,7 +268,7 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
             pushTokenDocumentId: target.tokenInfo?.documentId ?? null,
             orderDocumentId: booking.documentId,
             message: err?.message ?? String(err),
-            details: { ttl: 0, lastSeenAt: target.tokenInfo?.lastSeenAt ?? null },
+            details: { ttl: 300, lastSeenAt: target.tokenInfo?.lastSeenAt ?? null },
           })
         }
       }

@@ -192,7 +192,10 @@ export async function sendFcmDataMessage(args: {
           data,
           android: {
             priority: 'HIGH',
-            ttl: '0s',
+            // Keep urgent order alarms available through short Wi-Fi outages.
+            // A zero TTL silently discarded orders whenever the V2s briefly
+            // lost connectivity between the kitchen and Firebase.
+            ttl: '300s',
           },
         },
       }),
