@@ -283,3 +283,17 @@ test('SheAnswers provisioning binds tools to one restaurant and keeps template c
   assert.match(prompt, /Pizza Daiù/)
   assert.doesNotMatch(prompt, /L'Amalfitana|Poncarale|Folzano/)
 })
+
+
+test('scheduled delivery SMS preserves 19:00 despite a legacy 35-minute estimate', () => {
+  const order = {
+    documentId: 'scheduled-delivery', date: '2026-11-10', time: '19:00',
+    asap: false, fulfillmentMethod: 'delivery', estimatedReadyMinutes: 35,
+    restaurant: { slug: 'lamalfitana', name: "L'Amalfitana", timezoneId: 'Europe/Rome' },
+  }
+  assert.match(buildReadyTimeSmsMessage(order)!, /alle 19:00/)
+  assert.doesNotMatch(buildReadyTimeSmsMessage(order)!, /tra 35 minuti/)
+  assert.match(buildReadyTimeSmsMessage({ ...order, time: '19:35' })!, /alle 19:35/)
+  assert.match(buildReadyTimeSmsMessage({ ...order, asap: true })!, /tra 35 minuti/)
+  assert.match(buildReadyTimeSmsMessage({ ...order, asap: undefined, metadata: { asap: false } })!, /alle 19:00/)
+})

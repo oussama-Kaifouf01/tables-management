@@ -245,7 +245,10 @@ export function resolveReadyTime(order: any): {
   estimatedReadyMinutes: number | null;
 } | null {
   const language = getSmsLanguage(order?.restaurant?.slug);
-  if (order?.estimatedReadyMinutes != null) {
+  const asap = typeof order?.asap === 'boolean' ? order.asap : getMetadata(order).asap;
+  // Scheduled acceptance uses the confirmed clock time, even if an older terminal
+  // also saved a relative preparation estimate.
+  if (asap !== false && order?.estimatedReadyMinutes != null) {
     const minutes = Math.max(0, Math.round(Number(order.estimatedReadyMinutes)));
     if (Number.isFinite(minutes)) {
       const label = readyTimeLabel(minutes, language);
@@ -364,7 +367,7 @@ async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
     'sendNotification',
   ];
   if (contentTypeUid === 'api::customer-order.customer-order') {
-    fields.push('fulfillmentMethod', 'paymentMethod', 'paymentStatus');
+    fields.push('fulfillmentMethod', 'paymentMethod', 'paymentStatus', 'asap');
   }
 
   let order: any;
