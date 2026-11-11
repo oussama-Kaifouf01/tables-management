@@ -1164,6 +1164,9 @@ function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | nul
   return {
     id: toAgentMenuItemId(item),
     name: item.name,
+    description: typeof item.description === 'string' && item.description.trim()
+      ? item.description.trim()
+      : null,
     price: basePrice,
     ...(item.soldByWeight === true ? {
       soldByWeight: true,
@@ -1224,6 +1227,7 @@ function agentMenuTextMatches(value: unknown, query: string): boolean {
 function agentMenuItemMatchesQuery(item: any, query: string): boolean {
   if (!query) return true;
   if (agentMenuTextMatches(item?.name, query)) return true;
+  if (agentMenuTextMatches(item?.description, query)) return true;
   if (agentMenuTextMatches(item?.category?.name, query)) return true;
   if ((item?.variants ?? []).some((variant: any) => agentMenuTextMatches(variant?.name, query))) return true;
   if ((item?.modifiers ?? []).some((modifier: any) => agentMenuTextMatches(modifier?.name, query))) return true;
@@ -3889,7 +3893,7 @@ export default {
         isAvailable: { $eq: true },
         deleted: { $ne: true },
       },
-      fields: ['documentId', 'name', 'basePrice', 'soldByWeight', 'estimatedWeightGramsPerPiece', 'includedComponents', 'promotionRules', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
+      fields: ['documentId', 'name', 'description', 'basePrice', 'soldByWeight', 'estimatedWeightGramsPerPiece', 'includedComponents', 'promotionRules', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
       populate: {
         category: { fields: ['documentId', 'name'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
