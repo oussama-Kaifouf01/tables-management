@@ -1,0 +1,300 @@
+{
+  "source": "ElevenLabs knowledge base FlkhppFanwRo7gcyMk4l, created by Paolo",
+  "items": [
+    {
+      "name": "Margherita",
+      "basePrice": 4.5,
+      "description": "San marzano, basilico cotto, cuore lattico, olio Evo."
+    },
+    {
+      "name": "Marinara",
+      "basePrice": 4,
+      "description": "San marzano, aglio, origano, olio Evo."
+    },
+    {
+      "name": "Napoletana",
+      "basePrice": 4.5,
+      "description": "San marzano, origano, olive taggiasche, alici di cetara, capperi, olio Evo."
+    },
+    {
+      "name": "Regina Margherita",
+      "basePrice": 6.5,
+      "description": "San marzano, basilico cotto, bufala fresca, olio Evo."
+    },
+    {
+      "name": "Margherita Oro",
+      "basePrice": 7.5,
+      "description": "San marzano, basilico cotto, bufala fresca, crudo di parma, olio Evo."
+    },
+    {
+      "name": "Fior di Cotto",
+      "basePrice": 5.5,
+      "description": "Prosciutto cotto selezionato, cuore lattico, olio a crudo."
+    },
+    {
+      "name": "Siciliana Bianca",
+      "basePrice": 7,
+      "description": "Cuore lattico, melanzana, salsiccia, olio in cottura e a crudo."
+    },
+    {
+      "name": "Teen",
+      "basePrice": 6,
+      "description": "San marzano, wurstel, cuore lattico, patatine fritte, sale a scaglia."
+    },
+    {
+      "name": "Diavola D'Annata",
+      "basePrice": 6,
+      "description": "San marzano, salame piccante, basilico, cuore lattico, olio D'annata al peperoncino."
+    },
+    {
+      "name": "Capricciosa",
+      "basePrice": 6.5,
+      "description": "San marzano, champignon, olive taggiasche, salame dolce, cuore lattico, olio Evo."
+    },
+    {
+      "name": "Caprese Oro",
+      "basePrice": 7,
+      "description": "Cuore lattico, rucola, pomodorini, parmigiano a scaglie, mozzarella di bufala, olio a crudo."
+    },
+    {
+      "name": "Chef",
+      "basePrice": 8,
+      "description": "Cuore lattico, panna, champignon, prosciutto cotto selezionato, olio a filo."
+    },
+    {
+      "name": "Campestre",
+      "basePrice": 6.5,
+      "description": "Patate lesse, peperoni, melanzane a tocchetti, mozzarella, pomodoro rosa."
+    },
+    {
+      "name": "Nau",
+      "basePrice": 6.5,
+      "description": "Patate lesse, panna, pepe, mozzarella, cotto selezionato."
+    },
+    {
+      "name": "Clarissa",
+      "basePrice": 6,
+      "description": "Pomodorino cotto, basilico, olio, pecorino o parmigiano."
+    },
+    {
+      "name": "Calabrese",
+      "basePrice": 6,
+      "description": "Provola, origano, pomodorini freschi."
+    },
+    {
+      "name": "4 Gusti Fantasia",
+      "basePrice": 6.5,
+      "description": "4 gusti a sorpresa!"
+    },
+    {
+      "name": "Porcini e Salsiccia",
+      "basePrice": 7,
+      "description": ""
+    },
+    {
+      "name": "Patate e Porcini",
+      "basePrice": 7,
+      "description": ""
+    },
+    {
+      "name": "Patate e Salsiccia",
+      "basePrice": 6.5,
+      "description": ""
+    },
+    {
+      "name": "Porcini",
+      "basePrice": 6.5,
+      "description": "Cuore lattico, porcini, provola a scaglie, basilico, olio a filo."
+    },
+    {
+      "name": "Patatosa",
+      "basePrice": 6.5,
+      "description": "Patate lesse, provola, olio Evo."
+    },
+    {
+      "name": "Broccoli e Salsiccia",
+      "basePrice": 6.5,
+      "description": ""
+    },
+    {
+      "name": "Scarola e Olive Taggiasche",
+      "basePrice": 7,
+      "description": ""
+    },
+    {
+      "name": "Fiori Pancetta & Scaglie",
+      "basePrice": 7.5,
+      "description": ""
+    },
+    {
+      "name": "Soffice",
+      "basePrice": 6.5,
+      "description": "Cuore lattico, panna, mais, prosciutto cotto selezionato, olio a filo."
+    },
+    {
+      "name": "Bianca Saporita",
+      "basePrice": 6.5,
+      "description": "Cuore lattico, salame piccante, provola, olio Evo."
+    },
+    {
+      "name": "Messicana Big",
+      "basePrice": 8,
+      "description": "Pomodorino pachino, tonno cipolla, salsiccia, 'nduja, olio a filo."
+    },
+    {
+      "name": "Zucchinella",
+      "basePrice": 6.5,
+      "description": "Zucchine saltate, provola, pancetta, olio a filo."
+    },
+    {
+      "name": "Tonno e Cipolla",
+      "basePrice": 6.5,
+      "description": "Tonno, cipolla, cuore lattico, olive, olio a filo."
+    },
+    {
+      "name": "Luxury",
+      "basePrice": 7.5,
+      "description": "Porcini, pancetta, fonduta di parmigiano, patatine stick, fondata a caldo, olio Evo."
+    },
+    {
+      "name": "Giulietta",
+      "basePrice": 6.5,
+      "description": "Crema di zucca, Provola affumicata, Pancetta, olio in cottura."
+    },
+    {
+      "name": "Campana",
+      "basePrice": 8,
+      "description": "Noci dello zio Alfonso in crema, mozzarella, all'uscita speck e bocconcino centrale."
+    }
+  ],
+  "extras": [
+    {
+      "name": "Cuore lattico",
+      "basePrice": 1
+    },
+    {
+      "name": "Bufala fresca / Mozzarella di bufala",
+      "basePrice": 1
+    },
+    {
+      "name": "Provola / Provola a scaglie / Provola affumicata",
+      "basePrice": 1
+    },
+    {
+      "name": "Parmigiano a scaglie / Pecorino",
+      "basePrice": 1
+    },
+    {
+      "name": "Fonduta di parmigiano",
+      "basePrice": 1
+    },
+    {
+      "name": "Panna",
+      "basePrice": 1
+    },
+    {
+      "name": "Prosciutto cotto selezionato",
+      "basePrice": 1
+    },
+    {
+      "name": "Crudo di Parma",
+      "basePrice": 1
+    },
+    {
+      "name": "Salsiccia",
+      "basePrice": 1
+    },
+    {
+      "name": "Salame dolce",
+      "basePrice": 1
+    },
+    {
+      "name": "Salame piccante",
+      "basePrice": 1
+    },
+    {
+      "name": "Wurstel",
+      "basePrice": 1
+    },
+    {
+      "name": "Pancetta",
+      "basePrice": 1
+    },
+    {
+      "name": "'Nduja",
+      "basePrice": 1
+    },
+    {
+      "name": "Speck",
+      "basePrice": 1
+    },
+    {
+      "name": "Alici di Cetara",
+      "basePrice": 1
+    },
+    {
+      "name": "Tonno",
+      "basePrice": 1
+    },
+    {
+      "name": "San Marzano tomatoes / Pomodorino cotto / Pomodorini freschi / Pomodorino pachino",
+      "basePrice": 1
+    },
+    {
+      "name": "Champignon mushrooms",
+      "basePrice": 1
+    },
+    {
+      "name": "Porcini mushrooms",
+      "basePrice": 1
+    },
+    {
+      "name": "Patate lesse (Boiled potatoes) / Patatine stick",
+      "basePrice": 1
+    },
+    {
+      "name": "Melanzane (Eggplant)",
+      "basePrice": 1
+    },
+    {
+      "name": "Zucchine (Zucchini)",
+      "basePrice": 1
+    },
+    {
+      "name": "Broccoli",
+      "basePrice": 1
+    },
+    {
+      "name": "Scarola (Escarole)",
+      "basePrice": 1
+    },
+    {
+      "name": "Rucola (Arugula)",
+      "basePrice": 1
+    },
+    {
+      "name": "Cipolla (Onion)",
+      "basePrice": 1
+    },
+    {
+      "name": "Crema di zucca (Pumpkin cream)",
+      "basePrice": 1
+    },
+    {
+      "name": "Olive Taggiasche",
+      "basePrice": 1
+    },
+    {
+      "name": "Capperi (Capers)",
+      "basePrice": 1
+    },
+    {
+      "name": "Mais (Corn)",
+      "basePrice": 1
+    },
+    {
+      "name": "Noci (Walnuts)",
+      "basePrice": 1
+    }
+  ]
+}

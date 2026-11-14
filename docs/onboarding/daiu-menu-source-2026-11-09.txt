@@ -1,0 +1,70 @@
+Tradizionali
+Margherita|6|pomodoro, mozzarella fiordilatte, basilico
+Marinara|5|pomodoro, aglio, origano, olio
+Focaccia|4|olio, sale, origano
+Siciliana|6|pomodoro, filetti di acciughe, capperi, olive, pomodorini, origano
+Bufalina|7.5|pomodoro, bufala, basilico
+Pugliese|7|pomodoro, mozzarella fiordilatte, cipolla rossa
+Napoli|7|pomodoro, mozzarella fiordilatte, filetti di acciughe, origano
+Romana|7.5|pomodoro, mozzarella fiordilatte, filetti di acciughe, capperi, origano
+Cotto|7|pomodoro, mozzarella fiordilatte, prosciutto cotto
+Cotto e Funghi|7.5|pomodoro, mozzarella fiordilatte, prosciutto cotto, funghi freschi
+Quattro stagioni|8|pomodoro, mozzarella fiordilatte, prosciutto cotto, funghi freschi, carciofi, olive
+Capricciosa|8.5|pomodoro, mozzarella fiordilatte, prosciutto cotto, funghi, carciofi, olive, acciughe
+Tonno|7.5|pomodoro, mozzarella fiordilatte, tonno all'olio di oliva
+Würstel|7|pomodoro, mozzarella fiordilatte, würstel
+Patate|7|pomodoro, mozzarella fiordilatte, patate al forno
+Diavola|7.5|pomodoro, mozzarella fiordilatte, spianata calabra
+Tonno e cipolla|8|pomodoro, mozzarella fiordilatte, tonno all'olio di oliva, cipolla rossa
+Formaggiosa|8|pomodoro, mozzarella fiordilatte, formaggi misti
+Speck e zola|8.5|pomodoro, mozzarella fiordilatte, gorgonzola, speck
+Vegetariana|8|pomodoro, mozzarella fiordilatte, zucchine, melanzane, peperoni
+Mari|9|pomodoro, mozzarella fiordilatte, frutti di mare, pomodorini
+Mari e monti|10|pomodoro, mozzarella fiordilatte, frutti di mare, funghi porcini
+Zola e mele|8|mozzarella fiordilatte, mela, gorgonzola
+Gamberina|7.5|pomodoro, mozzarella fiordilatte, code di gamberi
+Parmigiana|8|pomodoro, mozzarella fiordilatte, melanzane, provola affumicata, grana a scaglie
+Salsiccia e Friarielli|8|mozzarella fiordilatte, salsiccia, friarielli
+Messicana|8|pomodoro, mozzarella fiordilatte, cipolla rossa, pancetta, fagioli
+Taleggio e pere|8|mozzarella fiordilatte, taleggio, pere
+Calzoni
+Calzone liscio|7.5|pomodoro, mozzarella fiordilatte, prosciutto cotto
+Calzone farcito|8.5|pomodoro, mozzarella fiordilatte, prosciutto cotto, funghi, olive
+Vegetariano|9|pomodoro, mozzarella fiordilatte, zucchine, melanzane, peperoni
+Gourmet
+Montagnosa|8|mozzarella fiordilatte, lardo, miele, noci
+Bresaolina|9|pomodoro, mozzarella fiordilatte, bresaola, rucola, grana a scaglie
+Verde|10|pesto, pomodori secchi, burrata, granella di pistacchio
+Burratina|10|pomodoro, prosciutto crudo, burrata, pomodorini
+Porchetta|9|pomodoro, mozzarella, porchetta, patate al forno, rosmarino
+Daiù|10|mozzarella, salsiccia, zucchine, porcini, grana a scaglie, glassa di aceto balsamico
+Leggera|9|pomodoro, mozzarella, zucchine, pomodorini, brie
+Pomodorina|9|pomodoro, mozzarella fiordilatte, pomodori secchi, basilico
+Bolognese|9|focaccia, mortadella, fior di latte, granella di pistacchio
+Fiorentina|9|mozzarella fiordilatte, porchetta, grana a scaglie, pomodorini
+Campana|9|pomodoro, bufala, pomodorini, filetti di acciughe, origano
+Trentina|9.5|mozzarella fiordilatte, radicchio, taleggio, speck, noci
+Vegana|7.5|pomodoro, friarielli, olive, aglio, olio
+Sfiziosa|9|pomodoro, mozzarella fiordilatte, prosciutto cotto, taleggio, zucchine
+Tropea|9|pomodoro, mozzarella fiordilatte, spianata calabra, nduja, cipolla rossa
+Golosa|7.5|focaccia, crema alla nocciola, granella di pistacchio
+Pizze MAXI
+Classica|16|pomodoro, mozzarella fiordilatte, basilico
+Mezza e mezza|18|1/2 margherita, 1/2 farcita a piacere
+Fantasia|22|1/2 due ingredienti, 1/2 due ingredienti
+Panpizza
+Classico|7|prosciutto cotto, fontina, salsa rosa
+Indiavolato|7|spianata calabra, provola, maionese
+Tirolese|7|speck, brie, salsa rosa
+Modenese|7|mortadella, mozzarella fiordilatte, pomodorini
+Vegetariano|7|provola, zucchine, melanzane
+Toscano|7|porchetta, mozzarella fiordilatte, maionese
+Crudo|7|prosciutto crudo, mozzarella fiordilatte, pomodorini
+Piadine
+Classico|6|prosciutto cotto, fontina, salsa rosa
+Indiavolato|6|spianata calabra, provola, maionese
+Tirolese|6|speck, brie, salsa rosa
+Modenese|6|mortadella, mozzarella fiordilatte, pomodorini
+Vegetariano|6|provola, zucchine, melanzane
+Toscano|6|porchetta, mozzarella fiordilatte, maionese
+Crudo|6|prosciutto crudo, mozzarella fiordilatte, pomodorini
