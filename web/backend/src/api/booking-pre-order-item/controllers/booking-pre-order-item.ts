@@ -18,14 +18,15 @@ export default factories.createCoreController('api::booking-pre-order-item.booki
     if (menuItemDocumentId) {
       const menuItem = await (strapi as any).documents('api::menu-item.menu-item').findOne({
         documentId: menuItemDocumentId,
-        fields: ['documentId', 'name', 'soldByWeight'],
+        fields: ['documentId', 'name', 'soldByWeight', 'minimumWeightGrams'],
       }) as any
 
       if (!menuItem) return ctx.badRequest('Menu item not found')
       if (menuItem.soldByWeight === true) {
         const weightGrams = Number(data.weightGrams)
-        if (!Number.isInteger(weightGrams) || weightGrams < 1 || weightGrams > 10000000) {
-          return ctx.badRequest(`Enter a valid weight in grams for ${menuItem.name}`)
+        const minimumWeightGrams = Math.max(1, Number(menuItem.minimumWeightGrams) || 1)
+        if (!Number.isInteger(weightGrams) || weightGrams < minimumWeightGrams || weightGrams > 10000000) {
+          return ctx.badRequest(`Enter a valid weight of at least ${minimumWeightGrams} grams for ${menuItem.name}`)
         }
         data.weightGrams = weightGrams
         data.quantity = 1

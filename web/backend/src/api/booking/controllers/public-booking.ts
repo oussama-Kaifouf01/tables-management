@@ -1171,6 +1171,9 @@ function toCompactAgentMenuItem(item: any, restaurant?: any, date?: string | nul
     ...(item.soldByWeight === true ? {
       soldByWeight: true,
       priceUnit: 'kg',
+      ...(Number(item.minimumWeightGrams) > 0
+        ? { minimumWeightGrams: Number(item.minimumWeightGrams) }
+        : {}),
       ...(Number(item.estimatedWeightGramsPerPiece) > 0
         ? { estimatedWeightGramsPerPiece: Number(item.estimatedWeightGramsPerPiece) }
         : {}),
@@ -1322,7 +1325,7 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
   for (const item of preOrderItems) {
     const menuItem = await strapiInstance.documents('api::menu-item.menu-item').findOne({
       documentId: item.menuItemDocumentId,
-      fields: ['documentId', 'name', 'orderRole', 'includedComponents', 'soldByWeight', 'estimatedWeightGramsPerPiece'],
+      fields: ['documentId', 'name', 'orderRole', 'includedComponents', 'soldByWeight', 'minimumWeightGrams', 'estimatedWeightGramsPerPiece'],
       populate: {
         category: { fields: ['documentId', 'name'] },
         restaurant: { fields: ['documentId', 'slug'] },
@@ -1337,8 +1340,9 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
 
     if (menuItem.soldByWeight === true) {
       const weightGrams = Number(item.weightGrams);
-      if (!Number.isInteger(weightGrams) || weightGrams < 1 || weightGrams > 10000000) {
-        return `Enter a valid weight in grams for ${menuItem.name}.`;
+      const minimumWeightGrams = Math.max(1, Number(menuItem.minimumWeightGrams) || 1);
+      if (!Number.isInteger(weightGrams) || weightGrams < minimumWeightGrams || weightGrams > 10000000) {
+        return `Enter a valid weight of at least ${minimumWeightGrams} grams for ${menuItem.name}.`;
       }
       item.weightGrams = weightGrams;
       item.quantity = 1;
@@ -3894,7 +3898,7 @@ export default {
         isAvailable: { $eq: true },
         deleted: { $ne: true },
       },
-      fields: ['documentId', 'name', 'description', 'basePrice', 'soldByWeight', 'estimatedWeightGramsPerPiece', 'includedComponents', 'promotionRules', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
+      fields: ['documentId', 'name', 'description', 'basePrice', 'soldByWeight', 'minimumWeightGrams', 'estimatedWeightGramsPerPiece', 'includedComponents', 'promotionRules', 'orderRole', 'extraAppliesToCategories', 'extraAppliesToItems'],
       populate: {
         category: { fields: ['documentId', 'name'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },

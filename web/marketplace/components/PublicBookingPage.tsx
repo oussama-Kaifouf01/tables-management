@@ -2644,7 +2644,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const confirmWeightedCartItem = () => {
     if (!weightItem) return
     const weightGrams = itemWeightGrams()
-    if (!Number.isInteger(weightGrams) || weightGrams < 1 || weightGrams > 10000000) return
+    const minimumWeightGrams = Math.max(1, Number(weightItem.minimumWeightGrams) || 1)
+    if (!Number.isInteger(weightGrams) || weightGrams < minimumWeightGrams || weightGrams > 10000000) return
     const basePrice = getItemBasePrice(weightItem)
     const nextItem: PublicOrderCartItem = {
       menuItemDocumentId: weightItem.documentId,
@@ -2695,7 +2696,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const startAddMenuItem = (item: any) => {
     if (item.soldByWeight === true) {
       setWeightItem(item)
-      setWeightInput('500')
+      setWeightInput(String(Math.max(1, Number(item.minimumWeightGrams) || 500)))
       setWeightUnit('g')
       return
     }
@@ -5038,7 +5039,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 Amount
                 <input
                   type="number"
-                  min="0.001"
+                  min={weightUnit === 'kg' ? Math.max(1, Number(weightItem.minimumWeightGrams) || 1) / 1000 : Math.max(1, Number(weightItem.minimumWeightGrams) || 1)}
                   step={weightUnit === 'kg' ? '0.001' : '1'}
                   value={weightInput}
                   onChange={(event) => setWeightInput(event.target.value)}
@@ -5052,10 +5053,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 ))}
               </div>
             </div>
+            {Number(weightItem.minimumWeightGrams) > 1 && (
+              <p className="mt-2 text-xs text-gray-500">Minimum {Number(weightItem.minimumWeightGrams)} g</p>
+            )}
             <p className="mt-3 text-sm text-gray-500">Estimated item price: <span className="font-semibold text-gray-900">{formatMoney(getItemBasePrice(weightItem) * Math.max(0, itemWeightGrams()) / 1000)}</span></p>
             <div className="mt-5 flex gap-2">
               <Button type="button" variant="secondary" className="flex-1" onClick={() => setWeightItem(null)}>Cancel</Button>
-              <Button type="button" className="flex-1" disabled={!Number.isInteger(itemWeightGrams()) || itemWeightGrams() < 1} onClick={confirmWeightedCartItem}>Add to order</Button>
+              <Button type="button" className="flex-1" disabled={!Number.isInteger(itemWeightGrams()) || itemWeightGrams() < Math.max(1, Number(weightItem.minimumWeightGrams) || 1)} onClick={confirmWeightedCartItem}>Add to order</Button>
             </div>
           </div>
         </div>

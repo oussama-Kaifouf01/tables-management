@@ -24,6 +24,11 @@
       "min": 1,
       "description": "Optional estimated grams per piece for sold-by-weight items when customers order by piece count."
     },
+    "minimumWeightGrams": {
+      "type": "integer",
+      "min": 1,
+      "description": "Optional minimum selectable weight for this item. When omitted, any positive whole number of grams is accepted."
+    },
     "includedComponents": { "type": "json" },
     "promotionRules": { "type": "json" },
     "taxClass": {

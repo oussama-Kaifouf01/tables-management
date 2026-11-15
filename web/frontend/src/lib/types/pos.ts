@@ -66,6 +66,7 @@ export interface MenuItem {
   description: string
   basePrice: number
   soldByWeight?: boolean
+  minimumWeightGrams?: number | null
   estimatedWeightGramsPerPiece?: number | null
   regularBasePrice?: number
   promotionRules?: MenuItemPromotionRule[] | null

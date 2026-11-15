@@ -545,7 +545,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
       setOptionVariant(item.variants.length > 0 ? null : null) // force selection
       setOptionMods({})
       setOptionQty(1)
-      setOptionWeight('500')
+      setOptionWeight(String(Math.max(1, Number(item.minimumWeightGrams) || 500)))
       setOptionWeightUnit('g')
       setOptionNotes('')
     } else {
@@ -569,7 +569,8 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
     const weightGrams = optionItem.soldByWeight
       ? Math.round((Number(optionWeight) || 0) * (optionWeightUnit === 'kg' ? 1000 : 1))
       : undefined
-    if (optionItem.soldByWeight && (!weightGrams || weightGrams < 1 || weightGrams > 10000000)) return
+    const minimumWeightGrams = Math.max(1, Number(optionItem.minimumWeightGrams) || 1)
+    if (optionItem.soldByWeight && (!weightGrams || weightGrams < minimumWeightGrams || weightGrams > 10000000)) return
     const baseUnitPrice = optionItem.basePrice + variantDelta
     const unitPrice = optionItem.soldByWeight
       ? baseUnitPrice * Number(weightGrams) / 1000 + modDelta

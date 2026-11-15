@@ -101,8 +101,9 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     let weightGrams: number | undefined;
     if (menuItem.soldByWeight === true) {
       weightGrams = Number(data.weightGrams);
-      if (!Number.isInteger(weightGrams) || weightGrams < 1 || weightGrams > 10000000) {
-        return ctx.badRequest(`Enter a valid weight in grams for ${menuItem.name}`);
+      const minimumWeightGrams = Math.max(1, Number(menuItem.minimumWeightGrams) || 1);
+      if (!Number.isInteger(weightGrams) || weightGrams < minimumWeightGrams || weightGrams > 10000000) {
+        return ctx.badRequest(`Enter a valid weight of at least ${minimumWeightGrams} grams for ${menuItem.name}`);
       }
     } else if (data.weightGrams != null) {
       return ctx.badRequest(`${menuItem.name} is sold by item, so weight must not be provided`);
@@ -135,7 +136,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     const existing = await (strapi as any).documents('api::pos-order-item.pos-order-item').findOne({
       documentId: ctx.params.documentId ?? ctx.params.id,
       populate: {
-        menuItem: { fields: ['documentId', 'name', 'soldByWeight', 'basePrice', 'taxClass'], populate: { modifiers: { fields: ['documentId', 'priceDelta'] } } },
+        menuItem: { fields: ['documentId', 'name', 'soldByWeight', 'minimumWeightGrams', 'basePrice', 'taxClass'], populate: { modifiers: { fields: ['documentId', 'priceDelta'] } } },
         variant: { fields: ['priceDelta'] },
         order: { populate: { restaurant: { fields: ['documentId', 'timezoneId'] } } },
       },
@@ -154,8 +155,9 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       }
       if (data.weightGrams !== undefined) {
         const weightGrams = Number(data.weightGrams)
-        if (!Number.isInteger(weightGrams) || weightGrams < 1 || weightGrams > 10000000) {
-          return ctx.badRequest(`Enter a valid weight in grams for ${existing.menuItem.name}`)
+        const minimumWeightGrams = Math.max(1, Number(existing.menuItem.minimumWeightGrams) || 1)
+        if (!Number.isInteger(weightGrams) || weightGrams < minimumWeightGrams || weightGrams > 10000000) {
+          return ctx.badRequest(`Enter a valid weight of at least ${minimumWeightGrams} grams for ${existing.menuItem.name}`)
         }
         const variantPriceDelta = Number(existing.variant?.priceDelta ?? 0)
         const modifierIds = modifierDocumentIds(existing.modifiers)

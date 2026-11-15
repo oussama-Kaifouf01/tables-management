@@ -28,6 +28,7 @@ const schema = z.object({
   categoryDocumentId: z.string().optional(),
   basePrice: z.coerce.number().min(0, 'Price must be ≥ 0'),
   soldByWeight: z.boolean(),
+  minimumWeightGrams: z.coerce.number().int().min(1).optional().nullable(),
   estimatedWeightGramsPerPiece: z.coerce.number().int().min(0).optional().nullable(),
   taxClass: z.enum(['standard', 'reduced', 'zero']),
   prepStation: z.enum(['kitchen', 'bar', 'grill', 'cold', 'none']),
@@ -126,6 +127,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
       categoryDocumentId: '',
       basePrice: 0,
       soldByWeight: false,
+      minimumWeightGrams: null,
       estimatedWeightGramsPerPiece: null,
       taxClass: 'standard',
       prepStation: 'kitchen',
@@ -158,6 +160,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         categoryDocumentId: item.category?.documentId ?? '',
         basePrice: item.regularBasePrice ?? item.basePrice,
         soldByWeight: item.soldByWeight === true,
+        minimumWeightGrams: item.minimumWeightGrams ?? null,
         estimatedWeightGramsPerPiece: item.estimatedWeightGramsPerPiece ?? null,
         taxClass: item.taxClass,
         prepStation: item.prepStation,
@@ -185,6 +188,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         categoryDocumentId: defaultCategoryDocumentId ?? '',
         basePrice: 0,
         soldByWeight: false,
+        minimumWeightGrams: null,
         estimatedWeightGramsPerPiece: null,
         taxClass: 'standard',
         prepStation: 'kitchen',
@@ -220,6 +224,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         description: data.description,
         basePrice: data.basePrice,
         soldByWeight: data.soldByWeight,
+        minimumWeightGrams: data.soldByWeight && Number(data.minimumWeightGrams) > 0 ? Number(data.minimumWeightGrams) : null,
         estimatedWeightGramsPerPiece: data.soldByWeight && Number(data.estimatedWeightGramsPerPiece) > 0 ? Number(data.estimatedWeightGramsPerPiece) : null,
         taxClass: data.taxClass,
         prepStation: data.prepStation,
@@ -241,6 +246,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         description: data.description,
         basePrice: data.basePrice,
         soldByWeight: data.soldByWeight,
+        minimumWeightGrams: data.soldByWeight && Number(data.minimumWeightGrams) > 0 ? Number(data.minimumWeightGrams) : null,
         estimatedWeightGramsPerPiece: data.soldByWeight && Number(data.estimatedWeightGramsPerPiece) > 0 ? Number(data.estimatedWeightGramsPerPiece) : null,
         taxClass: data.taxClass,
         prepStation: data.prepStation,
@@ -381,14 +387,22 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
             </span>
           </label>
           {soldByWeight && (
-            <POSVisualNumpadField
-              label="Typical grams per piece (AI estimate, optional)"
-              value={String(estimatedWeightGramsPerPiece ?? '')}
-              onChange={(value) => setValue('estimatedWeightGramsPerPiece', value === '' ? null : Number(value), { shouldDirty: true, shouldValidate: true })}
-              mode="integer"
-              placeholder="e.g. 180"
-              className="col-span-2"
-            />
+            <div className="col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <POSVisualNumpadField
+                label="Minimum grams per order (optional)"
+                value={String(watch('minimumWeightGrams') ?? '')}
+                onChange={(value) => setValue('minimumWeightGrams', value === '' ? null : Number(value), { shouldDirty: true, shouldValidate: true })}
+                mode="integer"
+                placeholder="e.g. 100"
+              />
+              <POSVisualNumpadField
+                label="Typical grams per piece (AI estimate, optional)"
+                value={String(estimatedWeightGramsPerPiece ?? '')}
+                onChange={(value) => setValue('estimatedWeightGramsPerPiece', value === '' ? null : Number(value), { shouldDirty: true, shouldValidate: true })}
+                mode="integer"
+                placeholder="e.g. 180"
+              />
+            </div>
           )}
           <Select
             label="Category"
