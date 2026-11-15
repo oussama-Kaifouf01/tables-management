@@ -40,6 +40,7 @@ export interface BookingPageConfig {
   allowCollectionOrders: boolean
   allowScheduledCollectionOrders: boolean
   scheduledOrderLeadMinutes: number
+  asapCollectionReadyMinutes: number
   deliveryOrderSlotIntervalMinutes: number
   deliveryOrderSlotCapacity: number
   customQuestions?: CustomQuestion[]

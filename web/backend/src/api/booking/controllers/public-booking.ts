@@ -2588,6 +2588,7 @@ export default {
         asapManualExpiredToday: effectiveAsap.asapManualExpiredToday,
         allowCollectionOrders: restaurant.bookingPageConfig?.allowCollectionOrders === true,
         allowScheduledCollectionOrders: restaurant.bookingPageConfig?.allowScheduledCollectionOrders !== false,
+        asapCollectionReadyMinutes: Number(restaurant.bookingPageConfig?.asapCollectionReadyMinutes ?? 15),
         deliveryOrderSlotIntervalMinutes: Number(restaurant.bookingPageConfig?.deliveryOrderSlotIntervalMinutes ?? 0),
         deliveryOrderSlotCapacity: Number(restaurant.bookingPageConfig?.deliveryOrderSlotCapacity ?? 0),
         deliveryChargePerKm: Number(restaurant.deliveryChargePerKm ?? 0),
