@@ -113,8 +113,8 @@ function pickAsapSettings(data: Record<string, any> | undefined | null) {
 
 function pickReceiptSettings(data: Record<string, any> | undefined | null) {
   const receiptTemplate = data?.receiptTemplate;
-  if (receiptTemplate !== 'classic' && receiptTemplate !== 'category_grouped' && receiptTemplate !== 'category_grouped_prices' && receiptTemplate !== 'large_text' && receiptTemplate !== 'large_text_compact_prices' && receiptTemplate !== 'per_uncountable_qty') {
-    return { error: 'receiptTemplate must be classic, category_grouped, category_grouped_prices, large_text, large_text_compact_prices, or per_uncountable_qty.' };
+  if (receiptTemplate !== 'classic' && receiptTemplate !== 'category_grouped' && receiptTemplate !== 'category_grouped_prices' && receiptTemplate !== 'large_text' && receiptTemplate !== 'large_text_compact_prices' && receiptTemplate !== 'per_uncountable_qty' && receiptTemplate !== 'fish_market') {
+    return { error: 'receiptTemplate must be classic, category_grouped, category_grouped_prices, large_text, large_text_compact_prices, per_uncountable_qty, or fish_market.' };
   }
   return { data: { receiptTemplate } };
 }
