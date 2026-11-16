@@ -1370,6 +1370,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     orderSettings?.onlinePaymentsEnabled === true &&
     orderSettings?.onlinePaymentsConfigured === true &&
     (orderSettings?.onlinePaymentProvider === 'revolut' || orderSettings?.onlinePaymentProvider === 'stripe')
+  const onlinePaymentProviderName = orderSettings?.onlinePaymentProvider === 'stripe' ? 'Stripe' : 'Revolut'
   const hasWeightedItems = preOrderItems.some((item) => item.weightGrams != null)
   const payOnArrivalAvailable = hasWeightedItems || !onlinePaymentsAvailable || orderSettings?.onlinePaymentsOptional !== false
 
@@ -4389,7 +4390,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-gray-900">Pay by card</span>
-                  <span className="block text-xs text-gray-500">Secure Revolut checkout</span>
+                  <span className="block text-xs text-gray-500">Secure {onlinePaymentProviderName} checkout</span>
                 </span>
                 <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
                   paymentMethod === 'card'
@@ -4402,7 +4403,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             </div>
             {paymentMethod === 'card' && (
               <p className="mt-3 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600">
-                After submitting, secure Revolut checkout will open here to complete the payment.
+                After submitting, secure {onlinePaymentProviderName} checkout will open here to complete the payment.
               </p>
             )}
           </div>
