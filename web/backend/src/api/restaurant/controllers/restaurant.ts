@@ -202,15 +202,19 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
           mode: stripeMode,
           platformConfigured: stripePlatform.apiConfigured && stripePlatform.publishableConfigured,
           webhookConfigured: stripePlatform.webhookConfigured,
-          accountStatus: !stripe.id
+          accountStatus: stripeMode === 'test' && stripePlatform.apiConfigured && stripePlatform.publishableConfigured
+            ? 'connected'
+            : !stripe.id
             ? 'not_connected'
             : stripe.verificationRequired
               ? 'verification_required'
               : stripe.chargesEnabled
                 ? 'connected'
                 : 'verification_required',
-          connected: Boolean(stripe.id && stripe.chargesEnabled),
-          chargesEnabled: stripe.chargesEnabled === true,
+          connected: stripeMode === 'test'
+            ? stripePlatform.apiConfigured && stripePlatform.publishableConfigured
+            : Boolean(stripe.id && stripe.chargesEnabled),
+          chargesEnabled: stripeMode === 'test' ? stripePlatform.apiConfigured : stripe.chargesEnabled === true,
           payoutsEnabled: stripe.payoutsEnabled === true,
           detailsSubmitted: stripe.detailsSubmitted === true,
           countryCode: stripe.countryCode ?? null,

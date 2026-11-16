@@ -16,6 +16,7 @@ import { buildAgentTemplatePayload } from '../src/services/sheAnswersTemplate'
 import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from '../src/services/sheAnswersTools'
 import {
   fromStripeMinorUnits,
+  getRestaurantStripeConfig,
   getStripeMode,
   toStripeMinorUnits,
   verifyStripeWebhookSignature,
@@ -24,6 +25,35 @@ import {
 test('Stripe environment selection maps sandbox and production to separate API modes', () => {
   assert.equal(getStripeMode('sandbox'), 'test')
   assert.equal(getStripeMode('production'), 'live')
+})
+
+test('Stripe sandbox uses the shared platform account without tenant onboarding', () => {
+  const previous = {
+    secret: process.env.STRIPE_TEST_SECRET_KEY,
+    publishable: process.env.STRIPE_TEST_PUBLISHABLE_KEY,
+    webhook: process.env.STRIPE_TEST_WEBHOOK_SECRET,
+  }
+  process.env.STRIPE_TEST_SECRET_KEY = 'sk_test_shared'
+  process.env.STRIPE_TEST_PUBLISHABLE_KEY = 'pk_test_shared'
+  process.env.STRIPE_TEST_WEBHOOK_SECRET = 'whsec_shared'
+  try {
+    const config = getRestaurantStripeConfig({
+      onlinePaymentsEnabled: true,
+      stripeEnvironment: 'sandbox',
+    })
+    assert.equal(config.usesSharedSandbox, true)
+    assert.equal(config.accountConnected, true)
+    assert.equal(config.accountStatus, 'connected')
+    assert.equal(config.configured, true)
+    assert.equal(config.accountId, '')
+  } finally {
+    if (previous.secret === undefined) delete process.env.STRIPE_TEST_SECRET_KEY
+    else process.env.STRIPE_TEST_SECRET_KEY = previous.secret
+    if (previous.publishable === undefined) delete process.env.STRIPE_TEST_PUBLISHABLE_KEY
+    else process.env.STRIPE_TEST_PUBLISHABLE_KEY = previous.publishable
+    if (previous.webhook === undefined) delete process.env.STRIPE_TEST_WEBHOOK_SECRET
+    else process.env.STRIPE_TEST_WEBHOOK_SECRET = previous.webhook
+  }
 })
 
 test('Stripe amounts use the correct minor-unit scale', () => {

@@ -61,8 +61,8 @@ async function findOrderForPaymentEvent(strapi: any, event: any, restaurantDocum
     order &&
     order.paymentMethod === 'card' &&
     order.paymentProvider === 'stripe' &&
-    order.paymentProviderAccountId === accountId &&
-    order.restaurant?.documentId === restaurantDocumentId;
+    String(order.paymentProviderAccountId ?? '') === accountId &&
+    (!restaurantDocumentId || order.restaurant?.documentId === restaurantDocumentId);
 
   if (documentId) {
     const order = await strapi.documents('api::customer-order.customer-order').findOne({
@@ -80,9 +80,9 @@ async function findOrderForPaymentEvent(strapi: any, event: any, restaurantDocum
     filters: {
       paymentMethod: { $eq: 'card' },
       paymentProvider: { $eq: 'stripe' },
-      paymentProviderAccountId: { $eq: accountId },
+      ...(accountId ? { paymentProviderAccountId: { $eq: accountId } } : {}),
       [field]: { $eq: value },
-      restaurant: { documentId: { $eq: restaurantDocumentId } },
+      ...(restaurantDocumentId ? { restaurant: { documentId: { $eq: restaurantDocumentId } } } : {}),
     },
     fields: commonFields,
     populate: { restaurant: { fields: ['documentId'] } },
@@ -114,18 +114,22 @@ export async function processStripeWebhookEvent(strapi: any, event: any, mode: S
   const object = event.data?.object ?? {};
   if (type === 'checkout.session.completed' && object.payment_status !== 'paid') return;
   const accountId = String(event.account ?? '').trim();
-  if (!accountId) {
-    strapi.log.warn(`[stripe-webhook] ${type} event without connected account.`);
-    return;
-  }
-  const restaurant = await findRestaurantByStripeAccount(strapi, accountId, mode);
-  if (!restaurant) {
+  const metadataRestaurantId = String(object?.metadata?.restaurantDocumentId ?? '').trim();
+  const restaurant = accountId
+    ? await findRestaurantByStripeAccount(strapi, accountId, mode)
+    : metadataRestaurantId
+      ? await strapi.documents('api::restaurant.restaurant').findOne({
+          documentId: metadataRestaurantId,
+          fields: ['documentId'],
+        })
+      : null;
+  if (accountId && !restaurant) {
     strapi.log.warn(`[stripe-webhook] ${type} for unknown connected account ${accountId}.`);
     return;
   }
-  const order = await findOrderForPaymentEvent(strapi, event, restaurant.documentId, accountId);
+  const order = await findOrderForPaymentEvent(strapi, event, restaurant?.documentId ?? metadataRestaurantId, accountId);
   if (!order) {
-    strapi.log.warn(`[stripe-webhook] ${type} for an unknown Stripe order on ${restaurant.documentId}.`);
+    strapi.log.warn(`[stripe-webhook] ${type} for an unknown Stripe order${restaurant?.documentId ? ` on ${restaurant.documentId}` : ''}.`);
     return;
   }
 

@@ -68,11 +68,10 @@ export default factories.createCoreController('api::customer-order.customer-orde
 
     const stripePaymentIntentId = String(order.paymentProviderIntentId ?? order.metadata?.stripe?.paymentIntentId ?? '').trim();
     const accountId = String(order.paymentProviderAccountId ?? '').trim();
-    if (!stripePaymentIntentId || !accountId) {
+    const mode: StripeMode = order.paymentEnvironment === 'production' ? 'live' : 'test';
+    if (!stripePaymentIntentId || (mode === 'live' && !accountId)) {
       return ctx.badRequest('Stripe payment details are missing for this order.');
     }
-
-    const mode: StripeMode = order.paymentEnvironment === 'production' ? 'live' : 'test';
     const remainingAmount = Math.max(
       0,
       Number(order.paymentAmount ?? 0) - Number(order.paymentRefundedAmount ?? 0),
@@ -82,7 +81,7 @@ export default factories.createCoreController('api::customer-order.customer-orde
     try {
       const refund = await refundStripePayment({
         paymentIntentId: stripePaymentIntentId,
-        accountId,
+        accountId: accountId || undefined,
         amount: remainingAmount,
         currency: String(order.paymentCurrency ?? 'EUR'),
         mode,

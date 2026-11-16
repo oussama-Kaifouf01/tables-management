@@ -193,7 +193,7 @@ function StripeEmbeddedCheckout({
 }: {
   clientSecret: string
   publishableKey: string
-  accountId: string
+  accountId?: string | null
   onComplete: () => void
   onError: (message: string) => void
 }) {
@@ -213,7 +213,7 @@ function StripeEmbeddedCheckout({
 
     const mount = async () => {
       try {
-        const stripe = await loadStripe(publishableKey, { stripeAccount: accountId })
+        const stripe = await loadStripe(publishableKey, accountId ? { stripeAccount: accountId } : undefined)
         if (!stripe) throw new Error('Stripe Checkout could not be loaded.')
         const checkout = await stripe.createEmbeddedCheckoutPage({
           clientSecret,
@@ -3539,7 +3539,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       !isStripe && orderToken && publicToken && persistedOrder.paymentStatus === 'pending',
     )
     const canShowStripeCheckout = Boolean(
-      isStripe && orderToken && publicToken && persistedOrder.paymentProviderAccountId && persistedOrder.paymentStatus === 'pending',
+      isStripe && orderToken && publicToken && persistedOrder.paymentStatus === 'pending',
     )
     const paymentTerminalMessage =
       persistedOrder.paymentStatus === 'failed'
@@ -3615,7 +3615,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             <StripeEmbeddedCheckout
               clientSecret={orderToken!}
               publishableKey={publicToken!}
-              accountId={persistedOrder.paymentProviderAccountId!}
+              accountId={persistedOrder.paymentProviderAccountId}
               onComplete={async () => {
                 setPaymentCheckoutLoading(true)
                 setPaymentCheckoutError(null)

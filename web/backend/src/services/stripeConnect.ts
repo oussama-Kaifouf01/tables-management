@@ -82,6 +82,10 @@ export function getRestaurantStripeConfig(restaurant: any, mode = getStripeMode(
   const state = getStripeAccountState(restaurant, mode);
   const platform = getStripePlatformStatus(mode);
   const enabled = restaurant?.onlinePaymentsEnabled === true;
+  const usesSharedSandbox = mode === 'test';
+  const accountConnected = usesSharedSandbox
+    ? platform.apiConfigured && platform.publishableConfigured
+    : Boolean(state.id && state.chargesEnabled);
   return {
     provider: 'stripe' as const,
     mode,
@@ -92,15 +96,18 @@ export function getRestaurantStripeConfig(restaurant: any, mode = getStripeMode(
     accountCountry: state.countryCode ?? '',
     apiConfigured: platform.apiConfigured,
     webhookConfigured: platform.webhookConfigured,
-    accountConnected: Boolean(state.id && state.chargesEnabled),
-    accountStatus: !state.id
+    usesSharedSandbox,
+    accountConnected,
+    accountStatus: usesSharedSandbox && accountConnected
+      ? 'connected'
+      : !state.id
       ? 'not_connected'
       : state.verificationRequired
         ? 'verification_required'
         : state.chargesEnabled
           ? 'connected'
           : 'verification_required',
-    configured: enabled && platform.apiConfigured && platform.publishableConfigured && platform.webhookConfigured && Boolean(state.id && state.chargesEnabled),
+    configured: enabled && platform.apiConfigured && platform.publishableConfigured && platform.webhookConfigured && accountConnected,
   };
 }
 
@@ -222,7 +229,7 @@ export function stripeAccountRestaurantFields(account: any, mode: StripeMode) {
 }
 
 export async function createStripeCheckoutSession(input: {
-  accountId: string;
+  accountId?: string | null;
   orderDocumentId: string;
   restaurantDocumentId: string;
   bookosId: string;
@@ -267,34 +274,34 @@ export async function createStripeCheckoutSession(input: {
       },
     },
   }, {
-    connectedAccountId: input.accountId,
+    connectedAccountId: input.accountId || undefined,
     idempotencyKey: `order_${input.orderDocumentId}_${mode}_checkout`,
   });
 }
 
 export async function retrieveStripeCheckoutSession(input: {
   sessionId: string;
-  accountId: string;
+  accountId?: string | null;
   mode: StripeMode;
 }) {
   return stripeRequest(input.mode, 'GET', `/v1/checkout/sessions/${encodeURIComponent(input.sessionId)}`, undefined, {
-    connectedAccountId: input.accountId,
+    connectedAccountId: input.accountId || undefined,
   });
 }
 
 export async function retrieveStripePaymentIntent(input: {
   paymentIntentId: string;
-  accountId: string;
+  accountId?: string | null;
   mode: StripeMode;
 }) {
   return stripeRequest(input.mode, 'GET', `/v1/payment_intents/${encodeURIComponent(input.paymentIntentId)}`, undefined, {
-    connectedAccountId: input.accountId,
+    connectedAccountId: input.accountId || undefined,
   });
 }
 
 export async function refundStripePayment(input: {
   paymentIntentId: string;
-  accountId: string;
+  accountId?: string | null;
   idempotencyKey: string;
   mode: StripeMode;
   amount?: number;
@@ -306,7 +313,7 @@ export async function refundStripePayment(input: {
       ? { amount: toStripeMinorUnits(input.amount, input.currency) }
       : {}),
   }, {
-    connectedAccountId: input.accountId,
+    connectedAccountId: input.accountId || undefined,
     idempotencyKey: input.idempotencyKey,
   });
 }

@@ -1902,13 +1902,13 @@ export default {
       return;
     }
 
-    if (order.paymentProvider === 'stripe' && order.paymentProviderOrderId && order.paymentProviderAccountId) {
+    if (order.paymentProvider === 'stripe' && order.paymentProviderOrderId) {
       const mode: StripeMode = order.paymentEnvironment === 'production' ? 'live' : 'test';
       if (getStripePlatformStatus(mode).apiConfigured && order.paymentStatus === 'pending') {
         try {
           const session = await retrieveStripeCheckoutSession({
             sessionId: order.paymentProviderOrderId,
-            accountId: order.paymentProviderAccountId,
+            accountId: order.paymentProviderAccountId || undefined,
             mode,
           });
           const paymentIntentId = String(session?.payment_intent?.id ?? session?.payment_intent ?? '').trim();
@@ -3442,7 +3442,9 @@ export default {
               paymentMethod,
               paymentStatus,
               paymentProvider,
-              ...(paymentProvider === 'stripe' ? { paymentProviderAccountId: stripeConfig.accountId } : {}),
+              ...(paymentProvider === 'stripe' && stripeConfig.mode === 'live'
+                ? { paymentProviderAccountId: stripeConfig.accountId }
+                : {}),
               paymentAmount: orderTotal,
               paymentCurrency: currency,
               paymentEnvironment,
@@ -3525,7 +3527,7 @@ export default {
           const statusUrl = getPublicOrderStatusUrl(restaurant.slug, order.documentId);
           if (paymentProvider === 'stripe') {
             const stripeSession = await createStripeCheckoutSession({
-              accountId: stripeConfig.accountId,
+              accountId: stripeConfig.mode === 'live' ? stripeConfig.accountId : undefined,
               mode: stripeConfig.mode,
               orderDocumentId: order.documentId,
               restaurantDocumentId: restaurant.documentId,
@@ -3553,7 +3555,7 @@ export default {
               data: {
                 paymentProviderOrderId,
                 ...(paymentIntentId ? { paymentProviderIntentId: paymentIntentId } : {}),
-                paymentProviderAccountId: stripeConfig.accountId,
+                paymentProviderAccountId: stripeConfig.mode === 'live' ? stripeConfig.accountId : null,
                 paymentCheckoutUrl,
                 metadata: {
                   ...(currentOrder?.metadata ?? orderMetadata),
@@ -3680,7 +3682,9 @@ export default {
           paymentMethod,
           paymentStatus,
           paymentProvider,
-          paymentProviderAccountId: paymentMethod === 'card' && paymentProvider === 'stripe' ? stripeConfig.accountId : null,
+          paymentProviderAccountId: paymentMethod === 'card' && paymentProvider === 'stripe' && stripeConfig.mode === 'live'
+            ? stripeConfig.accountId
+            : null,
           paymentProviderOrderId,
           paymentCheckoutUrl,
           paymentCheckoutToken,
