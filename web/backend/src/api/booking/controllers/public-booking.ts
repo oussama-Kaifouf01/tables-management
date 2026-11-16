@@ -13,6 +13,7 @@ import {
   createStripeCheckoutSession,
   getRestaurantStripeConfig,
   getStripePlatformStatus,
+  getStripePublishableKey,
   retrieveStripeCheckoutSession,
   verifyStripeWebhookSignature,
   type StripeMode,
@@ -3533,16 +3534,15 @@ export default {
               amount: orderTotal,
               currency,
               customerEmail: guestEmail || null,
-              successUrl: statusUrl
+              returnUrl: statusUrl
                 ? `${statusUrl}?payment=return&session_id={CHECKOUT_SESSION_ID}`
                 : `${getMarketplaceUrl()}/restaurants/${encodeURIComponent(String(restaurant.slug ?? ''))}`,
-              cancelUrl: statusUrl ? `${statusUrl}?payment=cancel` : getMarketplaceUrl(),
             });
             paymentProviderOrderId = String(stripeSession?.id ?? '').trim();
-            paymentCheckoutUrl = String(stripeSession?.url ?? '').trim();
+            paymentCheckoutToken = String(stripeSession?.client_secret ?? '').trim();
             const paymentIntentId = String(stripeSession?.payment_intent?.id ?? stripeSession?.payment_intent ?? '').trim();
-            if (!paymentProviderOrderId || !paymentCheckoutUrl) {
-              throw new Error('Stripe did not return a hosted checkout session.');
+            if (!paymentProviderOrderId || !paymentCheckoutToken) {
+              throw new Error('Stripe did not return an embedded checkout session.');
             }
             const currentOrder = await strapiInstance.documents('api::customer-order.customer-order').findOne({
               documentId: order.documentId,
@@ -3680,10 +3680,15 @@ export default {
           paymentMethod,
           paymentStatus,
           paymentProvider,
+          paymentProviderAccountId: paymentMethod === 'card' && paymentProvider === 'stripe' ? stripeConfig.accountId : null,
           paymentProviderOrderId,
           paymentCheckoutUrl,
           paymentCheckoutToken,
-          paymentPublicToken: paymentMethod === 'card' && paymentProvider === 'revolut' ? revolutConfig.publicKey : null,
+          paymentPublicToken: paymentMethod === 'card'
+            ? paymentProvider === 'revolut'
+              ? revolutConfig.publicKey
+              : getStripePublishableKey(stripeConfig.mode)
+            : null,
           subtotal: totals.subtotal,
           discountAmount,
           discountCode: couponPreview?.valid ? couponPreview.code : null,

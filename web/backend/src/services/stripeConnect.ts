@@ -40,12 +40,26 @@ function webhookSecretForMode(mode: StripeMode) {
   return String(modeSpecific || process.env.STRIPE_WEBHOOK_SECRET || '').trim();
 }
 
+function publishableKeyForMode(mode: StripeMode) {
+  const modeSpecific = mode === 'live' ? process.env.STRIPE_LIVE_PUBLISHABLE_KEY : process.env.STRIPE_TEST_PUBLISHABLE_KEY;
+  return String(modeSpecific || process.env.STRIPE_PUBLISHABLE_KEY || '').trim();
+}
+
 export function getStripePlatformStatus(mode = getStripeMode()) {
   return {
     mode,
     apiConfigured: Boolean(secretKeyForMode(mode)),
+    publishableConfigured: Boolean(publishableKeyForMode(mode)),
     webhookConfigured: Boolean(webhookSecretForMode(mode)),
   };
+}
+
+export function getStripePublishableKey(mode = getStripeMode()) {
+  const key = publishableKeyForMode(mode);
+  if (!key) throw new Error(`Stripe ${mode} publishable key is not configured.`);
+  if (mode === 'test' && key.startsWith('pk_live_')) throw new Error('Stripe mode is test, but a live publishable key is configured.');
+  if (mode === 'live' && key.startsWith('pk_test_')) throw new Error('Stripe mode is live, but a test publishable key is configured.');
+  return key;
 }
 
 export function getStripeAccountState(
@@ -86,7 +100,7 @@ export function getRestaurantStripeConfig(restaurant: any, mode = getStripeMode(
         : state.chargesEnabled
           ? 'connected'
           : 'verification_required',
-    configured: enabled && platform.apiConfigured && platform.webhookConfigured && Boolean(state.id && state.chargesEnabled),
+    configured: enabled && platform.apiConfigured && platform.publishableConfigured && platform.webhookConfigured && Boolean(state.id && state.chargesEnabled),
   };
 }
 
@@ -216,8 +230,7 @@ export async function createStripeCheckoutSession(input: {
   amount: number;
   currency: string;
   customerEmail?: string | null;
-  successUrl: string;
-  cancelUrl: string;
+  returnUrl: string;
   mode?: StripeMode;
 }) {
   const mode = input.mode ?? getStripeMode();
@@ -225,9 +238,9 @@ export async function createStripeCheckoutSession(input: {
   const amount = toStripeMinorUnits(input.amount, currency);
   return stripeRequest(mode, 'POST', '/v1/checkout/sessions', {
     mode: 'payment',
+    ui_mode: 'embedded',
     payment_method_types: ['card'],
-    success_url: input.successUrl,
-    cancel_url: input.cancelUrl,
+    return_url: input.returnUrl,
     expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
     ...(input.customerEmail ? { customer_email: input.customerEmail } : {}),
     line_items: [{

@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { motion, AnimatePresence } from 'framer-motion'
 import RevolutCheckout from '@revolut/checkout'
 import type { Mode as RevolutMode, RevolutCheckoutCardField } from '@revolut/checkout'
+import { loadStripe, type StripeEmbeddedCheckout } from '@stripe/stripe-js'
 import { useTranslation } from 'react-i18next'
 import i18next, { applyRTL } from '@/lib/i18n'
 import {
@@ -146,6 +147,7 @@ type PersistedPublicOrder = {
   paymentMethod?: PaymentMethod
   paymentStatus?: PaymentStatus
   paymentProvider?: 'none' | 'revolut' | string | null
+  paymentProviderAccountId?: string | null
   paymentCheckoutUrl?: string | null
   paymentCheckoutToken?: string | null
   paymentPublicToken?: string | null
@@ -180,6 +182,63 @@ type PublicOrderDraft = {
   couponCode?: string
   formValues: Partial<ContactForm>
   updatedAt: string
+}
+
+function StripeEmbeddedCheckout({
+  clientSecret,
+  publishableKey,
+  accountId,
+  onComplete,
+  onError,
+}: {
+  clientSecret: string
+  publishableKey: string
+  accountId: string
+  onComplete: () => void
+  onError: (message: string) => void
+}) {
+  const targetRef = useRef<HTMLDivElement | null>(null)
+  const checkoutRef = useRef<StripeEmbeddedCheckout | null>(null)
+  const onCompleteRef = useRef(onComplete)
+  const onErrorRef = useRef(onError)
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete
+    onErrorRef.current = onError
+  }, [onComplete, onError])
+
+  useEffect(() => {
+    if (!targetRef.current) return
+    let disposed = false
+
+    const mount = async () => {
+      try {
+        const stripe = await loadStripe(publishableKey, { stripeAccount: accountId })
+        if (!stripe) throw new Error('Stripe Checkout could not be loaded.')
+        const checkout = await stripe.createEmbeddedCheckoutPage({
+          clientSecret,
+          onComplete: () => onCompleteRef.current(),
+        })
+        if (disposed || !targetRef.current) {
+          checkout.destroy()
+          return
+        }
+        checkoutRef.current = checkout
+        checkout.mount(targetRef.current)
+      } catch (error) {
+        if (!disposed) onErrorRef.current(error instanceof Error ? error.message : 'Stripe Checkout could not be loaded.')
+      }
+    }
+
+    void mount()
+    return () => {
+      disposed = true
+      checkoutRef.current?.destroy()
+      checkoutRef.current = null
+    }
+  }, [accountId, clientSecret, publishableKey])
+
+  return <div ref={targetRef} className="min-h-[420px] w-full" />
 }
 
 function resolvePublicMenuImage(imageUrl?: string | null) {
@@ -2990,6 +3049,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 ? result.data.paymentStatus
                 : 'unpaid',
             paymentProvider: result.data.paymentProvider ?? null,
+            paymentProviderAccountId: result.data.paymentProviderAccountId ?? null,
             paymentCheckoutUrl: result.data.paymentCheckoutUrl ?? null,
             paymentCheckoutToken: result.data.paymentCheckoutToken ?? null,
             paymentPublicToken: result.data.paymentPublicToken ?? orderSettings?.revolutPublicToken ?? null,
@@ -3474,8 +3534,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
     const orderToken = persistedOrder.paymentCheckoutToken ?? null
     const publicToken = persistedOrder.paymentPublicToken ?? orderSettings?.revolutPublicToken ?? null
+    const isStripe = persistedOrder.paymentProvider === 'stripe'
     const canShowRevolutCheckout = Boolean(
-      orderToken && publicToken && persistedOrder.paymentStatus === 'pending',
+      !isStripe && orderToken && publicToken && persistedOrder.paymentStatus === 'pending',
+    )
+    const canShowStripeCheckout = Boolean(
+      isStripe && orderToken && publicToken && persistedOrder.paymentProviderAccountId && persistedOrder.paymentStatus === 'pending',
     )
     const paymentTerminalMessage =
       persistedOrder.paymentStatus === 'failed'
@@ -3502,7 +3566,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             </span>
             <div className="min-w-0">
               <p className="text-base font-semibold text-[var(--color-text-primary)]">Complete payment</p>
-              <p className="text-xs text-[var(--color-text-secondary)]">Secure checkout powered by Revolut</p>
+              <p className="text-xs text-[var(--color-text-secondary)]">Secure checkout powered by {isStripe ? 'Stripe' : 'Revolut'}</p>
             </div>
           </div>
           <button
@@ -3547,6 +3611,25 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 Start a new order
               </Button>
             </div>
+          ) : canShowStripeCheckout ? (
+            <StripeEmbeddedCheckout
+              clientSecret={orderToken!}
+              publishableKey={publicToken!}
+              accountId={persistedOrder.paymentProviderAccountId!}
+              onComplete={async () => {
+                setPaymentCheckoutLoading(true)
+                setPaymentCheckoutError(null)
+                const updatedOrder = await refreshPersistedPaymentStatusUntilSettled().catch(() => null)
+                setPaymentCheckoutLoading(false)
+                if (updatedOrder?.paymentStatus === 'paid') {
+                  setPaymentCheckoutOpen(false)
+                  restorePersistedOrder(updatedOrder)
+                  return
+                }
+                setPaymentCheckoutError('Payment is still being confirmed. Please keep this page open for a moment.')
+              }}
+              onError={setPaymentCheckoutError}
+            />
           ) : canShowRevolutCheckout ? (
             <RevolutLightCheckout
               orderToken={orderToken!}
@@ -3580,9 +3663,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           ) : (
             <div className="rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center">
               <CreditCard className="mx-auto mb-3 h-6 w-6 text-gray-300" />
-              <p className="text-sm font-semibold text-gray-900">Revolut Checkout is not available</p>
+              <p className="text-sm font-semibold text-gray-900">{isStripe ? 'Stripe' : 'Revolut'} Checkout is not available</p>
               <p className="mt-1 text-xs text-gray-500">
-                Revolut did not return the credentials needed to render the checkout widget.
+                {isStripe ? 'Stripe' : 'Revolut'} did not return the credentials needed to render the checkout widget.
               </p>
               {persistedOrder.paymentCheckoutUrl && (
                 <Button
@@ -3590,7 +3673,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   className="mt-4"
                   onClick={() => window.location.assign(persistedOrder.paymentCheckoutUrl!)}
                 >
-                  Open Revolut checkout <ChevronRight className="ml-1 h-4 w-4" />
+                  Open {isStripe ? 'Stripe' : 'Revolut'} checkout <ChevronRight className="ml-1 h-4 w-4" />
                 </Button>
               )}
             </div>

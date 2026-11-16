@@ -200,7 +200,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         revolutProductionPublicConfigured: Boolean(String(restaurant.revolutProductionPublicKey ?? '').trim()),
         stripeStatus: {
           mode: stripeMode,
-          platformConfigured: stripePlatform.apiConfigured,
+          platformConfigured: stripePlatform.apiConfigured && stripePlatform.publishableConfigured,
           webhookConfigured: stripePlatform.webhookConfigured,
           accountStatus: !stripe.id
             ? 'not_connected'
