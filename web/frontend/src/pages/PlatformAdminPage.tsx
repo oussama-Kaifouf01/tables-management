@@ -7,9 +7,9 @@ import {
   Settings, Mic, MicOff, User, Headphones, Activity, Smartphone,
   MessageSquare, Send, ClipboardList, AlertTriangle,
   Store, UtensilsCrossed, CalendarClock, SlidersHorizontal, LayoutGrid,
+  Copy, History,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import {
   usePlatformAdminAgents,
@@ -33,6 +33,8 @@ import {
   useAdminUpdateReadyTimeMessaging,
   useAdminSendReadyTimeSmsTest,
   useAdminUpdateRestaurant,
+  useAdminCreateRestaurant,
+  useAdminDuplicateRestaurant,
   type AdminAgent,
   type AdminAgentTool,
   type AdminAgentKbDoc,
@@ -50,8 +52,10 @@ import { STRAPI_BASE_URL as STRAPI_URL } from '@/config/api'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { Input } from '@/components/ui/Input'
 import { POSMenuView } from '@/components/pos/POSMenuView'
+import { usePOSMenuSync } from '@/lib/queries/usePOS'
 import OpeningHoursPage from '@/pages/OpeningHoursPage'
 import { cn } from '@/lib/utils'
+import { Modal } from '@/components/ui/Modal'
 
 // ── Global Config Panel ────────────────────────────────────────
 
@@ -794,12 +798,12 @@ function OrderMonitorCard({ row }: { row: OrderMonitorRow }) {
   )
 }
 
-function OrderMonitorPanel() {
+function OrderMonitorPanel({ restaurantDocumentId }: { restaurantDocumentId?: string } = {}) {
   const [search, setSearch] = useState('')
   const [severity, setSeverity] = useState<'all' | OrderMonitorRow['severity']>('all')
-  const [selectedRestaurantId, setSelectedRestaurantId] = useState('')
+  const [selectedRestaurantId, setSelectedRestaurantId] = useState(restaurantDocumentId ?? '')
   const { data, isLoading, refetch } = useAdminOrderMonitor({
-    restaurantDocumentId: selectedRestaurantId || undefined,
+    restaurantDocumentId: (restaurantDocumentId ?? selectedRestaurantId) || undefined,
     limit: 120,
   })
 
@@ -1001,8 +1005,8 @@ function SunmiLogCard({ log }: { log: SunmiDiagnosticLog }) {
   )
 }
 
-function SunmiDiagnosisPanel() {
-  const { data: logs = [], isLoading, refetch } = useAdminSunmiDiagnostics()
+function SunmiDiagnosisPanel({ restaurantDocumentId }: { restaurantDocumentId?: string } = {}) {
+  const { data: logs = [], isLoading, refetch } = useAdminSunmiDiagnostics(restaurantDocumentId)
   const clear = useAdminClearSunmiDiagnostics()
   const [orderFilter, setOrderFilter] = useState('')
   const [deviceFilter, setDeviceFilter] = useState('')
@@ -1900,7 +1904,46 @@ function AgentDetail({ agentId }: { agentId: string }) {
 
 // ── Restaurant control center ──────────────────────────────────
 
-type RestaurantTool = 'overview' | 'settings' | 'menu' | 'hours' | 'agent'
+type RestaurantTool = 'overview' | 'settings' | 'menu' | 'hours' | 'orders' | 'diagnosis' | 'agent'
+
+function AdminRestaurantMenu() {
+  const { isLoading, isFetching, refetch } = usePOSMenuSync()
+  if (isLoading) return <div className="flex items-center justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-amber-500" /><span className="ml-3 text-sm text-[var(--color-text-muted)]">Loading this restaurant's menu…</span></div>
+  return <div><div className="mb-3 flex justify-end"><Button variant="secondary" size="sm" onClick={() => refetch()} disabled={isFetching}>{isFetching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Refresh menu</Button></div><POSMenuView /></div>
+}
+
+function RestaurantCreateModal({ open, onClose, source }: { open: boolean; onClose: () => void; source?: AdminRestaurantAgent }) {
+  const create = useAdminCreateRestaurant()
+  const duplicate = useAdminDuplicateRestaurant()
+  const [name, setName] = useState('')
+  const [slug, setSlug] = useState('')
+  const [agentId, setAgentId] = useState('')
+  useEffect(() => {
+    if (!open) return
+    setName(source ? `${source.name} Copy` : '')
+    setSlug(source ? `${source.slug}-copy` : '')
+    setAgentId('')
+  }, [open, source])
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    try {
+      if (source) await duplicate.mutateAsync({ documentId: source.documentId, name, slug, agentId })
+      else await create.mutateAsync({ name, slug, agentId: agentId || undefined })
+      toast.success(source ? 'Restaurant duplicated' : 'Restaurant onboarding started')
+      onClose()
+    } catch (error: any) { toast.error(error?.message ?? 'Could not create restaurant') }
+  }
+  const pending = create.isPending || duplicate.isPending
+  return <Modal open={open} onClose={onClose} title={source ? `Duplicate ${source.name}` : 'Onboard restaurant'}>
+    <form onSubmit={submit} className="space-y-4">
+      <p className="text-sm text-[var(--color-text-muted)]">{source ? 'Copies settings, branding, menu, variants, modifiers, opening hours, and customer-page configuration. Customers, bookings, orders, payment accounts, API keys, and phone assignments are never copied.' : 'Creates a new restaurant workspace. You can finish every setting from the control center.'}</p>
+      <Input label="Restaurant name" required value={name} onChange={(e) => { setName(e.target.value); if (!source) setSlug(e.target.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) }} />
+      <Input label="Unique slug" required value={slug} onChange={(e) => setSlug(e.target.value)} />
+      <Input label={source ? 'New ElevenLabs agent ID' : 'ElevenLabs agent ID (optional)'} required={!!source} value={agentId} onChange={(e) => setAgentId(e.target.value)} />
+      <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" loading={pending}>{source ? 'Duplicate restaurant' : 'Create restaurant'}</Button></div>
+    </form>
+  </Modal>
+}
 
 function RestaurantSettingsPanel({ restaurant }: { restaurant: AdminRestaurantAgent }) {
   const update = useAdminUpdateRestaurant()
@@ -2001,6 +2044,7 @@ function RestaurantControlCenter({ restaurants }: { restaurants: AdminRestaurant
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(restaurants[0]?.documentId ?? null)
   const [tool, setTool] = useState<RestaurantTool>('overview')
+  const [createMode, setCreateMode] = useState<'new' | 'duplicate' | null>(null)
   const selected = restaurants.find((restaurant) => restaurant.documentId === selectedId) ?? restaurants[0]
   const filtered = restaurants.filter((restaurant) => `${restaurant.name} ${restaurant.slug}`.toLowerCase().includes(query.toLowerCase()))
 
@@ -2008,32 +2052,36 @@ function RestaurantControlCenter({ restaurants }: { restaurants: AdminRestaurant
     if (selected?.documentId) setRestaurantId(selected.documentId)
   }, [selected?.documentId, setRestaurantId])
 
-  if (!selected) return <div className="p-8 text-center text-sm text-[var(--color-text-muted)]">No restaurants found.</div>
+  if (!selected) return <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center text-sm text-[var(--color-text-muted)]"><Store className="h-10 w-10 opacity-40" /><p>No restaurants found.</p><Button onClick={() => setCreateMode('new')}><Plus className="mr-2 h-4 w-4" />Onboard restaurant</Button><RestaurantCreateModal open={createMode === 'new'} onClose={() => setCreateMode(null)} /></div>
 
   const tools: Array<{ id: RestaurantTool; label: string; icon: React.ElementType }> = [
     { id: 'overview', label: 'Overview', icon: LayoutGrid }, { id: 'settings', label: 'Settings', icon: SlidersHorizontal },
     { id: 'menu', label: 'Menu', icon: UtensilsCrossed }, { id: 'hours', label: 'Opening hours', icon: CalendarClock },
+    { id: 'orders', label: 'Orders', icon: History }, { id: 'diagnosis', label: 'Diagnosis', icon: Activity },
     { id: 'agent', label: 'AI agent', icon: Bot },
   ]
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden border-t border-[var(--color-border-subtle)]">
       <aside className="flex w-64 shrink-0 flex-col border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
-        <div className="p-3"><div className="relative"><Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search restaurants" className="w-full rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] py-2 pl-8 pr-3 text-sm text-[var(--color-text-primary)]" /></div></div>
+        <div className="space-y-2 p-3"><Button className="w-full" size="sm" onClick={() => setCreateMode('new')}><Plus className="mr-2 h-4 w-4" />Onboard restaurant</Button><div className="relative"><Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search restaurants" className="w-full rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] py-2 pl-8 pr-3 text-sm text-[var(--color-text-primary)]" /></div></div>
         <div className="flex-1 overflow-y-auto">
           {filtered.map((restaurant) => <button key={restaurant.documentId} onClick={() => { setSelectedId(restaurant.documentId); setTool('overview') }} className={cn('w-full border-t border-[var(--color-border-subtle)] px-3 py-3 text-left', selected.documentId === restaurant.documentId ? 'border-l-2 border-l-amber-500 bg-[var(--color-accent-amber-dim)]' : 'hover:bg-[var(--color-bg-elevated)]')}><span className="block truncate text-sm font-medium text-[var(--color-text-primary)]">{restaurant.name}</span><span className="block truncate text-xs text-[var(--color-text-muted)]">/{restaurant.slug}</span></button>)}
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex flex-col gap-3 border-b border-[var(--color-border-subtle)] px-5 py-4 lg:flex-row lg:items-center lg:justify-between"><div><h2 className="text-lg font-semibold text-[var(--color-text-primary)]">{selected.name}</h2><p className="text-xs text-[var(--color-text-muted)]">{selected.documentId}</p></div><nav className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-[var(--color-bg-elevated)] p-1">{tools.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setTool(id)} className={cn('flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium', tool === id ? 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]')}><Icon className="h-4 w-4" />{label}</button>)}</nav></div>
+        <div className="flex flex-col gap-3 border-b border-[var(--color-border-subtle)] px-4 py-3 lg:flex-row lg:items-center lg:justify-between"><div className="flex min-w-0 items-center gap-3"><div className="min-w-0"><h2 className="truncate text-base font-semibold text-[var(--color-text-primary)]">{selected.name}</h2><p className="truncate text-xs text-[var(--color-text-muted)]">/{selected.slug}</p></div><Button variant="secondary" size="sm" onClick={() => setCreateMode('duplicate')}><Copy className="mr-1.5 h-3.5 w-3.5" />Duplicate</Button></div><nav className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-[var(--color-bg-elevated)] p-1">{tools.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setTool(id)} className={cn('flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium', tool === id ? 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]')}><Icon className="h-3.5 w-3.5" />{label}</button>)}</nav></div>
         <div className="flex-1 overflow-y-auto">
-          {tool === 'overview' && <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-4">{tools.slice(1).map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setTool(id)} className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 text-left transition hover:border-amber-500/40 hover:-translate-y-0.5"><Icon className="mb-4 h-6 w-6 text-amber-500" /><span className="block font-semibold text-[var(--color-text-primary)]">{label}</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Manage {label.toLowerCase()} for {selected.name}</span></button>)}</div>}
+          {tool === 'overview' && <div className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-3">{tools.slice(1).map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setTool(id)} className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-4 text-left transition hover:border-amber-500/40 hover:-translate-y-0.5"><Icon className="mb-3 h-5 w-5 text-amber-500" /><span className="block font-semibold text-[var(--color-text-primary)]">{label}</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Manage {label.toLowerCase()} for {selected.name}</span></button>)}</div>}
           {tool === 'settings' && <RestaurantSettingsPanel restaurant={selected} />}
-          {tool === 'menu' && <div className="p-5"><POSMenuView /></div>}
+          {tool === 'menu' && <div className="p-4"><AdminRestaurantMenu /></div>}
           {tool === 'hours' && <div className="p-5"><OpeningHoursPage /></div>}
+          {tool === 'orders' && <OrderMonitorPanel restaurantDocumentId={selected.documentId} />}
+          {tool === 'diagnosis' && <SunmiDiagnosisPanel restaurantDocumentId={selected.documentId} />}
           {tool === 'agent' && (selected.agentId ? <AgentDetail key={selected.agentId} agentId={selected.agentId} /> : <div className="p-10 text-center text-sm text-[var(--color-text-muted)]">This restaurant has no ElevenLabs agent connected.</div>)}
         </div>
       </div>
+      <RestaurantCreateModal open={createMode !== null} onClose={() => setCreateMode(null)} source={createMode === 'duplicate' ? selected : undefined} />
     </div>
   )
 }
@@ -2108,14 +2156,14 @@ export default function PlatformAdminPage() {
 
   return (
     <div className="flex h-[calc(100dvh-4rem)] flex-col -m-3 md:-m-6">
-      <div className="shrink-0 px-4 pt-4 md:px-6 md:pt-6">
-        <PageHeader title="Platform Admin" description="Control restaurants, AI agents, operations and platform services" />
-        <nav aria-label="Platform admin sections" className="flex gap-1 overflow-x-auto pb-3">
+      <div className="flex shrink-0 items-center gap-3 border-b border-[var(--color-border-subtle)] px-3 py-2 md:px-4">
+        <div className="hidden shrink-0 sm:block"><h1 className="text-sm font-semibold text-[var(--color-text-primary)]">Platform Admin</h1></div>
+        <nav aria-label="Platform admin sections" className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
           {([
             ['restaurants', 'Restaurants', Store], ['agents', 'AI agents', Bot],
             ['operations', 'Operations', Activity], ['platform', 'Platform', Settings],
           ] as const).map(([id, label, Icon]) => (
-            <button key={id} onClick={() => setSection(id)} className={cn('flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors', section === id ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]' : 'text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]')}>
+            <button key={id} onClick={() => setSection(id)} className={cn('flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors', section === id ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]' : 'text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]')}>
               <Icon className="h-4 w-4" />{label}
             </button>
           ))}

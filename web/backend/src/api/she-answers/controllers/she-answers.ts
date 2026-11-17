@@ -1541,6 +1541,107 @@ export default {
     return { data: { ...updated, agentId: updated?.elevenlabsAgentId ?? null } };
   },
 
+  // POST /api/she-answers/admin/restaurants
+  async adminCreateRestaurant(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const input = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const name = String(input.name ?? '').trim();
+    const slug = String(input.slug ?? '').trim();
+    if (!name || !slug) return ctx.badRequest('Name and slug are required');
+    const created = await (strapi as any).documents('api::restaurant.restaurant').create({
+      data: {
+        bookosId: `restaurant-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        name,
+        slug,
+        elevenlabsAgentId: String(input.agentId ?? '').trim() || null,
+        currency: input.currency ?? 'EUR',
+        timezoneId: input.timezoneId ?? 'Europe/Dublin',
+        languageCode: input.languageCode ?? 'en',
+        onboardingCompleted: false,
+        featureSheAnswers: Boolean(input.agentId),
+        featureCustomerPage: true,
+        featurePOS: true,
+      },
+    });
+    return { data: { ...created, agentId: created?.elevenlabsAgentId ?? null } };
+  },
+
+  // POST /api/she-answers/admin/restaurants/:restaurantDocumentId/duplicate
+  async adminDuplicateRestaurant(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const strapiInstance = strapi as any;
+    const sourceId = String(ctx.params.restaurantDocumentId ?? '').trim();
+    const input = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const name = String(input.name ?? '').trim();
+    const slug = String(input.slug ?? '').trim();
+    const agentId = String(input.agentId ?? '').trim();
+    if (!name || !slug || !agentId) return ctx.badRequest('Name, slug and agent id are required');
+
+    const source = await strapiInstance.documents('api::restaurant.restaurant').findOne({
+      documentId: sourceId,
+      populate: { address: true, ticketLogo: true },
+    });
+    if (!source) return ctx.notFound('Restaurant not found');
+
+    const omit = new Set([
+      'id', 'documentId', 'createdAt', 'updatedAt', 'publishedAt', 'locale', 'localizations',
+      'bookosId', 'name', 'slug', 'user', 'apiKeys', 'areas', 'openingHours', 'customers',
+      'customFields', 'bookings', 'customerOrders', 'pwaInstalls', 'guestFeedbacks',
+      'bookingPageConfig', 'menuCategories', 'dietaryTags', 'coupons', 'posOrders', 'cashSessions',
+      'elevenlabsAgentId', 'elevenlabsPhoneNumberId', 'sheAnswersPhoneNumber',
+      'elevenlabsKnowledgeBaseId', 'stripeTestAccountId', 'stripeLiveAccountId',
+      'revolutProductionApiKey', 'revolutProductionPublicKey', 'receiverDaySessions',
+      'stripeTestAccountCountry', 'stripeTestChargesEnabled', 'stripeTestPayoutsEnabled',
+      'stripeTestDetailsSubmitted', 'stripeTestVerificationRequired', 'stripeLiveAccountCountry',
+      'stripeLiveChargesEnabled', 'stripeLivePayoutsEnabled', 'stripeLiveDetailsSubmitted',
+      'stripeLiveVerificationRequired',
+    ]);
+    const restaurantData = Object.fromEntries(Object.entries(source).filter(([key]) => !omit.has(key)));
+    const created = await strapiInstance.documents('api::restaurant.restaurant').create({
+      data: {
+        ...restaurantData,
+        address: source.address ? clonePlainComponent(source.address) : null,
+        ticketLogo: source.ticketLogo?.id ?? null,
+        bookosId: `restaurant-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        name,
+        slug,
+        elevenlabsAgentId: agentId,
+        elevenlabsPhoneNumberId: null,
+        sheAnswersPhoneNumber: null,
+        elevenlabsKnowledgeBaseId: null,
+      },
+    });
+
+    function clonePlainComponent(value: any) {
+      if (!value || typeof value !== 'object') return value;
+      return Object.fromEntries(Object.entries(value).filter(([key]) => !['id', 'documentId', 'createdAt', 'updatedAt'].includes(key)));
+    }
+    const cloneFields = (record: any, excluded: string[] = []) => {
+      const blocked = new Set(['id', 'documentId', 'createdAt', 'updatedAt', 'publishedAt', 'locale', 'localizations', 'bookosId', ...excluded]);
+      return Object.fromEntries(Object.entries(record).filter(([key, value]) => !blocked.has(key) && (value === null || ['string', 'number', 'boolean'].includes(typeof value) || Array.isArray(value) || (typeof value === 'object' && !('documentId' in (value as any))))));
+    };
+    const uniqueId = (prefix: string) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+    const categories = await strapiInstance.documents('api::menu-category.menu-category').findMany({ filters: { restaurant: { documentId: sourceId } } });
+    const categoryMap = new Map<string, string>();
+    for (const category of categories ?? []) {
+      const copy = await strapiInstance.documents('api::menu-category.menu-category').create({ data: { ...cloneFields(category, ['restaurant', 'items']), bookosId: uniqueId('mcat'), restaurant: created.documentId } });
+      categoryMap.set(category.documentId, copy.documentId);
+    }
+    const items = await strapiInstance.documents('api::menu-item.menu-item').findMany({ filters: { restaurant: { documentId: sourceId } }, populate: { category: true, variants: true, modifiers: true } });
+    for (const item of items ?? []) {
+      const copy = await strapiInstance.documents('api::menu-item.menu-item').create({ data: { ...cloneFields(item, ['restaurant', 'category', 'variants', 'modifiers', 'dietaryTags']), bookosId: uniqueId('mitem'), restaurant: created.documentId, category: item.category?.documentId ? categoryMap.get(item.category.documentId) : null } });
+      for (const variant of item.variants ?? []) await strapiInstance.documents('api::menu-item-variant.menu-item-variant').create({ data: { ...cloneFields(variant, ['menuItem']), bookosId: uniqueId('mvar'), menuItem: copy.documentId } });
+      for (const modifier of item.modifiers ?? []) await strapiInstance.documents('api::menu-modifier.menu-modifier').create({ data: { ...cloneFields(modifier, ['menuItem']), bookosId: uniqueId('mmod'), menuItem: copy.documentId } });
+    }
+    const hours = await strapiInstance.documents('api::opening-hour.opening-hour').findMany({ filters: { restaurant: { documentId: sourceId } } });
+    for (const hour of hours ?? []) await strapiInstance.documents('api::opening-hour.opening-hour').create({ data: { ...cloneFields(hour, ['restaurant', 'area', 'bookings', 'customerOrders', 'customFields']), bookosId: uniqueId('oh'), restaurant: created.documentId } });
+    const pageConfigs = await strapiInstance.documents('api::booking-page-config.booking-page-config').findMany({ filters: { restaurant: { documentId: sourceId } }, populate: { logo: true, coverImage: true } });
+    for (const config of pageConfigs ?? []) await strapiInstance.documents('api::booking-page-config.booking-page-config').create({ data: { ...cloneFields(config, ['restaurant', 'logo', 'coverImage']), bookosId: uniqueId('bpc'), restaurant: created.documentId, logo: config.logo?.id ?? null, coverImage: config.coverImage?.id ?? null } });
+
+    return { data: { ...created, agentId } };
+  },
+
   // POST /api/she-answers/admin/sync-all
   async adminSyncAllAgents(ctx: any) {
     if (!await assertPlatformAdmin(ctx)) return;

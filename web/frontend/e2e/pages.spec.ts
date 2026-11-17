@@ -180,6 +180,10 @@ test('platform admin organizes restaurant controls in one workspace', async ({ p
 
   await expect(page.getByRole('button', { name: 'Restaurants' })).toBeVisible()
   await expect(page.getByText('Oldcourt Fresh Seafood', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Onboard restaurant' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Duplicate' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Orders', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Diagnosis', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Restaurant profile' })).toBeVisible()
   await expect(page.getByText('ASAP orders', { exact: true })).toBeVisible()

@@ -380,6 +380,24 @@ export function useAdminUpdateRestaurant() {
   })
 }
 
+export function useAdminCreateRestaurant() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (data: { name: string; slug: string; agentId?: string }) =>
+      (await strapiPost<AdminRestaurantAgent>(`${BASE}/restaurants`, { data })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-restaurant-agents'] }),
+  })
+}
+
+export function useAdminDuplicateRestaurant() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ documentId, ...data }: { documentId: string; name: string; slug: string; agentId: string }) =>
+      (await strapiPost<AdminRestaurantAgent>(`${BASE}/restaurants/${documentId}/duplicate`, { data })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-restaurant-agents'] }),
+  })
+}
+
 export function useAdminGlobalConfig() {
   return useQuery({
     queryKey: ['admin-global-config'],
@@ -435,11 +453,14 @@ export function useAdminClearAgentDebugLogs(agentId: string) {
   })
 }
 
-export function useAdminSunmiDiagnostics() {
+export function useAdminSunmiDiagnostics(restaurantDocumentId?: string) {
   return useQuery({
-    queryKey: ['admin-sunmi-diagnostics'],
+    queryKey: ['admin-sunmi-diagnostics', restaurantDocumentId ?? ''],
     queryFn: async () => {
-      const res = await strapiGet<SunmiDiagnosticLog[]>(`${BASE}/sunmi-diagnostics`, { limit: 300 })
+      const res = await strapiGet<SunmiDiagnosticLog[]>(`${BASE}/sunmi-diagnostics`, {
+        limit: 300,
+        ...(restaurantDocumentId ? { restaurantDocumentId } : {}),
+      })
       return res.data
     },
     refetchInterval: 3_000,
