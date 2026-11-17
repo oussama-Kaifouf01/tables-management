@@ -61,7 +61,7 @@ jobs:
           COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
           STRIPE_LIVE_WEBHOOK_SECRET: ${{ secrets.STRIPE_LIVE_WEBHOOK_SECRET }}
         run: |
-          payload=$(node -e 'process.stdout.write(JSON.stringify({key:"STRIPE_LIVE_WEBHOOK_SECRET",value:process.env.STRIPE_LIVE_WEBHOOK_SECRET,is_preview:false,is_build_time:false,is_literal:true}))')
+          payload=$(node -e 'process.stdout.write(JSON.stringify({key:"STRIPE_LIVE_WEBHOOK_SECRET",value:process.env.STRIPE_LIVE_WEBHOOK_SECRET,is_preview:false,is_literal:true,is_multiline:false,is_shown_once:true}))')
           curl --fail --silent --show-error -X PATCH \
             -H "Authorization: Bearer $COOLIFY_TOKEN" \
             -H "Content-Type: application/json" \
