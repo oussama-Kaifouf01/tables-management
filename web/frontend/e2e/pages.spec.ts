@@ -8,6 +8,9 @@ async function stubAuthenticatedApp(page: Page) {
   await page.route('**/api/users/me', (route) =>
     route.fulfill({ json: { id: 1, username: 'qa', email: 'qa@example.com' } }),
   )
+  await page.route('**/api/she-answers/admin/status', (route) =>
+    route.fulfill({ json: { data: { isPlatformAdmin: true } } }),
+  )
   await page.route('**/api/restaurants/me', (route) =>
     route.fulfill({
       json: {
@@ -141,3 +144,14 @@ for (const check of pageChecks) {
     await expect(primaryView).toBeVisible()
   })
 }
+
+test('platform admin route redirects users without platform access', async ({ page }) => {
+  await stubAuthenticatedApp(page)
+  await page.route('**/api/she-answers/admin/status', (route) =>
+    route.fulfill({ json: { data: { isPlatformAdmin: false } } }),
+  )
+  await page.goto('/platform', { waitUntil: 'domcontentloaded' })
+
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+})
