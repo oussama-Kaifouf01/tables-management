@@ -154,6 +154,37 @@ test('platform admin workspace toggle is saved and hides restaurant navigation',
   await expect(page.getByRole('heading', { name: 'Platform Admin', exact: true })).toBeVisible()
 })
 
+test('platform admin organizes restaurant controls in one workspace', async ({ page }) => {
+  await stubAuthenticatedApp(page)
+  await page.route('**/api/she-answers/admin/restaurant-agents', (route) =>
+    route.fulfill({
+      json: {
+        data: [{
+          documentId: 'rest-oldcourt',
+          agentId: 'agent-oldcourt',
+          name: 'Oldcourt Fresh Seafood',
+          slug: 'oldcourt-fresh-seafood',
+          phone: null,
+          featureCustomerPage: true,
+          featureSheAnswers: true,
+          featurePOS: true,
+          acceptAsapOrders: true,
+          onlinePaymentsEnabled: true,
+          onlinePaymentProvider: 'stripe',
+        }],
+      },
+    }),
+  )
+  await page.goto('/dashboard', { waitUntil: 'domcontentloaded' })
+  await page.getByRole('button', { name: 'Platform admin workspace' }).click()
+
+  await expect(page.getByRole('button', { name: 'Restaurants' })).toBeVisible()
+  await expect(page.getByText('Oldcourt Fresh Seafood', { exact: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Restaurant profile' })).toBeVisible()
+  await expect(page.getByText('ASAP orders', { exact: true })).toBeVisible()
+})
+
 test('users without platform access stay in the restaurant workspace', async ({ page }) => {
   await stubAuthenticatedApp(page)
   await page.route('**/api/she-answers/admin/restaurant-agents', (route) =>

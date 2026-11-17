@@ -29,7 +29,7 @@ export default defineConfig(({ command }) => ({
   plugins: [
     resolveAtAlias(path.resolve(__dirname, './src')),
     react(),
-    ...(command === 'serve' ? [Inspector()] : []),
+    ...(command === 'serve' && process.env.PLAYWRIGHT_TEST !== '1' ? [Inspector()] : []),
   ],
   server: {
     allowedHosts: true,

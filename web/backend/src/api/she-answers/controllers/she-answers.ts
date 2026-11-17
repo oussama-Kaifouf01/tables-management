@@ -1490,17 +1490,55 @@ export default {
     if (!await assertPlatformAdmin(ctx)) return;
     const strapiInstance = strapi as any;
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
-      filters: { elevenlabsAgentId: { $notNull: true } },
-      fields: ['documentId', 'name', 'slug', 'phone', 'elevenlabsAgentId'],
+      fields: [
+        'documentId', 'name', 'slug', 'email', 'phone', 'currency', 'languageCode',
+        'timezoneId', 'elevenlabsAgentId', 'featureSheAnswers', 'featureCustomerPage',
+        'featurePOS', 'posMode', 'acceptAsapOrders', 'asapAvailabilityMode',
+        'onlinePaymentsEnabled', 'onlinePaymentsOptional', 'onlinePaymentProvider',
+        'stripeEnvironment', 'revolutEnvironment', 'onboardingCompleted',
+      ],
+      sort: ['name:asc'],
+      limit: 500,
     });
     return {
       data: (restaurants ?? []).map((r: any) => ({
-        agentId: r.elevenlabsAgentId,
-        name: r.name,
-        slug: r.slug,
-        phone: r.phone ?? null,
+        ...r,
+        agentId: r.elevenlabsAgentId ?? null,
       })),
     };
+  },
+
+  // PATCH /api/she-answers/admin/restaurants/:restaurantDocumentId
+  async adminUpdateRestaurant(ctx: any) {
+    if (!await assertPlatformAdmin(ctx)) return;
+    const documentId = String(ctx.params.restaurantDocumentId ?? '').trim();
+    if (!documentId) return ctx.badRequest('Restaurant is required');
+
+    const allowed = new Set([
+      'name', 'slug', 'email', 'phone', 'currency', 'languageCode', 'timezoneId',
+      'featureSheAnswers', 'featureCustomerPage', 'featurePOS', 'posMode',
+      'acceptAsapOrders', 'asapAvailabilityMode', 'asapManualUntil',
+      'onlinePaymentsEnabled', 'onlinePaymentsOptional', 'onlinePaymentProvider',
+      'stripeEnvironment', 'revolutEnvironment', 'onboardingCompleted',
+    ]);
+    const input = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const data = Object.fromEntries(
+      Object.entries(input).filter(([key]) => allowed.has(key)),
+    );
+    if (Object.keys(data).length === 0) return ctx.badRequest('No supported settings provided');
+
+    const updated = await (strapi as any).documents('api::restaurant.restaurant').update({
+      documentId,
+      data,
+      fields: [
+        'documentId', 'name', 'slug', 'email', 'phone', 'currency', 'languageCode',
+        'timezoneId', 'elevenlabsAgentId', 'featureSheAnswers', 'featureCustomerPage',
+        'featurePOS', 'posMode', 'acceptAsapOrders', 'asapAvailabilityMode',
+        'onlinePaymentsEnabled', 'onlinePaymentsOptional', 'onlinePaymentProvider',
+        'stripeEnvironment', 'revolutEnvironment', 'onboardingCompleted',
+      ],
+    });
+    return { data: { ...updated, agentId: updated?.elevenlabsAgentId ?? null } };
   },
 
   // POST /api/she-answers/admin/sync-all

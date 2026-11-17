@@ -56,10 +56,27 @@ export interface AdminPhoneNumber {
 }
 
 export interface AdminRestaurantAgent {
-  agentId: string
+  documentId: string
+  agentId: string | null
   name: string
   slug: string
+  email?: string | null
   phone: string | null
+  currency?: string
+  languageCode?: string
+  timezoneId?: string
+  featureSheAnswers?: boolean
+  featureCustomerPage?: boolean
+  featurePOS?: boolean
+  posMode?: 'integrated' | 'standalone' | 'hybrid'
+  acceptAsapOrders?: boolean
+  asapAvailabilityMode?: 'schedule' | 'manual_on' | 'manual_off'
+  onlinePaymentsEnabled?: boolean
+  onlinePaymentsOptional?: boolean
+  onlinePaymentProvider?: 'revolut' | 'stripe'
+  stripeEnvironment?: 'sandbox' | 'production'
+  revolutEnvironment?: 'sandbox' | 'production'
+  onboardingCompleted?: boolean
 }
 
 export interface AdminGlobalConfig {
@@ -349,6 +366,17 @@ export function useAdminRestaurantAgents() {
       return res.data
     },
     staleTime: 30_000,
+  })
+}
+
+export function useAdminUpdateRestaurant() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ documentId, ...data }: { documentId: string } & Partial<AdminRestaurantAgent>) => {
+      const res = await strapiPatch<AdminRestaurantAgent>(`${BASE}/restaurants/${documentId}`, { data })
+      return res.data
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-restaurant-agents'] }),
   })
 }
 

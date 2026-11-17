@@ -19,7 +19,7 @@ export default defineConfig({
   },
   webServer: shouldStartWebServer
     ? {
-        command: `node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${PORT}`,
+        command: `PLAYWRIGHT_TEST=1 node ./node_modules/vite/bin/vite.js --host 127.0.0.1 --port ${PORT}`,
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

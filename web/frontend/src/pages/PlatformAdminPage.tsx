@@ -6,6 +6,7 @@ import {
   Save, Loader2, Trash2, Plus, X, Check, ChevronDown, ChevronUp,
   Settings, Mic, MicOff, User, Headphones, Activity, Smartphone,
   MessageSquare, Send, ClipboardList, AlertTriangle,
+  Store, UtensilsCrossed, CalendarClock, SlidersHorizontal, LayoutGrid,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -31,6 +32,7 @@ import {
   useAdminReadyTimeMessaging,
   useAdminUpdateReadyTimeMessaging,
   useAdminSendReadyTimeSmsTest,
+  useAdminUpdateRestaurant,
   type AdminAgent,
   type AdminAgentTool,
   type AdminAgentKbDoc,
@@ -41,9 +43,15 @@ import {
   type OrderMonitorStageStatus,
   type SunmiDiagnosticLog,
   type TwilioSmsDiagnosticLog,
+  type AdminRestaurantAgent,
 } from '@/lib/queries/usePlatformAdmin'
 import { storage } from '@/utils/storage'
 import { STRAPI_BASE_URL as STRAPI_URL } from '@/config/api'
+import { useAppStore } from '@/lib/store/useAppStore'
+import { Input } from '@/components/ui/Input'
+import { POSMenuView } from '@/components/pos/POSMenuView'
+import OpeningHoursPage from '@/pages/OpeningHoursPage'
+import { cn } from '@/lib/utils'
 
 // ── Global Config Panel ────────────────────────────────────────
 
@@ -140,7 +148,7 @@ function AgentList({
 }: {
   agents: AdminAgent[]
   saAgentIds: Set<string>
-  restaurantAgents: { agentId: string; name: string; phone: string | null }[]
+  restaurantAgents: { agentId: string | null; name: string; phone: string | null }[]
   selectedId: string | null
   onSelect: (id: string) => void
   onSelectGlobalConfig: () => void
@@ -1890,6 +1898,146 @@ function AgentDetail({ agentId }: { agentId: string }) {
   )
 }
 
+// ── Restaurant control center ──────────────────────────────────
+
+type RestaurantTool = 'overview' | 'settings' | 'menu' | 'hours' | 'agent'
+
+function RestaurantSettingsPanel({ restaurant }: { restaurant: AdminRestaurantAgent }) {
+  const update = useAdminUpdateRestaurant()
+  const [draft, setDraft] = useState(restaurant)
+
+  useEffect(() => setDraft(restaurant), [restaurant])
+
+  const set = <K extends keyof AdminRestaurantAgent>(key: K, value: AdminRestaurantAgent[K]) =>
+    setDraft((current) => ({ ...current, [key]: value }))
+
+  async function save() {
+    try {
+      await update.mutateAsync({
+        documentId: restaurant.documentId,
+        name: draft.name,
+        slug: draft.slug,
+        email: draft.email,
+        phone: draft.phone,
+        currency: draft.currency,
+        languageCode: draft.languageCode,
+        timezoneId: draft.timezoneId,
+        featureSheAnswers: draft.featureSheAnswers,
+        featureCustomerPage: draft.featureCustomerPage,
+        featurePOS: draft.featurePOS,
+        posMode: draft.posMode,
+        acceptAsapOrders: draft.acceptAsapOrders,
+        asapAvailabilityMode: draft.asapAvailabilityMode,
+        onlinePaymentsEnabled: draft.onlinePaymentsEnabled,
+        onlinePaymentsOptional: draft.onlinePaymentsOptional,
+        onlinePaymentProvider: draft.onlinePaymentProvider,
+      })
+      toast.success(`${draft.name} saved`)
+    } catch (error: any) {
+      toast.error(error?.message ?? 'Failed to save restaurant')
+    }
+  }
+
+  const toggles: Array<{ key: keyof AdminRestaurantAgent; label: string; help: string }> = [
+    { key: 'featureCustomerPage', label: 'Customer page', help: 'Public bookings and online orders' },
+    { key: 'featureSheAnswers', label: 'SheAnswers', help: 'AI phone agent and automation' },
+    { key: 'featurePOS', label: 'POS', help: 'Point of sale and restaurant operations' },
+    { key: 'acceptAsapOrders', label: 'ASAP orders', help: 'Allow immediate pickup and delivery orders' },
+    { key: 'onlinePaymentsEnabled', label: 'Online payments', help: 'Allow customers to pay during checkout' },
+    { key: 'onlinePaymentsOptional', label: 'Payment optional', help: 'Also allow payment on arrival' },
+  ]
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6 p-5">
+      <section className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5">
+        <h3 className="font-semibold text-[var(--color-text-primary)]">Restaurant profile</h3>
+        <p className="mb-4 text-sm text-[var(--color-text-muted)]">Identity and regional settings used across every channel.</p>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Input label="Name" value={draft.name ?? ''} onChange={(e) => set('name', e.target.value)} />
+          <Input label="Public slug" value={draft.slug ?? ''} onChange={(e) => set('slug', e.target.value)} />
+          <Input label="Phone" value={draft.phone ?? ''} onChange={(e) => set('phone', e.target.value)} />
+          <Input label="Email" value={draft.email ?? ''} onChange={(e) => set('email', e.target.value)} />
+          <Input label="Currency" value={draft.currency ?? 'EUR'} onChange={(e) => set('currency', e.target.value.toUpperCase())} />
+          <Input label="Timezone" value={draft.timezoneId ?? 'UTC'} onChange={(e) => set('timezoneId', e.target.value)} />
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5">
+        <h3 className="font-semibold text-[var(--color-text-primary)]">Features and ordering</h3>
+        <p className="mb-4 text-sm text-[var(--color-text-muted)]">Operational switches take effect for this restaurant only.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {toggles.map(({ key, label, help }) => (
+            <label key={key} className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-[var(--color-border-subtle)] p-3">
+              <span><span className="block text-sm font-medium text-[var(--color-text-primary)]">{label}</span><span className="block text-xs text-[var(--color-text-muted)]">{help}</span></span>
+              <input type="checkbox" checked={draft[key] === true} onChange={(e) => set(key, e.target.checked as never)} className="h-4 w-4 accent-amber-500" />
+            </label>
+          ))}
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <label className="text-sm text-[var(--color-text-secondary)]">ASAP availability
+            <select value={draft.asapAvailabilityMode ?? 'schedule'} onChange={(e) => set('asapAvailabilityMode', e.target.value as AdminRestaurantAgent['asapAvailabilityMode'])} className="mt-1 w-full rounded-md border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] p-2 text-[var(--color-text-primary)]">
+              <option value="schedule">Follow opening hours</option><option value="manual_on">Force on</option><option value="manual_off">Force off</option>
+            </select>
+          </label>
+          <label className="text-sm text-[var(--color-text-secondary)]">Payment provider
+            <select value={draft.onlinePaymentProvider ?? 'stripe'} onChange={(e) => set('onlinePaymentProvider', e.target.value as 'stripe' | 'revolut')} className="mt-1 w-full rounded-md border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] p-2 text-[var(--color-text-primary)]">
+              <option value="stripe">Stripe</option><option value="revolut">Revolut</option>
+            </select>
+          </label>
+          <label className="text-sm text-[var(--color-text-secondary)]">POS mode
+            <select value={draft.posMode ?? 'hybrid'} onChange={(e) => set('posMode', e.target.value as AdminRestaurantAgent['posMode'])} className="mt-1 w-full rounded-md border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] p-2 text-[var(--color-text-primary)]">
+              <option value="hybrid">Hybrid</option><option value="integrated">Integrated</option><option value="standalone">Standalone</option>
+            </select>
+          </label>
+        </div>
+      </section>
+      <div className="flex justify-end"><Button onClick={save} loading={update.isPending}><Save className="mr-2 h-4 w-4" />Save restaurant</Button></div>
+    </div>
+  )
+}
+
+function RestaurantControlCenter({ restaurants }: { restaurants: AdminRestaurantAgent[] }) {
+  const setRestaurantId = useAppStore((state) => state.setRestaurantId)
+  const [query, setQuery] = useState('')
+  const [selectedId, setSelectedId] = useState<string | null>(restaurants[0]?.documentId ?? null)
+  const [tool, setTool] = useState<RestaurantTool>('overview')
+  const selected = restaurants.find((restaurant) => restaurant.documentId === selectedId) ?? restaurants[0]
+  const filtered = restaurants.filter((restaurant) => `${restaurant.name} ${restaurant.slug}`.toLowerCase().includes(query.toLowerCase()))
+
+  useEffect(() => {
+    if (selected?.documentId) setRestaurantId(selected.documentId)
+  }, [selected?.documentId, setRestaurantId])
+
+  if (!selected) return <div className="p-8 text-center text-sm text-[var(--color-text-muted)]">No restaurants found.</div>
+
+  const tools: Array<{ id: RestaurantTool; label: string; icon: React.ElementType }> = [
+    { id: 'overview', label: 'Overview', icon: LayoutGrid }, { id: 'settings', label: 'Settings', icon: SlidersHorizontal },
+    { id: 'menu', label: 'Menu', icon: UtensilsCrossed }, { id: 'hours', label: 'Opening hours', icon: CalendarClock },
+    { id: 'agent', label: 'AI agent', icon: Bot },
+  ]
+
+  return (
+    <div className="flex min-h-0 flex-1 overflow-hidden border-t border-[var(--color-border-subtle)]">
+      <aside className="flex w-64 shrink-0 flex-col border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+        <div className="p-3"><div className="relative"><Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search restaurants" className="w-full rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] py-2 pl-8 pr-3 text-sm text-[var(--color-text-primary)]" /></div></div>
+        <div className="flex-1 overflow-y-auto">
+          {filtered.map((restaurant) => <button key={restaurant.documentId} onClick={() => { setSelectedId(restaurant.documentId); setTool('overview') }} className={cn('w-full border-t border-[var(--color-border-subtle)] px-3 py-3 text-left', selected.documentId === restaurant.documentId ? 'border-l-2 border-l-amber-500 bg-[var(--color-accent-amber-dim)]' : 'hover:bg-[var(--color-bg-elevated)]')}><span className="block truncate text-sm font-medium text-[var(--color-text-primary)]">{restaurant.name}</span><span className="block truncate text-xs text-[var(--color-text-muted)]">/{restaurant.slug}</span></button>)}
+        </div>
+      </aside>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex flex-col gap-3 border-b border-[var(--color-border-subtle)] px-5 py-4 lg:flex-row lg:items-center lg:justify-between"><div><h2 className="text-lg font-semibold text-[var(--color-text-primary)]">{selected.name}</h2><p className="text-xs text-[var(--color-text-muted)]">{selected.documentId}</p></div><nav className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-[var(--color-bg-elevated)] p-1">{tools.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setTool(id)} className={cn('flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium', tool === id ? 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]')}><Icon className="h-4 w-4" />{label}</button>)}</nav></div>
+        <div className="flex-1 overflow-y-auto">
+          {tool === 'overview' && <div className="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-4">{tools.slice(1).map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setTool(id)} className="rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-5 text-left transition hover:border-amber-500/40 hover:-translate-y-0.5"><Icon className="mb-4 h-6 w-6 text-amber-500" /><span className="block font-semibold text-[var(--color-text-primary)]">{label}</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Manage {label.toLowerCase()} for {selected.name}</span></button>)}</div>}
+          {tool === 'settings' && <RestaurantSettingsPanel restaurant={selected} />}
+          {tool === 'menu' && <div className="p-5"><POSMenuView /></div>}
+          {tool === 'hours' && <div className="p-5"><OpeningHoursPage /></div>}
+          {tool === 'agent' && (selected.agentId ? <AgentDetail key={selected.agentId} agentId={selected.agentId} /> : <div className="p-10 text-center text-sm text-[var(--color-text-muted)]">This restaurant has no ElevenLabs agent connected.</div>)}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Main Page ──────────────────────────────────────────────────
 
 export default function PlatformAdminPage() {
@@ -1901,8 +2049,14 @@ export default function PlatformAdminPage() {
   const [showOrderMonitor, setShowOrderMonitor] = useState(false)
   const [showSunmiDiagnosis, setShowSunmiDiagnosis] = useState(false)
   const [showTwilioSms, setShowTwilioSms] = useState(false)
+  const [section, setSection] = useState<'restaurants' | 'agents' | 'operations' | 'platform'>('restaurants')
+  const originalRestaurantId = useRef(useAppStore.getState().restaurantId)
 
-  const saAgentIds = new Set(restaurantAgents.map((r) => r.agentId))
+  useEffect(() => () => {
+    useAppStore.getState().setRestaurantId(originalRestaurantId.current)
+  }, [])
+
+  const saAgentIds = new Set(restaurantAgents.map((r) => r.agentId).filter((id): id is string => !!id))
 
   const phoneMap = phoneNumbers
     .filter((p) => p.assigned_agent)
@@ -1917,6 +2071,7 @@ export default function PlatformAdminPage() {
   }
 
   function selectGlobalConfig() {
+    setSection('platform')
     setShowGlobalConfig(true)
     setShowOrderMonitor(false)
     setShowSunmiDiagnosis(false)
@@ -1925,6 +2080,7 @@ export default function PlatformAdminPage() {
   }
 
   function selectOrderMonitor() {
+    setSection('operations')
     setShowOrderMonitor(true)
     setShowGlobalConfig(false)
     setShowSunmiDiagnosis(false)
@@ -1933,6 +2089,7 @@ export default function PlatformAdminPage() {
   }
 
   function selectSunmiDiagnosis() {
+    setSection('operations')
     setShowSunmiDiagnosis(true)
     setShowGlobalConfig(false)
     setShowOrderMonitor(false)
@@ -1941,6 +2098,7 @@ export default function PlatformAdminPage() {
   }
 
   function selectTwilioSms() {
+    setSection('operations')
     setShowTwilioSms(true)
     setShowSunmiDiagnosis(false)
     setShowGlobalConfig(false)
@@ -1949,12 +2107,33 @@ export default function PlatformAdminPage() {
   }
 
   return (
-    <div className="flex flex-col h-full -m-4 sm:-m-6">
-      <div className="px-6 pt-6 pb-0">
-        <PageHeader title="Platform Admin" description="Manage ElevenLabs agents, prompts, tools and phone numbers" />
+    <div className="flex h-[calc(100dvh-4rem)] flex-col -m-3 md:-m-6">
+      <div className="shrink-0 px-4 pt-4 md:px-6 md:pt-6">
+        <PageHeader title="Platform Admin" description="Control restaurants, AI agents, operations and platform services" />
+        <nav aria-label="Platform admin sections" className="flex gap-1 overflow-x-auto pb-3">
+          {([
+            ['restaurants', 'Restaurants', Store], ['agents', 'AI agents', Bot],
+            ['operations', 'Operations', Activity], ['platform', 'Platform', Settings],
+          ] as const).map(([id, label, Icon]) => (
+            <button key={id} onClick={() => setSection(id)} className={cn('flex shrink-0 items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors', section === id ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]' : 'text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]')}>
+              <Icon className="h-4 w-4" />{label}
+            </button>
+          ))}
+        </nav>
       </div>
 
-      <div className="flex flex-1 overflow-hidden mt-4 border-t border-[var(--color-border-subtle)]">
+      {section === 'restaurants' ? <RestaurantControlCenter restaurants={restaurantAgents} /> : section === 'operations' ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-[var(--color-border-subtle)]">
+          <div className="flex gap-1 overflow-x-auto border-b border-[var(--color-border-subtle)] p-3">
+            <Button variant={showOrderMonitor ? 'primary' : 'secondary'} size="sm" onClick={selectOrderMonitor}><ClipboardList className="mr-2 h-4 w-4" />Order monitor</Button>
+            <Button variant={showSunmiDiagnosis ? 'primary' : 'secondary'} size="sm" onClick={selectSunmiDiagnosis}><Smartphone className="mr-2 h-4 w-4" />Sunmi diagnosis</Button>
+            <Button variant={showTwilioSms ? 'primary' : 'secondary'} size="sm" onClick={selectTwilioSms}><MessageSquare className="mr-2 h-4 w-4" />Twilio SMS</Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-hidden">{showSunmiDiagnosis ? <SunmiDiagnosisPanel /> : showTwilioSms ? <TwilioSmsPanel /> : <OrderMonitorPanel />}</div>
+        </div>
+      ) : section === 'platform' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--color-border-subtle)]"><GlobalConfigPanel /></div>
+      ) : <div className="flex flex-1 overflow-hidden border-t border-[var(--color-border-subtle)]">
         {/* Left — Agents list */}
         <div className="w-72 shrink-0 border-r border-[var(--color-border-subtle)] flex flex-col overflow-hidden">
           {isLoadingAgents ? (
@@ -2002,7 +2181,7 @@ export default function PlatformAdminPage() {
             </div>
           )}
         </div>
-      </div>
+      </div>}
     </div>
   )
 }
