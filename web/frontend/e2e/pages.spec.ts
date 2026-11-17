@@ -127,7 +127,6 @@ const pageChecks = [
   { name: 'coupons', path: '/coupons', marker: 'Coupons', role: 'heading' },
   { name: 'SheAnswers', path: '/she-answers', marker: 'SheAnswers', role: 'heading' },
   { name: 'Ordevo Network', path: '/ordevo-network', marker: 'Ordevo Network', role: 'heading' },
-  { name: 'platform admin', path: '/platform', marker: 'Platform Admin', role: 'heading' },
 ]
 
 for (const check of pageChecks) {
@@ -142,12 +141,26 @@ for (const check of pageChecks) {
   })
 }
 
-test('platform admin route redirects users without platform access', async ({ page }) => {
+test('platform admin workspace toggle is saved and hides restaurant navigation', async ({ page }) => {
+  await stubAuthenticatedApp(page)
+  await page.goto('/dashboard', { waitUntil: 'domcontentloaded' })
+
+  await page.getByRole('button', { name: 'Platform admin workspace' }).click()
+  await expect(page.getByRole('heading', { name: 'Platform Admin', exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toHaveCount(0)
+
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { name: 'Platform Admin', exact: true })).toBeVisible()
+})
+
+test('users without platform access stay in the restaurant workspace', async ({ page }) => {
   await stubAuthenticatedApp(page)
   await page.route('**/api/she-answers/admin/restaurant-agents', (route) =>
     route.fulfill({ status: 403, json: { error: { message: 'Platform admin only.' } } }),
   )
-  await page.goto('/platform', { waitUntil: 'domcontentloaded' })
+  await page.goto('/dashboard', { waitUntil: 'domcontentloaded' })
 
-  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Platform admin workspace' })).toHaveCount(0)
 })

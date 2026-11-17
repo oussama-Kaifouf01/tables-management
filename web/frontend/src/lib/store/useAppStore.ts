@@ -10,6 +10,7 @@ interface AppStore {
   featurePOS: boolean
   posMode: 'integrated' | 'standalone' | 'hybrid'
   languageCode: string
+  workspaceMode: 'restaurant' | 'platform'
 
   setRestaurantId: (id: string | null) => void
   setOnboardingCompleted: (v: boolean) => void
@@ -17,6 +18,7 @@ interface AppStore {
   setFeatures: (f: { sheAnswers: boolean; customerPage: boolean; pos: boolean; posMode?: 'integrated' | 'standalone' | 'hybrid' }) => void
   setPOSMode: (mode: 'integrated' | 'standalone' | 'hybrid') => void
   setLanguageCode: (lang: string) => void
+  setWorkspaceMode: (mode: 'restaurant' | 'platform') => void
 }
 
 export const useAppStore = create<AppStore>()(
@@ -30,6 +32,7 @@ export const useAppStore = create<AppStore>()(
       featurePOS: false,
       posMode: 'hybrid',
       languageCode: 'en',
+      workspaceMode: 'restaurant',
 
       setRestaurantId: (id) => set({ restaurantId: id }),
       setOnboardingCompleted: (v) => set({ onboardingCompleted: v }),
@@ -42,6 +45,7 @@ export const useAppStore = create<AppStore>()(
       })),
       setPOSMode: (posMode) => set({ posMode }),
       setLanguageCode: (lang) => set({ languageCode: lang }),
+      setWorkspaceMode: (workspaceMode) => set({ workspaceMode }),
     }),
     {
       name: 'app-store',
@@ -54,6 +58,7 @@ export const useAppStore = create<AppStore>()(
         featurePOS: state.featurePOS,
         posMode: state.posMode,
         languageCode: state.languageCode,
+        workspaceMode: state.workspaceMode,
       }),
     },
   ),

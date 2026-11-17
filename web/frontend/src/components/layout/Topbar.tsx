@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Bell, LogOut, Users, Clock, Moon, Sun, UtensilsCrossed, ShieldCheck, Store } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { useNotificationStore } from '@/lib/store/useNotificationStore'
@@ -10,12 +10,14 @@ import { useThemeStore } from '@/lib/store/useThemeStore'
 import { format, isToday } from 'date-fns'
 import { usePlatformAdminAccess } from '@/lib/queries/usePlatformAdmin'
 import { cn } from '@/lib/utils'
+import { useAppStore } from '@/lib/store/useAppStore'
 
 export function Topbar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
   const { data: isPlatformAdmin } = usePlatformAdminAccess()
+  const workspaceMode = useAppStore((s) => s.workspaceMode)
+  const setWorkspaceMode = useAppStore((s) => s.setWorkspaceMode)
   const { notifications, unreadCount, markAllRead } = useNotificationStore()
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme)
   const toggleTheme = useThemeStore((s) => s.toggleTheme)
@@ -68,12 +70,13 @@ export function Topbar() {
           >
             <button
               type="button"
-              onClick={() => navigate('/dashboard')}
+              onClick={() => setWorkspaceMode('restaurant')}
               title="Restaurant workspace"
-              aria-pressed={location.pathname !== '/platform'}
+              aria-label="Restaurant workspace"
+              aria-pressed={workspaceMode === 'restaurant'}
               className={cn(
                 'flex h-8 items-center gap-1.5 rounded px-2 text-xs font-semibold transition-colors sm:px-3',
-                location.pathname !== '/platform'
+                workspaceMode === 'restaurant'
                   ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]'
                   : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]',
               )}
@@ -83,12 +86,13 @@ export function Topbar() {
             </button>
             <button
               type="button"
-              onClick={() => navigate('/platform')}
+              onClick={() => setWorkspaceMode('platform')}
               title="Platform admin workspace"
-              aria-pressed={location.pathname === '/platform'}
+              aria-label="Platform admin workspace"
+              aria-pressed={workspaceMode === 'platform'}
               className={cn(
                 'flex h-8 items-center gap-1.5 rounded px-2 text-xs font-semibold transition-colors sm:px-3',
-                location.pathname === '/platform'
+                workspaceMode === 'platform'
                   ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]'
                   : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]',
               )}

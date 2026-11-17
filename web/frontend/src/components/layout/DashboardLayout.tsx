@@ -13,9 +13,13 @@ import { useNetworkStore } from '@/lib/store/useNetworkStore'
 import { useIsMobile } from '@/hooks/useMediaQuery'
 import { AssistantWidget } from '@/components/assistant/AssistantWidget'
 import { MobileNavigation } from './MobileNavigation'
+import PlatformAdminPage from '@/pages/PlatformAdminPage'
+import { usePlatformAdminAccess } from '@/lib/queries/usePlatformAdmin'
 
 export function DashboardLayout() {
-  const { sidebarCollapsed, restaurantId, setRestaurantId } = useAppStore()
+  const { sidebarCollapsed, restaurantId, setRestaurantId, workspaceMode, setWorkspaceMode } = useAppStore()
+  const { data: isPlatformAdmin } = usePlatformAdminAccess()
+  const platformMode = workspaceMode === 'platform' && isPlatformAdmin === true
   const isOnline = useNetworkStore((s) => s.isOnline)
   const isMobile = useIsMobile()
   const { start, setProgress, done } = useSyncProgressStore()
@@ -24,6 +28,10 @@ export function DashboardLayout() {
 
   const navigate = useNavigate()
   const { data: resp, isLoading } = useRestaurants()
+
+  useEffect(() => {
+    if (workspaceMode === 'platform' && isPlatformAdmin === false) setWorkspaceMode('restaurant')
+  }, [workspaceMode, isPlatformAdmin, setWorkspaceMode])
 
   useEffect(() => {
     if (isLoading) return
@@ -37,12 +45,12 @@ export function DashboardLayout() {
 
   // Run initial sync whenever restaurantId becomes available and we're online
   useEffect(() => {
-    if (!restaurantId || !isOnline) return
+    if (platformMode || !restaurantId || !isOnline) return
     start()
     runInitialSync(restaurantId, setProgress)
       .catch(console.error)
       .finally(done)
-  }, [restaurantId, isOnline]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [restaurantId, isOnline, platformMode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLoading) {
     return (
@@ -57,18 +65,18 @@ export function DashboardLayout() {
 
   return (
     <div className="min-h-dvh overflow-x-clip bg-[var(--color-bg-base)]">
-      <Sidebar />
+      {!platformMode && <Sidebar />}
       <div
         className="min-w-0 max-w-full transition-all duration-200 ease-[var(--ease-smooth)]"
-        style={{ marginLeft: isMobile ? 0 : sidebarCollapsed ? 64 : 240 }}
+        style={{ marginLeft: platformMode || isMobile ? 0 : sidebarCollapsed ? 64 : 240 }}
       >
         <Topbar />
         <main className="min-w-0 max-w-full overflow-x-clip p-3 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-6 md:pb-6">
-          <Outlet />
+          {platformMode ? <PlatformAdminPage /> : <Outlet />}
         </main>
       </div>
-      <MobileNavigation />
-      <AssistantWidget />
+      {!platformMode && <MobileNavigation />}
+      {!platformMode && <AssistantWidget />}
     </div>
   )
 }
