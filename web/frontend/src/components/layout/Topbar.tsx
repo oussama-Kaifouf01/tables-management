@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
-import { Bell, LogOut, Users, Clock, Moon, Sun, UtensilsCrossed } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { Bell, LogOut, Users, Clock, Moon, Sun, UtensilsCrossed, ShieldCheck, Store } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/Button'
 import { useNotificationStore } from '@/lib/store/useNotificationStore'
@@ -8,10 +8,14 @@ import { OfflineIndicator } from '@/components/ui/OfflineIndicator'
 import { SyncProgressBar } from '@/components/ui/SyncProgressBar'
 import { useThemeStore } from '@/lib/store/useThemeStore'
 import { format, isToday } from 'date-fns'
+import { usePlatformAdminAccess } from '@/lib/queries/usePlatformAdmin'
+import { cn } from '@/lib/utils'
 
 export function Topbar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const { data: isPlatformAdmin } = usePlatformAdminAccess()
   const { notifications, unreadCount, markAllRead } = useNotificationStore()
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme)
   const toggleTheme = useThemeStore((s) => s.toggleTheme)
@@ -56,6 +60,44 @@ export function Topbar() {
       </div>
 
       <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+
+        {isPlatformAdmin && (
+          <div
+            className="mr-1 flex items-center rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-1"
+            aria-label="Workspace"
+          >
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              title="Restaurant workspace"
+              aria-pressed={location.pathname !== '/platform'}
+              className={cn(
+                'flex h-8 items-center gap-1.5 rounded px-2 text-xs font-semibold transition-colors sm:px-3',
+                location.pathname !== '/platform'
+                  ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]',
+              )}
+            >
+              <Store className="h-4 w-4" />
+              <span className="hidden lg:inline">Restaurant</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/platform')}
+              title="Platform admin workspace"
+              aria-pressed={location.pathname === '/platform'}
+              className={cn(
+                'flex h-8 items-center gap-1.5 rounded px-2 text-xs font-semibold transition-colors sm:px-3',
+                location.pathname === '/platform'
+                  ? 'bg-[var(--color-accent-amber-dim)] text-[var(--color-accent-amber)]'
+                  : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]',
+              )}
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span className="hidden lg:inline">Platform Admin</span>
+            </button>
+          </div>
+        )}
 
         <OfflineIndicator />
 

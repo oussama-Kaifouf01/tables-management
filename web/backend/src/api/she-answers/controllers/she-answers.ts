@@ -1332,6 +1332,13 @@ export default {
   // ── Platform Admin ────────────────────────────────────────────
 
   // GET /api/she-answers/admin/agents
+  async adminStatus(ctx: any) {
+    const email = typeof ctx.state.user?.email === 'string'
+      ? ctx.state.user.email.trim().toLowerCase()
+      : '';
+    ctx.body = { data: { isPlatformAdmin: Boolean(email && getPlatformAdminEmails().includes(email)) } };
+  },
+
   async adminListAgents(ctx: any) {
     if (!await assertPlatformAdmin(ctx)) return;
     const agents = await el.listAgents();

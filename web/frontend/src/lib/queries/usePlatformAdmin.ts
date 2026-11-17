@@ -247,6 +247,17 @@ export interface ReadyTimeMessagingSettings {
 
 // ── Queries ────────────────────────────────────────────────────
 
+export function usePlatformAdminAccess() {
+  return useQuery({
+    queryKey: ['platform-admin-access'],
+    queryFn: async () => {
+      const res = await strapiGet<{ isPlatformAdmin: boolean }>(`${BASE}/status`)
+      return res.data.isPlatformAdmin
+    },
+    staleTime: 5 * 60_000,
+  })
+}
+
 export function usePlatformAdminAgents() {
   return useQuery({
     queryKey: ['admin-agents'],
