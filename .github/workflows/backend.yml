@@ -56,6 +56,18 @@ jobs:
           file: ./web/backend/Dockerfile
           push: true
           tags: ghcr.io/oussama-kaifouf01/tables-management-backend:latest
+      - name: Sync Stripe live webhook secret to Coolify
+        env:
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          STRIPE_LIVE_WEBHOOK_SECRET: ${{ secrets.STRIPE_LIVE_WEBHOOK_SECRET }}
+        run: |
+          payload=$(node -e 'process.stdout.write(JSON.stringify({key:"STRIPE_LIVE_WEBHOOK_SECRET",value:process.env.STRIPE_LIVE_WEBHOOK_SECRET,is_preview:false,is_build_time:false,is_literal:true}))')
+          curl --fail --silent --show-error -X PATCH \
+            -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$payload" \
+            "http://31.97.56.24:8000/api/v1/applications/isk0okwgw0o888440cssskwg/envs" \
+            >/dev/null
       - name: Trigger Coolify deploy
         run: |
           curl --fail --silent --show-error -X POST \
