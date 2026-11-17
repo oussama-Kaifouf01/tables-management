@@ -297,15 +297,13 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         });
         accountId = String(account?.id ?? '').trim();
         if (!accountId) throw new Error('Stripe did not return a connected account ID.');
+        const accountFields = stripeAccountRestaurantFields(account, mode);
         await strapiInstance.documents('api::restaurant.restaurant').update({
           documentId: restaurant.documentId,
           data: {
             [`${prefix}AccountId`]: accountId,
-            [`${prefix}AccountCountry`]: countryCode,
-            [`${prefix}ChargesEnabled`]: account?.charges_enabled === true,
-            [`${prefix}PayoutsEnabled`]: account?.payouts_enabled === true,
-            [`${prefix}DetailsSubmitted`]: account?.details_submitted === true,
-            [`${prefix}VerificationRequired`]: true,
+            ...accountFields,
+            [`${prefix}AccountCountry`]: accountFields[`${prefix}AccountCountry`] || countryCode,
           },
         });
       }
@@ -349,7 +347,9 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         documentId: restaurant.documentId,
         data: {
           ...fields,
-          ...(account?.charges_enabled === true ? { onlinePaymentsEnabled: true } : {}),
+          ...(fields[`${mode === 'live' ? 'stripeLive' : 'stripeTest'}ChargesEnabled`] === true
+            ? { onlinePaymentsEnabled: true }
+            : {}),
         },
       });
       const updated = { ...restaurant, ...fields };

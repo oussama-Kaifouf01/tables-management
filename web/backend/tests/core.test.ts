@@ -18,6 +18,7 @@ import {
   fromStripeMinorUnits,
   getRestaurantStripeConfig,
   getStripeMode,
+  stripeAccountRestaurantFields,
   toStripeMinorUnits,
   verifyStripeWebhookSignature,
 } from '../src/services/stripeConnect'
@@ -71,6 +72,18 @@ test('Stripe direct mode uses only the restaurant credentials', () => {
   assert.equal(config.accountConnected, true)
   assert.equal(config.webhookConfigured, true)
   assert.equal(config.configured, true)
+})
+
+test('Stripe Accounts v2 state maps active card payments and requirements', () => {
+  const fields = stripeAccountRestaurantFields({
+    identity: { country: 'ie' },
+    configuration: { merchant: { capabilities: { card_payments: { status: 'active' } } } },
+    requirements: { entries: [] },
+  }, 'live')
+  assert.equal(fields.stripeLiveAccountCountry, 'IE')
+  assert.equal(fields.stripeLiveChargesEnabled, true)
+  assert.equal(fields.stripeLiveDetailsSubmitted, true)
+  assert.equal(fields.stripeLiveVerificationRequired, false)
 })
 
 test('Stripe amounts use the correct minor-unit scale', () => {

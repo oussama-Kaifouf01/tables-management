@@ -189,6 +189,39 @@ async function stripeRequest<T = any>(
   return body as T;
 }
 
+const STRIPE_ACCOUNTS_V2_VERSION = '2026-10-28.preview';
+
+async function stripeV2Request<T = any>(
+  mode: StripeMode,
+  method: 'GET' | 'POST',
+  path: string,
+  data?: Record<string, unknown>,
+  options: { idempotencyKey?: string } = {},
+): Promise<T> {
+  const secretKey = secretKeyForMode(mode);
+  if (!secretKey) throw new Error(`Stripe ${mode} API key is not configured.`);
+  const response = await fetch(`https://api.stripe.com${path}`, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${secretKey}`,
+      'Stripe-Version': STRIPE_ACCOUNTS_V2_VERSION,
+      ...(options.idempotencyKey ? { 'Idempotency-Key': options.idempotencyKey } : {}),
+      ...(data ? { 'Content-Type': 'application/json' } : {}),
+    },
+    ...(data ? { body: JSON.stringify(data) } : {}),
+  });
+  const responseText = await response.text();
+  let body: any = null;
+  try {
+    body = responseText ? JSON.parse(responseText) : null;
+  } catch {}
+  if (!response.ok) {
+    throw new Error(String(body?.error?.message ?? `Stripe request failed (${response.status}).`));
+  }
+  return body as T;
+}
+
 export async function createStripeConnectedAccount(input: {
   restaurantDocumentId: string;
   restaurantName: string;
@@ -197,20 +230,27 @@ export async function createStripeConnectedAccount(input: {
   mode?: StripeMode;
 }) {
   const mode = input.mode ?? getStripeMode();
-  return stripeRequest(mode, 'POST', '/v1/accounts', {
-    type: 'express',
-    country: input.countryCode,
-    ...(input.restaurantEmail ? { email: input.restaurantEmail } : {}),
-    capabilities: {
-      card_payments: { requested: true },
-      transfers: { requested: true },
+  return stripeV2Request(mode, 'POST', '/v2/core/accounts', {
+    display_name: input.restaurantName,
+    ...(input.restaurantEmail ? { contact_email: input.restaurantEmail } : {}),
+    dashboard: 'express',
+    identity: { country: input.countryCode.toLowerCase() },
+    defaults: {
+      responsibilities: {
+        fees_collector: 'stripe',
+        losses_collector: 'stripe',
+      },
     },
-    metadata: {
-      restaurantDocumentId: input.restaurantDocumentId,
-      restaurantName: input.restaurantName,
+    configuration: {
+      merchant: {
+        capabilities: {
+          card_payments: { requested: true },
+        },
+      },
     },
+    include: ['configuration.merchant', 'defaults', 'identity', 'requirements'],
   }, {
-    idempotencyKey: `restaurant_${input.restaurantDocumentId}_${mode}_connect_account`,
+    idempotencyKey: `restaurant_${input.restaurantDocumentId}_${mode}_connect_account_v2`,
   });
 }
 
@@ -220,16 +260,24 @@ export async function createStripeAccountLink(input: {
   returnUrl: string;
   mode?: StripeMode;
 }) {
-  return stripeRequest(input.mode ?? getStripeMode(), 'POST', '/v1/account_links', {
+  return stripeV2Request(input.mode ?? getStripeMode(), 'POST', '/v2/core/account_links', {
     account: input.accountId,
-    refresh_url: input.refreshUrl,
-    return_url: input.returnUrl,
-    type: 'account_onboarding',
+    use_case: {
+      type: 'account_onboarding',
+      account_onboarding: {
+        collection_options: { fields: 'eventually_due', future_requirements: 'include' },
+        refresh_url: input.refreshUrl,
+        return_url: input.returnUrl,
+      },
+    },
   });
 }
 
 export async function retrieveStripeAccount(accountId: string, mode = getStripeMode()) {
-  return stripeRequest(mode, 'GET', `/v1/accounts/${encodeURIComponent(accountId)}`);
+  const include = ['configuration.merchant', 'defaults', 'identity', 'requirements']
+    .map((value) => `include[]=${encodeURIComponent(value)}`)
+    .join('&');
+  return stripeV2Request(mode, 'GET', `/v2/core/accounts/${encodeURIComponent(accountId)}?${include}`);
 }
 
 export async function verifyStripeDirectCredentials(restaurant: any, mode = getStripeMode(restaurant?.stripeEnvironment)) {
@@ -242,13 +290,23 @@ export function stripeAccountRestaurantFields(account: any, mode: StripeMode) {
   const due = [
     ...(Array.isArray(requirements.currently_due) ? requirements.currently_due : []),
     ...(Array.isArray(requirements.past_due) ? requirements.past_due : []),
+    ...(Array.isArray(requirements.entries)
+      ? requirements.entries.filter((entry: any) => {
+          const status = String(entry?.minimum_deadline?.status ?? entry?.status ?? '').toLowerCase();
+          return status === 'currently_due' || status === 'past_due';
+        })
+      : []),
   ];
+  const cardStatus = String(account?.configuration?.merchant?.capabilities?.card_payments?.status ?? '').toLowerCase();
+  const chargesEnabled = account?.charges_enabled === true || ['active', 'enabled'].includes(cardStatus);
+  const payoutsStatus = String(account?.configuration?.merchant?.capabilities?.stripe_balance?.status ?? '').toLowerCase();
+  const payoutsEnabled = account?.payouts_enabled === true || ['active', 'enabled'].includes(payoutsStatus);
   return {
-    [`${prefix}AccountCountry`]: String(account?.country ?? '').trim().toUpperCase() || null,
-    [`${prefix}ChargesEnabled`]: account?.charges_enabled === true,
-    [`${prefix}PayoutsEnabled`]: account?.payouts_enabled === true,
-    [`${prefix}DetailsSubmitted`]: account?.details_submitted === true,
-    [`${prefix}VerificationRequired`]: due.length > 0 || account?.charges_enabled !== true,
+    [`${prefix}AccountCountry`]: String(account?.country ?? account?.identity?.country ?? '').trim().toUpperCase() || null,
+    [`${prefix}ChargesEnabled`]: chargesEnabled,
+    [`${prefix}PayoutsEnabled`]: payoutsEnabled,
+    [`${prefix}DetailsSubmitted`]: account?.details_submitted === true || (chargesEnabled && due.length === 0),
+    [`${prefix}VerificationRequired`]: due.length > 0 || !chargesEnabled,
   };
 }
 
