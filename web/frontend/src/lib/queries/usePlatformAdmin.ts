@@ -251,8 +251,12 @@ export function usePlatformAdminAccess() {
   return useQuery({
     queryKey: ['platform-admin-access'],
     queryFn: async () => {
-      const res = await strapiGet<{ isPlatformAdmin: boolean }>(`${BASE}/status`)
-      return res.data.isPlatformAdmin
+      try {
+        await strapiGet<AdminRestaurantAgent[]>(`${BASE}/restaurant-agents`)
+        return true
+      } catch {
+        return false
+      }
     },
     staleTime: 5 * 60_000,
   })
