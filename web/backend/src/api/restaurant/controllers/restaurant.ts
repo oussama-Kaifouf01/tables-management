@@ -279,7 +279,12 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     try {
       await strapiInstance.documents('api::restaurant.restaurant').update({
         documentId: restaurant.documentId,
-        data: { onlinePaymentProvider: 'stripe', stripeEnvironment: requestedEnvironment },
+        data: {
+          onlinePaymentProvider: 'stripe',
+          stripeCredentialMode: 'connect',
+          stripeEnvironment: requestedEnvironment,
+          onlinePaymentsEnabled: false,
+        },
       });
       restaurant.stripeEnvironment = requestedEnvironment;
       if (!accountId) {
@@ -342,7 +347,10 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       const fields = stripeAccountRestaurantFields(account, mode);
       await strapiInstance.documents('api::restaurant.restaurant').update({
         documentId: restaurant.documentId,
-        data: fields,
+        data: {
+          ...fields,
+          ...(account?.charges_enabled === true ? { onlinePaymentsEnabled: true } : {}),
+        },
       });
       const updated = { ...restaurant, ...fields };
       const next = getStripeAccountState(updated, mode);
