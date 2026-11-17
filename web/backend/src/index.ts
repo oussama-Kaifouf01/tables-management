@@ -49,6 +49,7 @@ const RESTAURANT_EXTRA_ACTIONS = [
   'findMeUsage',
   'connectStripe',
   'refreshStripeStatus',
+  'setStripeCredentials',
   'receiverSwitchRestaurants',
   'receiverActiveRestaurant',
   'updateReceiverAsapSettings',

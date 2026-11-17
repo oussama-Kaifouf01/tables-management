@@ -25,6 +25,12 @@ export default {
       config: { policies: [] },
     },
     {
+      method: 'PUT',
+      path: '/restaurants/:documentId/stripe-credentials',
+      handler: 'restaurant.setStripeCredentials',
+      config: { policies: [] },
+    },
+    {
       method: 'GET',
       path: '/restaurants/receiver-switch-options',
       handler: 'restaurant.receiverSwitchRestaurants',

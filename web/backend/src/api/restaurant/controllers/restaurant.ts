@@ -12,8 +12,10 @@ import {
   getStripeAccountState,
   getStripeMode,
   getStripePlatformStatus,
+  getRestaurantStripeConfig,
   retrieveStripeAccount,
   stripeAccountRestaurantFields,
+  verifyStripeDirectCredentials,
 } from '../../../services/stripeConnect';
 
 const DEFAULT_RECEIVER_ADMIN_EMAILS = ['paulo@gmail.com'];
@@ -184,8 +186,8 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         openingHoursByRestaurant.get(restaurant.documentId) ?? [],
       );
       const stripeMode = getStripeMode(restaurant.stripeEnvironment);
-      const stripePlatform = getStripePlatformStatus(stripeMode);
       const stripe = getStripeAccountState(restaurant, stripeMode);
+      const stripeConfig = getRestaurantStripeConfig(restaurant, stripeMode);
       effectiveAsapByRestaurant.set(restaurant.documentId, asap);
       return {
         ...restaurant,
@@ -200,21 +202,11 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
         revolutProductionPublicConfigured: Boolean(String(restaurant.revolutProductionPublicKey ?? '').trim()),
         stripeStatus: {
           mode: stripeMode,
-          platformConfigured: stripePlatform.apiConfigured && stripePlatform.publishableConfigured,
-          webhookConfigured: stripePlatform.webhookConfigured,
-          accountStatus: stripeMode === 'test' && stripePlatform.apiConfigured && stripePlatform.publishableConfigured
-            ? 'connected'
-            : !stripe.id
-            ? 'not_connected'
-            : stripe.verificationRequired
-              ? 'verification_required'
-              : stripe.chargesEnabled
-                ? 'connected'
-                : 'verification_required',
-          connected: stripeMode === 'test'
-            ? stripePlatform.apiConfigured && stripePlatform.publishableConfigured
-            : Boolean(stripe.id && stripe.chargesEnabled),
-          chargesEnabled: stripeMode === 'test' ? stripePlatform.apiConfigured : stripe.chargesEnabled === true,
+          platformConfigured: stripeConfig.apiConfigured,
+          webhookConfigured: stripeConfig.webhookConfigured,
+          accountStatus: stripeConfig.accountStatus,
+          connected: stripeConfig.accountConnected,
+          chargesEnabled: stripeConfig.accountConnected,
           payoutsEnabled: stripe.payoutsEnabled === true,
           detailsSubmitted: stripe.detailsSubmitted === true,
           countryCode: stripe.countryCode ?? null,
@@ -374,6 +366,75 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     } catch (error: any) {
       strapiInstance.log.warn(`[stripe-connect] status refresh failed for ${restaurant.documentId}: ${error?.message ?? error}`);
       return ctx.badGateway(error?.message ?? 'Could not refresh Stripe account status.');
+    }
+  },
+
+  async setStripeCredentials(ctx) {
+    const strapiInstance = strapi as any;
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized('Authentication required.');
+    const documentId = String(ctx.params?.documentId ?? '').trim();
+    if (!documentId) return ctx.badRequest('Restaurant document id is required.');
+    const filters = isReceiverAdmin(ctx)
+      ? { documentId: { $eq: documentId } }
+      : { documentId: { $eq: documentId }, user: { id: { $eq: userId } } };
+    const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
+      filters,
+      fields: ['documentId', 'stripeCredentialMode', 'stripeEnvironment'],
+      pagination: { pageSize: 1 },
+    });
+    const restaurant = restaurants?.[0];
+    if (!restaurant) return ctx.notFound('Restaurant not found or access denied.');
+
+    const body = ctx.request.body?.data ?? ctx.request.body ?? {};
+    const environment = String(body.environment ?? '').trim().toLowerCase();
+    if (!['sandbox', 'production'].includes(environment)) return ctx.badRequest('environment must be sandbox or production.');
+    const mode: 'test' | 'live' = environment === 'production' ? 'live' : 'test';
+    const publishableKey = String(body.publishableKey ?? '').trim();
+    const secretKey = String(body.secretKey ?? '').trim();
+    const webhookSecret = String(body.webhookSecret ?? '').trim();
+    const expectedPk = mode === 'live' ? 'pk_live_' : 'pk_test_';
+    const expectedSk = mode === 'live' ? 'sk_live_' : 'sk_test_';
+    if (!publishableKey.startsWith(expectedPk)) return ctx.badRequest(`publishableKey must begin with ${expectedPk}`);
+    if (!secretKey.startsWith(expectedSk)) return ctx.badRequest(`secretKey must begin with ${expectedSk}`);
+    if (!webhookSecret.startsWith('whsec_')) return ctx.badRequest('webhookSecret must begin with whsec_.');
+
+    const prefix = mode === 'live' ? 'stripeLive' : 'stripeTest';
+    const candidate = {
+      ...restaurant,
+      stripeCredentialMode: 'direct',
+      stripeEnvironment: environment,
+      [`${prefix}PublishableKey`]: publishableKey,
+      [`${prefix}SecretKey`]: secretKey,
+      [`${prefix}WebhookSecret`]: webhookSecret,
+    };
+    try {
+      const account = await verifyStripeDirectCredentials(candidate, mode);
+      await strapiInstance.documents('api::restaurant.restaurant').update({
+        documentId,
+        data: {
+          stripeCredentialMode: 'direct',
+          stripeEnvironment: environment,
+          onlinePaymentProvider: 'stripe',
+          onlinePaymentsEnabled: body.enabled !== false,
+          [`${prefix}PublishableKey`]: publishableKey,
+          [`${prefix}SecretKey`]: secretKey,
+          [`${prefix}WebhookSecret`]: webhookSecret,
+        },
+      });
+      ctx.body = { data: {
+        restaurantDocumentId: documentId,
+        credentialMode: 'direct',
+        environment,
+        enabled: body.enabled !== false,
+        accountId: String(account?.id ?? '') || null,
+        publishableKeyConfigured: true,
+        secretKeyConfigured: true,
+        webhookSecretConfigured: true,
+      } };
+    } catch (error: any) {
+      strapiInstance.log.warn(`[stripe-direct] credential validation failed for ${documentId}: ${error?.message ?? error}`);
+      return ctx.badRequest('Stripe rejected these credentials. Nothing was saved.');
     }
   },
 

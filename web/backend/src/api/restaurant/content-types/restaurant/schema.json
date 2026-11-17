@@ -175,6 +175,17 @@
       "enum": ["sandbox", "production"],
       "default": "sandbox"
     },
+    "stripeCredentialMode": {
+      "type": "enumeration",
+      "enum": ["connect", "direct"],
+      "default": "connect"
+    },
+    "stripeTestPublishableKey": { "type": "string", "private": true },
+    "stripeTestSecretKey": { "type": "string", "private": true },
+    "stripeTestWebhookSecret": { "type": "string", "private": true },
+    "stripeLivePublishableKey": { "type": "string", "private": true },
+    "stripeLiveSecretKey": { "type": "string", "private": true },
+    "stripeLiveWebhookSecret": { "type": "string", "private": true },
     "stripeTestAccountId": {
       "type": "string",
       "private": true

@@ -1904,9 +1904,11 @@ export default {
 
     if (order.paymentProvider === 'stripe' && order.paymentProviderOrderId) {
       const mode: StripeMode = order.paymentEnvironment === 'production' ? 'live' : 'test';
-      if (getStripePlatformStatus(mode).apiConfigured && order.paymentStatus === 'pending') {
+      const orderStripeConfig = getRestaurantStripeConfig(order.restaurant, mode);
+      if (orderStripeConfig.apiConfigured && order.paymentStatus === 'pending') {
         try {
           const session = await retrieveStripeCheckoutSession({
+            restaurant: order.restaurant,
             sessionId: order.paymentProviderOrderId,
             accountId: order.paymentProviderAccountId || undefined,
             mode,
@@ -2054,7 +2056,22 @@ export default {
       return ctx.badRequest('Invalid Stripe webhook payload.');
     }
 
-    if (!getStripePlatformStatus(mode).webhookConfigured) {
+    let webhookRestaurant: any = null;
+    try {
+      const rawText = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody);
+      const unverifiedEvent = JSON.parse(rawText);
+      const restaurantDocumentId = String(unverifiedEvent?.data?.object?.metadata?.restaurantDocumentId ?? '').trim();
+      if (restaurantDocumentId) {
+        webhookRestaurant = await strapiInstance.documents('api::restaurant.restaurant').findOne({
+          documentId: restaurantDocumentId,
+          fields: ['documentId', 'stripeCredentialMode', 'stripeEnvironment', 'stripeTestWebhookSecret', 'stripeLiveWebhookSecret'],
+        });
+      }
+    } catch {}
+    const webhookConfigured = webhookRestaurant?.stripeCredentialMode === 'direct'
+      ? getRestaurantStripeConfig(webhookRestaurant, mode).webhookConfigured
+      : getStripePlatformStatus(mode).webhookConfigured;
+    if (!webhookConfigured) {
       ctx.status = 503;
       ctx.body = { error: `Stripe ${mode} webhook secret is not configured.` };
       return;
@@ -2062,7 +2079,7 @@ export default {
 
     let event: any;
     try {
-      event = verifyStripeWebhookSignature(rawBody, ctx.get('Stripe-Signature'), mode);
+      event = verifyStripeWebhookSignature(rawBody, ctx.get('Stripe-Signature'), mode, Date.now(), webhookRestaurant);
     } catch (error: any) {
       strapiInstance.log.warn(`[stripe-webhook] rejected request: ${error?.message ?? error}`);
       return ctx.badRequest('Invalid Stripe webhook signature.');
@@ -2549,6 +2566,9 @@ export default {
           'onlinePaymentsOptional',
           'onlinePaymentProvider',
           'stripeEnvironment',
+          'stripeCredentialMode',
+          'stripeTestPublishableKey', 'stripeTestSecretKey', 'stripeTestWebhookSecret',
+          'stripeLivePublishableKey', 'stripeLiveSecretKey', 'stripeLiveWebhookSecret',
           'revolutEnvironment',
           'revolutProductionApiKey',
           'revolutProductionPublicKey',
@@ -3017,6 +3037,9 @@ export default {
         'onlinePaymentsOptional',
         'onlinePaymentProvider',
         'stripeEnvironment',
+        'stripeCredentialMode',
+        'stripeTestPublishableKey', 'stripeTestSecretKey', 'stripeTestWebhookSecret',
+        'stripeLivePublishableKey', 'stripeLiveSecretKey', 'stripeLiveWebhookSecret',
         'revolutEnvironment',
         'revolutProductionApiKey',
         'revolutProductionPublicKey',
@@ -3527,6 +3550,7 @@ export default {
           const statusUrl = getPublicOrderStatusUrl(restaurant.slug, order.documentId);
           if (paymentProvider === 'stripe') {
             const stripeSession = await createStripeCheckoutSession({
+              restaurant,
               accountId: stripeConfig.mode === 'live' ? stripeConfig.accountId : undefined,
               mode: stripeConfig.mode,
               orderDocumentId: order.documentId,
@@ -3691,7 +3715,7 @@ export default {
           paymentPublicToken: paymentMethod === 'card'
             ? paymentProvider === 'revolut'
               ? revolutConfig.publicKey
-              : getStripePublishableKey(stripeConfig.mode)
+              : getStripePublishableKey(stripeConfig.mode, restaurant)
             : null,
           subtotal: totals.subtotal,
           discountAmount,

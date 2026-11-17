@@ -46,7 +46,7 @@ export default factories.createCoreController('api::customer-order.customer-orde
         'paymentCurrency',
         'metadata',
       ],
-      populate: { restaurant: { fields: ['documentId'] } },
+      populate: { restaurant: { fields: ['documentId', 'stripeCredentialMode', 'stripeEnvironment', 'stripeTestSecretKey', 'stripeLiveSecretKey'] } },
     });
     if (!order) return ctx.notFound('Order not found.');
 
@@ -55,7 +55,7 @@ export default factories.createCoreController('api::customer-order.customer-orde
         documentId: { $eq: order.restaurant?.documentId },
         user: { id: { $eq: userId } },
       },
-      fields: ['documentId'],
+      fields: ['documentId', 'stripeCredentialMode', 'stripeEnvironment', 'stripeTestSecretKey', 'stripeLiveSecretKey'],
       pagination: { pageSize: 1 },
     });
     if (!ownedRestaurants?.length) return ctx.forbidden('You do not have access to this order.');
@@ -69,7 +69,8 @@ export default factories.createCoreController('api::customer-order.customer-orde
     const stripePaymentIntentId = String(order.paymentProviderIntentId ?? order.metadata?.stripe?.paymentIntentId ?? '').trim();
     const accountId = String(order.paymentProviderAccountId ?? '').trim();
     const mode: StripeMode = order.paymentEnvironment === 'production' ? 'live' : 'test';
-    if (!stripePaymentIntentId || (mode === 'live' && !accountId)) {
+    const direct = order.restaurant?.stripeCredentialMode === 'direct';
+    if (!stripePaymentIntentId || (mode === 'live' && !direct && !accountId)) {
       return ctx.badRequest('Stripe payment details are missing for this order.');
     }
     const remainingAmount = Math.max(
@@ -80,6 +81,7 @@ export default factories.createCoreController('api::customer-order.customer-orde
 
     try {
       const refund = await refundStripePayment({
+        restaurant: order.restaurant,
         paymentIntentId: stripePaymentIntentId,
         accountId: accountId || undefined,
         amount: remainingAmount,

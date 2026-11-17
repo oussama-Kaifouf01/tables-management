@@ -30,17 +30,29 @@ export function getStripeEnvironment(mode = getStripeMode()) {
   return mode === 'live' ? 'production' : 'sandbox';
 }
 
-function secretKeyForMode(mode: StripeMode) {
+function directValue(restaurant: any, mode: StripeMode, suffix: string) {
+  if (restaurant?.stripeCredentialMode !== 'direct') return '';
+  const prefix = mode === 'live' ? 'stripeLive' : 'stripeTest';
+  return String(restaurant?.[`${prefix}${suffix}`] ?? '').trim();
+}
+
+function secretKeyForMode(mode: StripeMode, restaurant?: any) {
+  const direct = directValue(restaurant, mode, 'SecretKey');
+  if (restaurant?.stripeCredentialMode === 'direct') return direct;
   const modeSpecific = mode === 'live' ? process.env.STRIPE_LIVE_SECRET_KEY : process.env.STRIPE_TEST_SECRET_KEY;
   return String(modeSpecific || process.env.STRIPE_SECRET_KEY || '').trim();
 }
 
-function webhookSecretForMode(mode: StripeMode) {
+function webhookSecretForMode(mode: StripeMode, restaurant?: any) {
+  const direct = directValue(restaurant, mode, 'WebhookSecret');
+  if (restaurant?.stripeCredentialMode === 'direct') return direct;
   const modeSpecific = mode === 'live' ? process.env.STRIPE_LIVE_WEBHOOK_SECRET : process.env.STRIPE_TEST_WEBHOOK_SECRET;
   return String(modeSpecific || process.env.STRIPE_WEBHOOK_SECRET || '').trim();
 }
 
-function publishableKeyForMode(mode: StripeMode) {
+function publishableKeyForMode(mode: StripeMode, restaurant?: any) {
+  const direct = directValue(restaurant, mode, 'PublishableKey');
+  if (restaurant?.stripeCredentialMode === 'direct') return direct;
   const modeSpecific = mode === 'live' ? process.env.STRIPE_LIVE_PUBLISHABLE_KEY : process.env.STRIPE_TEST_PUBLISHABLE_KEY;
   return String(modeSpecific || process.env.STRIPE_PUBLISHABLE_KEY || '').trim();
 }
@@ -54,8 +66,8 @@ export function getStripePlatformStatus(mode = getStripeMode()) {
   };
 }
 
-export function getStripePublishableKey(mode = getStripeMode()) {
-  const key = publishableKeyForMode(mode);
+export function getStripePublishableKey(mode = getStripeMode(), restaurant?: any) {
+  const key = publishableKeyForMode(mode, restaurant);
   if (!key) throw new Error(`Stripe ${mode} publishable key is not configured.`);
   if (mode === 'test' && key.startsWith('pk_live_')) throw new Error('Stripe mode is test, but a live publishable key is configured.');
   if (mode === 'live' && key.startsWith('pk_test_')) throw new Error('Stripe mode is live, but a test publishable key is configured.');
@@ -80,11 +92,18 @@ export function getStripeAccountState(
 
 export function getRestaurantStripeConfig(restaurant: any, mode = getStripeMode(restaurant?.stripeEnvironment)) {
   const state = getStripeAccountState(restaurant, mode);
-  const platform = getStripePlatformStatus(mode);
+  const direct = restaurant?.stripeCredentialMode === 'direct';
+  const platform = direct ? {
+    apiConfigured: Boolean(secretKeyForMode(mode, restaurant)),
+    publishableConfigured: Boolean(publishableKeyForMode(mode, restaurant)),
+    webhookConfigured: Boolean(webhookSecretForMode(mode, restaurant)),
+  } : getStripePlatformStatus(mode);
   const enabled = restaurant?.onlinePaymentsEnabled === true;
-  const usesSharedSandbox = mode === 'test';
+  const usesSharedSandbox = mode === 'test' && !direct;
   const accountConnected = usesSharedSandbox
     ? platform.apiConfigured && platform.publishableConfigured
+    : direct
+      ? platform.apiConfigured && platform.publishableConfigured
     : Boolean(state.id && state.chargesEnabled);
   return {
     provider: 'stripe' as const,
@@ -97,8 +116,9 @@ export function getRestaurantStripeConfig(restaurant: any, mode = getStripeMode(
     apiConfigured: platform.apiConfigured,
     webhookConfigured: platform.webhookConfigured,
     usesSharedSandbox,
+    credentialMode: direct ? 'direct' : 'connect',
     accountConnected,
-    accountStatus: usesSharedSandbox && accountConnected
+    accountStatus: (usesSharedSandbox || direct) && accountConnected
       ? 'connected'
       : !state.id
       ? 'not_connected'
@@ -137,9 +157,9 @@ async function stripeRequest<T = any>(
   method: 'GET' | 'POST',
   path: string,
   data?: Record<string, unknown>,
-  options: { connectedAccountId?: string; idempotencyKey?: string } = {},
+  options: { connectedAccountId?: string; idempotencyKey?: string; restaurant?: any } = {},
 ): Promise<T> {
-  const secretKey = secretKeyForMode(mode);
+  const secretKey = secretKeyForMode(mode, options.restaurant);
   if (!secretKey) throw new Error(`Stripe ${mode} API key is not configured.`);
   if (mode === 'test' && secretKey.startsWith('sk_live_')) throw new Error('Stripe mode is test, but a live API key is configured.');
   if (mode === 'live' && secretKey.startsWith('sk_test_')) throw new Error('Stripe mode is live, but a test API key is configured.');
@@ -212,6 +232,10 @@ export async function retrieveStripeAccount(accountId: string, mode = getStripeM
   return stripeRequest(mode, 'GET', `/v1/accounts/${encodeURIComponent(accountId)}`);
 }
 
+export async function verifyStripeDirectCredentials(restaurant: any, mode = getStripeMode(restaurant?.stripeEnvironment)) {
+  return stripeRequest(mode, 'GET', '/v1/account', undefined, { restaurant });
+}
+
 export function stripeAccountRestaurantFields(account: any, mode: StripeMode) {
   const prefix = mode === 'live' ? 'stripeLive' : 'stripeTest';
   const requirements = account?.requirements ?? {};
@@ -229,6 +253,7 @@ export function stripeAccountRestaurantFields(account: any, mode: StripeMode) {
 }
 
 export async function createStripeCheckoutSession(input: {
+  restaurant?: any;
   accountId?: string | null;
   orderDocumentId: string;
   restaurantDocumentId: string;
@@ -274,17 +299,20 @@ export async function createStripeCheckoutSession(input: {
       },
     },
   }, {
+    restaurant: input.restaurant,
     connectedAccountId: input.accountId || undefined,
     idempotencyKey: `order_${input.orderDocumentId}_${mode}_checkout`,
   });
 }
 
 export async function retrieveStripeCheckoutSession(input: {
+  restaurant?: any;
   sessionId: string;
   accountId?: string | null;
   mode: StripeMode;
 }) {
   return stripeRequest(input.mode, 'GET', `/v1/checkout/sessions/${encodeURIComponent(input.sessionId)}`, undefined, {
+    restaurant: input.restaurant,
     connectedAccountId: input.accountId || undefined,
   });
 }
@@ -300,6 +328,7 @@ export async function retrieveStripePaymentIntent(input: {
 }
 
 export async function refundStripePayment(input: {
+  restaurant?: any;
   paymentIntentId: string;
   accountId?: string | null;
   idempotencyKey: string;
@@ -313,6 +342,7 @@ export async function refundStripePayment(input: {
       ? { amount: toStripeMinorUnits(input.amount, input.currency) }
       : {}),
   }, {
+    restaurant: input.restaurant,
     connectedAccountId: input.accountId || undefined,
     idempotencyKey: input.idempotencyKey,
   });
@@ -339,8 +369,9 @@ export function verifyStripeWebhookSignature(
   signatureHeader: string | undefined,
   mode: StripeMode,
   now = Date.now(),
+  restaurant?: any,
 ) {
-  const secret = webhookSecretForMode(mode);
+  const secret = webhookSecretForMode(mode, restaurant);
   if (!secret) throw new Error(`Stripe ${mode} webhook secret is not configured.`);
   if (!signatureHeader) throw new Error('Missing Stripe-Signature header.');
   const parts = signatureHeader.split(',').map((part) => part.trim().split('=', 2));

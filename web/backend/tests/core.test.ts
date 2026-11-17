@@ -56,6 +56,23 @@ test('Stripe sandbox uses the shared platform account without tenant onboarding'
   }
 })
 
+test('Stripe direct mode uses only the restaurant credentials', () => {
+  const restaurant = {
+    onlinePaymentsEnabled: true,
+    stripeEnvironment: 'production',
+    stripeCredentialMode: 'direct',
+    stripeLivePublishableKey: 'pk_live_restaurant',
+    stripeLiveSecretKey: 'sk_live_restaurant',
+    stripeLiveWebhookSecret: 'whsec_restaurant',
+  }
+  const config = getRestaurantStripeConfig(restaurant)
+  assert.equal(config.credentialMode, 'direct')
+  assert.equal(config.usesSharedSandbox, false)
+  assert.equal(config.accountConnected, true)
+  assert.equal(config.webhookConfigured, true)
+  assert.equal(config.configured, true)
+})
+
 test('Stripe amounts use the correct minor-unit scale', () => {
   assert.equal(toStripeMinorUnits(12.34, 'EUR'), 1234)
   assert.equal(fromStripeMinorUnits(1234, 'eur'), 12.34)
