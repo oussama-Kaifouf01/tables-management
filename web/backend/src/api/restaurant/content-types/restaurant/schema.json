@@ -40,6 +40,12 @@
       "enum": ["classic", "category_grouped", "category_grouped_prices", "large_text", "large_text_compact_prices", "per_uncountable_qty", "fish_market"],
       "default": "classic"
     },
+    "receiptLayouts": {
+      "type": "json"
+    },
+    "activeReceiptLayoutId": {
+      "type": "string"
+    },
     "languageCode": {
       "type": "string"
     },

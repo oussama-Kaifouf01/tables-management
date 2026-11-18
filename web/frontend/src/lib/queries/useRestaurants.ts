@@ -25,6 +25,8 @@ export interface Restaurant {
   email?: string
   phone?: string
   currency?: string
+  receiptLayouts?: ReceiptLayoutDefinition[]
+  activeReceiptLayoutId?: string | null
   languageCode?: string
   timezoneId?: string
   onboardingCompleted: boolean
@@ -84,6 +86,14 @@ export interface Restaurant {
     latitude?: number | string
     longitude?: number | string
   }
+}
+
+export interface ReceiptLayoutDefinition {
+  id: string
+  name: string
+  paperWidthMm: 40
+  renderer: 'bitmap-v1'
+  template: 'classic' | 'category_grouped' | 'category_grouped_prices' | 'large_text' | 'large_text_compact_prices' | 'per_uncountable_qty' | 'fish_market'
 }
 
 export interface UsageStat {
@@ -147,6 +157,19 @@ export function useUpdateRestaurant() {
       qc.invalidateQueries({ queryKey: ['my-restaurant'] })
     },
     onError: () => toast.error('Failed to update restaurant'),
+  })
+}
+
+export function useUpdateReceiptLayouts() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (data: { receiptLayouts: ReceiptLayoutDefinition[]; activeReceiptLayoutId: string }) =>
+      strapiPut<{ receiptLayouts: ReceiptLayoutDefinition[]; activeReceiptLayoutId: string }>('/api/restaurants/me/receipt-layouts', { data }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-restaurant'] })
+      toast.success('Receipt layouts saved')
+    },
+    onError: (error: any) => toast.error(error?.message ?? 'Could not save receipt layouts'),
   })
 }
 

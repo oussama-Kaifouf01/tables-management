@@ -28,6 +28,7 @@ import { usePOSPrinterStore, type POSPrinterMethod, type POSReceiptWidth } from 
 import { useThemeStore, type ThemeMode } from '@/lib/store/useThemeStore'
 import { usePOSPreferencesStore, getPOSRestaurantPreferences, type POSOrderTypeKey } from '@/lib/store/usePOSPreferencesStore'
 import type { POSOrder } from '@/lib/types/pos'
+import { ReceiptLayoutPreview } from '@/components/receipts/ReceiptLayoutPreview'
 
 type SettingsTab = 'identity' | 'features' | 'appearance' | 'api-keys' | 'notifications' | 'usage'
 type RestaurantSettingsTab = 'profile' | 'location' | 'delivery' | 'payments' | 'public-link' | 'receipt'
@@ -387,6 +388,7 @@ function IdentityTab() {
         <PublicLinkCard restaurant={restaurant} />
       ) : restaurantTab === 'receipt' ? (
         <div className="space-y-4">
+          <ReceiptLayoutPreview restaurant={restaurant} />
           <TicketLogoCard restaurant={restaurant} />
           <PrinterSetupCard restaurant={restaurant} />
         </div>
