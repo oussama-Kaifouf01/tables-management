@@ -135,6 +135,7 @@ const DEFAULT_RECEIPT_LAYOUTS = [
   { id: 'category_grouped_prices', name: 'Category grouped + prices', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'category_grouped_prices', config: DEFAULT_BITMAP_CONFIG },
   { id: 'large_text', name: 'Large text', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text', config: { ...DEFAULT_BITMAP_CONFIG, fontSizePx: 23, lineHeightPx: 26 } },
   { id: 'large_text_compact_prices', name: 'Large text compact + prices', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text_compact_prices', config: { ...DEFAULT_BITMAP_CONFIG, fontSizePx: 21, lineHeightPx: 23 } },
+  { id: 'ultra_compact', name: 'Ultra compact', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text_compact_prices', config: { ...DEFAULT_BITMAP_CONFIG, contentWidthPx: 272, fontSizePx: 18, lineHeightPx: 19, paddingPx: 4, ruleThicknessPx: 1, showLogo: true } },
   { id: 'per_uncountable_qty', name: 'Per uncountable quantity', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'per_uncountable_qty', config: DEFAULT_BITMAP_CONFIG },
   { id: 'fish_market', name: 'Fish market', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'fish_market', config: DEFAULT_BITMAP_CONFIG },
 ];
@@ -142,8 +143,7 @@ const DEFAULT_RECEIPT_LAYOUTS = [
 function receiptLayoutState(restaurant: any) {
   const storedLayouts = Array.isArray(restaurant?.receiptLayouts) ? restaurant.receiptLayouts : [];
   const storedIds = new Set(storedLayouts.map((layout: any) => layout?.id));
-  const storedTemplates = new Set(storedLayouts.map((layout: any) => layout?.template));
-  const missingDefaults = DEFAULT_RECEIPT_LAYOUTS.filter((layout) => !storedIds.has(layout.id) && !storedTemplates.has(layout.template));
+  const missingDefaults = DEFAULT_RECEIPT_LAYOUTS.filter((layout) => !storedIds.has(layout.id));
   const sourceLayouts = storedLayouts.length ? [...storedLayouts, ...missingDefaults] : DEFAULT_RECEIPT_LAYOUTS;
   const receiptLayouts = sourceLayouts.map((layout: any) => ({
     ...layout,
