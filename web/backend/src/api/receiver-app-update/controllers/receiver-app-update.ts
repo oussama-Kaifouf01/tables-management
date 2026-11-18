@@ -47,6 +47,14 @@ function envFor(channel: string, name: string): string | null {
     ?? cleanString(process.env[`RECEIVER_ANDROID_${name}`]);
 }
 
+const PREVIEW_RECEIVER_RELEASE = {
+  version: '1.0.4',
+  versionCode: 6,
+  runtimeVersion: '1.0.4',
+  apkUrl: 'https://expo.dev/artifacts/eas/mYPgzfT0jXcg6HsB7NMYRaXEVruKl0d_ubvl_1CvYeY.apk',
+  releaseNotes: 'Native Android Canvas 384-dot bitmap receipt printing for Lamalfitana',
+};
+
 export default {
   async android(ctx) {
     const channel = cleanChannel(ctx.query?.channel);
@@ -54,11 +62,27 @@ export default {
     const currentRuntimeVersion = cleanString(ctx.query?.runtimeVersion);
     const currentVersionCode = positiveInt(ctx.query?.versionCode);
 
-    const latestVersion = envFor(channel, 'VERSION');
-    const latestRuntimeVersion = envFor(channel, 'RUNTIME_VERSION');
-    const latestVersionCode = positiveInt(envFor(channel, 'VERSION_CODE'));
-    const apkUrl = envFor(channel, 'APK_URL');
-    const releaseNotes = envFor(channel, 'RELEASE_NOTES');
+    // Keep the currently released preview APK in the route so a stale
+    // container environment cannot hide a native update from Sunmi devices.
+    // Environment values can still publish any later version code.
+    const envVersionCode = positiveInt(envFor(channel, 'VERSION_CODE'));
+    const useBundledPreview = channel === 'preview' &&
+      (envVersionCode === null || envVersionCode < PREVIEW_RECEIVER_RELEASE.versionCode);
+    const latestVersion = useBundledPreview
+      ? PREVIEW_RECEIVER_RELEASE.version
+      : envFor(channel, 'VERSION');
+    const latestRuntimeVersion = useBundledPreview
+      ? PREVIEW_RECEIVER_RELEASE.runtimeVersion
+      : envFor(channel, 'RUNTIME_VERSION');
+    const latestVersionCode = useBundledPreview
+      ? PREVIEW_RECEIVER_RELEASE.versionCode
+      : envVersionCode;
+    const apkUrl = useBundledPreview
+      ? PREVIEW_RECEIVER_RELEASE.apkUrl
+      : envFor(channel, 'APK_URL');
+    const releaseNotes = useBundledPreview
+      ? PREVIEW_RECEIVER_RELEASE.releaseNotes
+      : envFor(channel, 'RELEASE_NOTES');
     const force = boolEnv(envFor(channel, 'FORCE'));
 
     const hasNewerVersionCode =
