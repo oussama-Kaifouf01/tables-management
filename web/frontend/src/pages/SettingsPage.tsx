@@ -656,71 +656,43 @@ function IdentityTab() {
                           <option value="sandbox">Sandbox (test)</option>
                           <option value="production">Production (live)</option>
                         </select>
-                        <p className="text-xs text-[var(--color-text-muted)]">Sandbox and production use separate Stripe connected accounts and credentials. Connect the selected environment below.</p>
+                        <p className="text-xs text-[var(--color-text-muted)]">Sandbox uses the shared SheAnswers test account. Production requires Stripe Connect onboarding.</p>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-semibold text-[var(--color-text-primary)]">Stripe Connect</p>
-                          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                            {form.watch('stripeEnvironment') === 'production' ? 'Live' : 'Test'} environment
-                            {restaurant?.stripeStatus?.countryCode ? ` · ${restaurant.stripeStatus.countryCode}` : ''}
-                          </p>
-                        </div>
-                        <span className={cn(
-                          'rounded-full px-2.5 py-1 text-xs font-semibold',
-                          restaurant?.stripeStatus?.accountStatus === 'connected'
-                            ? 'bg-[var(--color-accent-green)]/15 text-[var(--color-accent-green)]'
-                            : 'bg-amber-500/15 text-amber-600',
-                        )}>
-                          {restaurant?.stripeStatus?.accountStatus === 'connected'
-                            ? 'Connected'
-                            : restaurant?.stripeStatus?.accountStatus === 'verification_required'
-                              ? 'Verification required'
-                              : 'Not connected'}
-                        </span>
-                      </div>
-                      <div className="grid gap-2 text-xs text-[var(--color-text-muted)] sm:grid-cols-2">
-                        <span>Stripe API: {restaurant?.stripeStatus?.platformConfigured ? 'Configured' : 'Missing'}</span>
-                        <span>Webhook: {restaurant?.stripeStatus?.webhookConfigured ? 'Configured' : 'Missing'}</span>
-                      </div>
-                      {restaurant?.stripeStatus?.accountStatus !== 'connected' ? (
-                        <div className="space-y-2">
-                          <p className="text-xs text-[var(--color-text-muted)]">
-                            Business country comes from the country selected in Location settings. Stripe opens its secure onboarding form to collect the restaurant and bank details.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            loading={connectStripe.isPending}
-                            disabled={connectStripe.isPending}
-                            onClick={() => connectStripe.mutate(form.getValues('stripeEnvironment') ?? 'sandbox')}
-                          >
-                            {restaurant?.stripeStatus?.accountStatus === 'verification_required' ? 'Complete Stripe setup' : 'Connect Stripe'}
-                          </Button>
+                      {form.watch('stripeEnvironment') === 'sandbox' ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-accent-green)]/25 bg-[var(--color-accent-green)]/5 p-3">
+                          <div>
+                            <p className="text-sm font-semibold text-[var(--color-text-primary)]">Shared SheAnswers sandbox</p>
+                            <p className="mt-1 text-xs text-[var(--color-text-muted)]">Ready for Stripe test payments. No Stripe account, IBAN or onboarding is required.</p>
+                          </div>
+                          <span className="rounded-full bg-[var(--color-accent-green)]/15 px-2.5 py-1 text-xs font-semibold text-[var(--color-accent-green)]">
+                            Test mode
+                          </span>
                         </div>
                       ) : (
                         <div className="space-y-2">
-                          <p className="text-xs text-[var(--color-text-muted)]">
-                            Stripe can accept card payments for this restaurant. Payments are processed on the restaurant's connected account.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            loading={refreshStripeStatus.isPending}
-                            disabled={refreshStripeStatus.isPending}
-                            onClick={() => refreshStripeStatus.mutate()}
-                          >
-                            Refresh Stripe status
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            loading={connectStripe.isPending}
-                            disabled={connectStripe.isPending}
-                            onClick={() => connectStripe.mutate(form.getValues('stripeEnvironment') ?? 'sandbox')}
-                          >
-                            Connect another environment
-                          </Button>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-sm font-semibold text-[var(--color-text-primary)]">Stripe Connect</p>
+                              <p className="mt-1 text-xs text-[var(--color-text-muted)]">Live environment{restaurant?.stripeStatus?.countryCode ? ` · ${restaurant.stripeStatus.countryCode}` : ''}</p>
+                            </div>
+                            <span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', restaurant?.stripeStatus?.accountStatus === 'connected' ? 'bg-[var(--color-accent-green)]/15 text-[var(--color-accent-green)]' : 'bg-amber-500/15 text-amber-600')}>
+                              {restaurant?.stripeStatus?.accountStatus === 'connected' ? 'Connected' : restaurant?.stripeStatus?.accountStatus === 'verification_required' ? 'Verification required' : 'Not connected'}
+                            </span>
+                          </div>
+                          <div className="grid gap-2 text-xs text-[var(--color-text-muted)] sm:grid-cols-2">
+                            <span>Stripe API: {restaurant?.stripeStatus?.platformConfigured ? 'Configured' : 'Missing'}</span>
+                            <span>Webhook: {restaurant?.stripeStatus?.webhookConfigured ? 'Configured' : 'Missing'}</span>
+                          </div>
+                          <p className="text-xs text-[var(--color-text-muted)]">Stripe securely collects the restaurant's business and bank details. Payments are paid directly to its connected account.</p>
+                          {restaurant?.stripeStatus?.accountStatus === 'connected' ? (
+                            <Button type="button" variant="secondary" loading={refreshStripeStatus.isPending} disabled={refreshStripeStatus.isPending} onClick={() => refreshStripeStatus.mutate()}>
+                              Refresh Stripe status
+                            </Button>
+                          ) : (
+                            <Button type="button" variant="secondary" loading={connectStripe.isPending} disabled={connectStripe.isPending} onClick={() => connectStripe.mutate('production')}>
+                              {restaurant?.stripeStatus?.accountStatus === 'verification_required' ? 'Complete Stripe setup' : 'Connect Stripe'}
+                            </Button>
+                          )}
                         </div>
                       )}
                     </div>
