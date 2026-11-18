@@ -128,20 +128,27 @@ function pickReceiptSettings(data: Record<string, any> | undefined | null): { er
 }
 
 const RECEIPT_LAYOUT_TEMPLATES = new Set(['classic', 'category_grouped', 'category_grouped_prices', 'large_text', 'large_text_compact_prices', 'per_uncountable_qty', 'fish_market']);
+const DEFAULT_BITMAP_CONFIG = { contentWidthPx: 264, fontSizePx: 20, lineHeightPx: 23, paddingPx: 8, ruleThicknessPx: 2, showLogo: true };
 const DEFAULT_RECEIPT_LAYOUTS = [
-  { id: 'classic', name: 'Classic', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'classic' },
-  { id: 'category_grouped', name: 'Category grouped', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'category_grouped' },
-  { id: 'category_grouped_prices', name: 'Category grouped + prices', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'category_grouped_prices' },
-  { id: 'large_text', name: 'Large text', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text' },
-  { id: 'large_text_compact_prices', name: 'Large text compact + prices', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text_compact_prices' },
-  { id: 'per_uncountable_qty', name: 'Per uncountable quantity', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'per_uncountable_qty' },
-  { id: 'fish_market', name: 'Fish market', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'fish_market' },
+  { id: 'classic', name: 'Classic', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'classic', config: DEFAULT_BITMAP_CONFIG },
+  { id: 'category_grouped', name: 'Category grouped', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'category_grouped', config: DEFAULT_BITMAP_CONFIG },
+  { id: 'category_grouped_prices', name: 'Category grouped + prices', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'category_grouped_prices', config: DEFAULT_BITMAP_CONFIG },
+  { id: 'large_text', name: 'Large text', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text', config: { ...DEFAULT_BITMAP_CONFIG, fontSizePx: 23, lineHeightPx: 26 } },
+  { id: 'large_text_compact_prices', name: 'Large text compact + prices', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text_compact_prices', config: { ...DEFAULT_BITMAP_CONFIG, fontSizePx: 21, lineHeightPx: 23 } },
+  { id: 'per_uncountable_qty', name: 'Per uncountable quantity', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'per_uncountable_qty', config: DEFAULT_BITMAP_CONFIG },
+  { id: 'fish_market', name: 'Fish market', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'fish_market', config: DEFAULT_BITMAP_CONFIG },
 ];
 
 function receiptLayoutState(restaurant: any) {
-  const receiptLayouts = Array.isArray(restaurant?.receiptLayouts) && restaurant.receiptLayouts.length
+  const sourceLayouts = Array.isArray(restaurant?.receiptLayouts) && restaurant.receiptLayouts.length
     ? restaurant.receiptLayouts
     : DEFAULT_RECEIPT_LAYOUTS;
+  const receiptLayouts = sourceLayouts.map((layout: any) => ({
+    ...layout,
+    paperWidthMm: 40,
+    renderer: 'bitmap-v1',
+    config: { ...DEFAULT_BITMAP_CONFIG, ...(layout.config ?? {}) },
+  }));
   const preferredId = typeof restaurant?.activeReceiptLayoutId === 'string'
     ? restaurant.activeReceiptLayoutId
     : restaurant?.receiptTemplate;
@@ -153,7 +160,7 @@ function receiptLayoutState(restaurant: any) {
 
 async function ensureReceiptLayouts(strapiInstance: any, restaurant: any) {
   const state = receiptLayoutState(restaurant);
-  if (!Array.isArray(restaurant?.receiptLayouts) || !restaurant.receiptLayouts.length || restaurant.activeReceiptLayoutId !== state.activeReceiptLayoutId) {
+  if (!Array.isArray(restaurant?.receiptLayouts) || !restaurant.receiptLayouts.length || restaurant.activeReceiptLayoutId !== state.activeReceiptLayoutId || restaurant.receiptLayouts.some((layout: any) => !layout?.config)) {
     await strapiInstance.documents('api::restaurant.restaurant').update({
       documentId: restaurant.documentId,
       data: state,
@@ -175,7 +182,22 @@ function pickReceiptLayouts(data: Record<string, any> | undefined | null) {
     if (!name || name.length > 80) return { error: 'Every layout needs a name of at most 80 characters.' };
     if (!RECEIPT_LAYOUT_TEMPLATES.has(template)) return { error: 'Invalid receipt layout template.' };
     ids.add(id);
-    receiptLayouts.push({ id, name, paperWidthMm: 40, renderer: 'bitmap-v1', template });
+    const config = raw?.config ?? {};
+    const numberInRange = (value: any, fallback: number, min: number, max: number) => {
+      const parsed = Number(value);
+      return Number.isFinite(parsed) ? Math.min(max, Math.max(min, Math.round(parsed))) : fallback;
+    };
+    receiptLayouts.push({
+      id, name, paperWidthMm: 40, renderer: 'bitmap-v1', template,
+      config: {
+        contentWidthPx: numberInRange(config.contentWidthPx, 264, 200, 384),
+        fontSizePx: numberInRange(config.fontSizePx, 20, 14, 34),
+        lineHeightPx: numberInRange(config.lineHeightPx, 23, 16, 42),
+        paddingPx: numberInRange(config.paddingPx, 8, 0, 24),
+        ruleThicknessPx: numberInRange(config.ruleThicknessPx, 2, 1, 5),
+        showLogo: config.showLogo !== false,
+      },
+    });
   }
   const requestedActive = typeof data?.activeReceiptLayoutId === 'string' ? data.activeReceiptLayoutId.trim() : '';
   const activeReceiptLayoutId = ids.has(requestedActive) ? requestedActive : receiptLayouts[0].id;

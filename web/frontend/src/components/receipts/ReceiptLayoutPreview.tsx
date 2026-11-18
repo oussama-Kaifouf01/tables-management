@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Eye, Ruler } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { useUpdateReceiptLayouts, type ReceiptLayoutDefinition } from '@/lib/queries/useRestaurants'
@@ -18,9 +18,9 @@ type ReceiptLayoutPreviewProps = {
 }
 
 const DEFAULT_LAYOUTS: ReceiptLayoutDefinition[] = [
-  { id: 'compact-kitchen', name: 'Compact kitchen ticket', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text_compact_prices' },
-  { id: 'customer-detail', name: 'Customer detail', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'classic' },
-  { id: 'large-text-compact', name: 'Large text compact', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text' },
+  { id: 'compact-kitchen', name: 'Compact kitchen ticket', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text_compact_prices', config: { contentWidthPx: 264, fontSizePx: 20, lineHeightPx: 23, paddingPx: 8, ruleThicknessPx: 2, showLogo: true } },
+  { id: 'customer-detail', name: 'Customer detail', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'classic', config: { contentWidthPx: 264, fontSizePx: 20, lineHeightPx: 23, paddingPx: 8, ruleThicknessPx: 2, showLogo: true } },
+  { id: 'large-text-compact', name: 'Large text compact', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text', config: { contentWidthPx: 264, fontSizePx: 23, lineHeightPx: 26, paddingPx: 8, ruleThicknessPx: 2, showLogo: true } },
 ]
 
 const money = (amount: number, currency: string) => {
@@ -164,7 +164,9 @@ function QrPlaceholder() {
 }
 
 export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) {
-  const savedLayouts = restaurant?.receiptLayouts?.length ? restaurant.receiptLayouts : DEFAULT_LAYOUTS
+  const backendLayouts = restaurant?.receiptLayouts?.length ? restaurant.receiptLayouts : DEFAULT_LAYOUTS
+  const [savedLayouts, setSavedLayouts] = useState(backendLayouts)
+  useEffect(() => setSavedLayouts(backendLayouts), [restaurant?.receiptLayouts])
   const initialId = restaurant?.activeReceiptLayoutId && savedLayouts.some(item => item.id === restaurant.activeReceiptLayoutId)
     ? restaurant.activeReceiptLayoutId
     : savedLayouts[0].id
@@ -175,6 +177,11 @@ export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) 
   const layout: PreviewLayout = selected.template === 'classic' ? 'customer_detail' : selected.template === 'large_text' ? 'large_text_compact' : 'compact_kitchen'
   const restaurantName = restaurant?.name?.trim() || "L'Amalfitana"
   const currency = restaurant?.currency?.trim().toUpperCase() || 'EUR'
+  const updateConfig = (key: keyof ReceiptLayoutDefinition['config'], value: number | boolean) => {
+    setSavedLayouts(current => current.map(item => item.id === selected.id
+      ? { ...item, config: { ...item.config, [key]: value } }
+      : item))
+  }
 
   return (
     <Card>
@@ -201,6 +208,47 @@ export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) 
             Magnify 2×
           </label>
         </div>
+        <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+          <label className="space-y-1 text-sm text-[var(--color-text-secondary)]">
+            <span>Layout name</span>
+            <input value={selected.name} onChange={event => setSavedLayouts(current => current.map(item => item.id === selected.id ? { ...item, name: event.target.value } : item))} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3" />
+          </label>
+          <label className="space-y-1 text-sm text-[var(--color-text-secondary)]">
+            <span>Content structure</span>
+            <select value={selected.template} onChange={event => setSavedLayouts(current => current.map(item => item.id === selected.id ? { ...item, template: event.target.value as ReceiptLayoutDefinition['template'] } : item))} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3">
+              <option value="classic">Classic customer</option>
+              <option value="category_grouped">Category grouped</option>
+              <option value="category_grouped_prices">Category grouped + prices</option>
+              <option value="large_text">Large text</option>
+              <option value="large_text_compact_prices">Compact + prices</option>
+              <option value="per_uncountable_qty">Quantity based</option>
+              <option value="fish_market">Fish market</option>
+            </select>
+          </label>
+          <button type="button" className="self-end rounded-[var(--radius-md)] border border-[var(--color-border-default)] px-4 py-2 text-sm" onClick={() => {
+            const copy = { ...selected, id: `layout-${Date.now()}`, name: `${selected.name} copy`, config: { ...selected.config } }
+            setSavedLayouts(current => [...current, copy])
+            setSelectedId(copy.id)
+          }}>Duplicate layout</button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {([
+            ['Font size', 'fontSizePx', 14, 34],
+            ['Line height', 'lineHeightPx', 16, 42],
+            ['Content width', 'contentWidthPx', 200, 384],
+            ['Padding', 'paddingPx', 0, 24],
+            ['Border thickness', 'ruleThicknessPx', 1, 5],
+          ] as const).map(([label, key, min, max]) => (
+            <label key={key} className="space-y-1 text-sm text-[var(--color-text-secondary)]">
+              <span>{label}: {selected.config[key]}px</span>
+              <input className="w-full" type="range" min={min} max={max} value={selected.config[key]} onChange={event => updateConfig(key, Number(event.target.value))} />
+            </label>
+          ))}
+          <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
+            <input type="checkbox" checked={selected.config.showLogo} onChange={event => updateConfig('showLogo', event.target.checked)} />
+            Print restaurant logo
+          </label>
+        </div>
 
         <div className="overflow-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[#d8d4ca] p-6">
           <div className="mx-auto w-fit">
@@ -209,9 +257,10 @@ export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) 
             </div>
             <div>
               <div
-                className="bg-[#fffef8] px-[2.2mm] py-[3mm] font-mono text-[7px] leading-[1.12] text-black shadow-xl"
-                style={{ width: '40mm', zoom: magnified ? 2 : 1 }}
+                className="bg-[#fffef8] font-mono text-black shadow-xl"
+                style={{ width: '40mm', zoom: magnified ? 2 : 1, padding: `${selected.config.paddingPx / 3.78}px`, fontSize: `${selected.config.fontSizePx / 3}px`, lineHeight: selected.config.lineHeightPx / selected.config.fontSizePx }}
               >
+                {selected.config.showLogo && restaurant?.ticketLogo?.url ? <img src={restaurant.ticketLogo.url} alt="" className="mx-auto mb-2 max-h-[10mm] max-w-full object-contain grayscale" /> : null}
                 {layout === 'compact_kitchen' && <CompactKitchenReceipt restaurantName={restaurantName} currency={currency} />}
                 {layout === 'customer_detail' && <CustomerDetailReceipt restaurantName={restaurantName} currency={currency} />}
                 {layout === 'large_text_compact' && <LargeTextReceipt restaurantName={restaurantName} currency={currency} />}

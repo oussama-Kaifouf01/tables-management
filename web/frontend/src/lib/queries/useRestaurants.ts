@@ -94,6 +94,14 @@ export interface ReceiptLayoutDefinition {
   paperWidthMm: 40
   renderer: 'bitmap-v1'
   template: 'classic' | 'category_grouped' | 'category_grouped_prices' | 'large_text' | 'large_text_compact_prices' | 'per_uncountable_qty' | 'fish_market'
+  config: {
+    contentWidthPx: number
+    fontSizePx: number
+    lineHeightPx: number
+    paddingPx: number
+    ruleThicknessPx: number
+    showLogo: boolean
+  }
 }
 
 export interface UsageStat {
