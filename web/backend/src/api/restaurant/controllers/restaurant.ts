@@ -140,9 +140,11 @@ const DEFAULT_RECEIPT_LAYOUTS = [
 ];
 
 function receiptLayoutState(restaurant: any) {
-  const sourceLayouts = Array.isArray(restaurant?.receiptLayouts) && restaurant.receiptLayouts.length
-    ? restaurant.receiptLayouts
-    : DEFAULT_RECEIPT_LAYOUTS;
+  const storedLayouts = Array.isArray(restaurant?.receiptLayouts) ? restaurant.receiptLayouts : [];
+  const storedIds = new Set(storedLayouts.map((layout: any) => layout?.id));
+  const storedTemplates = new Set(storedLayouts.map((layout: any) => layout?.template));
+  const missingDefaults = DEFAULT_RECEIPT_LAYOUTS.filter((layout) => !storedIds.has(layout.id) && !storedTemplates.has(layout.template));
+  const sourceLayouts = storedLayouts.length ? [...storedLayouts, ...missingDefaults] : DEFAULT_RECEIPT_LAYOUTS;
   const receiptLayouts = sourceLayouts.map((layout: any) => ({
     ...layout,
     paperWidthMm: 40,
@@ -160,7 +162,7 @@ function receiptLayoutState(restaurant: any) {
 
 async function ensureReceiptLayouts(strapiInstance: any, restaurant: any) {
   const state = receiptLayoutState(restaurant);
-  if (!Array.isArray(restaurant?.receiptLayouts) || !restaurant.receiptLayouts.length || restaurant.activeReceiptLayoutId !== state.activeReceiptLayoutId || restaurant.receiptLayouts.some((layout: any) => !layout?.config)) {
+  if (!Array.isArray(restaurant?.receiptLayouts) || !restaurant.receiptLayouts.length || restaurant.receiptLayouts.length !== state.receiptLayouts.length || restaurant.activeReceiptLayoutId !== state.activeReceiptLayoutId || restaurant.receiptLayouts.some((layout: any) => !layout?.config)) {
     await strapiInstance.documents('api::restaurant.restaurant').update({
       documentId: restaurant.documentId,
       data: state,
