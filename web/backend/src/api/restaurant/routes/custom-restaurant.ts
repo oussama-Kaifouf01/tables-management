@@ -13,12 +13,6 @@ export default {
       config: { policies: [] },
     },
     {
-      method: 'PUT',
-      path: '/restaurants/me/receipt-layouts',
-      handler: 'restaurant.updateMyReceiptLayouts',
-      config: { policies: [] },
-    },
-    {
       method: 'POST',
       path: '/restaurants/me/stripe/connect',
       handler: 'restaurant.connectStripe',

@@ -163,8 +163,8 @@ export function useUpdateRestaurant() {
 export function useUpdateReceiptLayouts() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: { receiptLayouts: ReceiptLayoutDefinition[]; activeReceiptLayoutId: string }) =>
-      strapiPut<{ receiptLayouts: ReceiptLayoutDefinition[]; activeReceiptLayoutId: string }>('/api/restaurants/me/receipt-layouts', { data }),
+    mutationFn: ({ documentId, ...data }: { documentId: string; receiptLayouts: ReceiptLayoutDefinition[]; activeReceiptLayoutId: string }) =>
+      strapiPut<{ receiptLayouts: ReceiptLayoutDefinition[]; activeReceiptLayoutId: string }>(`/api/restaurants/${documentId}/receiver-receipt-settings`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['my-restaurant'] })
       toast.success('Receipt layouts saved')

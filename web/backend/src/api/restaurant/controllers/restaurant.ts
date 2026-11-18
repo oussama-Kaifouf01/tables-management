@@ -113,7 +113,8 @@ function pickAsapSettings(data: Record<string, any> | undefined | null) {
   };
 }
 
-function pickReceiptSettings(data: Record<string, any> | undefined | null) {
+function pickReceiptSettings(data: Record<string, any> | undefined | null): { error?: string; data?: Record<string, any> } {
+  if (Array.isArray(data?.receiptLayouts)) return pickReceiptLayouts(data);
   if (typeof data?.activeReceiptLayoutId === 'string') {
     const activeReceiptLayoutId = data.activeReceiptLayoutId.trim();
     if (!/^[a-z0-9_-]{1,64}$/i.test(activeReceiptLayoutId)) return { error: 'Invalid activeReceiptLayoutId.' };
@@ -127,6 +128,39 @@ function pickReceiptSettings(data: Record<string, any> | undefined | null) {
 }
 
 const RECEIPT_LAYOUT_TEMPLATES = new Set(['classic', 'category_grouped', 'category_grouped_prices', 'large_text', 'large_text_compact_prices', 'per_uncountable_qty', 'fish_market']);
+const DEFAULT_RECEIPT_LAYOUTS = [
+  { id: 'classic', name: 'Classic', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'classic' },
+  { id: 'category_grouped', name: 'Category grouped', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'category_grouped' },
+  { id: 'category_grouped_prices', name: 'Category grouped + prices', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'category_grouped_prices' },
+  { id: 'large_text', name: 'Large text', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text' },
+  { id: 'large_text_compact_prices', name: 'Large text compact + prices', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'large_text_compact_prices' },
+  { id: 'per_uncountable_qty', name: 'Per uncountable quantity', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'per_uncountable_qty' },
+  { id: 'fish_market', name: 'Fish market', paperWidthMm: 40, renderer: 'bitmap-v1', template: 'fish_market' },
+];
+
+function receiptLayoutState(restaurant: any) {
+  const receiptLayouts = Array.isArray(restaurant?.receiptLayouts) && restaurant.receiptLayouts.length
+    ? restaurant.receiptLayouts
+    : DEFAULT_RECEIPT_LAYOUTS;
+  const preferredId = typeof restaurant?.activeReceiptLayoutId === 'string'
+    ? restaurant.activeReceiptLayoutId
+    : restaurant?.receiptTemplate;
+  const activeReceiptLayoutId = receiptLayouts.some((layout: any) => layout.id === preferredId)
+    ? preferredId
+    : receiptLayouts[0].id;
+  return { receiptLayouts, activeReceiptLayoutId };
+}
+
+async function ensureReceiptLayouts(strapiInstance: any, restaurant: any) {
+  const state = receiptLayoutState(restaurant);
+  if (!Array.isArray(restaurant?.receiptLayouts) || !restaurant.receiptLayouts.length || restaurant.activeReceiptLayoutId !== state.activeReceiptLayoutId) {
+    await strapiInstance.documents('api::restaurant.restaurant').update({
+      documentId: restaurant.documentId,
+      data: state,
+    });
+  }
+  return state;
+}
 
 function pickReceiptLayouts(data: Record<string, any> | undefined | null) {
   const input = data?.receiptLayouts;
@@ -191,6 +225,10 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       return this.transformResponse(sanitizedEntities);
     }
 
+    const receiptStateByRestaurant = new Map<string, any>();
+    await Promise.all(entities.map(async (restaurant: any) => {
+      receiptStateByRestaurant.set(restaurant.documentId, await ensureReceiptLayouts(strapi as any, restaurant));
+    }));
     const openingHours = await (strapi as any).documents('api::opening-hour.opening-hour').findMany({
       filters: { restaurant: { documentId: { $in: entities.map((restaurant: any) => restaurant.documentId) } } },
       populate: { restaurant: { fields: ['documentId'] } },
@@ -249,6 +287,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       return {
         ...restaurant,
         receiptTemplate: source?.receiptTemplate ?? 'classic',
+        ...receiptStateByRestaurant.get(restaurant.documentId),
         deliveryZones: getDeliveryZones(source ?? restaurant),
         stripeStatus: (withEffectiveAsap as any[]).find((entity) => entity.documentId === restaurant.documentId)?.stripeStatus ?? null,
         ...(asap
@@ -507,6 +546,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     });
     const restaurant = restaurants?.[0];
     if (!restaurant) return ctx.notFound('Restaurant not found.');
+    const receiptState = await ensureReceiptLayouts(strapi as any, restaurant);
 
     const openingHours = await (strapi as any).documents('api::opening-hour.opening-hour').findMany({
       filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
@@ -527,8 +567,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     response.data = {
       ...response.data,
       receiptTemplate: restaurant.receiptTemplate ?? 'classic',
-      receiptLayouts: restaurant.receiptLayouts ?? [],
-      activeReceiptLayoutId: restaurant.activeReceiptLayoutId ?? null,
+      ...receiptState,
       asapScheduleOpen: asap.asapScheduleOpen,
       asapManualExpiredToday: asap.asapManualExpiredToday,
     };
@@ -605,11 +644,10 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     if (!restaurants?.[0]) return ctx.notFound('Restaurant not found.');
 
     let updateData: any = picked.data;
-    if (picked.data.activeReceiptLayoutId) {
+    if (picked.data?.activeReceiptLayoutId && !picked.data.receiptLayouts) {
       const current = await (strapi as any).documents('api::restaurant.restaurant').findOne({ documentId });
-      const selected = Array.isArray(current?.receiptLayouts)
-        ? current.receiptLayouts.find((layout: any) => layout?.id === picked.data.activeReceiptLayoutId)
-        : null;
+      const receiptState = await ensureReceiptLayouts(strapi as any, current);
+      const selected = receiptState.receiptLayouts.find((layout: any) => layout?.id === picked.data.activeReceiptLayoutId);
       if (!selected) return ctx.badRequest('The selected receipt layout does not exist.');
       updateData = { ...picked.data, receiptTemplate: selected.template };
     }
@@ -621,31 +659,11 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
     const response = this.transformResponse(sanitized) as any;
     response.data = {
       ...response.data,
-      receiptTemplate: updated.receiptTemplate ?? picked.data.receiptTemplate,
+      receiptTemplate: updated.receiptTemplate ?? updateData.receiptTemplate ?? 'classic',
       receiptLayouts: updated.receiptLayouts ?? [],
       activeReceiptLayoutId: updated.activeReceiptLayoutId ?? null,
     };
     return response;
-  },
-
-  async updateMyReceiptLayouts(ctx) {
-    const picked = pickReceiptLayouts(ctx.request.body?.data);
-    if (picked.error) return ctx.badRequest(picked.error);
-    const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
-      filters: { user: { id: { $eq: ctx.state.user.id } } },
-      fields: ['documentId'],
-      pagination: { pageSize: 1 },
-    });
-    const restaurant = restaurants?.[0];
-    if (!restaurant) return ctx.notFound('Restaurant not found.');
-    const updated = await (strapi as any).documents('api::restaurant.restaurant').update({
-      documentId: restaurant.documentId,
-      data: picked.data,
-    });
-    return ctx.send({ data: {
-      receiptLayouts: updated.receiptLayouts ?? picked.data.receiptLayouts,
-      activeReceiptLayoutId: updated.activeReceiptLayoutId ?? picked.data.activeReceiptLayoutId,
-    } });
   },
 
   // ── Debug helpers (auth-scoped, only deletes own restaurant's data) ─────────

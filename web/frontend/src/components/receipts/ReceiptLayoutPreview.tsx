@@ -7,6 +7,7 @@ type PreviewLayout = 'compact_kitchen' | 'customer_detail' | 'large_text_compact
 
 type ReceiptLayoutPreviewProps = {
   restaurant?: {
+    documentId?: string
     name?: string
     currency?: string
     phone?: string
@@ -221,7 +222,7 @@ export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) 
         <button
           type="button"
           disabled={saveLayouts.isPending}
-          onClick={() => saveLayouts.mutate({ receiptLayouts: savedLayouts, activeReceiptLayoutId: selectedId })}
+          onClick={() => restaurant?.documentId && saveLayouts.mutate({ documentId: restaurant.documentId, receiptLayouts: savedLayouts, activeReceiptLayoutId: selectedId })}
           className="rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
         >
           {saveLayouts.isPending ? 'Saving…' : 'Save layouts and device selection'}
