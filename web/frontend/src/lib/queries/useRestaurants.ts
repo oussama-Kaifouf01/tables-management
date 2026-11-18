@@ -95,6 +95,7 @@ export interface ReceiptLayoutDefinition {
   renderer: 'bitmap-v1'
   template: 'classic' | 'category_grouped' | 'category_grouped_prices' | 'large_text' | 'large_text_compact_prices' | 'per_uncountable_qty' | 'fish_market'
   config: {
+    preset?: 'default' | 'lamalfitana_exact'
     contentWidthPx: number
     fontSizePx: number
     lineHeightPx: number

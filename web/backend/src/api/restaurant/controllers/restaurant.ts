@@ -192,6 +192,7 @@ function pickReceiptLayouts(data: Record<string, any> | undefined | null) {
     receiptLayouts.push({
       id, name, paperWidthMm: 40, renderer: 'bitmap-v1', template,
       config: {
+        preset: config.preset === 'lamalfitana_exact' ? 'lamalfitana_exact' : 'default',
         contentWidthPx: numberInRange(config.contentWidthPx, 264, 200, 384),
         fontSizePx: numberInRange(config.fontSizePx, 20, 14, 34),
         lineHeightPx: numberInRange(config.lineHeightPx, 23, 16, 42),
