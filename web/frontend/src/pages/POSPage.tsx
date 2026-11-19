@@ -23,7 +23,11 @@ const POS_MODE_LABEL = {
   standalone: 'Standalone',
 }
 
-export default function POSPage() {
+type POSPageProps = {
+  shell?: 'portal' | 'standalone'
+}
+
+export default function POSPage({ shell = 'portal' }: POSPageProps) {
   usePOSMenuSync()
   const fullscreenRootRef = useRef<HTMLDivElement>(null)
   const featurePOS = useAppStore((s) => s.featurePOS)
@@ -149,7 +153,9 @@ export default function POSPage() {
         'flex min-h-0 flex-col overflow-hidden bg-[var(--color-bg-base)]',
         posFullscreen
           ? 'fixed inset-0 z-[100] h-dvh min-h-0 p-0'
-          : 'h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-7rem)]',
+          : shell === 'standalone'
+            ? 'h-dvh'
+            : 'h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-7rem)]',
       )}
     >
       {!posFullscreen && (

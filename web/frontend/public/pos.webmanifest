@@ -1,0 +1,13 @@
+{
+  "name": "Ordevo POS",
+  "short_name": "Ordevo POS",
+  "description": "Offline-first restaurant point of sale",
+  "id": "/terminal.html",
+  "start_url": "/terminal.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "categories": ["business", "food", "productivity"]
+}

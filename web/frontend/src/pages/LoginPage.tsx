@@ -21,7 +21,12 @@ type RegisterForm = {
   confirmPassword: string
 }
 
-export default function LoginPage() {
+type LoginPageProps = {
+  redirectTo?: string
+  allowRegistration?: boolean
+}
+
+export default function LoginPage({ redirectTo = '/dashboard', allowRegistration = true }: LoginPageProps) {
   const { t } = useTranslation()
   const { login, register: registerUser, isAuthenticated, isLoading } = useAuth()
   const [mode, setMode] = useState<'login' | 'register'>('login')
@@ -45,7 +50,7 @@ export default function LoginPage() {
   const loginForm = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
   const registerForm = useForm<RegisterForm>({ resolver: zodResolver(registerSchema) as any })
 
-  if (isAuthenticated) return <Navigate to="/dashboard" replace />
+  if (isAuthenticated) return <Navigate to={redirectTo} replace />
 
   const onLogin = async (data: LoginForm) => {
     try {
@@ -94,7 +99,7 @@ export default function LoginPage() {
           </div>
 
           {/* Mode toggle */}
-          <div className="flex rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-1 mb-6">
+          {allowRegistration && <div className="flex rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-1 mb-6">
             <button
               type="button"
               onClick={() => setMode('login')}
@@ -117,7 +122,7 @@ export default function LoginPage() {
             >
               {t('auth.createAccountBtn')}
             </button>
-          </div>
+          </div>}
 
           {mode === 'login' ? (
             <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-4">

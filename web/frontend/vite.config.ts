@@ -36,6 +36,12 @@ export default defineConfig(({ command }) => ({
   },
   build: {
     sourcemap: true,
+    rollupOptions: {
+      input: {
+        portal: path.resolve(__dirname, 'index.html'),
+        terminal: path.resolve(__dirname, 'terminal.html'),
+      },
+    },
   },
   css: {
     devSourcemap: true,

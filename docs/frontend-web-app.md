@@ -30,6 +30,7 @@ The main web app lives in `web/frontend/`.
 | `/customers` | `CustomersPage.tsx` | CRM/customer history |
 | `/collections` | `CollectionsPage.tsx` | Customer collection/delivery orders |
 | `/pos` | `POSPage.tsx` | POS terminal and menu management |
+| `/terminal.html` | `TerminalApp.tsx` | POS-only installable/PWA entry without portal navigation |
 | `/kitchen` | `KitchenPage.tsx` | Kitchen workflow |
 | `/custom-fields` | `CustomFieldsPage.tsx` | Booking custom fields |
 | `/settings` | `SettingsPage.tsx` | Restaurant identity, delivery, features, appearance, API keys |
@@ -37,6 +38,8 @@ The main web app lives in `web/frontend/`.
 | `/platform-admin` | `PlatformAdminPage.tsx` | Platform-only admin tools |
 | `/:slug` | `PublicBookingPage.tsx` | Public customer page |
 | `/:slug/orders/:id` | `PublicBookingPage.tsx` | Public order status page |
+
+`terminal.html` is a separate Vite entry point intended for standalone POS channels. It shares the existing POS components, authentication, offline data, and backend APIs, but does not bundle the dashboard layout or expose portal navigation.
 
 ## Data Access Pattern
 

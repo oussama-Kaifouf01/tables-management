@@ -90,6 +90,7 @@ async function seedApp(
   posMode: 'integrated' | 'standalone' | 'hybrid' = 'hybrid',
   coversEnabled = true,
   orderTypePrefs: Record<string, unknown> | null = null,
+  destination = '/pos',
 ) {
   await page.goto('/vite.svg', { waitUntil: 'domcontentloaded' })
   await page.evaluate(({ mode, covers, restaurantPrefs }) => {
@@ -147,8 +148,18 @@ async function seedApp(
     },
     { tables: qaTables, categories: qaCategories, items: qaItems },
   )
-  await page.goto('/pos', { waitUntil: 'domcontentloaded' })
+  await page.goto(destination, { waitUntil: 'domcontentloaded' })
 }
+
+test('POS-only bundle opens without the portal navigation', async ({ page }) => {
+  await stubApi(page, 'standalone')
+  await seedApp(page, 'standalone', true, null, '/terminal.html')
+
+  await expect(page.getByTestId('pos-workspace')).toBeVisible()
+  await expect(page.getByText('Counter Sale', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: /dashboard/i })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /bookings/i })).toHaveCount(0)
+})
 
 test('counter sale keeps checkout available while sync is pending', async ({ page }) => {
   await stubApi(page, 'hybrid')
@@ -445,4 +456,3 @@ test('integrated POS hides counter sales and keeps table flow', async ({ page })
   await expect(page.getByRole('button', { name: /counter sale/i })).toHaveCount(0)
   await expect(page.getByText('Walk In 1')).toBeVisible()
 })
-
