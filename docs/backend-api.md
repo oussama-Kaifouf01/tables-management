@@ -42,6 +42,17 @@ The backend lives in `web/backend/` and is a Strapi 5 application.
 | `POST /api/she-answers/admin/sync-all` | Platform-admin bulk sync for all provisioned SheAnswers agents |
 | `GET /api/pwa-installs/me` | Owner report for their restaurant customer-page PWA installs |
 | `POST /api/assistant/chat` | DeepSeek-backed owner assistant. Proxies LLM calls server-side and executes scoped tools |
+| `POST /api/pos-device-enrollment/approve` | Approve the one-time code shown by a standalone POS |
+| `GET /api/pos-devices` | List enrolled POS terminals |
+| `POST /api/pos-devices/:id/revoke` | Revoke a terminal and invalidate its device token |
+
+## POS Device Enrollment
+
+Standalone terminals start with `POST /api/pos-device-enrollment/start` and poll `POST /api/pos-device-enrollment/status`. Both are public but require the unguessable enrollment session secret returned at start; the six-digit approval code expires after ten minutes and credentials can be claimed only once.
+
+The issued JWT is marked `pos_device`, bound to a restaurant and device record, and checked against the device token version on every request. It is restricted to POS operational APIs and cannot call portal, enrollment, device-administration, or unrelated owner APIs. Revocation changes the token version immediately.
+
+POS order-item writes use `clientRequestId` for idempotent creation and `baseRevision` for optimistic concurrency. A stale update returns HTTP `409` with the current server revision/state so the terminal can preserve the local operation for resolution rather than silently applying last-write-wins.
 
 ## Owner Assistant
 

@@ -10,6 +10,8 @@
   "options": { "draftAndPublish": false },
   "pluginOptions": {},
   "attributes": {
+    "clientRequestId": { "type": "string", "unique": true },
+    "syncRevision": { "type": "integer", "default": 1, "required": true },
     "quantity": { "type": "integer", "required": true, "default": 1 },
     "weightGrams": { "type": "integer", "min": 1, "description": "Required for menu items sold by weight; price is calculated per 1000 grams." },
     "weightIsEstimate": { "type": "boolean", "default": false, "description": "True until a sold-by-weight item is confirmed on a scale." },

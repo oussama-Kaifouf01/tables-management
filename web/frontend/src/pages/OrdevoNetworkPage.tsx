@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { Activity, Clock3, Copy, QrCode, Radio, RefreshCw, Smartphone, Wifi, WifiOff } from 'lucide-react'
+import { Activity, Check, Clock3, Copy, MonitorSmartphone, QrCode, Radio, RefreshCw, ShieldOff, Smartphone, Wifi, WifiOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { useReceiverDevices } from '@/lib/queries/useReceiverDevices'
 import type { ReceiverDevice } from '@/lib/queries/useReceiverDevices'
+import { usePOSDevices, useRevokePOSDevice } from '@/lib/queries/usePOSDevices'
 import { strapiPost } from '@/lib/strapi'
 import { cn } from '@/lib/utils'
 import { formatRelative } from '@/lib/utils/date'
@@ -137,7 +138,11 @@ export default function OrdevoNetworkPage() {
   const [qr, setQr] = useState<ReceiverLoginQr | null>(null)
   const [loading, setLoading] = useState(true)
   const [secondsLeft, setSecondsLeft] = useState(0)
+  const [posCode, setPosCode] = useState('')
+  const [approvingPOS, setApprovingPOS] = useState(false)
   const devicesQuery = useReceiverDevices()
+  const posDevicesQuery = usePOSDevices()
+  const revokePOSDevice = useRevokePOSDevice()
   const deviceReport = devicesQuery.data?.data
   const devices = deviceReport?.devices ?? []
   const summary = deviceReport?.summary ?? { total: 0, online: 0, offline: 0 }
@@ -185,6 +190,22 @@ export default function OrdevoNetworkPage() {
     if (!qr?.qrPayload) return
     await navigator.clipboard.writeText(qr.qrPayload)
     toast.success('Pairing payload copied')
+  }
+
+  async function approvePOS() {
+    const code = posCode.replace(/\D/g, '')
+    if (code.length !== 6) return toast.error('Enter the six-digit code shown on the POS.')
+    setApprovingPOS(true)
+    try {
+      const response = await strapiPost<{ approved: boolean; device: { deviceName: string } }>('/api/pos-device-enrollment/approve', { code })
+      toast.success(`${response.data.device.deviceName} paired successfully`)
+      setPosCode('')
+      await posDevicesQuery.refetch()
+    } catch (error: any) {
+      toast.error(error?.message ?? 'Could not pair POS terminal')
+    } finally {
+      setApprovingPOS(false)
+    }
   }
 
   return (
@@ -283,6 +304,68 @@ export default function OrdevoNetworkPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-[var(--color-accent-green)]" /> Pair a POS terminal</CardTitle>
+          <CardDescription>Enter the one-time code displayed by the Windows, iPad, Android, or web POS.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex max-w-md gap-2">
+            <input
+              value={posCode}
+              onChange={(event) => setPosCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="000000"
+              aria-label="POS pairing code"
+              className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4 py-2 font-mono text-xl tracking-[0.2em] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent-amber)]"
+            />
+            <Button onClick={() => void approvePOS()} loading={approvingPOS}>Approve POS</Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><MonitorSmartphone className="h-5 w-5 text-[var(--color-accent-amber)]" /> POS terminals</CardTitle>
+          <CardDescription>Device-scoped terminals can use the POS only. Revoking a terminal invalidates its token immediately.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {posDevicesQuery.isLoading ? (
+            <p className="py-8 text-center text-sm text-[var(--color-text-muted)]">Loading POS terminals...</p>
+          ) : (posDevicesQuery.data?.data ?? []).length === 0 ? (
+            <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-subtle)] py-8 text-center text-sm text-[var(--color-text-muted)]">No POS terminal has been paired yet.</p>
+          ) : (
+            <div className="grid gap-3">
+              {(posDevicesQuery.data?.data ?? []).map((device) => (
+                <div key={device.documentId} className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-[var(--color-text-primary)]">{device.deviceName}</p>
+                      <Badge variant={device.status === 'active' ? 'green' : 'default'}>{device.status}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">{device.platform} · {device.station ?? 'No station'} · last seen {timeLabel(device.lastSeenAt)}</p>
+                  </div>
+                  {device.status === 'active' && (
+                    <Button
+                      variant="secondary"
+                      loading={revokePOSDevice.isPending && revokePOSDevice.variables === device.documentId}
+                      onClick={() => revokePOSDevice.mutate(device.documentId, {
+                        onSuccess: () => toast.success(`${device.deviceName} revoked`),
+                        onError: (error) => toast.error(error.message),
+                      })}
+                    >
+                      <ShieldOff className="h-4 w-4" />
+                      Revoke
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

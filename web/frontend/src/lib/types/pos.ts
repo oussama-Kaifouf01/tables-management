@@ -92,6 +92,8 @@ export interface MenuItem {
 export interface POSOrderItem {
   id: number
   documentId: string
+  clientRequestId?: string | null
+  syncRevision?: number
   quantity: number
   weightGrams?: number | null
   weightIsEstimate?: boolean
@@ -119,11 +121,13 @@ export interface POSPayment {
   tipAmount: number
   processedAt: string
   clientRequestId?: string | null
+  syncRevision?: number
 }
 
 export interface POSOrder {
   id: number
   documentId: string
+  syncRevision?: number
   bookosId: string
   status: POSOrderStatus
   covers: number | null

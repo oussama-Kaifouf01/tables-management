@@ -1,9 +1,9 @@
 import { useEffect, type ReactNode } from 'react'
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { HashRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import { useAuth } from './hooks/useAuth'
-import LoginPage from './pages/LoginPage'
 import POSPage from './pages/POSPage'
+import TerminalEnrollmentPage from './pages/TerminalEnrollmentPage'
 import i18next, { applyRTL } from './lib/i18n'
 import { useAppStore } from './lib/store/useAppStore'
 import { useThemeStore } from './lib/store/useThemeStore'
@@ -17,7 +17,7 @@ function TerminalAccess({ children }: { children: ReactNode }) {
     return <div className="flex min-h-dvh items-center justify-center text-[var(--color-text-secondary)]">Loading terminal…</div>
   }
 
-  if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (!isAuthenticated) return <TerminalEnrollmentPage />
 
   if (!onboardingCompleted || !featurePOS) {
     return (
@@ -58,7 +58,6 @@ export default function TerminalApp() {
     <AuthProvider>
       <HashRouter>
         <Routes>
-          <Route path="/login" element={<LoginPage redirectTo="/" allowRegistration={false} />} />
           <Route
             path="*"
             element={

@@ -12,6 +12,7 @@
   "attributes": {
     "bookosId": { "type": "string", "unique": true, "required": true },
     "clientRequestId": { "type": "string", "unique": true },
+    "syncRevision": { "type": "integer", "default": 1, "required": true },
     "amount": { "type": "decimal", "required": true },
     "tenderType": {
       "type": "enumeration",

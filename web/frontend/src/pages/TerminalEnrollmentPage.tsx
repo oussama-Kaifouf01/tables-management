@@ -1,0 +1,120 @@
+import { useEffect, useMemo, useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
+import { MonitorSmartphone, RefreshCw } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { STRAPI_BASE_URL } from '@/config/api'
+import { storage } from '@/utils/storage'
+
+type Enrollment = {
+  sessionId: string
+  secret: string
+  code: string
+  expiresAt: string
+  qrPayload: string
+}
+
+const DEVICE_ID_KEY = 'ordevo_pos_device_id'
+
+function deviceId() {
+  const existing = localStorage.getItem(DEVICE_ID_KEY)
+  if (existing) return existing
+  const created = crypto.randomUUID()
+  localStorage.setItem(DEVICE_ID_KEY, created)
+  return created
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(`${STRAPI_BASE_URL}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const json = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(json?.error?.message ?? 'Device enrollment failed')
+  return json.data as T
+}
+
+export default function TerminalEnrollmentPage() {
+  const [enrollment, setEnrollment] = useState<Enrollment | null>(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const expiresIn = useMemo(() => enrollment
+    ? Math.max(0, Math.ceil((new Date(enrollment.expiresAt).getTime() - Date.now()) / 1000))
+    : 0, [enrollment])
+
+  async function begin() {
+    setLoading(true)
+    setError('')
+    try {
+      const data = await post<Enrollment>('/api/pos-device-enrollment/start', {
+        deviceId: deviceId(),
+        deviceName: navigator.userAgent.includes('Windows') ? 'Windows POS' : 'POS terminal',
+        platform: 'web',
+      })
+      setEnrollment(data)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not start pairing')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void begin() }, [])
+
+  useEffect(() => {
+    if (!enrollment) return
+    const timer = window.setInterval(async () => {
+      try {
+        const result = await post<any>('/api/pos-device-enrollment/status', {
+          sessionId: enrollment.sessionId,
+          secret: enrollment.secret,
+        })
+        if (result.status === 'expired') {
+          window.clearInterval(timer)
+          setError('Pairing code expired. Generate a new code.')
+          return
+        }
+        if (result.status !== 'approved') return
+        window.clearInterval(timer)
+        storage.setToken(result.jwt)
+        storage.setUser(result.user)
+        localStorage.setItem('ordevo_pos_device', JSON.stringify(result.device))
+        window.location.reload()
+      } catch (cause) {
+        window.clearInterval(timer)
+        setError(cause instanceof Error ? cause.message : 'Pairing failed')
+      }
+    }, 3000)
+    return () => window.clearInterval(timer)
+  }, [enrollment])
+
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-[var(--color-bg-base)] p-6">
+      <section className="w-full max-w-xl rounded-[var(--radius-xl)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-8 text-center shadow-2xl">
+        <MonitorSmartphone className="mx-auto h-10 w-10 text-[var(--color-accent-amber)]" />
+        <h1 className="mt-4 font-display text-2xl font-bold text-[var(--color-text-primary)]">Pair this POS</h1>
+        <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
+          Open Ordevo Network in the management portal and approve this terminal using the code below.
+        </p>
+
+        {enrollment && !error && (
+          <div className="mt-6 grid items-center gap-6 sm:grid-cols-[1fr_auto]">
+            <div>
+              <p className="font-mono text-5xl font-bold tracking-[0.18em] text-[var(--color-text-primary)]">{enrollment.code}</p>
+              <p className="mt-3 text-xs text-[var(--color-text-muted)]">One-time code · expires in about {Math.ceil(expiresIn / 60)} minutes</p>
+            </div>
+            <div className="mx-auto rounded-xl bg-white p-3">
+              <QRCodeSVG value={enrollment.qrPayload} size={150} level="M" />
+            </div>
+          </div>
+        )}
+
+        {error && <p className="mt-6 rounded-lg bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
+        <Button className="mt-6" variant="secondary" onClick={() => void begin()} loading={loading}>
+          <RefreshCw className="h-4 w-4" />
+          Generate new code
+        </Button>
+      </section>
+    </main>
+  )
+}

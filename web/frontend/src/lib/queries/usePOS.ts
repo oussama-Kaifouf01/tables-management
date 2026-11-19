@@ -800,6 +800,8 @@ export function useAddOrderItem() {
       const tempItem: POSOrderItem = {
         id: -1,
         documentId: tempItemId,
+        clientRequestId: tempItemId,
+        syncRevision: 1,
         quantity: rest.quantity ?? 1,
         weightGrams: rest.weightGrams ?? null,
         weightIsEstimate: rest.weightGrams != null ? rest.weightIsEstimate !== false : false,
@@ -831,6 +833,7 @@ export function useAddOrderItem() {
         body: {
           data: {
             ...rest,
+            clientRequestId: tempItemId,
             quantity: rest.quantity ?? 1,
             weightGrams: rest.weightGrams,
             weightIsEstimate: rest.weightGrams != null ? rest.weightIsEstimate !== false : false,
@@ -904,7 +907,7 @@ export function useUpdateOrderItemQty() {
         await queueManager.enqueue({
           method: 'PUT',
           path: `/api/pos-order-items/${documentId}`,
-          body: { data: { quantity } },
+          body: { baseRevision: parentOrder.orderItems.find((item) => item.documentId === documentId)?.syncRevision ?? 1, data: { quantity } },
         })
         if (isOnline) syncService.processQueue(qc).catch(console.error)
       }
@@ -929,6 +932,7 @@ export function useUpdateOrderItem() {
 
       const isTempItem = documentId.startsWith('temp-')
       let updated = false
+      let baseRevision = 1
       await db.transaction('rw', db.posOrders, db.syncQueue, async () => {
         const cutoff = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
         const recentOrders = await db.posOrders.where('openedAt').aboveOrEqual(cutoff).toArray()
@@ -946,6 +950,7 @@ export function useUpdateOrderItem() {
           return { ...item, ...data, unitPrice }
         })
         const nextItem = nextItems.find((item) => item.documentId === documentId)
+        baseRevision = parentOrder.orderItems.find((item) => item.documentId === documentId)?.syncRevision ?? 1
         await db.posOrders.update(parentOrder.documentId, { orderItems: nextItems })
         updated = true
 
@@ -976,7 +981,7 @@ export function useUpdateOrderItem() {
       await queueManager.enqueue({
         method: 'PUT',
         path: `/api/pos-order-items/${documentId}`,
-        body: { data },
+        body: { baseRevision, data },
       })
       if (isOnline) syncService.processQueue(qc).catch(console.error)
     },
@@ -1007,7 +1012,10 @@ export function useUpdateOrderItemStatus() {
         await queueManager.enqueue({
           method: 'PUT',
           path: `/api/pos-order-items/${documentId}`,
-          body: { data: { status } },
+          body: {
+            baseRevision: parentOrder.orderItems.find((item) => item.documentId === documentId)?.syncRevision ?? 1,
+            data: { status },
+          },
         })
         if (isOnline) syncService.processQueue(qc).catch(console.error)
       }
@@ -1311,6 +1319,7 @@ export function useEnsurePOSOrderForBooking() {
           path: '/api/pos-order-items',
           body: {
             data: {
+              clientRequestId: item.documentId,
               order:    tempId,
               menuItem: item.menuItem.documentId,
               variant:  item.variant?.documentId ?? null,

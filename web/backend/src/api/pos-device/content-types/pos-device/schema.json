@@ -1,0 +1,40 @@
+{
+  "kind": "collectionType",
+  "collectionName": "pos_devices",
+  "info": {
+    "singularName": "pos-device",
+    "pluralName": "pos-devices",
+    "displayName": "POS Device",
+    "description": "Restricted POS terminal enrolled through Ordevo Network"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "deviceId": { "type": "string", "required": true, "unique": true },
+    "deviceName": { "type": "string", "required": true },
+    "platform": {
+      "type": "enumeration",
+      "enum": ["web", "windows", "android", "ios"],
+      "default": "web"
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": ["active", "revoked"],
+      "default": "active"
+    },
+    "station": { "type": "string" },
+    "permissions": { "type": "json" },
+    "tokenVersion": { "type": "integer", "default": 1 },
+    "lastSeenAt": { "type": "datetime" },
+    "restaurant": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::restaurant.restaurant"
+    },
+    "user": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "plugin::users-permissions.user"
+    }
+  }
+}

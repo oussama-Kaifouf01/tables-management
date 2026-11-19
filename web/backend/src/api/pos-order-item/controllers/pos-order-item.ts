@@ -41,6 +41,19 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     const orderDocumentId = relationDocumentId(data.order);
     const menuItemDocumentId = relationDocumentId(data.menuItem);
     const variantDocumentId = relationDocumentId(data.variant);
+    const clientRequestId = typeof data.clientRequestId === 'string' ? data.clientRequestId.trim() : '';
+
+    if (clientRequestId) {
+      const existing = await strapi.documents('api::pos-order-item.pos-order-item').findMany({
+        filters: { clientRequestId: { $eq: clientRequestId } },
+        populate: { order: { populate: { restaurant: { fields: ['documentId'] } } }, menuItem: true, variant: true },
+        pagination: { pageSize: 1 },
+      });
+      if (existing?.[0]) {
+        if (!await userOwnsRestaurant(strapi, ctx.state.user.id, existing[0].order?.restaurant?.documentId ?? '')) return ctx.forbidden();
+        return ctx.send({ data: existing[0] });
+      }
+    }
 
     if (!orderDocumentId) return ctx.badRequest('order is required');
     if (!menuItemDocumentId) return ctx.badRequest('menuItem is required');
@@ -118,6 +131,8 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       ...body,
       data: {
         ...data,
+        clientRequestId: clientRequestId || null,
+        syncRevision: 1,
         order: orderDocumentId,
         menuItem: menuItemDocumentId,
         variant: variantDocumentId ?? null,
@@ -149,6 +164,20 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
 
     const body = ctx.request.body as any;
     const data = body?.data ?? {};
+    const baseRevision = Number(body?.baseRevision);
+    const currentRevision = Number(existing.syncRevision ?? 1);
+    if (Number.isFinite(baseRevision) && baseRevision !== currentRevision) {
+      ctx.status = 409;
+      ctx.body = {
+        error: {
+          status: 409,
+          name: 'POSSyncConflict',
+          message: 'Order item changed on another terminal.',
+          details: { entity: 'pos-order-item', documentId: existing.documentId, serverRevision: currentRevision, serverState: existing },
+        },
+      };
+      return;
+    }
     if (existing.menuItem?.soldByWeight === true) {
       if (data.quantity !== undefined && Number(data.quantity) !== 1) {
         return ctx.badRequest('Weighed items must stay at quantity 1; update the weight in grams.')
@@ -184,6 +213,11 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
         },
       };
     }
+
+    ctx.request.body = {
+      ...ctx.request.body,
+      data: { ...(ctx.request.body?.data ?? data), syncRevision: currentRevision + 1 },
+    };
 
     return super.update(ctx);
   },

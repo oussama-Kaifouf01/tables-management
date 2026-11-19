@@ -1,0 +1,57 @@
+const ALLOWED_PREFIXES = [
+  '/api/users/me',
+  '/api/restaurants/me',
+  '/api/pos',
+  '/api/pos-order',
+  '/api/pos-payment',
+  '/api/menu-',
+  '/api/dietary-tags',
+  '/api/tables',
+  '/api/areas',
+  '/api/bookings',
+  '/api/booking-pre-order-items',
+  '/api/opening-hours',
+];
+
+export default (_config: unknown, { strapi }: { strapi: any }) => async (ctx: any, next: () => Promise<void>) => {
+  const header = String(ctx.request.headers.authorization ?? '');
+  if (!header.startsWith('Bearer ')) return next();
+  const token = header.slice(7).trim();
+  let payload: any;
+  try {
+    payload = await strapi.plugin('users-permissions').service('jwt').verify(token);
+  } catch {
+    return next();
+  }
+  if (payload?.tokenType !== 'pos_device') return next();
+
+  const path = String(ctx.path ?? '');
+  if (path.startsWith('/api/pos-device-enrollment') || path.startsWith('/api/pos-devices')) {
+    ctx.status = 403;
+    ctx.body = { error: { status: 403, name: 'ForbiddenError', message: 'POS devices cannot administer device enrollment.' } };
+    return;
+  }
+  if (!ALLOWED_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    ctx.status = 403;
+    ctx.body = { error: { status: 403, name: 'ForbiddenError', message: 'This POS device cannot access portal APIs.' } };
+    return;
+  }
+
+  const device = await strapi.documents('api::pos-device.pos-device').findOne({
+    documentId: payload.posDeviceId,
+    fields: ['documentId', 'status', 'tokenVersion'],
+    populate: { restaurant: { fields: ['documentId'] } },
+  });
+  if (!device || device.status !== 'active' || Number(device.tokenVersion) !== Number(payload.tokenVersion)) {
+    ctx.status = 401;
+    ctx.body = { error: { status: 401, name: 'UnauthorizedError', message: 'This POS device has been revoked.' } };
+    return;
+  }
+  if (device.restaurant?.documentId !== payload.restaurantId) {
+    ctx.status = 401;
+    ctx.body = { error: { status: 401, name: 'UnauthorizedError', message: 'POS device restaurant scope is invalid.' } };
+    return;
+  }
+  ctx.state.posDevice = { documentId: device.documentId, restaurantId: payload.restaurantId };
+  await next();
+};

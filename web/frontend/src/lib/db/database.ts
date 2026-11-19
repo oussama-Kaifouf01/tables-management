@@ -23,6 +23,21 @@ export interface QueuedOp {
   tempId?: string
   /** Resolved real documentIds from earlier ops in this session, keyed by tempId */
   resolvedIds?: Record<string, string>
+  /** Stable idempotency key sent with create operations and retained across retries. */
+  idempotencyKey: string
+  /** Optional optimistic-concurrency revision captured before the local mutation. */
+  baseRevision?: number
+}
+
+export interface SyncConflict {
+  id: string
+  operationId: string
+  path: string
+  localBody?: unknown
+  serverState?: unknown
+  message: string
+  createdAt: number
+  resolvedAt?: number
 }
 
 // ---------------------------------------------------------------------------
@@ -43,6 +58,7 @@ export class AppDatabase extends Dexie {
   preOrderItems!: Table<BookingPreOrderItem, string>
   posOrders!: Table<POSOrder, string>
   syncQueue!: Table<QueuedOp, string>
+  syncConflicts!: Table<SyncConflict, string>
 
   constructor() {
     super('tablesmanagement')
@@ -82,6 +98,15 @@ export class AppDatabase extends Dexie {
       customerOrders: 'documentId, date, status',
       preOrderItems: 'documentId, bookingDocumentId, orderDocumentId',
     })
+
+    this.version(7).stores({
+      syncQueue: 'id, idempotencyKey, createdAt',
+      syncConflicts: 'id, operationId, createdAt, resolvedAt',
+    }).upgrade(async (transaction) => {
+      await transaction.table('syncQueue').toCollection().modify((operation: QueuedOp) => {
+        operation.idempotencyKey = operation.idempotencyKey || operation.id
+      })
+    })
   }
 }
 
@@ -101,5 +126,6 @@ export async function clearDb(): Promise<void> {
     db.preOrderItems.clear(),
     db.posOrders.clear(),
     db.syncQueue.clear(),
+    db.syncConflicts.clear(),
   ])
 }

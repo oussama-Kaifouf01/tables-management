@@ -39,7 +39,9 @@ The main web app lives in `web/frontend/`.
 | `/:slug` | `PublicBookingPage.tsx` | Public customer page |
 | `/:slug/orders/:id` | `PublicBookingPage.tsx` | Public order status page |
 
-`terminal.html` is a separate Vite entry point intended for standalone POS channels. It shares the existing POS components, authentication, offline data, and backend APIs, but does not bundle the dashboard layout or expose portal navigation.
+`terminal.html` is a separate Vite entry point intended for standalone POS channels. It shares the existing POS components, offline data, and backend APIs, but does not bundle the dashboard layout or expose portal navigation. A fresh terminal displays a one-time enrollment code instead of the owner login form. The owner approves that code from Ordevo Network, after which the terminal stores a restricted device token.
+
+The POS offline database is IndexedDB/Dexie today (SQLite will be used by packaged native shells). Queued POS item creates carry a stable client request id so retries cannot duplicate an item. Updates carry a server revision; a `409` is retained as a local sync conflict instead of overwriting newer server state or deleting the local sale.
 
 ## Data Access Pattern
 

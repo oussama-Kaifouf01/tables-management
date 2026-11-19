@@ -44,11 +44,13 @@ function resolveBody(body: unknown, resolvedIds: Record<string, string>): unknow
 
 export const queueManager = {
   async enqueue(
-    op: Omit<import('@/lib/db/database').QueuedOp, 'id' | 'createdAt' | 'retries'>,
+    op: Omit<import('@/lib/db/database').QueuedOp, 'id' | 'idempotencyKey' | 'createdAt' | 'retries'> & { idempotencyKey?: string },
   ): Promise<void> {
+    const id = crypto.randomUUID()
     await db.syncQueue.add({
       ...op,
-      id: crypto.randomUUID(),
+      id,
+      idempotencyKey: op.idempotencyKey ?? id,
       createdAt: Date.now(),
       retries: 0,
     })
@@ -171,7 +173,37 @@ export const queueManager = {
             }
           }
         }
+
+        const updatedItemMatch = op.method === 'PUT' && resolvedPath.match(/^\/api\/pos-order-items\/([^/]+)$/)
+        if (updatedItemMatch) {
+          const serverItem = (result as any)?.data
+          if (serverItem) {
+            const allOrders = await db.posOrders.toArray()
+            const parentOrder = allOrders.find((order) => order.orderItems?.some((item) => item.documentId === updatedItemMatch[1]))
+            if (parentOrder) {
+              await db.posOrders.update(parentOrder.documentId, {
+                orderItems: parentOrder.orderItems.map((item) => item.documentId === updatedItemMatch[1]
+                  ? { ...item, ...serverItem, menuItem: serverItem.menuItem ?? item.menuItem, variant: serverItem.variant ?? item.variant }
+                  : item),
+              })
+            }
+          }
+        }
       } catch (err) {
+        if (err instanceof StrapiError && err.status === 409) {
+          await db.syncConflicts.put({
+            id: crypto.randomUUID(),
+            operationId: op.id,
+            path: resolvedPath,
+            localBody: resolvedBody,
+            serverState: err.details,
+            message: err.message,
+            createdAt: Date.now(),
+          })
+          failed++
+          toDelete.push(op.id)
+          continue
+        }
         const isClientError = err instanceof StrapiError && err.status < 500
         const exhausted = op.retries + 1 >= MAX_RETRIES
 

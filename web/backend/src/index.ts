@@ -39,6 +39,7 @@ const CONTENT_TYPES = [
   'cash-session',
   'pos-audit-log',
   'pos-day-session',
+  'pos-device',
   'device-push-token',
   'demo-request',
 ];
@@ -95,6 +96,7 @@ const ASSISTANT_ACTIONS = [
 ];
 
 const RECEIVER_LOGIN_ACTIONS = ['create'];
+const POS_DEVICE_ACTIONS = ['approveEnrollment', 'listDevices', 'revokeDevice'];
 
 const POS_ACTIONS = [
   'scanMenu',
@@ -831,7 +833,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v49' });
+  const marker = await pluginStore.get({ key: 'permissions_v50' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -917,6 +919,16 @@ async function configurePermissions(strapi: Core.Strapi) {
         await permissionQuery.create({
           data: { action: actionStr, role: authenticatedRole.id },
         });
+      }
+    }
+
+    for (const action of POS_DEVICE_ACTIONS) {
+      const actionStr = `api::pos-device.pos-device.${action}`;
+      const existing = await permissionQuery.findOne({
+        where: { action: actionStr, role: authenticatedRole.id },
+      });
+      if (!existing) {
+        await permissionQuery.create({ data: { action: actionStr, role: authenticatedRole.id } });
       }
     }
 
@@ -1023,7 +1035,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v49', value: true });
+  await pluginStore.set({ key: 'permissions_v50', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 

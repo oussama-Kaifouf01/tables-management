@@ -30,6 +30,7 @@ export default ({ env }) => {
     },
     'strapi::poweredBy',
     'strapi::query',
+    'global::pos-device-scope',
     {
       name: 'strapi::body',
       config: { includeUnparsed: true },
