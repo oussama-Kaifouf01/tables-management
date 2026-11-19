@@ -1,0 +1,61 @@
+name: Deliver Expo POS
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Build a binary or publish an OTA update
+        required: true
+        type: choice
+        options: [update, build]
+      channel:
+        description: Expo delivery channel
+        required: true
+        type: choice
+        options: [preview, staging, production]
+      platform:
+        description: Binary build platform (ignored for updates)
+        required: true
+        type: choice
+        options: [all, android, ios]
+        default: all
+      message:
+        description: Release message
+        required: false
+        type: string
+
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_PUBLIC_EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
+      EXPO_PUBLIC_POS_URL: https://app.sheanswers.com/terminal.html
+    defaults:
+      run:
+        working-directory: apps/pos-expo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/pos-expo/package-lock.json
+      - run: npm ci
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Publish OTA update
+        if: inputs.action == 'update'
+        env:
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+          RELEASE_MESSAGE: ${{ inputs.message }}
+        run: |
+          if [ -z "$RELEASE_MESSAGE" ]; then RELEASE_MESSAGE="POS $RELEASE_CHANNEL update"; fi
+          npx eas update --channel "$RELEASE_CHANNEL" --message "$RELEASE_MESSAGE" --non-interactive
+      - name: Build native binary
+        if: inputs.action == 'build'
+        env:
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+          RELEASE_PLATFORM: ${{ inputs.platform }}
+        run: npx eas build --platform "$RELEASE_PLATFORM" --profile "$RELEASE_CHANNEL" --non-interactive --no-wait

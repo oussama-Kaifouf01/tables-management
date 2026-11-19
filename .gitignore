@@ -4,6 +4,7 @@ node_modules/
 # Build outputs
 dist/
 build/
+.expo/
 *.tsbuildinfo
 
 # Environment and secrets

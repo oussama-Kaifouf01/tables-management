@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { MonitorSmartphone, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { STRAPI_BASE_URL } from '@/config/api'
+import { getNativeShell, sendCredentialsToNative } from '@/lib/nativeShell'
 import { storage } from '@/utils/storage'
 
 type Enrollment = {
@@ -46,10 +47,13 @@ export default function TerminalEnrollmentPage() {
     setLoading(true)
     setError('')
     try {
+      const nativeShell = getNativeShell()
       const data = await post<Enrollment>('/api/pos-device-enrollment/start', {
-        deviceId: deviceId(),
-        deviceName: navigator.userAgent.includes('Windows') ? 'Windows POS' : 'POS terminal',
-        platform: 'web',
+        deviceId: nativeShell?.deviceId ?? deviceId(),
+        deviceName: nativeShell
+          ? `${nativeShell.platform === 'ios' ? 'iPad' : 'Android'} POS`
+          : navigator.userAgent.includes('Windows') ? 'Windows POS' : 'Web POS',
+        platform: nativeShell?.platform ?? 'web',
       })
       setEnrollment(data)
     } catch (cause) {
@@ -79,6 +83,7 @@ export default function TerminalEnrollmentPage() {
         storage.setToken(result.jwt)
         storage.setUser(result.user)
         localStorage.setItem('ordevo_pos_device', JSON.stringify(result.device))
+        sendCredentialsToNative({ jwt: result.jwt, user: result.user, device: result.device })
         window.location.reload()
       } catch (cause) {
         window.clearInterval(timer)

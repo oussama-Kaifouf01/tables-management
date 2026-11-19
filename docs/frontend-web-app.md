@@ -43,6 +43,8 @@ The main web app lives in `web/frontend/`.
 
 The POS offline database is IndexedDB/Dexie today (SQLite will be used by packaged native shells). Queued POS item creates carry a stable client request id so retries cannot duplicate an item. Updates carry a server revision; a `409` is retained as a local sync conflict instead of overwriting newer server state or deleting the local sale.
 
+The Expo Android/iOS/iPadOS shell lives in `apps/pos-expo`. It loads the same `terminal.html` entry, supplies a stable native device identity during enrollment, and mirrors the device-scoped credentials into the operating system SecureStore. Expo EAS profiles provide development, preview, staging, and production channels. Native printer, NFC, and SQLite commands extend the same shell bridge; they are not separate POS implementations.
+
 ## Data Access Pattern
 
 - API helpers live in `web/frontend/src/lib/strapi.ts`.

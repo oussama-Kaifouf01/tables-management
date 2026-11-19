@@ -1,0 +1,28 @@
+type NativePlatform = 'android' | 'ios'
+
+type NativeShellWindow = Window & {
+  __ORDEVO_NATIVE__?: {
+    platform: NativePlatform
+    deviceId: string
+    version: number
+  }
+  ReactNativeWebView?: {
+    postMessage(message: string): void
+  }
+}
+
+function nativeWindow(): NativeShellWindow {
+  return window as NativeShellWindow
+}
+
+export function getNativeShell() {
+  return nativeWindow().__ORDEVO_NATIVE__ ?? null
+}
+
+export function sendCredentialsToNative(payload: { jwt: string; user: unknown; device: unknown }): void {
+  nativeWindow().ReactNativeWebView?.postMessage(JSON.stringify({ type: 'ordevo:credentials', payload }))
+}
+
+export function clearNativeCredentials(): void {
+  nativeWindow().ReactNativeWebView?.postMessage(JSON.stringify({ type: 'ordevo:logout' }))
+}

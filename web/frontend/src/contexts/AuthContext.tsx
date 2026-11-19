@@ -5,6 +5,7 @@ import { storage } from '../utils/storage';
 import { strapiGet } from '@/lib/strapi';
 import { useAppStore } from '@/lib/store/useAppStore';
 import { clearDb } from '@/lib/db/database';
+import { clearNativeCredentials } from '@/lib/nativeShell';
 import i18next, { applyRTL } from '@/lib/i18n';
 import type {
   LoginCredentials,
@@ -82,6 +83,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           } catch {
             // Token is invalid, clear storage
             storage.clear();
+            clearNativeCredentials();
             clearDb().catch(console.error);
             const store = useAppStore.getState();
             store.setRestaurantId(null);
@@ -100,6 +102,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         }
       } catch {
         storage.clear();
+        clearNativeCredentials();
         setState({
           user: null,
           token: null,
@@ -170,6 +173,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const logout = useCallback((): void => {
     storage.clear();
+    clearNativeCredentials();
     clearDb().catch(console.error);
     const store = useAppStore.getState();
     store.setRestaurantId(null);
