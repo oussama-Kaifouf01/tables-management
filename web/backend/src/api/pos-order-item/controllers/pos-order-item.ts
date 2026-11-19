@@ -44,7 +44,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     const clientRequestId = typeof data.clientRequestId === 'string' ? data.clientRequestId.trim() : '';
 
     if (clientRequestId) {
-      const existing = await strapi.documents('api::pos-order-item.pos-order-item').findMany({
+      const existing: any[] = await (strapi.documents('api::pos-order-item.pos-order-item') as any).findMany({
         filters: { clientRequestId: { $eq: clientRequestId } },
         populate: { order: { populate: { restaurant: { fields: ['documentId'] } } }, menuItem: true, variant: true },
         pagination: { pageSize: 1 },

@@ -128,9 +128,10 @@ export default {
       restaurant: restaurant.documentId,
       user: userId,
     };
+    const deviceDocuments: any = strapi.documents('api::pos-device.pos-device' as any);
     const device = existing?.[0]
-      ? await strapi.documents('api::pos-device.pos-device' as any).update({ documentId: existing[0].documentId, data })
-      : await strapi.documents('api::pos-device.pos-device' as any).create({ data });
+      ? await deviceDocuments.update({ documentId: existing[0].documentId, data })
+      : await deviceDocuments.create({ data });
 
     enrollment.approvedAt = new Date().toISOString();
     enrollment.userId = userId;
@@ -197,7 +198,8 @@ export default {
       pagination: { pageSize: 1 },
     });
     if (!rows?.[0]) return ctx.notFound('POS device not found.');
-    const device = await strapi.documents('api::pos-device.pos-device' as any).update({
+    const deviceDocuments: any = strapi.documents('api::pos-device.pos-device' as any);
+    const device = await deviceDocuments.update({
       documentId: rows[0].documentId,
       data: { status: 'revoked', tokenVersion: Number(rows[0].tokenVersion ?? 1) + 1 },
     });
