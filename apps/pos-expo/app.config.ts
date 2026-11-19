@@ -1,6 +1,6 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config'
 
-const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID
+const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? '5794cd14-d2b4-4256-aaa0-e270fb30b5d9'
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -20,13 +20,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: true,
     bundleIdentifier: 'com.sheanswers.ordevo.pos',
     infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
       NSBluetoothAlwaysUsageDescription: 'Ordevo POS uses Bluetooth to connect to receipt printers and supported peripherals.',
       NFCReaderUsageDescription: 'Ordevo POS uses NFC for supported restaurant payment and identification peripherals.',
     },
   },
   android: {
     package: 'com.sheanswers.ordevo.pos',
-    versionCode: 1,
     permissions: [
       'android.permission.BLUETOOTH_CONNECT',
       'android.permission.BLUETOOTH_SCAN',
