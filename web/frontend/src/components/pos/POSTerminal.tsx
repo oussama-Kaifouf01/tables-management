@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback, memo, useEffect, useRef, type ReactNode } from 'react'
-import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Check, Scale, Puzzle, ChevronRight } from 'lucide-react'
+import { ArrowLeft, Search, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Check, Scale, Puzzle, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Modal } from '@/components/ui/Modal'
@@ -10,7 +10,6 @@ import {
   usePOSOrders,
   usePOSOrder,
   useCreatePOSOrder,
-  useSendToKitchen,
   useVoidOrder,
   useRemoveOrderItem,
   useAddOrderItem,
@@ -43,15 +42,6 @@ const TILE_COLORS = [
   'bg-indigo-600 active:bg-indigo-500',
   'bg-red-600    active:bg-red-500',
 ]
-
-const STATUS_DOT: Record<string, string> = {
-  pending:     'bg-[var(--color-text-muted)]',
-  sent:        'bg-amber-400',
-  in_progress: 'bg-orange-400',
-  ready:       'bg-green-400',
-  served:      'bg-blue-400',
-  voided:      'bg-red-400',
-}
 
 const ORDER_STATUS_COLOR: Record<string, string> = {
   open:           'bg-green-500/15 text-green-400',
@@ -272,7 +262,6 @@ const OrderRow = memo(function OrderRow({
       color,
       selected && 'ring-2 ring-inset ring-white/70',
     )}>
-      <div className={`h-2 w-2 rounded-full shrink-0 ${STATUS_DOT[item.status] ?? 'bg-gray-500'}`} />
       <div className="min-w-0 flex-1 whitespace-normal break-words text-sm font-bold leading-4 text-white">
         <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-white/80">{item.menuItem?.category?.name ?? 'Uncategorized'}</span>
         <span className="mr-1 font-bold text-white/80">
@@ -663,7 +652,6 @@ export function POSTerminal({
   const updateQty    = useUpdateOrderItemQty()
   const updateItem   = useUpdateOrderItem()
   const removeItem   = useRemoveOrderItem()
-  const sendKitchen  = useSendToKitchen()
   const voidOrderMut = useVoidOrder()
 
   // ── Derived ───────────────────────────────────────────────────────────────
@@ -687,7 +675,6 @@ export function POSTerminal({
     })) ?? []
     return groupDuplicateTicketLines(activeItems)
   }, [allItems, order?.orderItems])
-  const pendingCount = orderItems.filter((i) => i.status === 'pending').length
   const totalItemCount = orderItems.reduce((s, i) => s + i.quantity, 0)
   const grossTotal   = orderItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0)
   const isSyncPending = !!activeOrder?.documentId.startsWith('temp-')
@@ -1114,22 +1101,6 @@ export function POSTerminal({
           {/* Action buttons */}
           {activeOrder && (
             <div className="shrink-0 flex flex-col gap-2 p-3 border-t border-[var(--color-border-subtle)] sm:flex-row">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={pendingCount === 0}
-                loading={sendKitchen.isPending}
-                onClick={() => sendKitchen.mutate(activeOrder.documentId)}
-                className="w-full justify-center sm:w-auto sm:flex-none"
-              >
-                <Send className="h-4 w-4" />
-                Kitchen
-                {pendingCount > 0 && (
-                  <span className="ml-1 text-xs bg-[var(--color-accent-amber)]/20 text-[var(--color-accent-amber)] rounded-full px-1.5 py-0.5">
-                    {pendingCount}
-                  </span>
-                )}
-              </Button>
               <Button
                 className="w-full justify-center sm:flex-1"
                 disabled={orderItems.length === 0 || activeOrder.status === 'voided'}
