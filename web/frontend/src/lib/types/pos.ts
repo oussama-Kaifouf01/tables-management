@@ -129,6 +129,7 @@ export interface POSPayment {
 export interface POSOrder {
   id: number
   documentId: string
+  clientRequestId?: string | null
   syncRevision?: number
   bookosId: string
   status: POSOrderStatus

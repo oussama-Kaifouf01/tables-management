@@ -26,6 +26,7 @@ import { useAppStore } from '@/lib/store/useAppStore'
 import { db } from '@/lib/db/database'
 import { normalizeMenuItem, normalizeMenuItems } from '@/lib/utils/pos'
 import { toast } from 'sonner'
+import { startLocalOrderRecording, stopLocalOrderRecording } from '@/lib/pos/localVideoRecorder'
 
 // ── Tax class → rate helper ────────────────────────────────────────────────────
 export const TAX_CLASS_RATE: Record<string, number> = {
@@ -666,6 +667,7 @@ export function useCreatePOSOrder() {
       const tempOrder: POSOrder = {
         id: -1,
         documentId: tempId,
+        clientRequestId: tempId,
         bookosId: `pos-${Date.now()}`,
         status: 'open',
         covers: data.covers ?? null,
@@ -682,6 +684,7 @@ export function useCreatePOSOrder() {
         tableDocId: data.tableDocumentId ?? '',
       }
       await db.posOrders.put(tempOrder)
+      void startLocalOrderRecording(tempId, tempOrder.openedAt).catch((error) => console.warn('Local POS recording did not start:', error))
       await queueManager.enqueue({
         method: 'POST',
         path: '/api/pos/orders',
@@ -714,6 +717,7 @@ export function useSendToKitchen() {
       const order = await db.posOrders.get(orderDocumentId)
       if (!order) throw new Error('Order not found')
       const now = new Date().toISOString()
+      const recordingOrderId = order.clientRequestId || orderDocumentId
       const pendingCount = order.orderItems.filter((i) => i.status === 'pending').length
       await db.posOrders.update(orderDocumentId, {
         status: 'sent',
@@ -727,6 +731,7 @@ export function useSendToKitchen() {
         body: {},
       })
       if (isOnline) syncService.processQueue(qc).catch(console.error)
+      void stopLocalOrderRecording(recordingOrderId, now, 30).catch((error) => console.warn('Local POS recording did not stop:', error))
       return pendingCount
     },
     onSuccess: (count) => {
@@ -743,6 +748,8 @@ export function useVoidOrder() {
 
   return useMutation({
     mutationFn: async (orderDocumentId: string) => {
+      const existingOrder = await db.posOrders.get(orderDocumentId)
+      const recordingOrderId = existingOrder?.clientRequestId || orderDocumentId
       if (orderDocumentId.startsWith('temp-')) {
         await db.transaction('rw', db.posOrders, db.syncQueue, async () => {
           const queued = await db.syncQueue
@@ -751,12 +758,14 @@ export function useVoidOrder() {
           if (queued.length) await db.syncQueue.bulkDelete(queued as string[])
           await db.posOrders.delete(orderDocumentId)
         })
+        void stopLocalOrderRecording(recordingOrderId, new Date().toISOString(), 30).catch((error) => console.warn('Local POS recording did not stop:', error))
         return
       }
       await db.posOrders.update(orderDocumentId, {
         status: 'voided',
         closedAt: new Date().toISOString(),
       })
+      void stopLocalOrderRecording(recordingOrderId, new Date().toISOString(), 30).catch((error) => console.warn('Local POS recording did not stop:', error))
       await queueManager.enqueue({
         method: 'POST',
         path: `/api/pos/orders/${orderDocumentId}/void`,

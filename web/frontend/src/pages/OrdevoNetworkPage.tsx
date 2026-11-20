@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { Activity, Camera, Check, Clock3, Copy, Eye, KeyRound, MonitorSmartphone, QrCode, Radio, RefreshCw, ShieldOff, Smartphone, Wifi, WifiOff } from 'lucide-react'
+import { Activity, Camera, Check, Clock3, Copy, Eye, KeyRound, MonitorSmartphone, QrCode, Radio, RefreshCw, ShieldOff, Smartphone, Video, Wifi, WifiOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -12,6 +12,7 @@ import { usePOSDevices, useRevokePOSDevice } from '@/lib/queries/usePOSDevices'
 import { strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
 import { cn } from '@/lib/utils'
 import { formatRelative } from '@/lib/utils/date'
+import { checkLocalRecorder, DEFAULT_LOCAL_RECORDER_CONFIG, getLocalRecorderConfig, saveLocalRecorderConfig, type LocalRecorderConfig } from '@/lib/pos/localVideoRecorder'
 
 type ReceiverLoginQr = {
   code: string
@@ -146,6 +147,8 @@ export default function OrdevoNetworkPage() {
   const [selectedCamera, setSelectedCamera] = useState<any>(null)
   const [cameraPreview, setCameraPreview] = useState<{ hls?: string; coverUrl?: string } | null>(null)
   const [imouLoading, setImouLoading] = useState(false)
+  const [recorder, setRecorder] = useState<LocalRecorderConfig>(() => typeof window === 'undefined' ? DEFAULT_LOCAL_RECORDER_CONFIG : getLocalRecorderConfig())
+  const [recorderLoading, setRecorderLoading] = useState(false)
   const devicesQuery = useReceiverDevices()
   const posDevicesQuery = usePOSDevices()
   const revokePOSDevice = useRevokePOSDevice()
@@ -207,6 +210,22 @@ export default function OrdevoNetworkPage() {
     setImouLoading(true)
     try { const response = await strapiPost<any>('/api/pos/imou/preview', {}); setCameraPreview(response.data) }
     catch (error: any) { toast.error(error.message ?? 'Preview unavailable') } finally { setImouLoading(false) }
+  }
+
+  function saveRecorder() {
+    saveLocalRecorderConfig(recorder)
+    toast.success('Video replay provider saved on this POS device')
+  }
+
+  async function testRecorder() {
+    saveLocalRecorderConfig(recorder)
+    setRecorderLoading(true)
+    try {
+      const status = await checkLocalRecorder()
+      if (!status.ffmpeg) throw new Error('Recorder found, but FFmpeg is not installed')
+      toast.success(status.activeOrderIds.length ? `Recorder connected · ${status.activeOrderIds.length} active recording(s)` : 'Local recorder connected')
+    } catch (error: any) { toast.error(error.message ?? 'Local recorder unavailable') }
+    finally { setRecorderLoading(false) }
   }
 
   useEffect(() => {
@@ -341,6 +360,14 @@ export default function OrdevoNetworkPage() {
       </div>
 
       <Card>
+        <CardHeader><CardTitle className="flex items-center gap-2"><Video className="h-5 w-5 text-[var(--color-accent-amber)]" /> POS video replay</CardTitle><CardDescription>Choose how this POS captures and retrieves video for order lifecycle events. The selection is device-specific.</CardDescription></CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-2 md:grid-cols-[220px_1fr_auto]"><select value={recorder.provider} onChange={(event) => setRecorder((value) => ({ ...value, provider: event.target.value as LocalRecorderConfig['provider'] }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2"><option value="imou">Imou Cloud / SD API</option><option value="local_rtsp">Local RTSP recorder</option><option value="disabled">Disabled</option></select><p className="self-center text-sm text-[var(--color-text-muted)]">{recorder.provider === 'local_rtsp' ? 'Starts with the first order item and stops 30 seconds after submission.' : recorder.provider === 'imou' ? 'Retrieves recordings from the linked Imou camera.' : 'Lifecycle events will not offer video replay.'}</p><Button onClick={saveRecorder}>Save provider</Button></div>
+          {recorder.provider === 'local_rtsp' && <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-3"><div className="grid gap-2 md:grid-cols-2"><input value={recorder.agentUrl} onChange={(event) => setRecorder((value) => ({ ...value, agentUrl: event.target.value }))} placeholder="http://127.0.0.1:17871" className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><input type="password" value={recorder.apiKey} onChange={(event) => setRecorder((value) => ({ ...value, apiKey: event.target.value }))} placeholder="Local recorder API key" className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><input type="password" value={recorder.rtspUrl} onChange={(event) => setRecorder((value) => ({ ...value, rtspUrl: event.target.value }))} placeholder="rtsp://admin:password@camera:554/..." className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 md:col-span-2" /><input value={recorder.cameraName} onChange={(event) => setRecorder((value) => ({ ...value, cameraName: event.target.value }))} placeholder="Camera name" className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><Button variant="secondary" onClick={() => void testRecorder()} loading={recorderLoading}><Radio className="h-4 w-4" /> Test Mac/local recorder</Button></div><p className="text-xs text-[var(--color-text-muted)]">On Mac or Windows, run <code>npm install && npm start</code> inside <code>apps/pos-recorder</code>. FFmpeg is bundled. RTSP credentials stay in this browser and are sent only to the local recorder.</p></div>}
+        </CardContent>
+      </Card>
+
+      {recorder.provider === 'imou' && <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-[var(--color-accent-green)]" /> Pair a POS terminal</CardTitle>
           <CardDescription>Enter the one-time code displayed by the Windows, iPad, Android, or web POS.</CardDescription>
@@ -359,7 +386,7 @@ export default function OrdevoNetworkPage() {
             <Button onClick={() => void approvePOS()} loading={approvingPOS}>Approve POS</Button>
           </div>
         </CardContent>
-      </Card>
+      </Card>}
 
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><Camera className="h-5 w-5 text-[var(--color-accent-amber)]" /> Imou Life camera</CardTitle><CardDescription>Connect the Open Platform app, choose the POS camera, and retrieve video around every order lifecycle timestamp.</CardDescription></CardHeader>

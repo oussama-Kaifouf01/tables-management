@@ -32,6 +32,7 @@ import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { restaurantFromResponse } from '@/lib/pos/currency'
 import { toast } from 'sonner'
 import { strapiPost } from '@/lib/strapi'
+import { getLocalOrderReplay, getLocalRecorderConfig } from '@/lib/pos/localVideoRecorder'
 
 type ReportTab = 'history' | 'analytics'
 
@@ -179,9 +180,20 @@ function OrderHistoryDetail({ order, money, onPay }: { order: POSOrder; money: (
   const watchReplay = async (event: any) => {
     setPlaybackLoading(event.documentId)
     try {
-      const response = await strapiPost<{ url: string }>('/api/pos/imou/playback', { timestamp: event.cameraTimestamp || event.occurredAt, recordType: 'localRecord' })
-      if (!response.data?.url) throw new Error('No recording was returned for this timestamp')
-      setPlayback({ url: response.data.url, label: `${EVENT_LABELS[event.action] ?? event.action} · ${format(new Date(event.occurredAt), 'HH:mm:ss')}` })
+      const timestamp = event.cameraTimestamp || event.occurredAt
+      const recorder = getLocalRecorderConfig()
+      let url = ''
+      if (recorder.provider === 'disabled') {
+        throw new Error('Video replay is disabled on this POS device')
+      } else if (recorder.provider === 'local_rtsp') {
+        const response = await getLocalOrderReplay(order.clientRequestId || order.documentId, timestamp)
+        url = response?.url ?? ''
+      } else {
+        const response = await strapiPost<{ url: string }>('/api/pos/imou/playback', { timestamp, recordType: 'localRecord' })
+        url = response.data?.url ?? ''
+      }
+      if (!url) throw new Error('No recording was returned for this timestamp')
+      setPlayback({ url, label: `${EVENT_LABELS[event.action] ?? event.action} · ${format(new Date(event.occurredAt), 'HH:mm:ss')}` })
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Camera replay unavailable') }
     finally { setPlaybackLoading(null) }
   }
