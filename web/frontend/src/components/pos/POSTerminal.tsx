@@ -231,6 +231,7 @@ const OrderRow = memo(function OrderRow({
   item,
   selected,
   saving,
+  color,
   money,
   onSelect,
   onQuantityChange,
@@ -242,6 +243,7 @@ const OrderRow = memo(function OrderRow({
   item: POSOrderItem
   selected: boolean
   saving: boolean
+  color: string
   money: (amount: number) => string
   onSelect: () => void
   onQuantityChange: (quantity: number) => void
@@ -250,8 +252,6 @@ const OrderRow = memo(function OrderRow({
   onExtraQuantityChange: (option: POSSelectedOption, quantity: number) => void
   onRemove: () => void
 }) {
-  const inputMode = usePOSPreferencesStore((state) => state.inputMode)
-  const isTouchscreen = inputMode === 'touchscreen'
   const options = selectedOptions(item.modifiers)
   return (
     <div>
@@ -268,40 +268,43 @@ const OrderRow = memo(function OrderRow({
       }}
       aria-pressed={selected}
       className={cn(
-      'group flex min-h-10 items-start gap-2 rounded-[var(--radius-sm)] px-2 py-2 transition-colors',
-      selected ? 'bg-[var(--color-accent-amber-dim)] ring-1 ring-[var(--color-accent-amber)]/40' : 'hover:bg-[var(--color-bg-elevated)]',
+      'group flex min-h-10 items-start gap-1.5 rounded-[var(--radius-sm)] px-2 py-1.5 text-white transition-colors',
+      color,
+      selected && 'ring-2 ring-inset ring-white/70',
     )}>
       <div className={`h-2 w-2 rounded-full shrink-0 ${STATUS_DOT[item.status] ?? 'bg-gray-500'}`} />
-      <span className="min-w-0 flex-1 whitespace-normal break-words text-sm leading-5 text-[var(--color-text-primary)]">
-        <span className="text-[var(--color-text-muted)] mr-1">
+      <div className="min-w-0 flex-1 whitespace-normal break-words text-sm leading-4 text-white">
+        <span className="mb-0.5 block text-[9px] font-semibold uppercase tracking-wide text-white/70">{item.menuItem?.category?.name ?? 'Uncategorized'}</span>
+        <span className="mr-1 text-white/70">
           {item.weightGrams != null
             ? item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`
             : `${item.quantity}×`}
         </span>
         {item.menuItem?.name}
         {item.variant && (
-          <span className="text-[var(--color-text-muted)] ml-1 text-xs">({item.variant.name})</span>
+          <span className="ml-1 text-xs text-white/70">({item.variant.name})</span>
         )}
         {item.notes && (
-          <span className="text-[var(--color-text-muted)] ml-1 text-xs italic">{item.notes}</span>
+          <span className="ml-1 text-xs italic text-white/70">{item.notes}</span>
         )}
-      </span>
+      </div>
       <div className={cn(
-        'flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-0.5',
+        'flex shrink-0 items-center gap-0.5 rounded-[var(--radius-sm)] bg-black/25 p-0.5',
         !selected && 'invisible pointer-events-none',
       )} aria-hidden={!selected}>
-          {item.weightGrams == null && <button
+          <button
             type="button"
-            aria-label="Decrease item quantity"
+            aria-label={item.quantity <= 1 ? `Remove ${item.menuItem?.name ?? 'item'}` : 'Decrease item quantity'}
             onClick={(event) => {
               event.stopPropagation()
-              onQuantityChange(Math.max(1, item.quantity - 1))
+              if (item.quantity <= 1) onRemove()
+              else onQuantityChange(item.quantity - 1)
             }}
-            disabled={item.quantity <= 1 || saving}
-            className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={saving}
+            className="flex h-6 w-6 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-40"
           >
-            <Minus className="h-3.5 w-3.5" />
-          </button>}
+            {item.quantity <= 1 ? <X className="h-3 w-3" /> : <Minus className="h-3 w-3" />}
+          </button>
           {item.weightGrams == null && <button
             type="button"
             aria-label="Increase item quantity"
@@ -310,7 +313,7 @@ const OrderRow = memo(function OrderRow({
               onQuantityChange(item.quantity + 1)
             }}
             disabled={saving}
-            className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-6 w-6 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-40"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>}
@@ -322,8 +325,8 @@ const OrderRow = memo(function OrderRow({
               onEditNote()
             }}
             className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] transition-colors hover:bg-[var(--color-bg-elevated)]',
-              item.notes ? 'text-[var(--color-accent-amber)]' : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
+              'flex h-6 w-6 items-center justify-center rounded text-white/80 hover:bg-white/15',
+              item.notes && 'text-white',
             )}
           >
             <StickyNote className="h-3.5 w-3.5" />
@@ -335,33 +338,18 @@ const OrderRow = memo(function OrderRow({
               title="Enter actual scale weight"
               onClick={(event) => { event.stopPropagation(); onEditWeight() }}
               disabled={saving}
-              className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-accent-amber)] transition-colors hover:bg-[var(--color-bg-elevated)] disabled:opacity-50"
+              className="flex h-6 w-6 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-50"
             >
               <Scale className="h-3.5 w-3.5" />
             </button>
           )}
       </div>
-      <span className="text-sm font-medium text-[var(--color-text-primary)] shrink-0">
+      <span className="shrink-0 text-xs font-semibold text-white">
         {money(item.unitPrice * item.quantity)}
         {item.weightIsEstimate && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">est.</span>}
       </span>
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation()
-          onRemove()
-        }}
-        aria-label={`Remove ${item.menuItem?.name ?? 'item'}`}
-        className={cn(
-          'pos-hover-action flex h-8 w-8 shrink-0 items-center justify-center rounded text-[var(--color-text-muted)] transition-colors hover:bg-red-500/10 hover:text-[var(--color-accent-red)]',
-          !isTouchscreen && 'sm:h-6 sm:w-6 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100',
-        )}
-        title="Remove item"
-      >
-        <X className="h-3.5 w-3.5" />
-      </button>
     </div>
-    {options.length > 0 && <div className="ml-5 border-l-2 border-amber-400/40 py-1 pl-3">{options.map((option) => { const quantity = Math.max(1, Number(option.quantity) || 1); return <div key={optionKey(option)} className="flex min-h-8 items-center gap-2 text-xs text-[var(--color-text-secondary)]"><span className="min-w-0 flex-1 whitespace-normal break-words">└ {option.group ? `${option.group}: ` : ''}{option.name}{option.notes ? <span className="block italic text-[var(--color-text-muted)]">{option.notes}</span> : null}</span>{option.group ? <span className="text-[10px] text-[var(--color-text-muted)]">choice</span> : <><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity - 1)} className="h-7 w-7 rounded border border-[var(--color-border-default)]"><Minus className="m-auto h-3 w-3"/></button><b className="w-4 text-center">{quantity}</b><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity + 1)} className="h-7 w-7 rounded border border-[var(--color-border-default)]"><Plus className="m-auto h-3 w-3"/></button></>}</div>})}</div>}
+    {options.length > 0 && <div className="ml-4 border-l-2 border-white/20 pl-2">{options.map((option) => { const quantity = Math.max(1, Number(option.quantity) || 1); return <div key={optionKey(option)} className="flex min-h-6 items-center gap-1.5 py-0.5 text-[11px] text-[var(--color-text-secondary)]"><span className="min-w-0 flex-1 whitespace-normal break-words">└ {option.group ? `${option.group}: ` : ''}{option.name}{option.notes ? <span className="ml-1 italic text-[var(--color-text-muted)]">{option.notes}</span> : null}</span>{option.group ? <span className="text-[9px] text-[var(--color-text-muted)]">choice</span> : <><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity - 1)} className="h-5 w-5 rounded border border-[var(--color-border-default)]">{quantity <= 1 ? <X className="m-auto h-2.5 w-2.5"/> : <Minus className="m-auto h-2.5 w-2.5"/>}</button><b className="w-3 text-center">{quantity}</b><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity + 1)} className="h-5 w-5 rounded border border-[var(--color-border-default)]"><Plus className="m-auto h-2.5 w-2.5"/></button></>}</div>})}</div>}
     </div>
   )
 })
@@ -373,6 +361,7 @@ const OrderItemsList = memo(function OrderItemsList({
   selectedItemId,
   savingItem,
   money,
+  categoryColors,
   onSelectItem,
   onQuantityChange,
   onEditNote,
@@ -385,6 +374,7 @@ const OrderItemsList = memo(function OrderItemsList({
   selectedItemId: string | null
   savingItem: boolean
   money: (amount: number) => string
+  categoryColors: Map<string, string>
   onSelectItem: (documentId: string) => void
   onQuantityChange: (documentId: string, quantity: number) => void
   onEditNote: (documentId: string) => void
@@ -402,6 +392,7 @@ const OrderItemsList = memo(function OrderItemsList({
           selected={selectedItemId === item.documentId}
           savingItem={savingItem}
           money={money}
+          color={item.menuItem?.category ? (categoryColors.get(item.menuItem.category.documentId) ?? 'bg-zinc-600 active:bg-zinc-500') : 'bg-zinc-600 active:bg-zinc-500'}
           onSelectItem={onSelectItem}
           onQuantityChange={onQuantityChange}
           onEditNote={onEditNote}
@@ -420,6 +411,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
   selected,
   savingItem,
   money,
+  color,
   onSelectItem,
   onQuantityChange,
   onEditNote,
@@ -432,6 +424,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
   selected: boolean
   savingItem: boolean
   money: (amount: number) => string
+  color: string
   onSelectItem: (documentId: string) => void
   onQuantityChange: (documentId: string, quantity: number) => void
   onEditNote: (documentId: string) => void
@@ -458,6 +451,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
       selected={selected}
       saving={savingItem}
       money={money}
+      color={color}
       onSelect={handleSelect}
       onQuantityChange={handleQuantityChange}
       onEditNote={handleEditNote}
@@ -907,7 +901,7 @@ export function POSTerminal({
     <div className="flex flex-col h-full bg-[var(--color-bg-base)]">
 
       {/* ── Top bar ──────────────────────────────────────────────────────── */}
-      <div className="shrink-0 flex min-h-14 flex-wrap items-center gap-2 px-3 py-2 sm:gap-3 sm:px-4 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+      <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-1.5 sm:px-4">
         {showBack && (
           <button
             type="button"
@@ -1057,6 +1051,7 @@ export function POSTerminal({
                 selectedItemId={selectedItemId}
                 savingItem={updateItem.isPending}
                 money={money}
+                categoryColors={catColorMap}
                 onSelectItem={setSelectedItemId}
                 onQuantityChange={handleOrderItemQuantityChange}
                 onEditNote={handleEditOrderItemNote}
@@ -1219,7 +1214,7 @@ export function POSTerminal({
                   {eligibleExtras.map((option) => {
                     const picked = selectedOptions(selectedOrderItem?.modifiers ?? null).find((entry) => optionKey(entry) === optionKey(option))
                     const quantity = picked ? Math.max(1, Number(picked.quantity) || 1) : 0
-                    return <div key={optionKey(option)} className={cn('flex min-h-28 flex-col rounded-[var(--radius-lg)] border p-3', picked ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)]')}><div className="flex-1"><p className="font-semibold text-[var(--color-text-primary)]">{option.name}</p><p className="text-xs text-[var(--color-text-muted)]">{option.priceDelta ? `+${money(option.priceDelta)}` : 'Included'}</p></div><div className="mt-3 flex items-center justify-end gap-2"><button type="button" disabled={!picked || updateItem.isPending} onClick={() => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, option, quantity - 1)} className="h-11 w-11 rounded-md border border-[var(--color-border-default)] disabled:opacity-30"><Minus className="m-auto h-4 w-4"/></button><b className="w-6 text-center text-lg">{quantity}</b><button type="button" disabled={updateItem.isPending} onClick={() => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, option, quantity + 1)} className="h-11 w-11 rounded-md bg-amber-400 text-black disabled:opacity-50"><Plus className="m-auto h-4 w-4"/></button></div>{picked?.requiresNote && <POSVisualKeyboardField label="Required detail" value={picked.notes ?? ''} onChange={(notes) => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, picked, quantity, notes)} placeholder={`Describe ${picked.name}`} className="mt-2"/>}</div>
+                    return <div key={optionKey(option)} className={cn('flex min-h-20 flex-wrap items-center gap-2 rounded-[var(--radius-md)] border p-2', picked ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)]')}><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{option.name}</p><p className="text-[11px] text-[var(--color-text-muted)]">{option.priceDelta ? `+${money(option.priceDelta)}` : 'Included'}</p></div><div className="flex shrink-0 items-center gap-1"><button type="button" disabled={!picked || updateItem.isPending} onClick={() => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, option, quantity - 1)} className="h-8 w-8 rounded border border-[var(--color-border-default)] disabled:opacity-30">{quantity <= 1 ? <X className="m-auto h-3.5 w-3.5"/> : <Minus className="m-auto h-3.5 w-3.5"/>}</button><b className="w-5 text-center text-sm">{quantity}</b><button type="button" disabled={updateItem.isPending} onClick={() => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, option, quantity + 1)} className="h-8 w-8 rounded bg-amber-400 text-black disabled:opacity-50"><Plus className="m-auto h-3.5 w-3.5"/></button></div>{picked?.requiresNote && <POSVisualKeyboardField label="Required detail" value={picked.notes ?? ''} onChange={(notes) => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, picked, quantity, notes)} placeholder={`Describe ${picked.name}`} className="mt-1 w-full"/>}</div>
                   })}
                 </div>
               ) : filteredItems.length === 0 ? (

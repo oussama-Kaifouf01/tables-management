@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useRef } from 'react'
+import { useMemo, useEffect, useRef, type ReactNode } from 'react'
 import { format } from 'date-fns'
 import { Layers, ShoppingBag } from 'lucide-react'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -148,7 +148,7 @@ function TableCard({
 
 // ── Main component ────────────────────────────────────────────────────────────
 
-export function POSTablesView({ allowCounterSale = true }: { allowCounterSale?: boolean }) {
+export function POSTablesView({ allowCounterSale = true, terminalHeaderActions }: { allowCounterSale?: boolean; terminalHeaderActions?: ReactNode }) {
   const selectedDocId    = useUIStore((s) => s.posSelectedTableDocumentId)
   const setSelectedDocId = useUIStore((s) => s.setPosSelectedTableDocumentId)
   const currency = usePOSCurrency()
@@ -290,6 +290,7 @@ export function POSTablesView({ allowCounterSale = true }: { allowCounterSale?: 
         tableName="Counter Sale"
         serviceMode="counter"
         onBack={() => setSelectedDocId(null)}
+        headerActions={terminalHeaderActions}
       />
     )
   }
@@ -305,6 +306,7 @@ export function POSTablesView({ allowCounterSale = true }: { allowCounterSale?: 
         tableDocumentId={selectedDocId}
         tableName={name}
         onBack={() => setSelectedDocId(null)}
+        headerActions={terminalHeaderActions}
       />
     )
   }

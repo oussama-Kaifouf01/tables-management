@@ -34,11 +34,13 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   const featurePOS = useAppStore((s) => s.featurePOS)
   const posMode = useAppStore((s) => s.posMode)
   const posTab = useUIStore((s) => s.posTab)
+  const selectedTerminalId = useUIStore((s) => s.posSelectedTableDocumentId)
   const setPosTab = useUIStore((s) => s.setPosTab)
   const posFullscreen = useUIStore((s) => s.posFullscreen)
   const setPosFullscreen = useUIStore((s) => s.setPosFullscreen)
   const inputMode = usePOSPreferencesStore((s) => s.inputMode)
   const isStandalone = posMode === 'standalone'
+  const terminalActive = posTab === 'tables' && (isStandalone || !!selectedTerminalId)
   const tabs = TABS.map((tab) =>
     tab.key === 'tables'
       ? { ...tab, label: isStandalone ? 'Terminal' : 'Tables' }
@@ -120,7 +122,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
             headerActions={fullscreenButton}
           />
         ) : (
-          <POSTablesView allowCounterSale={posMode === 'hybrid'} />
+          <POSTablesView allowCounterSale={posMode === 'hybrid'} terminalHeaderActions={fullscreenButton} />
         )}
       </div>
       <div className={posTab === 'menu' ? 'h-full' : 'hidden'} aria-hidden={posTab !== 'menu'}>
@@ -161,7 +163,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
             : 'h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-7rem)]',
       )}
     >
-      {!posFullscreen && (
+      {!posFullscreen && !terminalActive && (
         <PageHeader
           title="POS System"
           description={isStandalone ? 'Counter sales, menu, and reports' : 'Table orders, menu, and reports'}
@@ -176,7 +178,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
         />
       )}
 
-      {posFullscreen && !isStandalone && (
+      {posFullscreen && !terminalActive && !isStandalone && (
         <div className="flex min-h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
@@ -198,7 +200,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
       )}
 
       {/* Tab bar */}
-      {(!posFullscreen || !isStandalone || posTab !== 'tables') && (
+      {!terminalActive && (
       <div
         className={cn(
           'flex shrink-0 items-center gap-1 overflow-x-auto px-1',
