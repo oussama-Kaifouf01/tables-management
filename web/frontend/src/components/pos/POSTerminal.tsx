@@ -491,7 +491,7 @@ function FocusedOrderItemEditor({
 
         <div className="space-y-2">
           <POSVisualKeyboardField
-            label="Kitchen note"
+            label="Item note"
             value={noteDraft}
             onChange={onNoteDraftChange}
             multiline
