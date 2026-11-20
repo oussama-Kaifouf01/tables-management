@@ -34,6 +34,44 @@ function modifierDocumentIds(input: unknown) {
   return Object.keys(input as Record<string, unknown>).filter(Boolean);
 }
 
+function normalizedMatch(value: unknown) {
+  return String(value ?? '').trim().toLocaleLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+}
+
+async function resolveSelectedOptions(strapiInstance: any, input: unknown, parent: any, restaurantDocumentId: string) {
+  if (!Array.isArray(input)) return null;
+  const directById = new Map((parent.modifiers ?? []).map((modifier: any) => [String(modifier.documentId), modifier]));
+  const childIds = input.map((option: any) => String(option?.menuItemDocumentId ?? '')).filter(Boolean);
+  const children: any[] = childIds.length ? await strapiInstance.documents('api::menu-item.menu-item').findMany({
+    filters: { documentId: { $in: childIds }, restaurant: { documentId: { $eq: restaurantDocumentId } }, orderRole: { $eq: 'child_only' }, deleted: { $ne: true } },
+    fields: ['documentId', 'name', 'basePrice', 'isAvailable', 'extraAppliesToCategories', 'extraAppliesToItems'],
+    pagination: { pageSize: 100 },
+  }) : [];
+  const childById = new Map(children.map((child) => [String(child.documentId), child]));
+  const parentCategories = [parent.category?.documentId, parent.category?.name].map(normalizedMatch);
+  const parentItems = [parent.documentId, parent.name].map(normalizedMatch);
+  const sanitized: any[] = [];
+  for (const raw of input) {
+    const quantity = Math.max(1, Math.min(99, Number(raw?.quantity) || 1));
+    const direct = directById.get(String(raw?.documentId ?? '')) as any;
+    if (direct) {
+      sanitized.push({ documentId: direct.documentId, name: String(raw?.name || direct.name), group: raw?.group || undefined, priceDelta: Number(direct.priceDelta ?? 0), quantity, notes: String(raw?.notes ?? '').slice(0, 200), requiresNote: raw?.requiresNote === true });
+      continue;
+    }
+    const child = childById.get(String(raw?.menuItemDocumentId ?? '')) as any;
+    if (!child || child.isAvailable === false) throw new Error('One or more extras are unavailable');
+    const applies = (child.extraAppliesToCategories ?? []).some((target: any) => parentCategories.includes(normalizedMatch(target)))
+      || (child.extraAppliesToItems ?? []).some((target: any) => parentItems.includes(normalizedMatch(target)));
+    if (!applies) throw new Error(`${child.name} does not apply to ${parent.name}`);
+    sanitized.push({ menuItemDocumentId: child.documentId, name: child.name, priceDelta: Number(child.basePrice ?? 0), quantity, notes: String(raw?.notes ?? '').slice(0, 200) });
+  }
+  return sanitized;
+}
+
+function selectedOptionsTotal(options: any[] | null) {
+  return (options ?? []).reduce((sum, option) => sum + Number(option?.priceDelta ?? 0) * Math.max(1, Number(option?.quantity) || 1), 0);
+}
+
 export default factories.createCoreController('api::pos-order-item.pos-order-item', ({ strapi }) => ({
   async create(ctx) {
     const body = ctx.request.body as any;
@@ -77,7 +115,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
         restaurant: { documentId: { $eq: order.restaurant.documentId } },
         deleted: { $ne: true },
       },
-      populate: { variants: true },
+      populate: { variants: true, modifiers: true, category: true },
       pagination: { pageSize: 1 },
     });
     const menuItem = menuItems[0] as any;
@@ -96,7 +134,10 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       if (variant.isAvailable === false) return ctx.badRequest(`${variant.name} is unavailable`);
     }
 
-    const selectedModifierDocumentIds = modifierDocumentIds(data.modifiers);
+    let resolvedOptions: any[] | null = null;
+    try { resolvedOptions = await resolveSelectedOptions(strapi, data.modifiers, menuItem, order.restaurant.documentId); }
+    catch (error: any) { return ctx.badRequest(error.message); }
+    const selectedModifierDocumentIds = resolvedOptions ? [] : modifierDocumentIds(data.modifiers);
     const modifiers = selectedModifierDocumentIds.length > 0
       ? await strapi.documents('api::menu-modifier.menu-modifier').findMany({
           filters: {
@@ -110,7 +151,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     if (modifiers.length !== selectedModifierDocumentIds.length) {
       return ctx.badRequest('One or more modifiers do not belong to this menu item');
     }
-    const modifierTotal = modifiers.reduce((sum: number, modifier: any) => sum + Number(modifier.priceDelta ?? 0), 0);
+    const modifierTotal = resolvedOptions ? selectedOptionsTotal(resolvedOptions) : modifiers.reduce((sum: number, modifier: any) => sum + Number(modifier.priceDelta ?? 0), 0);
     let weightGrams: number | undefined;
     if (menuItem.soldByWeight === true) {
       weightGrams = Number(data.weightGrams);
@@ -141,6 +182,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
         weightIsEstimate: menuItem.soldByWeight === true ? data.weightIsEstimate !== false : false,
         unitPrice,
         taxRate,
+        modifiers: resolvedOptions ?? data.modifiers ?? null,
       },
     };
 
@@ -151,7 +193,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     const existing = await (strapi as any).documents('api::pos-order-item.pos-order-item').findOne({
       documentId: ctx.params.documentId ?? ctx.params.id,
       populate: {
-        menuItem: { fields: ['documentId', 'name', 'soldByWeight', 'minimumWeightGrams', 'basePrice', 'taxClass'], populate: { modifiers: { fields: ['documentId', 'priceDelta'] } } },
+        menuItem: { fields: ['documentId', 'name', 'soldByWeight', 'minimumWeightGrams', 'basePrice', 'taxClass'], populate: { modifiers: true, category: true } },
         variant: { fields: ['priceDelta'] },
         order: { populate: { restaurant: { fields: ['documentId', 'timezoneId'] } } },
       },
@@ -177,6 +219,17 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
         },
       };
       return;
+    }
+    if (data.modifiers !== undefined) {
+      try {
+        const options = await resolveSelectedOptions(strapi, data.modifiers, existing.menuItem, existing.order.restaurant.documentId);
+        if (options) {
+          data.modifiers = options;
+          const variantPriceDelta = Number(existing.variant?.priceDelta ?? 0);
+          const base = effectiveMenuItemBasePrice(existing.menuItem, existing.order?.restaurant) + variantPriceDelta;
+          data.unitPrice = base * (existing.menuItem?.soldByWeight === true ? Number(data.weightGrams ?? existing.weightGrams) / 1000 : 1) + selectedOptionsTotal(options);
+        }
+      } catch (error: any) { return ctx.badRequest(error.message); }
     }
     if (existing.menuItem?.soldByWeight === true) {
       if (data.quantity !== undefined && Number(data.quantity) !== 1) {

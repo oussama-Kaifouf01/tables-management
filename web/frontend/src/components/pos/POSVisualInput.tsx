@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Delete } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
+import { Modal } from '@/components/ui/Modal'
 
 const KEYBOARD_ROWS = [
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
@@ -178,15 +179,16 @@ export function POSVisualNumpadField({
         {prefix && <span className="text-xs font-semibold text-[var(--color-text-muted)]">{prefix}</span>}
         <span className="ml-auto font-mono text-base">{value || placeholder}</span>
       </button>
-      {open && (
-        <POSVisualNumpad
-          value={value}
-          onChange={(next) => onChange(cleanNumberInput(next, mode, allowNegative))}
-          mode={mode}
-          allowNegative={allowNegative}
-          quickValues={quickValues}
-        />
-      )}
+      <Modal open={open} onClose={() => setOpen(false)} title={label || 'Enter number'} size="full" className="h-[100dvh] rounded-none sm:h-[min(760px,94dvh)] sm:max-w-3xl">
+        <div className="mx-auto flex h-full max-w-2xl flex-col gap-4">
+          <div className="flex min-h-16 items-center justify-end rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-5 font-mono text-3xl font-bold text-[var(--color-text-primary)]">
+            {prefix && <span className="mr-auto text-base text-[var(--color-text-muted)]">{prefix}</span>}
+            {value || placeholder}
+          </div>
+          <POSVisualNumpad value={value} onChange={(next) => onChange(cleanNumberInput(next, mode, allowNegative))} mode={mode} allowNegative={allowNegative} quickValues={quickValues} className="flex-1 [&_button]:min-h-12 sm:[&_button]:min-h-14" />
+          <button type="button" onClick={() => setOpen(false)} className="min-h-14 rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-6 text-base font-bold text-black">Done</button>
+        </div>
+      </Modal>
     </div>
   )
 }
@@ -312,7 +314,17 @@ export function POSVisualKeyboardField({
           className={cn(commonClassName, 'h-9')}
         />
       )}
-      {inputMode === 'touchscreen' && open && <POSVisualKeyboard value={value} onChange={onChange} />}
+      {inputMode === 'touchscreen' && (
+        <Modal open={open} onClose={() => setOpen(false)} title={label || placeholder || 'Enter text'} size="full" className="h-[100dvh] rounded-none sm:h-[min(760px,94dvh)] sm:max-w-6xl">
+          <div className="flex h-full flex-col gap-4">
+            <div className="min-h-20 max-h-36 overflow-y-auto whitespace-pre-wrap rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] p-4 text-xl text-[var(--color-text-primary)]">
+              {value || <span className="text-[var(--color-text-muted)]">{placeholder}</span>}
+            </div>
+            <POSVisualKeyboard value={value} onChange={onChange} className="flex-1 [&_button]:min-h-11 sm:[&_button]:min-h-14 sm:[&_button]:text-base" />
+            <button type="button" onClick={() => setOpen(false)} className="min-h-14 rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-6 text-base font-bold text-black">Done</button>
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

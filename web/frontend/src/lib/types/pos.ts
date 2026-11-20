@@ -46,6 +46,8 @@ export interface MenuModifier {
   bookosId: string
   name: string
   priceDelta: number
+  isAvailable?: boolean
+  menuItemDocumentId?: string
 }
 
 export interface DietaryTag {

@@ -817,7 +817,7 @@ export function useAddOrderItem() {
       weightIsEstimate?: boolean
       unitPrice: number
       taxRate: number
-      modifiers?: Record<string, unknown>
+      modifiers?: Record<string, unknown> | unknown[]
       course?: string
       notes?: string
     }) => {
@@ -969,10 +969,11 @@ export function useUpdateOrderItem() {
   const qc = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ documentId, patch }: { documentId: string; patch: Partial<Pick<POSOrderItem, 'quantity' | 'notes' | 'weightGrams'>> }) => {
-      const data: Partial<Pick<POSOrderItem, 'quantity' | 'notes' | 'weightGrams' | 'weightIsEstimate'>> = {}
+    mutationFn: async ({ documentId, patch }: { documentId: string; patch: Partial<Pick<POSOrderItem, 'quantity' | 'notes' | 'weightGrams' | 'modifiers'>> }) => {
+      const data: Partial<Pick<POSOrderItem, 'quantity' | 'notes' | 'weightGrams' | 'weightIsEstimate' | 'modifiers'>> = {}
       if (patch.quantity !== undefined) data.quantity = Math.max(1, patch.quantity)
       if (patch.notes !== undefined) data.notes = patch.notes
+      if (patch.modifiers !== undefined) data.modifiers = patch.modifiers
       if (patch.weightGrams != null) {
         data.weightGrams = Math.round(patch.weightGrams)
         data.weightIsEstimate = false
@@ -991,9 +992,11 @@ export function useUpdateOrderItem() {
         const nextItems = parentOrder.orderItems.map((item) => {
           if (item.documentId !== documentId) return item
           const weightGrams = data.weightGrams ?? item.weightGrams
-          const unitPrice = data.weightGrams !== undefined && item.menuItem?.soldByWeight === true
-            ? (Number(item.menuItem.basePrice ?? 0) + Number(item.variant?.priceDelta ?? 0)) * Number(weightGrams) / 1000
-              + selectedOptionTotal(item.modifiers)
+          const nextModifiers = data.modifiers ?? item.modifiers
+          const base = (Number(item.menuItem.basePrice ?? 0) + Number(item.variant?.priceDelta ?? 0))
+            * (item.menuItem?.soldByWeight === true ? Number(weightGrams) / 1000 : 1)
+          const unitPrice = data.weightGrams !== undefined || data.modifiers !== undefined
+            ? base + selectedOptionTotal(nextModifiers)
             : item.unitPrice
           return { ...item, ...data, unitPrice }
         })
@@ -1015,6 +1018,7 @@ export function useUpdateOrderItem() {
                   ...(body?.data ?? {}),
                   quantity: nextItem?.quantity,
                   notes: nextItem?.notes ?? '',
+                  ...(data.modifiers !== undefined ? { modifiers: data.modifiers, unitPrice: nextItem?.unitPrice } : {}),
                   ...(data.weightGrams !== undefined ? { weightGrams: data.weightGrams, weightIsEstimate: false } : {}),
                 },
               },

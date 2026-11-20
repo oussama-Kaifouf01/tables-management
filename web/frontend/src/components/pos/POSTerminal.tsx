@@ -1,10 +1,10 @@
 import { useState, useMemo, useCallback, memo, useEffect, useRef, type ReactNode } from 'react'
-import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Check, Scale } from 'lucide-react'
+import { ArrowLeft, Search, Send, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Check, Scale, Puzzle, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Modal } from '@/components/ui/Modal'
 import { POSCheckoutModal } from './POSCheckoutModal'
-import { POSVisualKeyboard, POSVisualKeyboardField, POSVisualNumpadField } from './POSVisualInput'
+import { POSVisualKeyboardField, POSVisualNumpadField } from './POSVisualInput'
 import { cn } from '@/lib/utils'
 import {
   usePOSOrders,
@@ -24,7 +24,7 @@ import { usePOSPreferencesStore, getPOSRestaurantPreferences, type POSOrderTypeK
 import { useAppStore } from '@/lib/store/useAppStore'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import { searchMenuItems } from '@/lib/pos/menuSearch'
-import type { MenuItem, POSOrder, POSOrderItem, POSServiceMode } from '@/lib/types/pos'
+import type { MenuItem, MenuModifier, POSOrder, POSOrderItem, POSServiceMode } from '@/lib/types/pos'
 import { toast } from 'sonner'
 
 // ── Colour palette for product tiles (one colour per category) ────────────────
@@ -81,6 +81,53 @@ function notePrefixForOrderType(option: POSOrderTypeOption | undefined) {
 
 function tileSwatch(color: string) {
   return color.split(/\s+/)[0] ?? 'bg-zinc-600'
+}
+
+type POSSelectedOption = {
+  documentId?: string
+  menuItemDocumentId?: string
+  name: string
+  group?: string
+  priceDelta?: number
+  quantity?: number
+  notes?: string
+  requiresNote?: boolean
+}
+
+function normalizeText(value: string | null | undefined) {
+  return (value ?? '').trim().toLocaleLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+}
+
+function optionKey(option: POSSelectedOption) {
+  return `${option.documentId ?? ''}:${option.menuItemDocumentId ?? ''}:${option.group ?? ''}:${option.name}:${option.priceDelta ?? 0}`
+}
+
+function selectedOptions(value: POSOrderItem['modifiers']): POSSelectedOption[] {
+  return Array.isArray(value) ? value.filter((entry): entry is POSSelectedOption => !!entry && typeof entry === 'object' && typeof (entry as POSSelectedOption).name === 'string') : []
+}
+
+function modifierOption(modifier: MenuModifier): POSSelectedOption {
+  const raw = modifier.name.trim()
+  const requiresNote = /\(note obligatoire\)\s*$/i.test(raw)
+  const clean = raw.replace(/\s*\(note obligatoire\)\s*$/i, '').trim()
+  const [candidateGroup, ...rest] = clean.split(':')
+  const name = rest.join(':').trim()
+  return {
+    documentId: modifier.documentId,
+    name: name || clean,
+    ...(name ? { group: candidateGroup.trim() } : {}),
+    ...(modifier.priceDelta ? { priceDelta: modifier.priceDelta } : {}),
+    ...(requiresNote ? { requiresNote: true } : {}),
+  }
+}
+
+function relatedChildExtras(parent: MenuItem, allItems: MenuItem[]) {
+  const parentCategoryValues = [parent.category?.documentId, parent.category?.name].map(normalizeText)
+  const parentValues = [parent.documentId, parent.name].map(normalizeText)
+  return allItems.filter((candidate) => candidate.orderRole === 'child_only' && candidate.isAvailable !== false && (
+    (candidate.extraAppliesToCategories ?? []).some((target) => parentCategoryValues.includes(normalizeText(target))) ||
+    (candidate.extraAppliesToItems ?? []).some((target) => parentValues.includes(normalizeText(target)))
+  ))
 }
 
 // ── Sub-components ────────────────────────────────────────────────────────────
@@ -215,6 +262,9 @@ const OrderRow = memo(function OrderRow({
         {item.menuItem?.name}
         {item.variant && (
           <span className="text-[var(--color-text-muted)] ml-1 text-xs">({item.variant.name})</span>
+        )}
+        {selectedOptions(item.modifiers).length > 0 && (
+          <span className="ml-1 text-xs text-amber-300">+ {selectedOptions(item.modifiers).map((option) => `${option.quantity && option.quantity > 1 ? `${option.quantity}× ` : ''}${option.name}`).join(', ')}</span>
         )}
         {item.notes && (
           <span className="text-[var(--color-text-muted)] ml-1 text-xs italic">{item.notes}</span>
@@ -399,8 +449,6 @@ function FocusedOrderItemEditor({
   item,
   noteDraft,
   saving,
-  keyboardOpen,
-  onKeyboardOpenChange,
   onNoteDraftChange,
   onSaveNote,
   onClose,
@@ -408,14 +456,10 @@ function FocusedOrderItemEditor({
   item: POSOrderItem
   noteDraft: string
   saving: boolean
-  keyboardOpen: boolean
-  onKeyboardOpenChange: (open: boolean) => void
   onNoteDraftChange: (value: string) => void
   onSaveNote: () => void
   onClose: () => void
 }) {
-  const inputMode = usePOSPreferencesStore((state) => state.inputMode)
-
   return (
     <div className="shrink-0 border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3">
       <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-3">
@@ -438,25 +482,15 @@ function FocusedOrderItemEditor({
         </div>
 
         <div className="space-y-2">
-          <textarea
-            aria-label="Item note"
-            readOnly={inputMode === 'touchscreen'}
+          <POSVisualKeyboardField
+            label="Kitchen note"
             value={noteDraft}
-            onChange={(event) => onNoteDraftChange(event.target.value)}
-            onClick={() => inputMode === 'touchscreen' && onKeyboardOpenChange(true)}
+            onChange={onNoteDraftChange}
+            multiline
             rows={3}
             placeholder="Add kitchen note..."
-            className="w-full resize-none rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/40"
           />
-          {inputMode === 'touchscreen' && keyboardOpen && (
-            <POSVisualKeyboard value={noteDraft} onChange={onNoteDraftChange} />
-          )}
           <div className="flex gap-2">
-            {inputMode === 'touchscreen' && (
-              <Button size="sm" variant="secondary" className="justify-center" onClick={() => onKeyboardOpenChange(!keyboardOpen)}>
-                {keyboardOpen ? 'Hide keyboard' : 'Show keyboard'}
-              </Button>
-            )}
             <Button size="sm" className="flex-1 justify-center" loading={saving} onClick={onSaveNote}>
               <Check className="h-4 w-4" />
               Save note
@@ -465,6 +499,77 @@ function FocusedOrderItemEditor({
         </div>
       </div>
     </div>
+  )
+}
+
+function POSItemOptionsModal({ item, allItems, existing, money, saving, onClose, onConfirm }: {
+  item: MenuItem | null
+  allItems: MenuItem[]
+  existing?: POSOrderItem | null
+  money: (amount: number) => string
+  saving: boolean
+  onClose: () => void
+  onConfirm: (variantId: string | undefined, options: POSSelectedOption[], weightGrams?: number) => void
+}) {
+  const availableModifiers = (item?.modifiers ?? []).filter((modifier) => modifier.isAvailable !== false).map(modifierOption)
+  const grouped = new Map<string, POSSelectedOption[]>()
+  const loose: POSSelectedOption[] = []
+  availableModifiers.forEach((option) => option.group ? grouped.set(option.group, [...(grouped.get(option.group) ?? []), option]) : loose.push(option))
+  const childOptions: POSSelectedOption[] = item ? relatedChildExtras(item, allItems).map((extra) => ({
+    menuItemDocumentId: extra.documentId,
+    name: extra.name,
+    priceDelta: extra.basePrice,
+  })) : []
+  const initial = selectedOptions(existing?.modifiers ?? null)
+  const [variantId, setVariantId] = useState<string | undefined>(existing?.variant?.documentId ?? item?.variants?.[0]?.documentId)
+  const [options, setOptions] = useState<POSSelectedOption[]>(initial)
+  const [weight, setWeight] = useState(String(existing?.weightGrams ?? item?.minimumWeightGrams ?? item?.estimatedWeightGramsPerPiece ?? 500))
+
+  useEffect(() => {
+    if (!item) return
+    setVariantId(existing?.variant?.documentId ?? item.variants?.[0]?.documentId)
+    setOptions(selectedOptions(existing?.modifiers ?? null))
+    setWeight(String(existing?.weightGrams ?? item.minimumWeightGrams ?? item.estimatedWeightGramsPerPiece ?? 500))
+  }, [item?.documentId, existing?.documentId])
+
+  if (!item) return null
+  const requiredMissing = [...grouped].some(([group]) => !options.some((option) => option.group === group))
+  const noteMissing = options.some((option) => option.requiresNote && !option.notes?.trim())
+  const numericWeight = Number(weight)
+  const weightInvalid = item.soldByWeight === true && (!Number.isInteger(numericWeight) || numericWeight < Math.max(1, item.minimumWeightGrams ?? 1))
+  const variant = item.variants.find((candidate) => candidate.documentId === variantId)
+  const optionsTotal = options.reduce((sum, option) => sum + Number(option.priceDelta ?? 0) * Math.max(1, Number(option.quantity) || 1), 0)
+  const linePrice = (item.basePrice + Number(variant?.priceDelta ?? 0)) * (item.soldByWeight ? numericWeight / 1000 : 1) + optionsTotal
+
+  const setRequired = (group: string, option: POSSelectedOption) => setOptions((current) => [
+    ...current.filter((entry) => entry.group !== group),
+    { ...option, group },
+  ])
+  const adjust = (option: POSSelectedOption, delta: number) => setOptions((current) => {
+    const key = optionKey(option)
+    const found = current.find((entry) => optionKey(entry) === key)
+    const quantity = Math.max(0, (found?.quantity ?? (found ? 1 : 0)) + delta)
+    if (!quantity) return current.filter((entry) => optionKey(entry) !== key)
+    return found
+      ? current.map((entry) => optionKey(entry) === key ? { ...entry, quantity } : entry)
+      : [...current, { ...option, quantity }]
+  })
+
+  return (
+    <Modal open={!!item} onClose={onClose} title={item.name} size="xl" className="sm:h-[min(850px,94dvh)]">
+      <div className="flex h-full min-h-0 flex-col gap-4">
+        <div className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
+          <span className="font-semibold text-[var(--color-text-primary)]">{item.name}</span><ChevronRight className="h-3 w-3"/><span>Options</span><ChevronRight className="h-3 w-3"/><span>Confirm</span>
+        </div>
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1">
+          {item.soldByWeight && <section><h3 className="mb-2 text-sm font-bold">Weight</h3><POSVisualNumpadField label={`Grams · minimum ${Math.max(1, item.minimumWeightGrams ?? 1)} g`} value={weight} onChange={setWeight} mode="integer" quickValues={[{label:'250 g',value:'250'},{label:'500 g',value:'500'},{label:'1 kg',value:'1000'}]} /></section>}
+          {item.variants.length > 0 && <section><h3 className="mb-2 text-sm font-bold">Variant <span className="text-amber-400">· required</span></h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{item.variants.filter((entry) => entry.isAvailable !== false).map((entry) => <button key={entry.documentId} type="button" onClick={() => setVariantId(entry.documentId)} className={cn('min-h-16 rounded-[var(--radius-md)] border p-3 text-left', variantId === entry.documentId ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)]')}><b className="block">{entry.name}</b><span className="text-xs text-[var(--color-text-muted)]">{entry.priceDelta ? `+${money(entry.priceDelta)}` : 'Included'}</span></button>)}</div></section>}
+          {[...grouped].map(([group, choices]) => <section key={group} className="rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] p-3"><h3 className="mb-2 text-sm font-bold">{group} <span className="text-amber-400">· choose one</span></h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{choices.map((choice) => { const active = options.some((entry) => entry.group === group && optionKey(entry) === optionKey({...choice, group})); return <button key={optionKey(choice)} type="button" onClick={() => setRequired(group, choice)} className={cn('min-h-14 rounded-[var(--radius-md)] border p-2 text-left text-sm', active ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)]')}>{choice.name}{choice.priceDelta ? <small className="block text-[var(--color-text-muted)]">+{money(choice.priceDelta)}</small> : null}</button>})}</div></section>)}
+          {(loose.length > 0 || childOptions.length > 0) && <section><h3 className="mb-1 text-sm font-bold">Extras & supplements</h3><p className="mb-3 text-xs text-[var(--color-text-muted)]">{item.category?.name ?? 'Menu'} <ChevronRight className="inline h-3 w-3"/> {item.name} <ChevronRight className="inline h-3 w-3"/> Extras</p><div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{[...loose, ...childOptions].map((option) => { const picked = options.find((entry) => optionKey(entry) === optionKey(option)); const quantity = picked?.quantity ?? (picked ? 1 : 0); return <div key={optionKey(option)} className={cn('rounded-[var(--radius-md)] border p-3', picked ? 'border-amber-400 bg-amber-400/5' : 'border-[var(--color-border-default)]')}><div className="flex items-center gap-3"><div className="min-w-0 flex-1"><b className="block truncate text-sm">{option.name}</b><span className="text-xs text-[var(--color-text-muted)]">{option.priceDelta ? `+${money(option.priceDelta)}` : 'Included'}</span></div><button type="button" onClick={() => adjust(option,-1)} disabled={!picked} className="h-10 w-10 rounded-md border disabled:opacity-30"><Minus className="m-auto h-4 w-4"/></button><b className="w-5 text-center">{quantity}</b><button type="button" onClick={() => adjust(option,1)} className="h-10 w-10 rounded-md border"><Plus className="m-auto h-4 w-4"/></button></div>{picked?.requiresNote && <POSVisualKeyboardField label="Required detail" value={picked.notes ?? ''} onChange={(notes) => setOptions((current) => current.map((entry) => optionKey(entry) === optionKey(picked) ? {...entry,notes} : entry))} placeholder={`Describe ${picked.name}`} className="mt-2"/>}</div>})}</div></section>}
+        </div>
+        <div className="flex items-center gap-3 border-t border-[var(--color-border-subtle)] pt-3"><div className="mr-auto"><span className="block text-xs text-[var(--color-text-muted)]">Line price</span><b className="text-xl">{Number.isFinite(linePrice) ? money(linePrice) : money(0)}</b></div><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={requiredMissing || noteMissing || weightInvalid || (item.variants.length > 0 && !variantId)} loading={saving} onClick={() => onConfirm(variantId, options, item.soldByWeight ? numericWeight : undefined)}>{existing ? 'Save options' : 'Add to order'}</Button></div>
+      </div>
+    </Modal>
   )
 }
 
@@ -492,10 +597,10 @@ export function POSTerminal({
   const [covers, setCovers] = useState(2)
   const [showCheckout, setShowCheckout] = useState(false)
   const [checkoutOrderDocumentId, setCheckoutOrderDocumentId] = useState<string | null>(null)
-  const [variantModal, setVariantModal] = useState<MenuItem | null>(null)
+  const [optionsItem, setOptionsItem] = useState<MenuItem | null>(null)
+  const [optionsOrderItem, setOptionsOrderItem] = useState<POSOrderItem | null>(null)
   const [weightEditorItem, setWeightEditorItem] = useState<POSOrderItem | null>(null)
   const [weightDraft, setWeightDraft] = useState('')
-  const [pickedVariantId, setPickedVariantId] = useState<string>('')
   const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
   const restaurantId = useAppStore((s) => s.restaurantId)
   const restaurantPreferences = usePOSPreferencesStore((s) => s.restaurantPreferences)
@@ -513,7 +618,6 @@ export function POSTerminal({
   const selectedOrderTypeOption =
     enabledOrderTypeOptions.find((option) => option.key === selectedOrderType) ?? enabledOrderTypeOptions[0]
   const [noteEditorItemId, setNoteEditorItemId] = useState<string | null>(null)
-  const [noteKeyboardOpen, setNoteKeyboardOpen] = useState(false)
   const effectiveServiceMode = orderTypeSelectorEnabled
     ? orderTypeToServiceMode(selectedOrderTypeOption?.key ?? 'dine_in', serviceMode)
     : serviceMode
@@ -583,6 +687,7 @@ export function POSTerminal({
     : SERVICE_MODE_LABEL[effectiveServiceMode]
   const orderCovers = coversEnabled ? covers : undefined
   const noteEditorItem = orderItems.find((item) => item.documentId === noteEditorItemId) ?? null
+  const selectedOrderItem = orderItems.find((item) => item.documentId === selectedItemId) ?? null
 
   useEffect(() => {
     if (!selectedOrderTypeOption && enabledOrderTypeOptions[0]) {
@@ -607,7 +712,6 @@ export function POSTerminal({
     }
     if (noteEditorItemId && !orderItems.some((item) => item.documentId === noteEditorItemId)) {
       setNoteEditorItemId(null)
-      setNoteKeyboardOpen(false)
     }
   }, [orderItems, selectedItemId, noteEditorItemId])
 
@@ -618,7 +722,7 @@ export function POSTerminal({
   // ── Handlers ──────────────────────────────────────────────────────────────
 
   const doAddItem = useCallback(
-    async (item: MenuItem, variantId?: string) => {
+    async (item: MenuItem, variantId?: string, modifiers: POSSelectedOption[] = [], weightGrams?: number) => {
       let orderId: string | null | undefined = activeOrder?.documentId
 
       if (!orderId) {
@@ -646,7 +750,8 @@ export function POSTerminal({
           oi.status !== 'ready' &&
           oi.status !== 'served' &&
           oi.menuItem?.documentId === item.documentId &&
-          (oi.variant?.documentId ?? undefined) === (variantId ?? undefined),
+          (oi.variant?.documentId ?? undefined) === (variantId ?? undefined) &&
+          JSON.stringify(selectedOptions(oi.modifiers).map(optionKey).sort()) === JSON.stringify(modifiers.map(optionKey).sort()),
       )
 
       if (existingLine) {
@@ -656,7 +761,8 @@ export function POSTerminal({
       }
 
       const variant    = variantId ? item.variants.find((v) => v.documentId === variantId) : null
-      const unitPrice  = item.basePrice + (variant?.priceDelta ?? 0)
+      const optionTotal = modifiers.reduce((sum, option) => sum + Number(option.priceDelta ?? 0) * Math.max(1, Number(option.quantity) || 1), 0)
+      const unitPrice  = (item.basePrice + (variant?.priceDelta ?? 0)) * (item.soldByWeight ? Number(weightGrams) / 1000 : 1) + optionTotal
       const taxRate    = TAX_CLASS_RATE[item.taxClass] ?? 0
 
       addItem.mutate(
@@ -666,6 +772,9 @@ export function POSTerminal({
           menuItemSnapshot:   item,
           variantDocumentId:  variantId,
           quantity:  1,
+          modifiers,
+          weightGrams,
+          weightIsEstimate: item.soldByWeight,
           unitPrice,
           taxRate,
         },
@@ -686,25 +795,15 @@ export function POSTerminal({
   const handleTileClick = useCallback(
     (item: MenuItem) => {
       if (!item.isAvailable) return
-      if (item.variants.length > 0) {
-        setPickedVariantId(item.variants[0].documentId)
-        setVariantModal(item)
+      if (item.variants.length > 0 || item.modifiers.length > 0 || item.soldByWeight || relatedChildExtras(item, allItems).length > 0) {
+        setOptionsOrderItem(null)
+        setOptionsItem(item)
         return
       }
       doAddItem(item)
     },
-    [doAddItem],
+    [allItems, doAddItem],
   )
-
-  const handleVariantConfirm = async () => {
-    if (!variantModal) return
-    try {
-      await doAddItem(variantModal, pickedVariantId || undefined)
-      setVariantModal(null)
-    } catch {
-      // keep modal open on failure
-    }
-  }
 
   const handleOrderItemQuantityChange = useCallback(
     (documentId: string, quantity: number) => {
@@ -718,7 +817,6 @@ export function POSTerminal({
       const item = orderItems.find((orderItem) => orderItem.documentId === documentId)
       setSelectedItemId(documentId)
       setNoteEditorItemId(documentId)
-      setNoteKeyboardOpen(false)
       setNoteDraft(item?.notes ?? '')
     },
     [orderItems],
@@ -734,7 +832,6 @@ export function POSTerminal({
 
   const handleCloseNoteEditor = useCallback(() => {
     setNoteEditorItemId(null)
-    setNoteKeyboardOpen(false)
   }, [])
 
   const handleVoid = () => {
@@ -913,8 +1010,6 @@ export function POSTerminal({
               item={noteEditorItem}
               noteDraft={noteDraft}
               saving={updateItem.isPending}
-              keyboardOpen={noteKeyboardOpen}
-              onKeyboardOpenChange={setNoteKeyboardOpen}
               onNoteDraftChange={setNoteDraft}
               onSaveNote={() =>
                 updateItem.mutate(
@@ -1018,6 +1113,20 @@ export function POSTerminal({
                     if (isSearching) setSearch('')
                   }}
                 />
+                <button
+                  type="button"
+                  disabled={!selectedOrderItem}
+                  onClick={() => {
+                    if (!selectedOrderItem) return
+                    const freshItem = allItems.find((item) => item.documentId === selectedOrderItem.menuItem.documentId) ?? selectedOrderItem.menuItem
+                    setOptionsOrderItem(selectedOrderItem)
+                    setOptionsItem(freshItem)
+                  }}
+                  className="flex min-h-14 touch-manipulation items-center gap-2 rounded-[var(--radius-md)] border border-amber-400/40 bg-amber-400/10 px-3 text-left text-sm font-bold text-amber-300 disabled:cursor-not-allowed disabled:opacity-35"
+                >
+                  <Puzzle className="h-5 w-5 shrink-0" />
+                  <span><span className="block">Extras</span><small className="block max-w-28 truncate font-normal text-[var(--color-text-muted)]">{selectedOrderItem?.menuItem.name ?? 'Select an order item'}</small></span>
+                </button>
                 {categories.map((cat: any) => {
                   const color = catColorMap.get(cat.documentId) ?? 'bg-zinc-600 active:bg-zinc-500'
                   return (
@@ -1083,51 +1192,25 @@ export function POSTerminal({
         />
       )}
 
-      {/* ── Variant picker ─────────────────────────────────────────────────── */}
-      <Modal
-        open={!!variantModal}
-        onClose={() => setVariantModal(null)}
-        title={variantModal?.name ?? ''}
-        size="sm"
-      >
-        {variantModal && (
-          <div className="space-y-3">
-            <div className="space-y-1">
-              {variantModal.variants.map((v) => (
-                <button
-                  type="button"
-                  key={v.documentId}
-                  onClick={() => setPickedVariantId(v.documentId)}
-                  className={[
-                    'w-full flex items-center justify-between px-3 py-2.5 rounded-[var(--radius-md)] border text-sm transition-colors',
-                    pickedVariantId === v.documentId
-                      ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)]/10 text-[var(--color-text-primary)]'
-                      : 'border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-strong)]',
-                  ].join(' ')}
-                >
-                  <span>{v.name}</span>
-                  <span className="font-medium">
-                    {money(variantModal.basePrice + v.priceDelta)}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-2 pt-1">
-              <Button variant="secondary" size="sm" onClick={() => setVariantModal(null)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                className="flex-1"
-                loading={addItem.isPending}
-                onClick={handleVariantConfirm}
-              >
-                Add to order
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
+      <POSItemOptionsModal
+        item={optionsItem}
+        allItems={allItems}
+        existing={optionsOrderItem}
+        money={money}
+        saving={addItem.isPending || updateItem.isPending}
+        onClose={() => { setOptionsItem(null); setOptionsOrderItem(null) }}
+        onConfirm={(variantId, options, weightGrams) => {
+          if (optionsOrderItem) {
+            updateItem.mutate(
+              { documentId: optionsOrderItem.documentId, patch: { modifiers: options, ...(weightGrams ? { weightGrams } : {}) } },
+              { onSuccess: () => { setOptionsItem(null); setOptionsOrderItem(null) } },
+            )
+          } else if (optionsItem) {
+            void doAddItem(optionsItem, variantId, options, weightGrams)
+            setOptionsItem(null)
+          }
+        }}
+      />
       <Modal
         open={!!weightEditorItem}
         onClose={() => setWeightEditorItem(null)}
