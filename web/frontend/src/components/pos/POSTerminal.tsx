@@ -1085,7 +1085,7 @@ export function POSTerminal({
               {orderItems.length > 0 && (
                 <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
                   {totalItemCount} item{totalItemCount !== 1 ? 's' : ''}
-                  {order?.covers ? ` · ${order.covers} covers` : ''}
+                  {coversEnabled && order?.covers ? ` · ${order.covers} covers` : ''}
                 </p>
               )}
             </div>
