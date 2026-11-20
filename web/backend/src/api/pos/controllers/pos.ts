@@ -110,7 +110,9 @@ function computeOrderTotals(order: any) {
     const price = parseFloat(item.unitPrice ?? '0');
     const tax = parseFloat(item.taxRate ?? '0');
     subtotal += qty * price;
-    taxTotal += qty * price * tax;
+    // POS menu prices are tax-inclusive. Extract the tax component for reporting
+    // without charging it a second time at checkout.
+    taxTotal += tax > 0 ? qty * price * tax / (1 + tax) : 0;
   }
   const payments = (order.payments ?? []).filter((p: any) => p.status === 'completed');
   let totalPaid = 0;
@@ -125,7 +127,7 @@ function computeOrderTotals(order: any) {
     taxTotal: round(taxTotal),
     tipTotal: round(tipTotal),
     totalPaid: round(totalPaid),
-    balance: round(subtotal + taxTotal - totalPaid),
+    balance: round(Math.max(0, subtotal - totalPaid)),
   };
 }
 

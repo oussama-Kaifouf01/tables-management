@@ -37,6 +37,28 @@ interface PaidSummary {
   tableName: string
 }
 
+function localCheckoutTotals(order: POSOrder | null | undefined, currency: string): POSCheckoutTotals | null {
+  if (!order) return null
+  const items = order.orderItems?.filter((item) => item.status !== 'voided') ?? []
+  const subtotal = items.reduce((sum, item) => sum + Number(item.unitPrice) * Number(item.quantity), 0)
+  const taxTotal = items.reduce((sum, item) => {
+    const lineTotal = Number(item.unitPrice) * Number(item.quantity)
+    const rate = Number(item.taxRate ?? 0)
+    return sum + (rate > 0 ? lineTotal * rate / (1 + rate) : 0)
+  }, 0)
+  const completed = order.payments?.filter((payment) => payment.status === 'completed') ?? []
+  const totalPaid = completed.reduce((sum, payment) => sum + Number(payment.amount), 0)
+  const round = (value: number) => Math.round(value * 100) / 100
+  return {
+    subtotal: round(subtotal),
+    taxTotal: round(taxTotal),
+    tipTotal: 0,
+    totalPaid: round(totalPaid),
+    balance: round(Math.max(0, subtotal - totalPaid)),
+    currency,
+  }
+}
+
 export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const { data: orderResp } = usePOSOrder(orderDocumentId)
   const order = (orderResp as any)?.data as POSOrder | null | undefined
@@ -70,12 +92,22 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   // Fetch server-computed totals on open; fall back to local computation when offline
   useEffect(() => {
     if (!open || !orderDocumentId) return
+    const immediateTotals = localCheckoutTotals(order, restaurantCurrency)
+    if (immediateTotals) {
+      setTotals(immediateTotals)
+      setAmount(immediateTotals.balance.toFixed(2))
+    }
     setTotalsLoading(true)
     strapiPost<{ data: POSCheckoutTotals }>(`/api/pos/orders/${orderDocumentId}/checkout`, {})
       .then((res) => {
         const t = (res as any)?.data
-        setTotals(t)
-        setAmount(t?.balance?.toFixed(2) ?? '')
+        const currentLocal = localCheckoutTotals(order, restaurantCurrency)
+        const serverIsCurrent = t && (!currentLocal || Math.abs(Number(t.subtotal) - currentLocal.subtotal) < 0.01)
+        const nextTotals = serverIsCurrent ? t : currentLocal
+        if (nextTotals) {
+          setTotals(nextTotals)
+          setAmount(nextTotals.balance.toFixed(2))
+        }
       })
       .catch(async () => {
         // Offline fallback: compute totals from Dexie order data
@@ -85,18 +117,13 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
           setTotalsLoading(false)
           return
         }
-        const items = storedOrder.orderItems?.filter((i) => i.status !== 'voided') ?? []
-        const subtotal  = items.reduce((s, i) => s + i.unitPrice * i.quantity, 0)
-        const taxTotal  = items.reduce((s, i) => s + i.unitPrice * i.quantity * (i.taxRate ?? 0), 0)
-        const completed = storedOrder.payments?.filter((p) => p.status === 'completed') ?? []
-        const totalPaid = completed.reduce((s, p) => s + p.amount, 0)
-        const balance   = Math.max(0, subtotal + taxTotal - totalPaid)
-        const fallback: POSCheckoutTotals = { subtotal, taxTotal, tipTotal: 0, totalPaid, balance, currency: restaurantCurrency }
+        const fallback = localCheckoutTotals(storedOrder, restaurantCurrency)
+        if (!fallback) return
         setTotals(fallback)
-        setAmount(balance.toFixed(2))
+        setAmount(fallback.balance.toFixed(2))
       })
       .finally(() => setTotalsLoading(false))
-  }, [open, orderDocumentId])
+  }, [open, orderDocumentId, order, restaurantCurrency])
 
   // Reset on close
   useEffect(() => {
