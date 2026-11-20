@@ -11,7 +11,6 @@ import { downloadReceiptHtml, printReceipt } from '@/lib/pos/receiptPrinter'
 import { DEFAULT_POS_CURRENCY, formatPOSMoney, restaurantFromResponse } from '@/lib/pos/currency'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import { POSVisualNumpadField } from './POSVisualInput'
-import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
 import { toast } from 'sonner'
 import type { TenderType, POSCheckoutTotals, POSOrder } from '@/lib/types/pos'
 
@@ -51,14 +50,11 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const printerMethod = usePOSPrinterStore((s) => s.method)
   const receiptWidth = usePOSPrinterStore((s) => s.receiptWidth)
   const setLastPrinter = usePOSPrinterStore((s) => s.setLastPrinter)
-  const tippingEnabled = usePOSPreferencesStore((s) => s.tippingEnabled)
 
   const [totals, setTotals] = useState<POSCheckoutTotals | null>(null)
   const [totalsLoading, setTotalsLoading] = useState(false)
   const [tender, setTender] = useState<TenderType>('cash')
   const [amount, setAmount] = useState('')
-  const [tipPct, setTipPct] = useState<number | null>(null)
-  const [customTip, setCustomTip] = useState('')
   const [paid, setPaid] = useState(false)
   const [paidSummary, setPaidSummary] = useState<PaidSummary | null>(null)
   const [printing, setPrinting] = useState(false)
@@ -94,9 +90,8 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         const taxTotal  = items.reduce((s, i) => s + i.unitPrice * i.quantity * (i.taxRate ?? 0), 0)
         const completed = storedOrder.payments?.filter((p) => p.status === 'completed') ?? []
         const totalPaid = completed.reduce((s, p) => s + p.amount, 0)
-        const tipTotal  = completed.reduce((s, p) => s + (p.tipAmount ?? 0), 0)
         const balance   = Math.max(0, subtotal + taxTotal - totalPaid)
-        const fallback: POSCheckoutTotals = { subtotal, taxTotal, tipTotal, totalPaid, balance, currency: restaurantCurrency }
+        const fallback: POSCheckoutTotals = { subtotal, taxTotal, tipTotal: 0, totalPaid, balance, currency: restaurantCurrency }
         setTotals(fallback)
         setAmount(balance.toFixed(2))
       })
@@ -108,8 +103,6 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
     if (!open) {
       setTotals(null)
       setAmount('')
-      setTipPct(null)
-      setCustomTip('')
       setPaid(false)
       setPaidSummary(null)
       setTender('cash')
@@ -118,13 +111,6 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
 
   const balance = totals?.balance ?? 0
   const enteredAmount = parseFloat(amount) || 0
-
-  // Fix tip calculation: round to nearest cent
-  const tipAmount = (() => {
-    if (customTip !== '') return parseFloat(customTip) || 0
-    if (tipPct !== null) return Math.round(balance * (tipPct / 100) * 100) / 100
-    return 0
-  })()
 
   const change = tender === 'cash' && enteredAmount > balance ? enteredAmount - balance : 0
 
@@ -137,12 +123,10 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
     // For cash: applied amount is min(entered, balance); change is the excess
     const appliedAmount = tender === 'cash' ? Math.min(enteredAmount, balance) : enteredAmount
     const changeGiven   = tender === 'cash' ? Math.max(0, enteredAmount - balance) : 0
-    const tip = tipAmount > 0 ? tipAmount : undefined
-
     // Capture summary before the call so success screen is accurate
     const summary: PaidSummary = {
-      amountPaid: appliedAmount + (tip ?? 0),
-      tipAmount:  tip ?? 0,
+      amountPaid: appliedAmount,
+      tipAmount: 0,
       taxTotal:   totals?.taxTotal ?? 0,
       change:     changeGiven,
       tenderType: tender,
@@ -153,7 +137,6 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       orderDocumentId,
       amount: appliedAmount,
       tenderType: tender,
-      tipAmount: tip,
       changeGiven: changeGiven > 0 ? changeGiven : undefined,
     })
     setPaidSummary(summary)
@@ -207,9 +190,6 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
               <p className="text-sm text-[var(--color-text-muted)] mt-1">
                 Table {paidSummary.tableName} — {money(paidSummary.amountPaid)}
               </p>
-            )}
-            {paidSummary.tipAmount > 0 && (
-              <p className="text-sm text-[var(--color-text-muted)]">Tip: {money(paidSummary.tipAmount)}</p>
             )}
             {paidSummary.taxTotal > 0 && (
               <p className="text-sm text-[var(--color-text-muted)]">Tax: {money(paidSummary.taxTotal)}</p>
@@ -302,12 +282,6 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                   <span className="text-[var(--color-text-muted)]">Tax</span>
                   <span className="text-[var(--color-text-secondary)]">{money(totals.taxTotal)}</span>
                 </div>
-                {totals.tipTotal > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-[var(--color-text-muted)]">Tips</span>
-                    <span className="text-[var(--color-text-secondary)]">{money(totals.tipTotal)}</span>
-                  </div>
-                )}
                 {totals.totalPaid > 0 && (
                   <div className="flex justify-between">
                     <span className="text-[var(--color-text-muted)]">Paid</span>
@@ -360,36 +334,6 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                 ]}
               />
             </div>
-
-            {/* Tip — shown when amount covers balance */}
-            {tippingEnabled && enteredAmount >= balance && balance > 0 && (
-              <div>
-                <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-1">Tip</p>
-                <div className="flex gap-1 mb-1">
-                  {[10, 15, 20].map((pct) => (
-                    <button
-                      key={pct}
-                      onClick={() => { setTipPct(tipPct === pct ? null : pct); setCustomTip('') }}
-                      className={[
-                        'flex-1 py-1.5 rounded-[var(--radius-sm)] text-xs font-medium border transition-colors',
-                        tipPct === pct
-                          ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)]/10 text-[var(--color-accent-amber)]'
-                          : 'border-[var(--color-border-default)] text-[var(--color-text-muted)]',
-                      ].join(' ')}
-                    >
-                      {pct}%
-                    </button>
-                  ))}
-                </div>
-                <POSVisualNumpadField
-                  value={customTip}
-                  onChange={(value) => { setCustomTip(value); setTipPct(null) }}
-                  placeholder={`Custom tip ${displayCurrency}`}
-                  prefix={displayCurrency}
-                  inputClassName="h-8 text-xs"
-                />
-              </div>
-            )}
 
             {/* Cash change */}
             {tender === 'cash' && change > 0 && (

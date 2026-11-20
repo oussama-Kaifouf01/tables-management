@@ -1377,8 +1377,6 @@ function FeaturesTab() {
   const [posMode, setPosMode] = useState<POSMode>('hybrid')
   const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
   const setCoversEnabled = usePOSPreferencesStore((s) => s.setCoversEnabled)
-  const tippingEnabled = usePOSPreferencesStore((s) => s.tippingEnabled)
-  const setTippingEnabled = usePOSPreferencesStore((s) => s.setTippingEnabled)
   const inputMode = usePOSPreferencesStore((s) => s.inputMode)
   const setInputMode = usePOSPreferencesStore((s) => s.setInputMode)
   const appRestaurantId = useAppStore((s) => s.restaurantId)
@@ -1528,10 +1526,6 @@ function FeaturesTab() {
                     onChange={(e) => setCoversEnabled(e.target.checked)}
                     className="h-4 w-4 shrink-0 accent-[var(--color-accent-amber)]"
                   />
-                </label>
-                <label className="flex items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-3">
-                  <span><span className="block text-sm font-semibold text-[var(--color-text-primary)]">Enable tipping at checkout</span><span className="block text-xs text-[var(--color-text-muted)]">Turn this off to remove percentage and custom tip controls from the POS.</span></span>
-                  <input type="checkbox" checked={tippingEnabled} onChange={(event) => setTippingEnabled(event.target.checked)} className="h-4 w-4 shrink-0 accent-[var(--color-accent-amber)]" />
                 </label>
               </div>
 

@@ -29,11 +29,9 @@ export const DEFAULT_POS_RESTAURANT_PREFERENCES: POSRestaurantPreferences = {
 interface POSPreferencesStore {
   coversEnabled: boolean
   inputMode: POSInputMode
-  tippingEnabled: boolean
   restaurantPreferences: Record<string, POSRestaurantPreferences>
   setCoversEnabled: (enabled: boolean) => void
   setInputMode: (mode: POSInputMode) => void
-  setTippingEnabled: (enabled: boolean) => void
   setOrderTypeToggleEnabled: (restaurantId: string | null | undefined, enabled: boolean) => void
   setOrderTypeOption: (
     restaurantId: string | null | undefined,
@@ -65,11 +63,9 @@ export const usePOSPreferencesStore = create<POSPreferencesStore>()(
     (set) => ({
       coversEnabled: true,
       inputMode: 'laptop',
-      tippingEnabled: true,
       restaurantPreferences: {},
       setCoversEnabled: (coversEnabled) => set({ coversEnabled }),
       setInputMode: (inputMode) => set({ inputMode }),
-      setTippingEnabled: (tippingEnabled) => set({ tippingEnabled }),
       setOrderTypeToggleEnabled: (restaurantId, enabled) => set((state) => {
         const key = prefKey(restaurantId)
         const current = getPOSRestaurantPreferences(state.restaurantPreferences, restaurantId)
@@ -101,7 +97,6 @@ export const usePOSPreferencesStore = create<POSPreferencesStore>()(
       partialize: (state) => ({
         coversEnabled: state.coversEnabled,
         inputMode: state.inputMode,
-        tippingEnabled: state.tippingEnabled,
         restaurantPreferences: state.restaurantPreferences,
       }),
     },

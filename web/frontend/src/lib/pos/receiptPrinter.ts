@@ -78,14 +78,11 @@ function receiptTotals(order: POSOrder, payment?: ReceiptPaymentSummary | null) 
   const items = (order.orderItems ?? []).filter((i) => i.status !== 'voided')
   const subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
   const taxTotal = payment?.taxTotal ?? items.reduce((sum, item) => sum + item.unitPrice * item.quantity * (item.taxRate ?? 0), 0)
-  const tipTotal = payment?.tipAmount ?? (order.payments ?? [])
-    .filter((p) => p.status === 'completed')
-    .reduce((sum, p) => sum + (p.tipAmount ?? 0), 0)
   const paidTotal = payment?.amountPaid ?? (order.payments ?? [])
     .filter((p) => p.status === 'completed')
     .reduce((sum, p) => sum + p.amount + (p.tipAmount ?? 0), 0)
-  const total = subtotal + taxTotal + tipTotal
-  return { items, subtotal, taxTotal, tipTotal, paidTotal, total }
+  const total = subtotal + taxTotal
+  return { items, subtotal, taxTotal, paidTotal, total }
 }
 
 function receiptItemOptions(item: POSOrder['orderItems'][number]) {
@@ -179,7 +176,6 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
     <div class="divider"></div>
     <div class="row"><span>Subtotal</span><span>${receiptMoney(totals.subtotal)}</span></div>
     <div class="row"><span>Tax</span><span>${receiptMoney(totals.taxTotal)}</span></div>
-    ${totals.tipTotal > 0 ? `<div class="row"><span>Tip</span><span>${receiptMoney(totals.tipTotal)}</span></div>` : ''}
     <div class="row total"><span>Total</span><span>${receiptMoney(totals.total)}</span></div>
     <div class="divider"></div>
     <div class="row"><span>Paid</span><span>${receiptMoney(totals.paidTotal)}</span></div>
@@ -222,7 +218,6 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     divider,
     row('Subtotal', receiptMoney(totals.subtotal)),
     row('Tax', receiptMoney(totals.taxTotal)),
-    ...(totals.tipTotal > 0 ? [row('Tip', receiptMoney(totals.tipTotal))] : []),
     row('Total', receiptMoney(totals.total)),
     divider,
     row('Paid', receiptMoney(totals.paidTotal)),
