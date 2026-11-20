@@ -679,10 +679,14 @@ export function POSTerminal({
     return source.filter((item) => item.orderRole !== 'child_only')
   }, [allItems, categoryItems, isSearching, search])
 
-  const orderItems = useMemo(
-    () => groupDuplicateTicketLines(order?.orderItems?.filter((item) => item.status !== 'voided') ?? []),
-    [order?.orderItems],
-  )
+  const orderItems = useMemo(() => {
+    const menuById = new Map(allItems.map((item) => [item.documentId, item]))
+    const activeItems = order?.orderItems?.filter((item) => item.status !== 'voided').map((item) => ({
+      ...item,
+      menuItem: menuById.get(item.menuItem?.documentId) ?? item.menuItem,
+    })) ?? []
+    return groupDuplicateTicketLines(activeItems)
+  }, [allItems, order?.orderItems])
   const pendingCount = orderItems.filter((i) => i.status === 'pending').length
   const totalItemCount = orderItems.reduce((s, i) => s + i.quantity, 0)
   const grossTotal   = orderItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0)
