@@ -106,6 +106,7 @@ const POS_ACTIONS = [
   'listOrders',
   'createOrder',
   'getOrder',
+  'getOrderTimeline',
   'updateOrderStatus',
   'sendToKitchen',
   'checkout',
@@ -115,6 +116,17 @@ const POS_ACTIONS = [
   'openCashSession',
   'closeCashSession',
   'currentCashSession',
+  'cashDrawer',
+  'listExpenses',
+  'createExpense',
+  'updateExpense',
+  'deleteExpense',
+  'getImouConfig',
+  'saveImouConfig',
+  'listImouCameras',
+  'selectImouCamera',
+  'imouPreview',
+  'imouPlayback',
   'setItemAvailability',
   'listDietaryTags',
   'createDietaryTag',
@@ -833,7 +845,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v50' });
+  const marker = await pluginStore.get({ key: 'permissions_v51' });
   if (marker) return;
 
   strapi.log.info('Bootstrapping API permissions...');
@@ -1035,7 +1047,7 @@ async function configurePermissions(strapi: Core.Strapi) {
     }
   }
 
-  await pluginStore.set({ key: 'permissions_v50', value: true });
+  await pluginStore.set({ key: 'permissions_v51', value: true });
   strapi.log.info('Permission bootstrap complete.');
 }
 
