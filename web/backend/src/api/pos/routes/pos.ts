@@ -27,6 +27,12 @@ export default {
       config: { policies: [] },
     },
     {
+      method: 'GET',
+      path: '/pos/orders/:id/timeline',
+      handler: 'pos.getOrderTimeline',
+      config: { policies: [] },
+    },
+    {
       method: 'PATCH',
       path: '/pos/orders/:id/status',
       handler: 'pos.updateOrderStatus',

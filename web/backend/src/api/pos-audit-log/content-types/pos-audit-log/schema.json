@@ -17,6 +17,8 @@
     "afterState": { "type": "json" },
     "terminalId": { "type": "string" },
     "occurredAt": { "type": "datetime" },
+    "cameraTimestamp": { "type": "datetime" },
+    "cameraReplayUrl": { "type": "string" },
     "restaurant": {
       "type": "relation",
       "relation": "manyToOne",

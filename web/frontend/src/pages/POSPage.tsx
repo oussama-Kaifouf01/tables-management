@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { ShoppingCart, UtensilsCrossed, BarChart3, Maximize2, Minimize2 } from 'lucide-react'
+import { ShoppingCart, UtensilsCrossed, History, Maximize2, Minimize2 } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useUIStore } from '@/lib/store/useUIStore'
@@ -15,7 +15,7 @@ import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
 const TABS = [
   { key: 'tables' as const, label: 'Tables', icon: ShoppingCart },
   { key: 'menu' as const, label: 'Menu', icon: UtensilsCrossed },
-  { key: 'reports' as const, label: 'Reports', icon: BarChart3 },
+  { key: 'reports' as const, label: 'History', icon: History },
 ]
 
 const POS_MODE_LABEL = {
@@ -108,6 +108,16 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
     </Button>
   )
 
+  const terminalHeaderActions = (
+    <>
+      <Button variant="secondary" size="sm" onClick={() => setPosTab('reports')} aria-label="Open today's order history">
+        <History className="h-4 w-4" />
+        History
+      </Button>
+      {fullscreenButton}
+    </>
+  )
+
   // Keep all POS workspaces mounted. Besides preloading the whole route, this
   // preserves terminal state and prevents skeleton/empty flashes on tab changes.
   const renderTabContent = () => (
@@ -119,10 +129,10 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
             serviceMode="counter"
             onBack={() => undefined}
             showBack={false}
-            headerActions={fullscreenButton}
+            headerActions={terminalHeaderActions}
           />
         ) : (
-          <POSTablesView allowCounterSale={posMode === 'hybrid'} terminalHeaderActions={fullscreenButton} />
+          <POSTablesView allowCounterSale={posMode === 'hybrid'} terminalHeaderActions={terminalHeaderActions} />
         )}
       </div>
       <div className={posTab === 'menu' ? 'h-full' : 'hidden'} aria-hidden={posTab !== 'menu'}>

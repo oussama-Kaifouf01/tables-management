@@ -203,6 +203,9 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     if (!await userOwnsRestaurant(strapi, ctx.state.user.id, existing.order?.restaurant?.documentId ?? '')) {
       return ctx.forbidden();
     }
+    if (['paid', 'voided', 'closed'].includes(existing.order?.status)) {
+      return ctx.badRequest(`Cannot modify an item on an order with status '${existing.order?.status}'`);
+    }
 
     const body = ctx.request.body as any;
     const data = body?.data ?? {};
@@ -286,6 +289,13 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       return ctx.forbidden();
     }
 
-    return super.delete(ctx);
+    if (['paid', 'voided', 'closed'].includes(existing.order?.status)) {
+      return ctx.badRequest(`Cannot cancel an item on an order with status '${existing.order?.status}'`);
+    }
+    const updated = await strapi.documents('api::pos-order-item.pos-order-item').update({
+      documentId: existing.documentId,
+      data: { status: 'voided', syncRevision: Number(existing.syncRevision ?? 1) + 1 },
+    });
+    return ctx.send({ data: updated });
   },
 }));

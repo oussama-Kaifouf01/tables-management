@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { format } from 'date-fns'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { TrendingUp, Users, DollarSign, Receipt, AlertCircle, Lock, LockOpen } from 'lucide-react'
+import { TrendingUp, Users, DollarSign, Receipt, AlertCircle, Lock, LockOpen, Printer, Ban, RotateCcw, Clock3, ChefHat, ChevronRight, Minus, Plus, Video } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Button } from '@/components/ui/Button'
@@ -11,9 +11,20 @@ import {
   usePOSDaySession,
   useClosePOSDay,
   useReopenPOSDay,
+  usePOSOrderTimeline,
+  useRefundPOSPayment,
+  useRemoveOrderItem,
+  useUpdateOrderItemQty,
+  useVoidOrder,
 } from '@/lib/queries/usePOS'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { POSOrder, POSOrderStatus } from '@/lib/types/pos'
+import { POSCheckoutModal } from './POSCheckoutModal'
+import { printReceipt } from '@/lib/pos/receiptPrinter'
+import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
+import { useMyRestaurant } from '@/lib/queries/useRestaurants'
+import { restaurantFromResponse } from '@/lib/pos/currency'
+import { toast } from 'sonner'
 
 type ReportTab = 'history' | 'analytics'
 
@@ -41,6 +52,8 @@ function HistoryTab() {
   const currency = usePOSCurrency()
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const isToday = date === TODAY
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [checkoutId, setCheckoutId] = useState<string | null>(null)
 
   const { data: ordersResp, isLoading } = usePOSOrders(date, { refetchInterval: isToday ? 30_000 : 0 })
   const { data: sessionResp } = usePOSDaySession(TODAY)
@@ -55,122 +68,106 @@ function HistoryTab() {
     () => [...orders].sort((a, b) => (b.openedAt > a.openedAt ? 1 : -1)),
     [orders],
   )
+  const selected = sorted.find((order) => order.documentId === selectedId) ?? sorted[0] ?? null
 
   return (
-    <div className="h-full space-y-4 overflow-y-auto pr-1">
-      {/* Controls row */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex shrink-0 items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
-          <label className="text-sm text-[var(--color-text-secondary)]">Date</label>
-          <input
-            type="date"
-            value={date}
-            max={TODAY}
-            onChange={(e) => setDate(e.target.value)}
-            className="px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]"
-          />
-          {!isToday && (
-            <button
-              onClick={() => setDate(TODAY)}
-              className="px-2.5 py-1.5 text-xs font-medium rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition-colors"
-            >
-              Today
-            </button>
-          )}
+          <label className="text-sm text-[var(--color-text-secondary)]">Orders</label>
+          <input type="date" value={date} max={TODAY} onChange={(e) => setDate(e.target.value)} className="px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)]" />
+          {!isToday && <Button variant="secondary" size="sm" onClick={() => setDate(TODAY)}>Today</Button>}
         </div>
-
-        {/* End Day — only when viewing today */}
-        {isToday && (
-          <div className={[
-            'flex items-center gap-2 rounded-[var(--radius-md)] border px-3 py-2',
-            isClosed ? 'bg-zinc-500/5 border-zinc-500/20' : 'bg-green-500/5 border-green-500/20',
-          ].join(' ')}>
-            <div className="flex items-center gap-1.5">
-              {isClosed
-                ? <Lock className="h-3.5 w-3.5 text-zinc-400" />
-                : <LockOpen className="h-3.5 w-3.5 text-green-400" />}
-              <span className={`text-xs font-medium ${isClosed ? 'text-zinc-400' : 'text-green-400'}`}>
-                {isClosed
-                  ? `Day closed${session?.closedAt ? ` at ${format(new Date(session.closedAt), 'HH:mm')}` : ''}`
-                  : 'Day open'}
-              </span>
-            </div>
-            {isClosed ? (
-              <Button variant="secondary" size="sm" onClick={() => reopenDay.mutate(TODAY)} disabled={reopenDay.isPending}>
-                Reopen
-              </Button>
-            ) : (
-              <Button size="sm" onClick={() => closeDay.mutate(TODAY)} disabled={closeDay.isPending}>
-                End Day
-              </Button>
-            )}
-          </div>
-        )}
+        {isToday && <DayControl session={session} isClosed={isClosed} onClose={() => closeDay.mutate(TODAY)} onReopen={() => reopenDay.mutate(TODAY)} pending={closeDay.isPending || reopenDay.isPending} />}
       </div>
 
-      {/* Orders table */}
-      {isLoading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} variant="rectangular" height={56} />
-          ))}
-        </div>
-      ) : sorted.length === 0 ? (
-        <div className="flex items-center gap-2 text-sm text-[var(--color-text-muted)] py-12 justify-center">
-          <AlertCircle className="h-4 w-4" />
-          No orders for this date.
-        </div>
+      {isLoading ? <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} variant="rectangular" height={64} />)}</div> : sorted.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center gap-2 text-sm text-[var(--color-text-muted)]"><AlertCircle className="h-4 w-4" />No orders for this date.</div>
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--color-border-subtle)]">
-                  <th className="text-left px-4 py-2 text-[var(--color-text-muted)] font-medium">Time</th>
-                  <th className="text-left px-4 py-2 text-[var(--color-text-muted)] font-medium">Table</th>
-                  <th className="text-right px-4 py-2 text-[var(--color-text-muted)] font-medium">Covers</th>
-                  <th className="text-right px-4 py-2 text-[var(--color-text-muted)] font-medium">Items</th>
-                  <th className="text-right px-4 py-2 text-[var(--color-text-muted)] font-medium">Total</th>
-                  <th className="text-right px-4 py-2 text-[var(--color-text-muted)] font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((order) => {
-                  const s = STATUS_STYLE[order.status]
-                  const total = orderTotal(order)
-                  const itemCount = (order.orderItems ?? []).filter((i) => i.status !== 'voided').length
-                  return (
-                    <tr key={order.documentId} className="border-b border-[var(--color-border-subtle)] last:border-0 hover:bg-[var(--color-bg-elevated)]/50">
-                      <td className="px-4 py-3 text-[var(--color-text-secondary)] tabular-nums">
-                        {format(new Date(order.openedAt), 'HH:mm')}
-                      </td>
-                      <td className="px-4 py-3 text-[var(--color-text-primary)] font-medium">
-                        {order.table?.name ?? '—'}
-                      </td>
-                      <td className="px-4 py-3 text-right text-[var(--color-text-secondary)]">
-                        {order.covers ?? '—'}
-                      </td>
-                      <td className="px-4 py-3 text-right text-[var(--color-text-secondary)]">
-                        {itemCount}
-                      </td>
-                      <td className="px-4 py-3 text-right text-[var(--color-text-primary)] font-medium tabular-nums">
-                        {total > 0 ? money(total) : '—'}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full ${s.color}`}>
-                          {s.label}
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
+        <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(300px,0.8fr)_minmax(420px,1.2fr)]">
+          <div className="min-h-0 overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+            {sorted.map((order) => <HistoryOrderRow key={order.documentId} order={order} selected={selected?.documentId === order.documentId} money={money} onClick={() => setSelectedId(order.documentId)} />)}
+          </div>
+          {selected && <OrderHistoryDetail order={selected} money={money} onPay={() => setCheckoutId(selected.documentId)} />}
+        </div>
       )}
+      {checkoutId && <POSCheckoutModal open onClose={() => setCheckoutId(null)} orderDocumentId={checkoutId} />}
     </div>
   )
+}
+
+function DayControl({ session, isClosed, onClose, onReopen, pending }: any) {
+  return <div className={`flex items-center gap-2 rounded-[var(--radius-md)] border px-3 py-2 ${isClosed ? 'border-zinc-500/20' : 'border-green-500/20 bg-green-500/5'}`}>
+    {isClosed ? <Lock className="h-3.5 w-3.5 text-zinc-400" /> : <LockOpen className="h-3.5 w-3.5 text-green-400" />}
+    <span className={`text-xs font-medium ${isClosed ? 'text-zinc-400' : 'text-green-400'}`}>{isClosed ? `Day closed${session?.closedAt ? ` at ${format(new Date(session.closedAt), 'HH:mm')}` : ''}` : 'Day open'}</span>
+    <Button variant="secondary" size="sm" onClick={isClosed ? onReopen : onClose} disabled={pending}>{isClosed ? 'Reopen' : 'End Day'}</Button>
+  </div>
+}
+
+function paidAmount(order: POSOrder) {
+  return (order.payments ?? []).filter((payment) => payment.status === 'completed').reduce((sum, payment) => sum + Number(payment.amount), 0)
+}
+
+function HistoryOrderRow({ order, selected, money, onClick }: { order: POSOrder; selected: boolean; money: (n: number) => string; onClick: () => void }) {
+  const total = orderTotal(order)
+  const paid = paidAmount(order)
+  const unpaid = total > paid + 0.009 && order.status !== 'voided'
+  return <button type="button" onClick={onClick} className={`flex w-full items-center gap-3 border-b border-[var(--color-border-subtle)] p-3 text-left last:border-0 ${selected ? 'bg-[var(--color-accent-amber-dim)]' : 'hover:bg-[var(--color-bg-elevated)]'}`}>
+    <div className="w-12 shrink-0 text-sm font-bold tabular-nums text-[var(--color-text-primary)]">{format(new Date(order.openedAt), 'HH:mm')}</div>
+    <div className="min-w-0 flex-1"><p className="truncate font-bold text-[var(--color-text-primary)]">{order.table?.name ?? (order.serviceMode === 'takeaway' ? 'Takeaway' : 'Counter sale')}</p><p className="text-xs text-[var(--color-text-muted)]">{order.orderItems?.filter((item) => item.status !== 'voided').length ?? 0} lines · {money(total)}</p></div>
+    <div className="flex flex-col items-end gap-1">{unpaid ? <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-bold text-red-400">NOT PAID</span> : <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE[order.status].color}`}>{STATUS_STYLE[order.status].label}</span>}<ChevronRight className="h-4 w-4 text-[var(--color-text-muted)]" /></div>
+  </button>
+}
+
+const EVENT_LABELS: Record<string, string> = {
+  ORDER_CREATED: 'Order created', ORDER_STATUS_CHANGED: 'Order status changed', SENT_TO_KITCHEN: 'Sent to kitchen',
+  PAYMENT_PROCESSED: 'Payment received', PAYMENT_REFUNDED: 'Payment refunded', ORDER_VOIDED: 'Order cancelled',
+  ITEM_ADDED: 'Item added', ITEM_MODIFIED: 'Item modified', ITEM_CANCELLED: 'Item cancelled',
+}
+
+function OrderHistoryDetail({ order, money, onPay }: { order: POSOrder; money: (n: number) => string; onPay: () => void }) {
+  const { data: timelineResp } = usePOSOrderTimeline(order.documentId)
+  const timeline = (timelineResp as any)?.data?.data ?? (timelineResp as any)?.data ?? []
+  const refund = useRefundPOSPayment()
+  const removeItem = useRemoveOrderItem()
+  const updateQty = useUpdateOrderItemQty()
+  const voidOrder = useVoidOrder()
+  const { data: restaurantResp } = useMyRestaurant()
+  const restaurant = restaurantFromResponse(restaurantResp)
+  const printerMethod = usePOSPrinterStore((state) => state.method)
+  const receiptWidth = usePOSPrinterStore((state) => state.receiptWidth)
+  const activeItems = (order.orderItems ?? []).filter((item) => item.status !== 'voided')
+  const total = orderTotal(order)
+  const paid = paidAmount(order)
+  const balance = Math.max(0, total - paid)
+  const editable = !['paid', 'voided', 'closed'].includes(order.status)
+
+  const reprint = async () => {
+    try { await printReceipt({ order, restaurant, method: printerMethod, width: receiptWidth }); toast.success('Receipt reprinted') }
+    catch (error) { toast.error(error instanceof Error ? error.message : 'Reprint failed') }
+  }
+
+  return <div className="min-h-0 overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3">
+      <div className="mr-auto"><p className="font-bold text-[var(--color-text-primary)]">Order {order.documentId.slice(-8)}</p><p className="text-xs text-[var(--color-text-muted)]">Opened {format(new Date(order.openedAt), 'HH:mm:ss')} · {order.table?.name ?? 'Counter sale'}</p></div>
+      {balance > 0 && order.status !== 'voided' && <Button size="sm" onClick={onPay}>Pay {money(balance)}</Button>}
+      <Button variant="secondary" size="sm" onClick={reprint}><Printer className="h-4 w-4" /> Reprint</Button>
+      {editable && <Button variant="secondary" size="sm" onClick={() => { if (window.confirm('Cancel this entire order?')) voidOrder.mutate(order.documentId) }}><Ban className="h-4 w-4" /> Cancel order</Button>}
+    </div>
+
+    <div className="grid gap-4 p-4 xl:grid-cols-2">
+      <section><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Order details</h3>
+        <div className="space-y-2">{activeItems.map((item) => <div key={item.documentId} className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-3">
+          <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><p className="font-bold text-[var(--color-text-primary)]">{item.quantity}× {item.menuItem?.name}</p><p className="mt-0.5 flex items-center gap-1 text-xs text-[var(--color-text-muted)]"><ChefHat className="h-3.5 w-3.5" /> Kitchen: {item.status.replace('_', ' ')}</p></div><span className="font-bold tabular-nums text-[var(--color-text-primary)]">{money(item.unitPrice * item.quantity)}</span></div>
+          {Array.isArray(item.modifiers) && item.modifiers.length > 0 && <div className="mt-2 border-l-2 border-[var(--color-accent-amber)] pl-2 text-xs text-[var(--color-text-secondary)]">{item.modifiers.map((option: any, index) => <div key={`${option.name}-${index}`}>{Math.max(1, Number(option.quantity) || 1)}× {option.name}</div>)}</div>}
+          {editable && <div className="mt-2 flex items-center justify-end gap-1"><Button variant="secondary" size="sm" disabled={item.quantity <= 1} onClick={() => updateQty.mutate({ documentId: item.documentId, quantity: item.quantity - 1 })}><Minus className="h-3.5 w-3.5" /></Button><Button variant="secondary" size="sm" onClick={() => updateQty.mutate({ documentId: item.documentId, quantity: item.quantity + 1 })}><Plus className="h-3.5 w-3.5" /></Button><Button variant="secondary" size="sm" onClick={() => { if (window.confirm(`Cancel ${item.menuItem?.name}?`)) removeItem.mutate({ documentId: item.documentId, orderDocumentId: order.documentId }) }}><Ban className="h-3.5 w-3.5" /> Cancel item</Button></div>}
+        </div>)}</div>
+        <div className="mt-3 space-y-1 border-t border-[var(--color-border-subtle)] pt-3 text-sm"><div className="flex justify-between"><span>Total</span><strong>{money(total)}</strong></div><div className="flex justify-between"><span>Paid</span><strong>{money(paid)}</strong></div><div className={`flex justify-between font-bold ${balance > 0 ? 'text-red-400' : 'text-green-400'}`}><span>{balance > 0 ? 'Not paid' : 'Balance'}</span><span>{money(balance)}</span></div></div>
+        {(order.payments ?? []).length > 0 && <div className="mt-4"><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Payments</h3>{order.payments.map((payment) => <div key={payment.documentId} className="flex items-center gap-2 border-b border-[var(--color-border-subtle)] py-2 text-sm"><span className="flex-1 capitalize">{payment.tenderType.replace('_', ' ')}</span><span>{money(payment.amount)}</span><span className="text-xs uppercase text-[var(--color-text-muted)]">{payment.status}</span>{payment.status === 'completed' && <Button variant="secondary" size="sm" disabled={refund.isPending} onClick={() => { if (window.confirm(`Refund ${money(payment.amount)}?`)) refund.mutate({ paymentDocumentId: payment.documentId, orderDocumentId: order.documentId }) }}><RotateCcw className="h-3.5 w-3.5" /> Refund</Button>}</div>)}</div>}
+      </section>
+      <section><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Lifecycle timeline</h3><div className="space-y-0">{timeline.length === 0 ? <p className="text-sm text-[var(--color-text-muted)]">Timeline will appear after this order syncs.</p> : timeline.map((event: any, index: number) => <div key={event.documentId ?? index} className="relative flex gap-3 pb-4"><div className="relative z-[1] mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-bg-elevated)] text-[var(--color-accent-amber)]"><Clock3 className="h-3.5 w-3.5" /></div>{index < timeline.length - 1 && <div className="absolute left-[13px] top-7 h-full w-px bg-[var(--color-border-default)]" />}<div className="min-w-0 flex-1"><p className="font-bold text-[var(--color-text-primary)]">{EVENT_LABELS[event.action] ?? event.action?.replaceAll('_', ' ').toLowerCase()}</p><p className="text-xs tabular-nums text-[var(--color-text-muted)]">{format(new Date(event.occurredAt), 'HH:mm:ss')}</p>{event.afterState?.itemName && <p className="text-xs text-[var(--color-text-secondary)]">{event.afterState.itemName}</p>}{event.cameraReplayUrl ? <a href={event.cameraReplayUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[var(--color-accent-amber)]"><Video className="h-3.5 w-3.5" /> Watch replay</a> : <span className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)]"><Video className="h-3.5 w-3.5" /> Replay anchor ready</span>}</div></div>)}</div></section>
+    </div>
+  </div>
 }
 
 // ── Analytics tab ─────────────────────────────────────────────────────────────

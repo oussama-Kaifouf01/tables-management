@@ -18,6 +18,7 @@ import type {
   EndOfDayReport,
   ItemSalesRow,
   BookingPreOrderItem,
+  POSOrderTimelineEvent,
 } from '@/lib/types/pos'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { db } from '@/lib/db/database'
@@ -588,6 +589,38 @@ export function usePOSOrder(documentId: string | null) {
     data: order !== undefined ? { data: order ?? null } : undefined,
     isLoading: order === undefined,
   }
+}
+
+export function usePOSOrderTimeline(documentId: string | null) {
+  return useQuery({
+    queryKey: ['pos-order-timeline', documentId],
+    queryFn: () => strapiGet<{ data: POSOrderTimelineEvent[] }>(`/api/pos/orders/${documentId}/timeline`),
+    enabled: !!documentId && !documentId.startsWith('temp-'),
+    staleTime: 5_000,
+  })
+}
+
+export function useRefundPOSPayment() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ paymentDocumentId, orderDocumentId }: { paymentDocumentId: string; orderDocumentId: string }) => {
+      const response = await strapiPost(`/api/pos/payments/${paymentDocumentId}/refund`, {})
+      const order = await db.posOrders.get(orderDocumentId)
+      if (order) {
+        await db.posOrders.update(orderDocumentId, {
+          status: 'sent',
+          closedAt: null,
+          payments: order.payments.map((payment) => payment.documentId === paymentDocumentId ? { ...payment, status: 'refunded' as const } : payment),
+        })
+      }
+      return response
+    },
+    onSuccess: (_response, variables) => {
+      qc.invalidateQueries({ queryKey: ['pos-order-timeline', variables.orderDocumentId] })
+      toast.success('Payment refunded')
+    },
+    onError: (error: Error) => toast.error(error.message || 'Refund failed'),
+  })
 }
 
 export function useCreatePOSOrder() {

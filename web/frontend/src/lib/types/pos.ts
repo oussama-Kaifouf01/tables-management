@@ -157,6 +157,19 @@ export interface POSCheckoutTotals {
   currency: string
 }
 
+export interface POSOrderTimelineEvent {
+  id: number
+  documentId: string
+  action: string
+  entityType?: string | null
+  entityId?: string | null
+  beforeState?: Record<string, unknown> | null
+  afterState?: Record<string, unknown> | null
+  occurredAt: string
+  cameraTimestamp?: string | null
+  cameraReplayUrl?: string | null
+}
+
 export interface EndOfDayReport {
   date: string
   totalOrders: number

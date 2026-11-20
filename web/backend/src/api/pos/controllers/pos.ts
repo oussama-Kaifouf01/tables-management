@@ -465,6 +465,31 @@ export default {
     return ctx.send({ data: order });
   },
 
+  // GET /pos/orders/:id/timeline
+  // Audit timestamps are deliberately returned as stable camera anchors. A future
+  // camera integration can attach replayUrl/cameraTimestamp without changing the UI.
+  async getOrderTimeline(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+      documentId: ctx.params.id,
+      populate: { restaurant: { fields: ['documentId'] }, payments: true, orderItems: true },
+    });
+    if (!order) return ctx.notFound('Order not found');
+    if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+
+    const entityIds = [order.documentId, ...(order.payments ?? []).map((p: any) => p.documentId), ...(order.orderItems ?? []).map((i: any) => i.documentId)];
+    const events = await strapi.documents('api::pos-audit-log.pos-audit-log').findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        entityId: { $in: entityIds },
+      },
+      sort: ['occurredAt:asc'],
+      pagination: { pageSize: 500 },
+    });
+    return ctx.send({ data: events });
+  },
+
   // PATCH /pos/orders/:id/status
   async updateOrderStatus(ctx: any) {
     const restaurant = await assertPosEnabled(ctx, strapi);
