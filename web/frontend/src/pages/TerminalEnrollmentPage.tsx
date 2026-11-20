@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { MonitorSmartphone, RefreshCw } from 'lucide-react'
+import { Hand, MonitorSmartphone, MousePointer2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { STRAPI_BASE_URL } from '@/config/api'
 import { getNativeShell, sendCredentialsToNative } from '@/lib/nativeShell'
+import { usePOSPreferencesStore, type POSInputMode } from '@/lib/store/usePOSPreferencesStore'
 import { storage } from '@/utils/storage'
 
 type Enrollment = {
@@ -39,6 +40,8 @@ export default function TerminalEnrollmentPage() {
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const inputMode = usePOSPreferencesStore((state) => state.inputMode)
+  const setInputMode = usePOSPreferencesStore((state) => state.setInputMode)
   const expiresIn = useMemo(() => enrollment
     ? Math.max(0, Math.ceil((new Date(enrollment.expiresAt).getTime() - Date.now()) / 1000))
     : 0, [enrollment])
@@ -101,6 +104,30 @@ export default function TerminalEnrollmentPage() {
         <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
           Open Ordevo Network in the management portal and approve this terminal using the code below.
         </p>
+
+        <fieldset className="mt-6">
+          <legend className="text-sm font-semibold text-[var(--color-text-primary)]">How will this terminal be used?</legend>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {([
+              { mode: 'touchscreen' as POSInputMode, label: 'Touchscreen', description: 'Larger controls, no hover actions', icon: Hand },
+              { mode: 'laptop' as POSInputMode, label: 'Mouse', description: 'Compact controls with hover', icon: MousePointer2 },
+            ]).map(({ mode, label, description, icon: Icon }) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={inputMode === mode}
+                onClick={() => setInputMode(mode)}
+                className={`min-h-24 rounded-[var(--radius-md)] border p-4 text-left transition-colors ${inputMode === mode
+                  ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)]'
+                  : 'border-[var(--color-border-default)] bg-[var(--color-bg-elevated)]'}`}
+              >
+                <Icon className={`h-5 w-5 ${inputMode === mode ? 'text-[var(--color-accent-amber)]' : 'text-[var(--color-text-muted)]'}`} />
+                <span className="mt-2 block text-sm font-semibold text-[var(--color-text-primary)]">{label}</span>
+                <span className="mt-0.5 block text-xs text-[var(--color-text-muted)]">{description}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
 
         {enrollment && !error && (
           <div className="mt-6 grid items-center gap-6 sm:grid-cols-[1fr_auto]">

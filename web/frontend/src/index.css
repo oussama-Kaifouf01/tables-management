@@ -170,6 +170,29 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
+[data-pos-input-mode="touchscreen"] button,
+[data-pos-input-mode="touchscreen"] [role="button"] {
+  touch-action: manipulation;
+}
+
+[data-pos-input-mode="touchscreen"] .pos-hover-action {
+  min-width: 44px;
+  min-height: 44px;
+  opacity: 1 !important;
+}
+
+[data-pos-input-mode="touchscreen"] [data-pos-order-row] button {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+@media (hover: none), (pointer: coarse) {
+  [data-pos-input-mode="touchscreen"] button:active,
+  [data-pos-input-mode="touchscreen"] [role="button"]:active {
+    transform: scale(0.985);
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

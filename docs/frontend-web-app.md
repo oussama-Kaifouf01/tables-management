@@ -45,6 +45,10 @@ The POS offline database is IndexedDB/Dexie today (SQLite will be used by packag
 
 The Expo Android/iOS/iPadOS shell lives in `apps/pos-expo`. It loads the same `terminal.html` entry, supplies a stable native device identity during enrollment, and mirrors the device-scoped credentials into the operating system SecureStore. Expo EAS profiles provide development, preview, staging, and production channels. Native printer, NFC, and SQLite commands extend the same shell bridge; they are not separate POS implementations.
 
+During terminal enrollment the operator chooses touchscreen or mouse input. The preference is persisted per browser/native installation. Touchscreen mode exposes actions without hover, uses larger destructive-action targets, disables tap highlighting, and keeps ticket-row geometry stable while selection changes.
+
+Operational POS writes are local-first through Dexie and the persistent sync queue. Background refresh reconciliation must preserve queued local item edits, deletes, payments, and order status changes until the server acknowledges them. Rapid edits to the same order item are coalesced against one base revision, and rapid product taps append atomically so background synchronization cannot cause ticket lines to blink or revert.
+
 ## Data Access Pattern
 
 - API helpers live in `web/frontend/src/lib/strapi.ts`.

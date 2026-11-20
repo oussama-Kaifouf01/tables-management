@@ -50,6 +50,25 @@ function selectedOptionTotal(selectedOptions: unknown): number {
   }, 0)
 }
 
+async function enqueuePOSItemUpdate(documentId: string, baseRevision: number, data: Record<string, unknown>) {
+  const path = `/api/pos-order-items/${documentId}`
+  const pending = await db.syncQueue
+    .filter((operation) => operation.method === 'PUT' && operation.path === path)
+    .first()
+  if (pending) {
+    const body = pending.body as any
+    await db.syncQueue.update(pending.id, {
+      body: {
+        ...body,
+        baseRevision: body?.baseRevision ?? baseRevision,
+        data: { ...(body?.data ?? {}), ...data },
+      },
+    })
+    return
+  }
+  await queueManager.enqueue({ method: 'PUT', path, body: { baseRevision, data } })
+}
+
 // ── Menu Categories ────────────────────────────────────────────────────────────
 
 export function usePOSMenuSync() {
@@ -493,18 +512,38 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
       }
       const existingOrders = await db.posOrders.where('documentId').anyOf(serverDocIds).toArray()
       const existingByDocId = new Map(existingOrders.map((o) => [o.documentId, o]))
+      const queuedOperations = await db.syncQueue.toArray()
+      const pendingItemWrites = new Set<string>()
+      const pendingItemDeletes = new Set<string>()
+      const pendingOrderWrites = new Set<string>()
+      for (const operation of queuedOperations) {
+        const itemMatch = operation.path.match(/^\/api\/pos-order-items\/([^/]+)$/)
+        if (itemMatch) {
+          if (operation.method === 'DELETE') pendingItemDeletes.add(itemMatch[1])
+          else pendingItemWrites.add(itemMatch[1])
+        }
+        const orderMatch = operation.path.match(/^\/api\/pos\/orders\/([^/]+)\//)
+        if (orderMatch) pendingOrderWrites.add(orderMatch[1])
+      }
       await db.posOrders.bulkPut(
         orders.map((o: POSOrder) => {
           const existing = existingByDocId.get(o.documentId)
           const tempItems    = existing?.orderItems?.filter((i) => i.documentId.startsWith('temp-')) ?? []
+          const localItemsById = new Map((existing?.orderItems ?? []).map((item) => [item.documentId, item]))
+          const reconciledServerItems = (o.orderItems ?? [])
+            .filter((item) => !pendingItemDeletes.has(item.documentId))
+            .map((item) => pendingItemWrites.has(item.documentId) ? (localItemsById.get(item.documentId) ?? item) : item)
           const serverPaymentKeys = new Set((o.payments ?? []).map((p) => p.clientRequestId ?? p.bookosId))
           const tempPayments = existing?.payments?.filter((p) =>
             p.documentId.startsWith('temp-') && !serverPaymentKeys.has(p.clientRequestId ?? p.bookosId),
           ) ?? []
           return {
             ...o,
+            ...(pendingOrderWrites.has(o.documentId) && existing
+              ? { status: existing.status, closedAt: existing.closedAt }
+              : {}),
             tableDocId: o.table?.documentId ?? '',
-            orderItems: [...(o.orderItems ?? []), ...tempItems],
+            orderItems: [...reconciledServerItems, ...tempItems],
             payments:   [...(o.payments   ?? []), ...tempPayments],
           }
         }),
@@ -609,9 +648,6 @@ export function useSendToKitchen() {
 
   return useMutation({
     mutationFn: async (orderDocumentId: string) => {
-      if (orderDocumentId.startsWith('temp-')) {
-        throw new Error('Sync pending - send to kitchen after the order syncs')
-      }
       const order = await db.posOrders.get(orderDocumentId)
       if (!order) throw new Error('Order not found')
       const now = new Date().toISOString()
@@ -645,7 +681,14 @@ export function useVoidOrder() {
   return useMutation({
     mutationFn: async (orderDocumentId: string) => {
       if (orderDocumentId.startsWith('temp-')) {
-        throw new Error('Sync pending - void after the order syncs')
+        await db.transaction('rw', db.posOrders, db.syncQueue, async () => {
+          const queued = await db.syncQueue
+            .filter((operation) => operation.tempId === orderDocumentId || JSON.stringify(operation.body ?? {}).includes(orderDocumentId) || operation.path.includes(orderDocumentId))
+            .primaryKeys()
+          if (queued.length) await db.syncQueue.bulkDelete(queued as string[])
+          await db.posOrders.delete(orderDocumentId)
+        })
+        return
       }
       await db.posOrders.update(orderDocumentId, {
         status: 'voided',
@@ -823,26 +866,31 @@ export function useAddOrderItem() {
         variant,
       }
 
-      await db.posOrders.update(orderDocumentId, {
-        orderItems: [...(order.orderItems ?? []), tempItem],
-      })
-
-      await queueManager.enqueue({
-        method: 'POST',
-        path: '/api/pos-order-items',
-        body: {
-          data: {
-            ...rest,
-            clientRequestId: tempItemId,
-            quantity: rest.quantity ?? 1,
-            weightGrams: rest.weightGrams,
-            weightIsEstimate: rest.weightGrams != null ? rest.weightIsEstimate !== false : false,
-            order: orderDocumentId,
-            menuItem: menuItemDocumentId,
-            variant: variantDocumentId ?? null,
+      // Keep rapid touchscreen taps atomic: re-read inside the write transaction
+      // so concurrent additions cannot replace one another's local ticket state.
+      await db.transaction('rw', db.posOrders, db.syncQueue, async () => {
+        const latestOrder = await db.posOrders.get(orderDocumentId)
+        if (!latestOrder) throw new Error('Order not found')
+        await db.posOrders.update(orderDocumentId, {
+          orderItems: [...(latestOrder.orderItems ?? []), tempItem],
+        })
+        await queueManager.enqueue({
+          method: 'POST',
+          path: '/api/pos-order-items',
+          body: {
+            data: {
+              ...rest,
+              clientRequestId: tempItemId,
+              quantity: rest.quantity ?? 1,
+              weightGrams: rest.weightGrams,
+              weightIsEstimate: rest.weightGrams != null ? rest.weightIsEstimate !== false : false,
+              order: orderDocumentId,
+              menuItem: menuItemDocumentId,
+              variant: variantDocumentId ?? null,
+            },
           },
-        },
-        tempId: tempItemId,
+          tempId: tempItemId,
+        })
       })
       if (isOnline) syncService.processQueue(qc).catch(console.error)
       return { data: tempItem }
@@ -904,11 +952,11 @@ export function useUpdateOrderItemQty() {
           })
         }
       } else {
-        await queueManager.enqueue({
-          method: 'PUT',
-          path: `/api/pos-order-items/${documentId}`,
-          body: { baseRevision: parentOrder.orderItems.find((item) => item.documentId === documentId)?.syncRevision ?? 1, data: { quantity } },
-        })
+        await enqueuePOSItemUpdate(
+          documentId,
+          parentOrder.orderItems.find((item) => item.documentId === documentId)?.syncRevision ?? 1,
+          { quantity },
+        )
         if (isOnline) syncService.processQueue(qc).catch(console.error)
       }
     },
@@ -978,11 +1026,7 @@ export function useUpdateOrderItem() {
       if (!updated) return
       if (isTempItem) return
 
-      await queueManager.enqueue({
-        method: 'PUT',
-        path: `/api/pos-order-items/${documentId}`,
-        body: { baseRevision, data },
-      })
+      await enqueuePOSItemUpdate(documentId, baseRevision, data)
       if (isOnline) syncService.processQueue(qc).catch(console.error)
     },
     onError: () => toast.error('Failed to update item'),
@@ -1009,14 +1053,11 @@ export function useUpdateOrderItemStatus() {
         ),
       })
       if (!documentId.startsWith('temp-')) {
-        await queueManager.enqueue({
-          method: 'PUT',
-          path: `/api/pos-order-items/${documentId}`,
-          body: {
-            baseRevision: parentOrder.orderItems.find((item) => item.documentId === documentId)?.syncRevision ?? 1,
-            data: { status },
-          },
-        })
+        await enqueuePOSItemUpdate(
+          documentId,
+          parentOrder.orderItems.find((item) => item.documentId === documentId)?.syncRevision ?? 1,
+          { status },
+        )
         if (isOnline) syncService.processQueue(qc).catch(console.error)
       }
     },

@@ -186,8 +186,11 @@ const OrderRow = memo(function OrderRow({
   onEditWeight: () => void
   onRemove: () => void
 }) {
+  const inputMode = usePOSPreferencesStore((state) => state.inputMode)
+  const isTouchscreen = inputMode === 'touchscreen'
   return (
     <div
+      data-pos-order-row
       role="button"
       tabIndex={0}
       onClick={onSelect}
@@ -217,8 +220,10 @@ const OrderRow = memo(function OrderRow({
           <span className="text-[var(--color-text-muted)] ml-1 text-xs italic">{item.notes}</span>
         )}
       </span>
-      {selected && (
-        <div className="flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-0.5">
+      <div className={cn(
+        'flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-0.5',
+        !selected && 'invisible pointer-events-none',
+      )} aria-hidden={!selected}>
           {item.weightGrams == null && <button
             type="button"
             aria-label="Decrease item quantity"
@@ -269,8 +274,7 @@ const OrderRow = memo(function OrderRow({
               <Scale className="h-3.5 w-3.5" />
             </button>
           )}
-        </div>
-      )}
+      </div>
       <span className="text-sm font-medium text-[var(--color-text-primary)] shrink-0">
         {money(item.unitPrice * item.quantity)}
         {item.weightIsEstimate && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">est.</span>}
@@ -282,7 +286,10 @@ const OrderRow = memo(function OrderRow({
           onRemove()
         }}
         aria-label={`Remove ${item.menuItem?.name ?? 'item'}`}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[var(--color-text-muted)] transition-all hover:bg-red-500/10 hover:text-[var(--color-accent-red)] sm:h-6 sm:w-6 sm:opacity-0 sm:group-hover:opacity-100"
+        className={cn(
+          'pos-hover-action flex h-8 w-8 shrink-0 items-center justify-center rounded text-[var(--color-text-muted)] transition-colors hover:bg-red-500/10 hover:text-[var(--color-accent-red)]',
+          !isTouchscreen && 'sm:h-6 sm:w-6 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100',
+        )}
         title="Remove item"
       >
         <X className="h-3.5 w-3.5" />
@@ -499,6 +506,7 @@ export function POSTerminal({
   const [selectedOrderType, setSelectedOrderType] = useState<POSOrderTypeKey>('dine_in')
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const pendingSelectionRef = useRef<string | null>(null)
+  const creatingOrderRef = useRef<Promise<string | null> | null>(null)
   const [noteDraft, setNoteDraft] = useState('')
   const enabledOrderTypeOptions = restaurantPrefs.orderTypeOptions.filter((option) => option.enabled)
   const orderTypeSelectorEnabled = restaurantPrefs.orderTypeToggleEnabled && enabledOrderTypeOptions.length > 0
@@ -611,12 +619,17 @@ export function POSTerminal({
 
   const doAddItem = useCallback(
     async (item: MenuItem, variantId?: string) => {
-      let orderId = activeOrder?.documentId
+      let orderId: string | null | undefined = activeOrder?.documentId
 
       if (!orderId) {
         try {
-          const res = await createOrder.mutateAsync({ tableDocumentId, covers: orderCovers, serviceMode: effectiveServiceMode, notes: orderTypeNote })
-          orderId = (res as any)?.data?.documentId
+          if (!creatingOrderRef.current) {
+            creatingOrderRef.current = createOrder
+              .mutateAsync({ tableDocumentId, covers: orderCovers, serviceMode: effectiveServiceMode, notes: orderTypeNote })
+              .then((res: any) => res?.data?.documentId ?? null)
+              .finally(() => { creatingOrderRef.current = null })
+          }
+          orderId = await creatingOrderRef.current
           if (!orderId) { toast.error('Could not open order'); return }
         } catch {
           return
@@ -726,10 +739,6 @@ export function POSTerminal({
 
   const handleVoid = () => {
     if (!activeOrder) return
-    if (isSyncPending) {
-      toast.error('Sync pending - void after the order syncs')
-      return
-    }
     if (!confirm(`Void entire order for ${tableName}?`)) return
     voidOrderMut.mutate(activeOrder.documentId, { onSuccess: onBack })
   }
@@ -826,8 +835,6 @@ export function POSTerminal({
             <button
               type="button"
               onClick={handleVoid}
-              disabled={isSyncPending}
-              title={isSyncPending ? 'Available after this order syncs' : undefined}
               className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-colors px-2 py-1 rounded"
             >
               Void order
@@ -938,7 +945,7 @@ export function POSTerminal({
           {activeOrder && isSyncPending && (
             <div className="mx-3 mb-3 flex shrink-0 items-start gap-2 rounded-[var(--radius-md)] border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
               <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>This order is safely stored offline. Kitchen and void actions unlock after sync; checkout remains available.</span>
+              <span>This order is safely stored offline. Every action will sync automatically when the connection returns.</span>
             </div>
           )}
 
@@ -948,9 +955,8 @@ export function POSTerminal({
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={pendingCount === 0 || isSyncPending}
+                disabled={pendingCount === 0}
                 loading={sendKitchen.isPending}
-                title={isSyncPending ? 'Available after this order syncs' : undefined}
                 onClick={() => sendKitchen.mutate(activeOrder.documentId)}
                 className="w-full justify-center sm:w-auto sm:flex-none"
               >
@@ -1166,5 +1172,3 @@ export function POSTerminal({
     </div>
   )
 }
-
-

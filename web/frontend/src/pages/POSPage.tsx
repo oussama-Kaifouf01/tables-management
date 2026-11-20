@@ -10,6 +10,7 @@ import { POSReportsView } from '@/components/pos/POSReportsView'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import { usePOSMenuSync } from '@/lib/queries/usePOS'
+import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
 
 const TABS = [
   { key: 'tables' as const, label: 'Tables', icon: ShoppingCart },
@@ -36,6 +37,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   const setPosTab = useUIStore((s) => s.setPosTab)
   const posFullscreen = useUIStore((s) => s.posFullscreen)
   const setPosFullscreen = useUIStore((s) => s.setPosFullscreen)
+  const inputMode = usePOSPreferencesStore((s) => s.inputMode)
   const isStandalone = posMode === 'standalone'
   const tabs = TABS.map((tab) =>
     tab.key === 'tables'
@@ -149,6 +151,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
       ref={fullscreenRootRef}
       data-testid="pos-workspace"
       data-pos-fullscreen={posFullscreen ? 'true' : 'false'}
+      data-pos-input-mode={inputMode}
       className={cn(
         'flex min-h-0 flex-col overflow-hidden bg-[var(--color-bg-base)]',
         posFullscreen
