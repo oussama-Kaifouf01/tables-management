@@ -273,19 +273,19 @@ const OrderRow = memo(function OrderRow({
       selected && 'ring-2 ring-inset ring-white/70',
     )}>
       <div className={`h-2 w-2 rounded-full shrink-0 ${STATUS_DOT[item.status] ?? 'bg-gray-500'}`} />
-      <div className="min-w-0 flex-1 whitespace-normal break-words text-sm leading-4 text-white">
-        <span className="mb-0.5 block text-[9px] font-semibold uppercase tracking-wide text-white/70">{item.menuItem?.category?.name ?? 'Uncategorized'}</span>
-        <span className="mr-1 text-white/70">
+      <div className="min-w-0 flex-1 whitespace-normal break-words text-sm font-bold leading-4 text-white">
+        <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-white/80">{item.menuItem?.category?.name ?? 'Uncategorized'}</span>
+        <span className="mr-1 font-bold text-white/80">
           {item.weightGrams != null
             ? item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`
             : `${item.quantity}×`}
         </span>
         {item.menuItem?.name}
         {item.variant && (
-          <span className="ml-1 text-xs text-white/70">({item.variant.name})</span>
+          <span className="ml-1 text-xs font-bold text-white/80">({item.variant.name})</span>
         )}
         {item.notes && (
-          <span className="ml-1 text-xs italic text-white/70">{item.notes}</span>
+          <span className="ml-1 text-xs font-bold italic text-white/80">{item.notes}</span>
         )}
       </div>
       <div className={cn(
@@ -344,12 +344,12 @@ const OrderRow = memo(function OrderRow({
             </button>
           )}
       </div>
-      <span className="shrink-0 text-xs font-semibold text-white">
+      <span className="self-center shrink-0 text-center text-sm font-bold text-white">
         {money(item.unitPrice * item.quantity)}
         {item.weightIsEstimate && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">est.</span>}
       </span>
     </div>
-    {options.length > 0 && <div className="ml-4 border-l-2 border-white/20 pl-2">{options.map((option) => { const quantity = Math.max(1, Number(option.quantity) || 1); return <div key={optionKey(option)} className="flex min-h-6 items-center gap-1.5 py-0.5 text-[11px] text-[var(--color-text-secondary)]"><span className="min-w-0 flex-1 whitespace-normal break-words">└ {option.group ? `${option.group}: ` : ''}{option.name}{option.notes ? <span className="ml-1 italic text-[var(--color-text-muted)]">{option.notes}</span> : null}</span>{option.group ? <span className="text-[9px] text-[var(--color-text-muted)]">choice</span> : <><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity - 1)} className="h-5 w-5 rounded border border-[var(--color-border-default)]">{quantity <= 1 ? <X className="m-auto h-2.5 w-2.5"/> : <Minus className="m-auto h-2.5 w-2.5"/>}</button><b className="w-3 text-center">{quantity}</b><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity + 1)} className="h-5 w-5 rounded border border-[var(--color-border-default)]"><Plus className="m-auto h-2.5 w-2.5"/></button></>}</div>})}</div>}
+    {options.length > 0 && <div className="ml-4 border-l-2 border-white/20 pl-2">{options.map((option) => { const quantity = Math.max(1, Number(option.quantity) || 1); return <div key={optionKey(option)} className="flex min-h-6 items-center gap-1.5 py-0.5 text-[11px] font-bold text-[var(--color-text-secondary)]"><span className="min-w-0 flex-1 whitespace-normal break-words">└ {option.group ? `${option.group}: ` : ''}{option.name}{option.notes ? <span className="ml-1 font-bold italic text-[var(--color-text-muted)]">{option.notes}</span> : null}</span>{option.group ? <span className="text-[9px] font-bold text-[var(--color-text-muted)]">choice</span> : <><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity - 1)} className="h-5 w-5 rounded border border-[var(--color-border-default)]">{quantity <= 1 ? <X className="m-auto h-2.5 w-2.5"/> : <Minus className="m-auto h-2.5 w-2.5"/>}</button><b className="w-3 text-center">{quantity}</b><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity + 1)} className="h-5 w-5 rounded border border-[var(--color-border-default)]"><Plus className="m-auto h-2.5 w-2.5"/></button></>}</div>})}</div>}
     </div>
   )
 })
