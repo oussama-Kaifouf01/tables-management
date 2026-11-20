@@ -722,6 +722,12 @@ export function POSTerminal({
   }, [enabledOrderTypeOptions, selectedOrderTypeOption])
 
   useEffect(() => {
+    if (selectedCategoryId === null && categories[0]?.documentId) {
+      setSelectedCategoryId(categories[0].documentId)
+    }
+  }, [categories, selectedCategoryId])
+
+  useEffect(() => {
     if (!orderItems.length) {
       setSelectedItemId(null)
       setNoteEditorItemId(null)
@@ -1165,16 +1171,6 @@ export function POSTerminal({
               className="shrink-0 overflow-x-hidden overflow-y-auto border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-2 xl:w-44 xl:border-b-0 xl:border-r"
             >
               <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-1">
-                <CategoryFilterButton
-                  label="All"
-                  swatchClass="bg-[var(--color-accent-amber)]"
-                  active={selectedCategoryId === null || isSearching}
-                  onClick={() => {
-                    setExtrasMode(false)
-                    setSelectedCategoryId(null)
-                    if (isSearching) setSearch('')
-                  }}
-                />
                 <button
                   type="button"
                   disabled={!selectedHasExtras}
