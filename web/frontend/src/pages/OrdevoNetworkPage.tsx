@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { Activity, Check, Clock3, Copy, MonitorSmartphone, QrCode, Radio, RefreshCw, ShieldOff, Smartphone, Wifi, WifiOff } from 'lucide-react'
+import { Activity, Camera, Check, Clock3, Copy, Eye, KeyRound, MonitorSmartphone, QrCode, Radio, RefreshCw, ShieldOff, Smartphone, Wifi, WifiOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useReceiverDevices } from '@/lib/queries/useReceiverDevices'
 import type { ReceiverDevice } from '@/lib/queries/useReceiverDevices'
 import { usePOSDevices, useRevokePOSDevice } from '@/lib/queries/usePOSDevices'
-import { strapiPost } from '@/lib/strapi'
+import { strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
 import { cn } from '@/lib/utils'
 import { formatRelative } from '@/lib/utils/date'
 
@@ -140,6 +140,12 @@ export default function OrdevoNetworkPage() {
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [posCode, setPosCode] = useState('')
   const [approvingPOS, setApprovingPOS] = useState(false)
+  const [imou, setImou] = useState({ appId: '', appSecret: '', dataCenter: 'eu' })
+  const [imouConfigured, setImouConfigured] = useState(false)
+  const [imouCameras, setImouCameras] = useState<any[]>([])
+  const [selectedCamera, setSelectedCamera] = useState<any>(null)
+  const [cameraPreview, setCameraPreview] = useState<{ hls?: string; coverUrl?: string } | null>(null)
+  const [imouLoading, setImouLoading] = useState(false)
   const devicesQuery = useReceiverDevices()
   const posDevicesQuery = usePOSDevices()
   const revokePOSDevice = useRevokePOSDevice()
@@ -172,7 +178,36 @@ export default function OrdevoNetworkPage() {
 
   useEffect(() => {
     void loadQr()
+    void strapiGet<any>('/api/pos/imou/config').then((response) => {
+      const config = response.data
+      setImou({ appId: config.appId ?? '', appSecret: '', dataCenter: config.dataCenter || 'eu' })
+      setImouConfigured(config.hasSecret)
+      setSelectedCamera(config.camera ?? null)
+    }).catch(() => undefined)
   }, [])
+
+  async function saveImou() {
+    setImouLoading(true)
+    try { await strapiPut('/api/pos/imou/config', imou); setImouConfigured(true); toast.success('Imou credentials saved'); await loadImouCameras() }
+    catch (error: any) { toast.error(error.message ?? 'Could not connect to Imou') } finally { setImouLoading(false) }
+  }
+
+  async function loadImouCameras() {
+    setImouLoading(true)
+    try { const response = await strapiGet<any[]>('/api/pos/imou/cameras'); setImouCameras(response.data ?? []) }
+    catch (error: any) { toast.error(error.message ?? 'Could not load Imou cameras') } finally { setImouLoading(false) }
+  }
+
+  async function chooseCamera(camera: any) {
+    setSelectedCamera(camera); setCameraPreview(null)
+    try { await strapiPut('/api/pos/imou/camera', camera); toast.success(`${camera.name} linked to POS`) } catch (error: any) { toast.error(error.message) }
+  }
+
+  async function previewCamera() {
+    setImouLoading(true)
+    try { const response = await strapiPost<any>('/api/pos/imou/preview', {}); setCameraPreview(response.data) }
+    catch (error: any) { toast.error(error.message ?? 'Preview unavailable') } finally { setImouLoading(false) }
+  }
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -323,6 +358,16 @@ export default function OrdevoNetworkPage() {
             />
             <Button onClick={() => void approvePOS()} loading={approvingPOS}>Approve POS</Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle className="flex items-center gap-2"><Camera className="h-5 w-5 text-[var(--color-accent-amber)]" /> Imou Life camera</CardTitle><CardDescription>Connect the Open Platform app, choose the POS camera, and retrieve video around every order lifecycle timestamp.</CardDescription></CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-2 md:grid-cols-[1fr_1fr_140px_auto]"><input value={imou.appId} onChange={(e) => setImou((v) => ({ ...v, appId: e.target.value }))} placeholder="Imou App ID" className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><input type="password" value={imou.appSecret} onChange={(e) => setImou((v) => ({ ...v, appSecret: e.target.value }))} placeholder={imouConfigured ? 'App Secret saved · leave blank to keep' : 'Imou App Secret'} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><input value={imou.dataCenter} onChange={(e) => setImou((v) => ({ ...v, dataCenter: e.target.value }))} placeholder="Data center, e.g. eu" className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><Button onClick={() => void saveImou()} loading={imouLoading}><KeyRound className="h-4 w-4" /> Save & connect</Button></div>
+          <div className="flex items-center justify-between"><p className="text-sm font-semibold">Available cameras</p><Button variant="secondary" size="sm" onClick={() => void loadImouCameras()} disabled={!imouConfigured} loading={imouLoading}><RefreshCw className="h-4 w-4" /> Refresh list</Button></div>
+          {imouCameras.length > 0 && <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{imouCameras.map((camera) => <button key={`${camera.deviceId}-${camera.channelId}`} onClick={() => void chooseCamera(camera)} className={cn('rounded-[var(--radius-md)] border p-3 text-left', selectedCamera?.deviceId === camera.deviceId && selectedCamera?.channelId === camera.channelId ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)]' : 'border-[var(--color-border-subtle)]')}><div className="flex items-center gap-2"><Camera className="h-4 w-4" /><strong className="min-w-0 flex-1 truncate">{camera.name}</strong><span className={cn('h-2 w-2 rounded-full', camera.online ? 'bg-green-400' : 'bg-zinc-500')} /></div><p className="mt-1 font-mono text-xs text-[var(--color-text-muted)]">{camera.deviceId} · channel {camera.channelId}</p></button>)}</div>}
+          {selectedCamera && <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-3"><div className="flex items-center justify-between gap-2"><div><p className="font-semibold">Linked: {selectedCamera.name}</p><p className="text-xs text-[var(--color-text-muted)]">Used for POS lifecycle replay windows.</p></div><Button variant="secondary" onClick={() => void previewCamera()} loading={imouLoading}><Eye className="h-4 w-4" /> Preview</Button></div>{cameraPreview?.coverUrl && <img src={cameraPreview.coverUrl} alt={`${selectedCamera.name} preview`} className="mt-3 max-h-72 w-full rounded object-contain bg-black" />}{cameraPreview?.hls && <a href={cameraPreview.hls} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-semibold text-[var(--color-accent-amber)]">Open live HLS stream</a>}</div>}
         </CardContent>
       </Card>
 

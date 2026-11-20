@@ -41,17 +41,12 @@ function localCheckoutTotals(order: POSOrder | null | undefined, currency: strin
   if (!order) return null
   const items = order.orderItems?.filter((item) => item.status !== 'voided') ?? []
   const subtotal = items.reduce((sum, item) => sum + Number(item.unitPrice) * Number(item.quantity), 0)
-  const taxTotal = items.reduce((sum, item) => {
-    const lineTotal = Number(item.unitPrice) * Number(item.quantity)
-    const rate = Number(item.taxRate ?? 0)
-    return sum + (rate > 0 ? lineTotal * rate / (1 + rate) : 0)
-  }, 0)
   const completed = order.payments?.filter((payment) => payment.status === 'completed') ?? []
   const totalPaid = completed.reduce((sum, payment) => sum + Number(payment.amount), 0)
   const round = (value: number) => Math.round(value * 100) / 100
   return {
     subtotal: round(subtotal),
-    taxTotal: round(taxTotal),
+    taxTotal: 0,
     tipTotal: 0,
     totalPaid: round(totalPaid),
     balance: round(Math.max(0, subtotal - totalPaid)),
@@ -154,7 +149,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
     const summary: PaidSummary = {
       amountPaid: appliedAmount,
       tipAmount: 0,
-      taxTotal:   totals?.taxTotal ?? 0,
+      taxTotal: 0,
       change:     changeGiven,
       tenderType: tender,
       tableName:  order?.table?.name ?? '',
@@ -217,9 +212,6 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
               <p className="text-sm text-[var(--color-text-muted)] mt-1">
                 Table {paidSummary.tableName} — {money(paidSummary.amountPaid)}
               </p>
-            )}
-            {paidSummary.taxTotal > 0 && (
-              <p className="text-sm text-[var(--color-text-muted)]">Tax: {money(paidSummary.taxTotal)}</p>
             )}
             {paidSummary.change > 0 && (
               <p className="text-sm font-medium text-green-400 mt-1">Change: {money(paidSummary.change)}</p>
@@ -304,10 +296,6 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                 <div className="flex justify-between">
                   <span className="text-[var(--color-text-muted)]">Subtotal</span>
                   <span className="text-[var(--color-text-secondary)]">{money(totals.subtotal)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[var(--color-text-muted)]">Tax</span>
-                  <span className="text-[var(--color-text-secondary)]">{money(totals.taxTotal)}</span>
                 </div>
                 {totals.totalPaid > 0 && (
                   <div className="flex justify-between">

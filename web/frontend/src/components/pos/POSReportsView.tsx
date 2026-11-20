@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { format } from 'date-fns'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { TrendingUp, Users, DollarSign, Receipt, AlertCircle, Lock, LockOpen, Printer, Ban, RotateCcw, Clock3, ChefHat, ChevronRight, Minus, Plus, Video } from 'lucide-react'
+import { TrendingUp, DollarSign, Receipt, AlertCircle, Lock, LockOpen, Printer, Ban, RotateCcw, Clock3, ChefHat, ChevronRight, Minus, Plus, Video, WalletCards, PlusCircle, Trash2, Pencil } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Button } from '@/components/ui/Button'
@@ -16,6 +16,12 @@ import {
   useRemoveOrderItem,
   useUpdateOrderItemQty,
   useVoidOrder,
+  usePOSCashDrawer,
+  useOpenPOSCashSession,
+  usePOSExpenses,
+  useCreatePOSExpense,
+  useUpdatePOSExpense,
+  useDeletePOSExpense,
 } from '@/lib/queries/usePOS'
 import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { POSOrder, POSOrderStatus } from '@/lib/types/pos'
@@ -25,6 +31,7 @@ import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { restaurantFromResponse } from '@/lib/pos/currency'
 import { toast } from 'sonner'
+import { strapiPost } from '@/lib/strapi'
 
 type ReportTab = 'history' | 'analytics'
 
@@ -166,6 +173,18 @@ function OrderHistoryDetail({ order, money, onPay }: { order: POSOrder; money: (
   const paid = paidAmount(order)
   const balance = Math.max(0, total - paid)
   const editable = !['paid', 'voided', 'closed'].includes(order.status)
+  const [playback, setPlayback] = useState<{ url: string; label: string } | null>(null)
+  const [playbackLoading, setPlaybackLoading] = useState<string | null>(null)
+
+  const watchReplay = async (event: any) => {
+    setPlaybackLoading(event.documentId)
+    try {
+      const response = await strapiPost<{ url: string }>('/api/pos/imou/playback', { timestamp: event.cameraTimestamp || event.occurredAt, recordType: 'localRecord' })
+      if (!response.data?.url) throw new Error('No recording was returned for this timestamp')
+      setPlayback({ url: response.data.url, label: `${EVENT_LABELS[event.action] ?? event.action} · ${format(new Date(event.occurredAt), 'HH:mm:ss')}` })
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Camera replay unavailable') }
+    finally { setPlaybackLoading(null) }
+  }
 
   const reprint = async () => {
     try { await printReceipt({ order, restaurant, method: printerMethod, width: receiptWidth }); toast.success('Receipt reprinted') }
@@ -190,7 +209,7 @@ function OrderHistoryDetail({ order, money, onPay }: { order: POSOrder; money: (
         <div className="mt-3 space-y-1 border-t border-[var(--color-border-subtle)] pt-3 text-sm"><div className="flex justify-between"><span>Total</span><strong>{money(total)}</strong></div><div className="flex justify-between"><span>Paid</span><strong>{money(paid)}</strong></div><div className={`flex justify-between font-bold ${balance > 0 ? 'text-red-400' : 'text-green-400'}`}><span>{balance > 0 ? 'Not paid' : 'Balance'}</span><span>{money(balance)}</span></div></div>
         {(order.payments ?? []).length > 0 && <div className="mt-4"><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Payments</h3>{order.payments.map((payment) => <div key={payment.documentId} className="flex items-center gap-2 border-b border-[var(--color-border-subtle)] py-2 text-sm"><span className="flex-1 capitalize">{payment.tenderType.replace('_', ' ')}</span><span>{money(payment.amount)}</span><span className="text-xs uppercase text-[var(--color-text-muted)]">{payment.status}</span>{payment.status === 'completed' && <Button variant="secondary" size="sm" disabled={refund.isPending} onClick={() => { if (window.confirm(`Refund ${money(payment.amount)}?`)) refund.mutate({ paymentDocumentId: payment.documentId, orderDocumentId: order.documentId }) }}><RotateCcw className="h-3.5 w-3.5" /> Refund</Button>}</div>)}</div>}
       </section>
-      <section><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Lifecycle timeline</h3>{order.documentId.startsWith('temp-') && <p className="mb-3 text-xs text-amber-400">Saved locally · detailed audit events will sync when online.</p>}{timelineError && <p className="mb-3 text-xs text-red-400">Detailed audit events could not be loaded. Showing timestamps stored on the order.</p>}{timelineLoading && !order.documentId.startsWith('temp-') && <p className="mb-3 text-xs text-[var(--color-text-muted)]">Loading detailed events…</p>}<div className="space-y-0">{timeline.map((event: any, index: number) => <div key={event.documentId ?? index} className="relative flex gap-3 pb-4"><div className="relative z-[1] mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-bg-elevated)] text-[var(--color-accent-amber)]"><Clock3 className="h-3.5 w-3.5" /></div>{index < timeline.length - 1 && <div className="absolute left-[13px] top-7 h-full w-px bg-[var(--color-border-default)]" />}<div className="min-w-0 flex-1"><p className="font-bold text-[var(--color-text-primary)]">{EVENT_LABELS[event.action] ?? event.action?.replaceAll('_', ' ').toLowerCase()}</p><p className="text-xs tabular-nums text-[var(--color-text-muted)]">{format(new Date(event.occurredAt), 'HH:mm:ss')}</p>{event.afterState?.itemName && <p className="text-xs text-[var(--color-text-secondary)]">{event.afterState.itemName}</p>}{event.cameraReplayUrl ? <a href={event.cameraReplayUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[var(--color-accent-amber)]"><Video className="h-3.5 w-3.5" /> Watch replay</a> : <span className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)]"><Video className="h-3.5 w-3.5" /> Replay anchor ready</span>}</div></div>)}</div></section>
+      <section><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Lifecycle timeline</h3>{order.documentId.startsWith('temp-') && <p className="mb-3 text-xs text-amber-400">Saved locally · detailed audit events will sync when online.</p>}{timelineError && <p className="mb-3 text-xs text-amber-400">Showing timestamps stored on the order; detailed audit records are temporarily unavailable.</p>}{timelineLoading && !order.documentId.startsWith('temp-') && <p className="mb-3 text-xs text-[var(--color-text-muted)]">Loading detailed events…</p>}{playback && <div className="mb-4 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-black p-2"><div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-bold text-white">{playback.label}</span><button className="text-xs text-white" onClick={() => setPlayback(null)}>Close</button></div><video src={playback.url} controls autoPlay className="max-h-72 w-full" /></div>}<div className="space-y-0">{timeline.map((event: any, index: number) => <div key={event.documentId ?? index} className="relative flex gap-3 pb-4"><div className="relative z-[1] mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-bg-elevated)] text-[var(--color-accent-amber)]"><Clock3 className="h-3.5 w-3.5" /></div>{index < timeline.length - 1 && <div className="absolute left-[13px] top-7 h-full w-px bg-[var(--color-border-default)]" />}<div className="min-w-0 flex-1"><p className="font-bold text-[var(--color-text-primary)]">{EVENT_LABELS[event.action] ?? event.action?.replaceAll('_', ' ').toLowerCase()}</p><p className="text-xs tabular-nums text-[var(--color-text-muted)]">{format(new Date(event.occurredAt), 'HH:mm:ss')}</p>{event.afterState?.itemName && <p className="text-xs text-[var(--color-text-secondary)]">{event.afterState.itemName}</p>}<button disabled={playbackLoading === event.documentId} onClick={() => void watchReplay(event)} className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[var(--color-accent-amber)] disabled:opacity-50"><Video className="h-3.5 w-3.5" /> {playbackLoading === event.documentId ? 'Retrieving…' : 'Watch replay'}</button></div></div>)}</div></section>
     </div>
   </div>
 }
@@ -220,6 +239,17 @@ function AnalyticsTab() {
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const { data: eodResp, isLoading } = useEndOfDayReport(TODAY, true)
   const eod = (eodResp as any)?.data
+  const { data: drawerResp } = usePOSCashDrawer()
+  const drawer = (drawerResp as any)?.data
+  const { data: expensesResp } = usePOSExpenses(TODAY)
+  const expenses = ((expensesResp as any)?.data ?? []) as any[]
+  const openDrawer = useOpenPOSCashSession()
+  const createExpense = useCreatePOSExpense()
+  const updateExpense = useUpdatePOSExpense()
+  const deleteExpense = useDeletePOSExpense()
+  const [openingCash, setOpeningCash] = useState('')
+  const [groupTopBy, setGroupTopBy] = useState<'item' | 'category'>('item')
+  const [expenseDraft, setExpenseDraft] = useState({ documentId: '', description: '', category: '', amount: '', paidFrom: 'cash' as 'cash' | 'card' | 'other' })
 
   const tenderChartData = eod
     ? Object.entries(eod.byTenderType as Record<string, number>)
@@ -248,12 +278,19 @@ function AnalyticsTab() {
     <div className="space-y-4">
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         <KpiCard label="Orders"        value={String(eod.totalOrders)}      icon={Receipt}    color="bg-blue-500/10 text-blue-400" />
-        <KpiCard label="Covers"        value={String(eod.totalCovers)}      icon={Users}      color="bg-purple-500/10 text-purple-400" />
-        <KpiCard label="Gross Revenue" value={money(eod.grossRevenue)}  icon={DollarSign} color="bg-green-500/10 text-green-400" />
-        <KpiCard label="Tax Collected" value={money(eod.taxCollected)}  icon={TrendingUp} color="bg-amber-500/10 text-amber-400" />
-        <KpiCard label="Tips"          value={money(eod.totalTips)}     icon={DollarSign} color="bg-teal-500/10 text-teal-400" />
-        <KpiCard label="Net Revenue"   value={money(eod.netRevenue)}    icon={TrendingUp} color="bg-green-500/10 text-green-400" />
+        <KpiCard label="Sales" value={money(eod.grossRevenue)} icon={TrendingUp} color="bg-green-500/10 text-green-400" />
+        <KpiCard label="Cash in drawer" value={money(drawer?.expectedCash ?? 0)} icon={DollarSign} color="bg-amber-500/10 text-amber-400" />
       </div>
+
+      <Card><CardHeader><CardTitle className="flex items-center gap-2"><WalletCards className="h-5 w-5" /> Cash drawer</CardTitle></CardHeader><CardContent>
+        {!drawer?.session ? <div className="flex max-w-md gap-2"><input value={openingCash} onChange={(event) => setOpeningCash(event.target.value)} inputMode="decimal" placeholder="Starting cash" className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-[var(--color-text-primary)]" /><Button disabled={!(Number(openingCash) >= 0)} onClick={() => openDrawer.mutate(Number(openingCash))}>Open drawer</Button></div> : <div className="grid gap-3 sm:grid-cols-4"><KpiCard label="Starting cash" value={money(drawer.openingCash)} icon={DollarSign} color="bg-zinc-500/10" /><KpiCard label="Cash sales" value={money(drawer.cashSales)} icon={DollarSign} color="bg-green-500/10 text-green-400" /><KpiCard label="Cash expenses" value={`−${money(drawer.cashExpenses)}`} icon={DollarSign} color="bg-red-500/10 text-red-400" /><KpiCard label="Expected cash" value={money(drawer.expectedCash)} icon={DollarSign} color="bg-amber-500/10 text-amber-400" /></div>}
+        <p className="mt-3 text-xs text-[var(--color-text-muted)]">Card and wallet sales ({money(drawer?.cardSales ?? 0)}) are reported separately and never added to the physical drawer.</p>
+      </CardContent></Card>
+
+      <Card><CardHeader><CardTitle>Expenses</CardTitle></CardHeader><CardContent className="space-y-3">
+        <div className="grid gap-2 md:grid-cols-[1fr_160px_120px_120px_auto]"><input placeholder="Description" value={expenseDraft.description} onChange={(e) => setExpenseDraft((d) => ({ ...d, description: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><input placeholder="Category" value={expenseDraft.category} onChange={(e) => setExpenseDraft((d) => ({ ...d, category: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><input placeholder="Amount" inputMode="decimal" value={expenseDraft.amount} onChange={(e) => setExpenseDraft((d) => ({ ...d, amount: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><select value={expenseDraft.paidFrom} onChange={(e) => setExpenseDraft((d) => ({ ...d, paidFrom: e.target.value as any }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-2"><option value="cash">Cash</option><option value="card">Card</option><option value="other">Other</option></select><Button disabled={!expenseDraft.description.trim() || !(Number(expenseDraft.amount) > 0)} onClick={() => { const payload = { description: expenseDraft.description, category: expenseDraft.category, amount: Number(expenseDraft.amount), paidFrom: expenseDraft.paidFrom, occurredAt: new Date().toISOString() }; if (expenseDraft.documentId) updateExpense.mutate({ documentId: expenseDraft.documentId, ...payload }); else createExpense.mutate(payload); setExpenseDraft({ documentId: '', description: '', category: '', amount: '', paidFrom: 'cash' }) }}><PlusCircle className="h-4 w-4" />{expenseDraft.documentId ? 'Update' : 'Add'}</Button></div>
+        {expenses.map((expense) => <div key={expense.documentId} className="flex items-center gap-2 border-t border-[var(--color-border-subtle)] pt-2 text-sm"><span className="min-w-0 flex-1 font-medium">{expense.description}<span className="ml-2 text-xs text-[var(--color-text-muted)]">{expense.category || 'General'} · {expense.paidFrom}</span></span><strong>{money(Number(expense.amount))}</strong><Button variant="secondary" size="sm" onClick={() => setExpenseDraft({ documentId: expense.documentId, description: expense.description, category: expense.category ?? '', amount: String(expense.amount), paidFrom: expense.paidFrom })}><Pencil className="h-3.5 w-3.5" /></Button><Button variant="secondary" size="sm" onClick={() => deleteExpense.mutate(expense.documentId)}><Trash2 className="h-3.5 w-3.5" /></Button></div>)}
+      </CardContent></Card>
 
       {eod.voidedOrders > 0 && (
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-3 flex items-center justify-between text-sm">
@@ -284,9 +321,9 @@ function AnalyticsTab() {
         </Card>
       )}
 
-      {eod.topItems?.length > 0 && (
+      {(groupTopBy === 'item' ? eod.topItems : eod.topCategories)?.length > 0 && (
         <Card>
-          <CardHeader><CardTitle>Top Selling Items</CardTitle></CardHeader>
+          <CardHeader><div className="flex items-center justify-between"><CardTitle>Top selling</CardTitle><div className="flex gap-1"><Button size="sm" variant={groupTopBy === 'item' ? 'primary' : 'secondary'} onClick={() => setGroupTopBy('item')}>Items</Button><Button size="sm" variant={groupTopBy === 'category' ? 'primary' : 'secondary'} onClick={() => setGroupTopBy('category')}>Categories</Button></div></div></CardHeader>
           <CardContent className="p-0">
             <table className="w-full text-sm">
               <thead>
@@ -298,8 +335,8 @@ function AnalyticsTab() {
                 </tr>
               </thead>
               <tbody>
-                {eod.topItems.map((item: any, idx: number) => (
-                  <tr key={item.menuItemId} className="border-b border-[var(--color-border-subtle)] last:border-0">
+                {(groupTopBy === 'item' ? eod.topItems : eod.topCategories).map((item: any, idx: number) => (
+                  <tr key={item.menuItemId ?? item.categoryId} className="border-b border-[var(--color-border-subtle)] last:border-0">
                     <td className="px-4 py-2 text-[var(--color-text-muted)] text-xs font-bold w-8">{idx + 1}</td>
                     <td className="px-4 py-2 text-[var(--color-text-primary)]">{item.name}</td>
                     <td className="px-4 py-2 text-right text-[var(--color-text-secondary)]">{item.qty}</td>

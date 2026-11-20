@@ -173,16 +173,17 @@ export interface POSOrderTimelineEvent {
 export interface EndOfDayReport {
   date: string
   totalOrders: number
-  totalCovers: number
   grossRevenue: number
-  taxCollected: number
-  totalTips: number
   netRevenue: number
   byTenderType: Record<string, number>
   voidedOrders: number
   voidedValue: number
-  topItems: { menuItemId: string; name: string; qty: number; revenue: number }[]
+  topItems: { menuItemId: string; name: string; categoryId: string; categoryName: string; qty: number; revenue: number }[]
+  topCategories: { categoryId: string; name: string; qty: number; revenue: number }[]
 }
+
+export interface POSExpense { documentId: string; description: string; category?: string | null; amount: number; paidFrom: 'cash' | 'card' | 'other'; occurredAt: string }
+export interface POSCashDrawer { session: null | { documentId: string; openingFloat: number; openedAt: string }; openingCash: number; cashSales: number; cardSales: number; cashExpenses: number; expectedCash: number }
 
 export interface BookingPreOrderItem {
   id: number
@@ -207,5 +208,4 @@ export interface ItemSalesRow {
   menuItemName: string
   quantitySold: number
   totalRevenue: number
-  taxRevenue: number
 }

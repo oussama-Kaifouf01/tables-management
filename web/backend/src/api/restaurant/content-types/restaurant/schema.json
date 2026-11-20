@@ -138,6 +138,12 @@
       "enum": ["integrated", "standalone", "hybrid"],
       "default": "hybrid"
     },
+    "imouAppId": { "type": "string", "private": true },
+    "imouAppSecret": { "type": "string", "private": true },
+    "imouDataCenter": { "type": "string", "private": true },
+    "imouCameraDeviceId": { "type": "string", "private": true },
+    "imouCameraChannelId": { "type": "string", "private": true },
+    "imouCameraName": { "type": "string", "private": true },
     "acceptAsapOrders": {
       "type": "boolean",
       "default": false

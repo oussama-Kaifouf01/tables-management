@@ -19,6 +19,8 @@ import type {
   ItemSalesRow,
   BookingPreOrderItem,
   POSOrderTimelineEvent,
+  POSExpense,
+  POSCashDrawer,
 } from '@/lib/types/pos'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { db } from '@/lib/db/database'
@@ -621,6 +623,34 @@ export function useRefundPOSPayment() {
     },
     onError: (error: Error) => toast.error(error.message || 'Refund failed'),
   })
+}
+
+export function usePOSCashDrawer() {
+  return useQuery({ queryKey: ['pos-cash-drawer'], queryFn: () => strapiGet<POSCashDrawer>('/api/pos/cash-drawer'), refetchInterval: 30_000 })
+}
+
+export function useOpenPOSCashSession() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (openingFloat: number) => strapiPost('/api/pos/cash-sessions/open', { openingFloat }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Cash drawer opened') }, onError: (error: Error) => toast.error(error.message) })
+}
+
+export function usePOSExpenses(date: string) {
+  return useQuery({ queryKey: ['pos-expenses', date], queryFn: () => strapiGet<POSExpense[]>('/api/pos/expenses', { date }) })
+}
+
+export function useCreatePOSExpense() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (data: Omit<POSExpense, 'documentId'>) => strapiPost('/api/pos/expenses', data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Expense saved') }, onError: (error: Error) => toast.error(error.message) })
+}
+
+export function useUpdatePOSExpense() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: ({ documentId, ...data }: POSExpense) => strapiPut(`/api/pos/expenses/${documentId}`, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Expense updated') }, onError: (error: Error) => toast.error(error.message) })
+}
+
+export function useDeletePOSExpense() {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (documentId: string) => strapiDelete(`/api/pos/expenses/${documentId}`), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Expense deleted') }, onError: (error: Error) => toast.error(error.message) })
 }
 
 export function useCreatePOSOrder() {

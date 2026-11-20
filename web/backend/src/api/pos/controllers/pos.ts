@@ -1,11 +1,50 @@
 import { PLAN_LIMITS } from '../../../utils/planLimits';
 import { buildEndOfDayReport, buildShiftReport, buildItemSalesReport } from '../../../utils/posReports';
 import { effectiveMenuItemBasePrice } from '../../../utils/menuItemPromotion';
+import crypto from 'node:crypto';
 
 // ── PAN guard: reject if gatewayRef looks like a raw card number ──────────────
 const PAN_PATTERN = /^\d{13,19}$/;
 const DIETARY_TAG_UID = 'api::dietary-tag.dietary-tag' as any;
 const COUPON_UID = 'api::coupon.coupon' as any;
+const POS_EXPENSE_UID = 'api::pos-expense.pos-expense' as any;
+const imouTokenCache = new Map<string, { token: string; expiresAt: number }>();
+
+function imouHost(dataCenter: unknown) {
+  const dc = String(dataCenter ?? '').trim().toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(dc)) throw new Error('Invalid Imou data center');
+  return `https://openapi-${dc}.easy4ip.com`;
+}
+
+function imouPayload(appId: string, appSecret: string, params: Record<string, unknown>) {
+  const time = Math.floor(Date.now() / 1000);
+  const nonce = crypto.randomUUID();
+  const password = crypto.createHash('sha256').update(appSecret).digest('hex');
+  const source = `time:${time},nonce:${nonce},appSecret:${appSecret}`;
+  const sign = crypto.createHmac('sha256', password).update(source).digest('base64');
+  return { system: { ver: '1.0', appId, sign, time, nonce }, id: crypto.randomUUID(), params };
+}
+
+async function imouCall(config: any, method: string, params: Record<string, unknown>) {
+  const response = await fetch(`${imouHost(config.imouDataCenter)}/openapi/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(imouPayload(config.imouAppId, config.imouAppSecret, params)) });
+  const body: any = await response.json().catch(() => null);
+  if (!response.ok || body?.result?.code !== '0') throw new Error(body?.result?.msg || `Imou ${method} failed`);
+  return body.result.data;
+}
+
+async function imouConfig(strapiInstance: any, documentId: string) {
+  const config = await strapiInstance.documents('api::restaurant.restaurant').findOne({ documentId, fields: ['documentId', 'imouAppId', 'imouAppSecret', 'imouDataCenter', 'imouCameraDeviceId', 'imouCameraChannelId', 'imouCameraName'] });
+  if (!config?.imouAppId || !config?.imouAppSecret || !config?.imouDataCenter) throw new Error('Configure Imou App ID, App Secret, and data center first');
+  return config;
+}
+
+async function imouToken(config: any) {
+  const cached = imouTokenCache.get(config.imouAppId);
+  if (cached && cached.expiresAt > Date.now() + 5 * 60_000) return cached.token;
+  const data: any = await imouCall(config, 'accessToken', {});
+  imouTokenCache.set(config.imouAppId, { token: data.accessToken, expiresAt: Date.now() + Math.max(60, Number(data.expireTime) || 259200) * 1000 });
+  return data.accessToken;
+}
 
 // ── State machine: valid transitions ─────────────────────────────────────────
 const VALID_TRANSITIONS: Record<string, string[]> = {
@@ -104,28 +143,19 @@ async function writeAuditLog(
 function computeOrderTotals(order: any) {
   const items = (order.orderItems ?? []).filter((i: any) => i.status !== 'voided');
   let subtotal = 0;
-  let taxTotal = 0;
   for (const item of items) {
     const qty = Number(item.quantity ?? 1);
     const price = parseFloat(item.unitPrice ?? '0');
-    const tax = parseFloat(item.taxRate ?? '0');
     subtotal += qty * price;
-    // POS menu prices are tax-inclusive. Extract the tax component for reporting
-    // without charging it a second time at checkout.
-    taxTotal += tax > 0 ? qty * price * tax / (1 + tax) : 0;
   }
   const payments = (order.payments ?? []).filter((p: any) => p.status === 'completed');
   let totalPaid = 0;
-  let tipTotal = 0;
   for (const p of payments) {
     totalPaid += parseFloat(p.amount ?? '0');
-    tipTotal += parseFloat(p.tipAmount ?? '0');
   }
   const round = (n: number) => Math.round(n * 100) / 100;
   return {
     subtotal: round(subtotal),
-    taxTotal: round(taxTotal),
-    tipTotal: round(tipTotal),
     totalPaid: round(totalPaid),
     balance: round(Math.max(0, subtotal - totalPaid)),
   };
@@ -479,14 +509,15 @@ export default {
     if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
 
     const entityIds = [order.documentId, ...(order.payments ?? []).map((p: any) => p.documentId), ...(order.orderItems ?? []).map((i: any) => i.documentId)];
-    const events = await strapi.documents('api::pos-audit-log.pos-audit-log').findMany({
-      filters: {
-        restaurant: { documentId: { $eq: restaurant.documentId } },
-        entityId: { $in: entityIds },
-      },
-      sort: ['occurredAt:asc'],
-      pagination: { pageSize: 500 },
-    });
+    let events: any[] = [];
+    try {
+      events = await strapi.documents('api::pos-audit-log.pos-audit-log').findMany({
+        filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, entityId: { $in: entityIds } },
+        sort: ['occurredAt:asc'], pagination: { pageSize: 100 },
+      });
+    } catch (error: any) {
+      strapi.log.warn(`POS timeline audit lookup failed for ${ctx.params.id}: ${error?.message}`);
+    }
     return ctx.send({ data: events });
   },
 
@@ -851,6 +882,15 @@ export default {
     for (const p of cashPayments ?? []) {
       expectedCash += parseFloat(String(p.amount ?? '0'));
     }
+    const cashExpenses = await strapi.documents(POS_EXPENSE_UID).findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        paidFrom: { $eq: 'cash' },
+        occurredAt: { $gte: session.openedAt },
+      },
+      fields: ['amount'], pagination: { pageSize: 10000 },
+    });
+    for (const expense of cashExpenses ?? []) expectedCash -= parseFloat(String(expense.amount ?? '0'));
 
     const closing = parseFloat(String(closingCash));
     const variance = Math.round((closing - expectedCash) * 100) / 100;
@@ -885,6 +925,120 @@ export default {
     });
 
     return ctx.send({ data: sessions?.[0] ?? null });
+  },
+
+  async cashDrawer(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+    const sessions = await strapi.documents('api::cash-session.cash-session').findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, closedAt: { $null: true } },
+      sort: ['openedAt:desc'], pagination: { pageSize: 1 },
+    });
+    const session = sessions?.[0] ?? null;
+    if (!session) return ctx.send({ data: { session: null, openingCash: 0, cashSales: 0, cashExpenses: 0, expectedCash: 0, cardSales: 0 } });
+    const [payments, expenses] = await Promise.all([
+      strapi.documents('api::pos-payment.pos-payment').findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, status: { $eq: 'completed' }, processedAt: { $gte: session.openedAt } }, fields: ['amount', 'tenderType'], pagination: { pageSize: 10000 } }),
+      strapi.documents(POS_EXPENSE_UID).findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, occurredAt: { $gte: session.openedAt } }, pagination: { pageSize: 10000 } }),
+    ]);
+    const openingCash = toMoneyNumber(session.openingFloat);
+    const cashSales = toMoneyNumber((payments ?? []).filter((p: any) => p.tenderType === 'cash').reduce((sum: number, p: any) => sum + Number(p.amount), 0));
+    const cardSales = toMoneyNumber((payments ?? []).filter((p: any) => p.tenderType !== 'cash').reduce((sum: number, p: any) => sum + Number(p.amount), 0));
+    const cashExpenses = toMoneyNumber((expenses ?? []).filter((e: any) => e.paidFrom === 'cash').reduce((sum: number, e: any) => sum + Number(e.amount), 0));
+    return ctx.send({ data: { session, openingCash, cashSales, cardSales, cashExpenses, expectedCash: toMoneyNumber(openingCash + cashSales - cashExpenses) } });
+  },
+
+  async listExpenses(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    const date = String(ctx.query.date ?? new Date().toISOString().slice(0, 10));
+    const rows = await strapi.documents(POS_EXPENSE_UID).findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, occurredAt: { $gte: `${date}T00:00:00.000Z`, $lte: `${date}T23:59:59.999Z` } },
+      sort: ['occurredAt:desc'], pagination: { pageSize: 1000 },
+    });
+    return ctx.send({ data: rows });
+  },
+
+  async createExpense(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    const { description, category, amount, paidFrom, occurredAt } = ctx.request.body ?? {};
+    if (!String(description ?? '').trim()) return ctx.badRequest('Description is required');
+    if (!(Number(amount) > 0)) return ctx.badRequest('Amount must be greater than zero');
+    const row = await strapi.documents(POS_EXPENSE_UID).create({ data: { description: String(description).trim(), category: String(category ?? '').trim() || null, amount: Number(amount), paidFrom: ['cash', 'card', 'other'].includes(paidFrom) ? paidFrom : 'cash', occurredAt: occurredAt ?? new Date().toISOString(), restaurant: restaurant.documentId } });
+    writeAuditLog(strapi, restaurant.documentId, 'EXPENSE_CREATED', 'pos-expense', row.documentId, null, { description, amount, paidFrom });
+    return ctx.send({ data: row });
+  },
+
+  async updateExpense(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    const row = await strapi.documents(POS_EXPENSE_UID).findOne({ documentId: ctx.params.id, populate: { restaurant: { fields: ['documentId'] } } });
+    if (!row) return ctx.notFound('Expense not found'); if (row.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+    const body = ctx.request.body ?? {}; if (body.amount != null && !(Number(body.amount) > 0)) return ctx.badRequest('Amount must be greater than zero');
+    const updated = await strapi.documents(POS_EXPENSE_UID).update({ documentId: ctx.params.id, data: { ...(body.description != null ? { description: String(body.description).trim() } : {}), ...(body.category !== undefined ? { category: String(body.category ?? '').trim() || null } : {}), ...(body.amount != null ? { amount: Number(body.amount) } : {}), ...(body.paidFrom && ['cash', 'card', 'other'].includes(body.paidFrom) ? { paidFrom: body.paidFrom } : {}), ...(body.occurredAt ? { occurredAt: body.occurredAt } : {}) } as any });
+    writeAuditLog(strapi, restaurant.documentId, 'EXPENSE_UPDATED', 'pos-expense', row.documentId, row, updated); return ctx.send({ data: updated });
+  },
+
+  async deleteExpense(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    const row = await strapi.documents(POS_EXPENSE_UID).findOne({ documentId: ctx.params.id, populate: { restaurant: { fields: ['documentId'] } } });
+    if (!row) return ctx.notFound('Expense not found'); if (row.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+    await strapi.documents(POS_EXPENSE_UID).delete({ documentId: ctx.params.id });
+    writeAuditLog(strapi, restaurant.documentId, 'EXPENSE_DELETED', 'pos-expense', row.documentId, row, null); return ctx.send({ data: { documentId: row.documentId } });
+  },
+
+  async getImouConfig(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    const config: any = await (strapi.documents('api::restaurant.restaurant') as any).findOne({ documentId: restaurant.documentId, fields: ['imouAppId', 'imouAppSecret', 'imouDataCenter', 'imouCameraDeviceId', 'imouCameraChannelId', 'imouCameraName'] });
+    return ctx.send({ data: { appId: config?.imouAppId ?? '', hasSecret: !!config?.imouAppSecret, dataCenter: config?.imouDataCenter ?? '', camera: config?.imouCameraDeviceId ? { deviceId: config.imouCameraDeviceId, channelId: config.imouCameraChannelId ?? '0', name: config.imouCameraName ?? config.imouCameraDeviceId } : null } });
+  },
+
+  async saveImouConfig(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    const { appId, appSecret, dataCenter } = ctx.request.body ?? {};
+    if (!String(appId ?? '').trim() || !String(dataCenter ?? '').trim()) return ctx.badRequest('App ID and data center are required');
+    try { imouHost(dataCenter); } catch (error: any) { return ctx.badRequest(error.message); }
+    const current: any = await (strapi.documents('api::restaurant.restaurant') as any).findOne({ documentId: restaurant.documentId, fields: ['imouAppSecret'] });
+    if (!String(appSecret ?? '').trim() && !current?.imouAppSecret) return ctx.badRequest('App Secret is required');
+    await strapi.documents('api::restaurant.restaurant').update({ documentId: restaurant.documentId, data: { imouAppId: String(appId).trim(), ...(String(appSecret ?? '').trim() ? { imouAppSecret: String(appSecret).trim() } : {}), imouDataCenter: String(dataCenter).trim().toLowerCase() } as any });
+    return ctx.send({ data: { saved: true } });
+  },
+
+  async listImouCameras(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    try {
+      const config = await imouConfig(strapi, restaurant.documentId); const token = await imouToken(config);
+      const data: any = await imouCall(config, 'v2/device.detail.page', { token, page: 1, pageSize: 50, source: 'bindAndShare' });
+      const devices = data?.deviceList ?? data?.devices ?? [];
+      const cameras = devices.flatMap((device: any) => (device.channelList?.length ? device.channelList : [{ channelId: '0', channelName: device.name }]).map((channel: any) => ({ deviceId: device.deviceId, channelId: String(channel.channelId ?? '0'), name: channel.channelName || device.name || device.deviceId, online: channel.channelOnline ?? device.deviceOnline ?? device.online ?? false })));
+      return ctx.send({ data: cameras });
+    } catch (error: any) { return ctx.badRequest(error.message); }
+  },
+
+  async selectImouCamera(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    const { deviceId, channelId, name } = ctx.request.body ?? {}; if (!deviceId) return ctx.badRequest('deviceId is required');
+    await strapi.documents('api::restaurant.restaurant').update({ documentId: restaurant.documentId, data: { imouCameraDeviceId: String(deviceId), imouCameraChannelId: String(channelId ?? '0'), imouCameraName: String(name ?? deviceId) } as any });
+    return ctx.send({ data: { saved: true } });
+  },
+
+  async imouPreview(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    try { const config = await imouConfig(strapi, restaurant.documentId); if (!config.imouCameraDeviceId) return ctx.badRequest('Select a camera first'); const token = await imouToken(config); const data: any = await imouCall(config, 'bindDeviceLive', { token, deviceId: config.imouCameraDeviceId, channelId: config.imouCameraChannelId ?? '0', streamId: 1 }); const stream = (data?.streams ?? []).find((entry: any) => Number(entry.streamId) === 1) ?? data?.streams?.[0]; return ctx.send({ data: { hls: stream?.hls, coverUrl: stream?.coverUrl } }); } catch (error: any) { return ctx.badRequest(error.message); }
+  },
+
+  async imouPlayback(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    try {
+      const config = await imouConfig(strapi, restaurant.documentId); if (!config.imouCameraDeviceId) return ctx.badRequest('Select a camera first');
+      const at = new Date(ctx.request.body?.timestamp); if (!Number.isFinite(at.getTime())) return ctx.badRequest('Valid timestamp is required');
+      const start = new Date(at.getTime() - 30_000); const end = new Date(at.getTime() + 30_000);
+      const formatter = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: restaurant.timezoneId || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+      });
+      const fmt = (date: Date) => formatter.format(date);
+      const token = await imouToken(config);
+      const data: any = await imouCall(config, 'createDeviceRecordHls', { token, deviceId: config.imouCameraDeviceId, channelId: config.imouCameraChannelId ?? '0', streamId: 1, beginTime: fmt(start), endTime: fmt(end), recordType: ctx.request.body?.recordType === 'cloudRecord' ? 'cloudRecord' : 'localRecord' });
+      return ctx.send({ data: { url: data?.url, beginTime: start.toISOString(), endTime: end.toISOString() } });
+    } catch (error: any) { return ctx.badRequest(error.message); }
   },
 
   // PATCH /pos/menu-items/:id/availability
@@ -1152,7 +1306,7 @@ export default {
         openedAt: { $gte: start, $lte: end },
       },
       populate: {
-        orderItems: { populate: { menuItem: { fields: ['documentId', 'name'] } } },
+        orderItems: { populate: { menuItem: { fields: ['documentId', 'name'], populate: { category: { fields: ['documentId', 'name'] } } } } },
         payments: true,
       },
       pagination: { pageSize: 10000 },
@@ -1354,31 +1508,19 @@ export default {
       const dayOrders = byDay.get(day) ?? [];
       const completed = dayOrders.filter((o: any) => !['voided'].includes(o.status));
       let grossRevenue = 0;
-      let taxTotal = 0;
-      let tipTotal = 0;
-      let totalCovers = 0;
       for (const o of completed) {
-        totalCovers += o.covers ?? 0;
         const items = (o.orderItems ?? []).filter((i: any) => i.status !== 'voided');
         for (const item of items) {
           const qty = item.quantity ?? 1;
           const price = parseFloat(item.unitPrice ?? '0');
-          const tax = parseFloat(item.taxRate ?? '0');
           grossRevenue += qty * price;
-          taxTotal += qty * price * tax;
-        }
-        for (const p of o.payments ?? []) {
-          if (p.status === 'completed') tipTotal += parseFloat(p.tipAmount ?? '0');
         }
       }
       return {
         date: day,
         totalOrders: completed.length,
-        totalCovers,
         grossRevenue: Math.round(grossRevenue * 100) / 100,
-        netRevenue: Math.round((grossRevenue - taxTotal) * 100) / 100,
-        taxCollected: Math.round(taxTotal * 100) / 100,
-        totalTips: Math.round(tipTotal * 100) / 100,
+        netRevenue: Math.round(grossRevenue * 100) / 100,
         voidedOrders: dayOrders.filter((o: any) => o.status === 'voided').length,
         dayStatus: sessionByDay.get(day) ?? 'open',
       };

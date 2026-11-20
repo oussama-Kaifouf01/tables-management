@@ -88,6 +88,17 @@ export default {
       handler: 'pos.currentCashSession',
       config: { policies: [] },
     },
+    { method: 'GET', path: '/pos/cash-drawer', handler: 'pos.cashDrawer', config: { policies: [] } },
+    { method: 'GET', path: '/pos/expenses', handler: 'pos.listExpenses', config: { policies: [] } },
+    { method: 'POST', path: '/pos/expenses', handler: 'pos.createExpense', config: { policies: [] } },
+    { method: 'PUT', path: '/pos/expenses/:id', handler: 'pos.updateExpense', config: { policies: [] } },
+    { method: 'DELETE', path: '/pos/expenses/:id', handler: 'pos.deleteExpense', config: { policies: [] } },
+    { method: 'GET', path: '/pos/imou/config', handler: 'pos.getImouConfig', config: { policies: [] } },
+    { method: 'PUT', path: '/pos/imou/config', handler: 'pos.saveImouConfig', config: { policies: [] } },
+    { method: 'GET', path: '/pos/imou/cameras', handler: 'pos.listImouCameras', config: { policies: [] } },
+    { method: 'PUT', path: '/pos/imou/camera', handler: 'pos.selectImouCamera', config: { policies: [] } },
+    { method: 'POST', path: '/pos/imou/preview', handler: 'pos.imouPreview', config: { policies: [] } },
+    { method: 'POST', path: '/pos/imou/playback', handler: 'pos.imouPlayback', config: { policies: [] } },
     // ── Menu ─────────────────────────────────────────────────────────────────
     {
       method: 'PATCH',
