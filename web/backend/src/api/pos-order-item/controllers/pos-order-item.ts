@@ -294,7 +294,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     }
     const updated = await strapi.documents('api::pos-order-item.pos-order-item').update({
       documentId: existing.documentId,
-      data: { status: 'voided', syncRevision: Number(existing.syncRevision ?? 1) + 1 },
+      data: { status: 'voided', syncRevision: Number((existing as any).syncRevision ?? 1) + 1 },
     });
     return ctx.send({ data: updated });
   },
