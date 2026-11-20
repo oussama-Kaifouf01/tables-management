@@ -221,6 +221,7 @@ const OrderRow = memo(function OrderRow({
   onQuantityChange,
   onEditNote,
   onEditWeight,
+  onExtraQuantityChange,
   onRemove,
 }: {
   item: POSOrderItem
@@ -231,11 +232,14 @@ const OrderRow = memo(function OrderRow({
   onQuantityChange: (quantity: number) => void
   onEditNote: () => void
   onEditWeight: () => void
+  onExtraQuantityChange: (option: POSSelectedOption, quantity: number) => void
   onRemove: () => void
 }) {
   const inputMode = usePOSPreferencesStore((state) => state.inputMode)
   const isTouchscreen = inputMode === 'touchscreen'
+  const options = selectedOptions(item.modifiers)
   return (
+    <div>
     <div
       data-pos-order-row
       role="button"
@@ -249,11 +253,11 @@ const OrderRow = memo(function OrderRow({
       }}
       aria-pressed={selected}
       className={cn(
-      'group flex min-h-10 items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 transition-colors',
+      'group flex min-h-10 items-start gap-2 rounded-[var(--radius-sm)] px-2 py-2 transition-colors',
       selected ? 'bg-[var(--color-accent-amber-dim)] ring-1 ring-[var(--color-accent-amber)]/40' : 'hover:bg-[var(--color-bg-elevated)]',
     )}>
       <div className={`h-2 w-2 rounded-full shrink-0 ${STATUS_DOT[item.status] ?? 'bg-gray-500'}`} />
-      <span className="flex-1 text-sm text-[var(--color-text-primary)] truncate min-w-0">
+      <span className="min-w-0 flex-1 whitespace-normal break-words text-sm leading-5 text-[var(--color-text-primary)]">
         <span className="text-[var(--color-text-muted)] mr-1">
           {item.weightGrams != null
             ? item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`
@@ -262,9 +266,6 @@ const OrderRow = memo(function OrderRow({
         {item.menuItem?.name}
         {item.variant && (
           <span className="text-[var(--color-text-muted)] ml-1 text-xs">({item.variant.name})</span>
-        )}
-        {selectedOptions(item.modifiers).length > 0 && (
-          <span className="ml-1 text-xs text-amber-300">+ {selectedOptions(item.modifiers).map((option) => `${option.quantity && option.quantity > 1 ? `${option.quantity}× ` : ''}${option.name}`).join(', ')}</span>
         )}
         {item.notes && (
           <span className="text-[var(--color-text-muted)] ml-1 text-xs italic">{item.notes}</span>
@@ -345,6 +346,8 @@ const OrderRow = memo(function OrderRow({
         <X className="h-3.5 w-3.5" />
       </button>
     </div>
+    {options.length > 0 && <div className="ml-5 border-l-2 border-amber-400/40 py-1 pl-3">{options.map((option) => { const quantity = Math.max(1, Number(option.quantity) || 1); return <div key={optionKey(option)} className="flex min-h-8 items-center gap-2 text-xs text-[var(--color-text-secondary)]"><span className="min-w-0 flex-1 whitespace-normal break-words">└ {option.group ? `${option.group}: ` : ''}{option.name}{option.notes ? <span className="block italic text-[var(--color-text-muted)]">{option.notes}</span> : null}</span>{option.group ? <span className="text-[10px] text-[var(--color-text-muted)]">choice</span> : <><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity - 1)} className="h-7 w-7 rounded border border-[var(--color-border-default)]"><Minus className="m-auto h-3 w-3"/></button><b className="w-4 text-center">{quantity}</b><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity + 1)} className="h-7 w-7 rounded border border-[var(--color-border-default)]"><Plus className="m-auto h-3 w-3"/></button></>}</div>})}</div>}
+    </div>
   )
 })
 
@@ -359,6 +362,7 @@ const OrderItemsList = memo(function OrderItemsList({
   onQuantityChange,
   onEditNote,
   onEditWeight,
+  onExtraQuantityChange,
   onRemove,
 }: {
   items: POSOrderItem[]
@@ -370,6 +374,7 @@ const OrderItemsList = memo(function OrderItemsList({
   onQuantityChange: (documentId: string, quantity: number) => void
   onEditNote: (documentId: string) => void
   onEditWeight: (documentId: string) => void
+  onExtraQuantityChange: (documentId: string, option: POSSelectedOption, quantity: number) => void
   onRemove: (args: { documentId: string; orderDocumentId: string }) => void
 }) {
   return (
@@ -386,6 +391,7 @@ const OrderItemsList = memo(function OrderItemsList({
           onQuantityChange={onQuantityChange}
           onEditNote={onEditNote}
           onEditWeight={onEditWeight}
+          onExtraQuantityChange={onExtraQuantityChange}
           onRemove={onRemove}
         />
       ))}
@@ -403,6 +409,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
   onQuantityChange,
   onEditNote,
   onEditWeight,
+  onExtraQuantityChange,
   onRemove,
 }: {
   item: POSOrderItem
@@ -414,6 +421,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
   onQuantityChange: (documentId: string, quantity: number) => void
   onEditNote: (documentId: string) => void
   onEditWeight: (documentId: string) => void
+  onExtraQuantityChange: (documentId: string, option: POSSelectedOption, quantity: number) => void
   onRemove: (args: { documentId: string; orderDocumentId: string }) => void
 }) {
   const handleRemove = useCallback(
@@ -427,6 +435,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
   )
   const handleEditNote = useCallback(() => onEditNote(item.documentId), [item.documentId, onEditNote])
   const handleEditWeight = useCallback(() => onEditWeight(item.documentId), [item.documentId, onEditWeight])
+  const handleExtraQuantityChange = useCallback((option: POSSelectedOption, quantity: number) => onExtraQuantityChange(item.documentId, option, quantity), [item.documentId, onExtraQuantityChange])
 
   return (
     <OrderRow
@@ -438,6 +447,7 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
       onQuantityChange={handleQuantityChange}
       onEditNote={handleEditNote}
       onEditWeight={handleEditWeight}
+      onExtraQuantityChange={handleExtraQuantityChange}
       onRemove={handleRemove}
     />
   )
@@ -489,6 +499,7 @@ function FocusedOrderItemEditor({
             multiline
             rows={3}
             placeholder="Add kitchen note..."
+            autoOpen
           />
           <div className="flex gap-2">
             <Button size="sm" className="flex-1 justify-center" loading={saving} onClick={onSaveNote}>
@@ -591,6 +602,7 @@ export function POSTerminal({
   const [selectedOrderType, setSelectedOrderType] = useState<POSOrderTypeKey>('dine_in')
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const pendingSelectionRef = useRef<string | null>(null)
+  const lastAddedSelectionRef = useRef<{ menuItemId: string; variantId?: string; optionKeys: string[] } | null>(null)
   const creatingOrderRef = useRef<Promise<string | null> | null>(null)
   const [noteDraft, setNoteDraft] = useState('')
   const enabledOrderTypeOptions = restaurantPrefs.orderTypeOptions.filter((option) => option.enabled)
@@ -700,11 +712,20 @@ export function POSTerminal({
       return
     }
     const pendingSelection = pendingSelectionRef.current
+    const lastAdded = lastAddedSelectionRef.current
+    const matchingAdded = lastAdded ? [...orderItems].reverse().find((item) =>
+      item.menuItem.documentId === lastAdded.menuItemId &&
+      (item.variant?.documentId ?? undefined) === lastAdded.variantId &&
+      JSON.stringify(selectedOptions(item.modifiers).map(optionKey).sort()) === JSON.stringify(lastAdded.optionKeys),
+    ) : null
     if (pendingSelection) {
       if (orderItems.some((item) => item.documentId === pendingSelection)) {
         setSelectedItemId(pendingSelection)
         pendingSelectionRef.current = null
       }
+    } else if (matchingAdded && (!selectedItemId || !orderItems.some((item) => item.documentId === selectedItemId))) {
+      setSelectedItemId(matchingAdded.documentId)
+      if (!matchingAdded.documentId.startsWith('temp-')) lastAddedSelectionRef.current = null
     } else if (!selectedItemId || !orderItems.some((item) => item.documentId === selectedItemId)) {
       setSelectedItemId(orderItems[0].documentId)
     }
@@ -724,7 +745,7 @@ export function POSTerminal({
   // ── Handlers ──────────────────────────────────────────────────────────────
 
   const doAddItem = useCallback(
-    async (item: MenuItem, variantId?: string, modifiers: POSSelectedOption[] = [], weightGrams?: number) => {
+    async (item: MenuItem, variantId?: string, modifiers: POSSelectedOption[] = [], weightGrams?: number, forceNew = false) => {
       let orderId: string | null | undefined = activeOrder?.documentId
 
       if (!orderId) {
@@ -756,7 +777,7 @@ export function POSTerminal({
           JSON.stringify(selectedOptions(oi.modifiers).map(optionKey).sort()) === JSON.stringify(modifiers.map(optionKey).sort()),
       )
 
-      if (existingLine) {
+      if (existingLine && !forceNew) {
         updateQty.mutate({ documentId: existingLine.documentId, quantity: existingLine.quantity + 1 })
         setSelectedItemId(existingLine.documentId)
         return
@@ -766,6 +787,7 @@ export function POSTerminal({
       const optionTotal = modifiers.reduce((sum, option) => sum + Number(option.priceDelta ?? 0) * Math.max(1, Number(option.quantity) || 1), 0)
       const unitPrice  = (item.basePrice + (variant?.priceDelta ?? 0)) * (item.soldByWeight ? Number(weightGrams) / 1000 : 1) + optionTotal
       const taxRate    = TAX_CLASS_RATE[item.taxClass] ?? 0
+      lastAddedSelectionRef.current = { menuItemId: item.documentId, variantId, optionKeys: modifiers.map(optionKey).sort() }
 
       addItem.mutate(
         {
@@ -809,22 +831,29 @@ export function POSTerminal({
 
   const handleOrderItemQuantityChange = useCallback(
     (documentId: string, quantity: number) => {
+      const current = orderItems.find((item) => item.documentId === documentId)
+      if (!current) return
+      if (quantity > current.quantity) {
+        void doAddItem(current.menuItem, current.variant?.documentId, selectedOptions(current.modifiers), current.weightGrams ?? undefined, true)
+        return
+      }
       updateItem.mutate({ documentId, patch: { quantity } })
     },
-    [updateItem],
+    [doAddItem, orderItems, updateItem],
   )
 
-  const handleExtraQuantityChange = useCallback((option: POSSelectedOption, quantity: number, notes?: string) => {
-    if (!selectedOrderItem) return
-    const current = selectedOptions(selectedOrderItem.modifiers)
+  const handleOrderItemExtraQuantityChange = useCallback((documentId: string, option: POSSelectedOption, quantity: number, notes?: string) => {
+    const target = orderItems.find((item) => item.documentId === documentId)
+    if (!target) return
+    const current = selectedOptions(target.modifiers)
     const key = optionKey(option)
     const next = quantity <= 0
       ? current.filter((entry) => optionKey(entry) !== key)
       : current.some((entry) => optionKey(entry) === key)
         ? current.map((entry) => optionKey(entry) === key ? { ...entry, quantity, ...(notes !== undefined ? { notes } : {}) } : entry)
         : [...current, { ...option, quantity, ...(notes !== undefined ? { notes } : {}) }]
-    updateItem.mutate({ documentId: selectedOrderItem.documentId, patch: { modifiers: next } })
-  }, [selectedOrderItem, updateItem])
+    updateItem.mutate({ documentId, patch: { modifiers: next } })
+  }, [orderItems, updateItem])
 
   const handleEditOrderItemNote = useCallback(
     (documentId: string) => {
@@ -1014,19 +1043,9 @@ export function POSTerminal({
                 onQuantityChange={handleOrderItemQuantityChange}
                 onEditNote={handleEditOrderItemNote}
                 onEditWeight={handleEditOrderItemWeight}
+                onExtraQuantityChange={handleOrderItemExtraQuantityChange}
                 onRemove={removeItem.mutate}
               />
-            )}
-            {selectedOrderItem && selectedOptions(selectedOrderItem.modifiers).length > 0 && (
-              <div className="mx-2 mb-2 border-l-2 border-amber-400/40 pl-3" aria-label={`Extras for ${selectedOrderItem.menuItem.name}`}>
-                <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]"><ChevronRight className="h-3 w-3"/> Extras</p>
-                <div className="space-y-1">
-                  {selectedOptions(selectedOrderItem.modifiers).map((option) => {
-                    const quantity = Math.max(1, Number(option.quantity) || 1)
-                    return <div key={optionKey(option)} className="flex items-center gap-2 rounded bg-[var(--color-bg-elevated)] px-2 py-1.5 text-xs"><span className="min-w-0 flex-1 truncate">└ {option.group ? `${option.group}: ` : ''}{option.name}</span>{option.group ? <span className="text-[10px] text-[var(--color-text-muted)]">choice</span> : <><button type="button" disabled={updateItem.isPending} onClick={() => handleExtraQuantityChange(option, quantity - 1)} className="h-7 w-7 rounded border border-[var(--color-border-default)]"><Minus className="m-auto h-3 w-3"/></button><b className="w-4 text-center">{quantity}</b><button type="button" disabled={updateItem.isPending} onClick={() => handleExtraQuantityChange(option, quantity + 1)} className="h-7 w-7 rounded border border-[var(--color-border-default)]"><Plus className="m-auto h-3 w-3"/></button></>}</div>
-                  })}
-                </div>
-              </div>
             )}
           </div>
 
@@ -1182,7 +1201,7 @@ export function POSTerminal({
                   {eligibleExtras.map((option) => {
                     const picked = selectedOptions(selectedOrderItem?.modifiers ?? null).find((entry) => optionKey(entry) === optionKey(option))
                     const quantity = picked ? Math.max(1, Number(picked.quantity) || 1) : 0
-                    return <div key={optionKey(option)} className={cn('flex min-h-28 flex-col rounded-[var(--radius-lg)] border p-3', picked ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)]')}><div className="flex-1"><p className="font-semibold text-[var(--color-text-primary)]">{option.name}</p><p className="text-xs text-[var(--color-text-muted)]">{option.priceDelta ? `+${money(option.priceDelta)}` : 'Included'}</p></div><div className="mt-3 flex items-center justify-end gap-2"><button type="button" disabled={!picked || updateItem.isPending} onClick={() => handleExtraQuantityChange(option, quantity - 1)} className="h-11 w-11 rounded-md border border-[var(--color-border-default)] disabled:opacity-30"><Minus className="m-auto h-4 w-4"/></button><b className="w-6 text-center text-lg">{quantity}</b><button type="button" disabled={updateItem.isPending} onClick={() => handleExtraQuantityChange(option, quantity + 1)} className="h-11 w-11 rounded-md bg-amber-400 text-black disabled:opacity-50"><Plus className="m-auto h-4 w-4"/></button></div>{picked?.requiresNote && <POSVisualKeyboardField label="Required detail" value={picked.notes ?? ''} onChange={(notes) => handleExtraQuantityChange(picked, quantity, notes)} placeholder={`Describe ${picked.name}`} className="mt-2"/>}</div>
+                    return <div key={optionKey(option)} className={cn('flex min-h-28 flex-col rounded-[var(--radius-lg)] border p-3', picked ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)]')}><div className="flex-1"><p className="font-semibold text-[var(--color-text-primary)]">{option.name}</p><p className="text-xs text-[var(--color-text-muted)]">{option.priceDelta ? `+${money(option.priceDelta)}` : 'Included'}</p></div><div className="mt-3 flex items-center justify-end gap-2"><button type="button" disabled={!picked || updateItem.isPending} onClick={() => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, option, quantity - 1)} className="h-11 w-11 rounded-md border border-[var(--color-border-default)] disabled:opacity-30"><Minus className="m-auto h-4 w-4"/></button><b className="w-6 text-center text-lg">{quantity}</b><button type="button" disabled={updateItem.isPending} onClick={() => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, option, quantity + 1)} className="h-11 w-11 rounded-md bg-amber-400 text-black disabled:opacity-50"><Plus className="m-auto h-4 w-4"/></button></div>{picked?.requiresNote && <POSVisualKeyboardField label="Required detail" value={picked.notes ?? ''} onChange={(notes) => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, picked, quantity, notes)} placeholder={`Describe ${picked.name}`} className="mt-2"/>}</div>
                   })}
                 </div>
               ) : filteredItems.length === 0 ? (

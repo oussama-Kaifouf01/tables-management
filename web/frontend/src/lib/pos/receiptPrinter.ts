@@ -88,6 +88,15 @@ function receiptTotals(order: POSOrder, payment?: ReceiptPaymentSummary | null) 
   return { items, subtotal, taxTotal, tipTotal, paidTotal, total }
 }
 
+function receiptItemOptions(item: POSOrder['orderItems'][number]) {
+  if (!Array.isArray(item.modifiers)) return []
+  return item.modifiers.flatMap((raw: any) => {
+    if (!raw?.name) return []
+    const quantity = Math.max(1, Number(raw.quantity) || 1)
+    return [`${quantity > 1 ? `${quantity}x ` : ''}${raw.group ? `${raw.group}: ` : ''}${raw.name}${raw.notes ? ` - ${raw.notes}` : ''}`]
+  })
+}
+
 export function detectPrinterCapabilities(): PrinterCapabilities {
   const nav = navigator as any
   return {
@@ -164,6 +173,7 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
         <span class="item-name">${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? 'Item')}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
         <span class="item-total">${receiptMoney(item.unitPrice * item.quantity)}</span>
       </div>
+      ${receiptItemOptions(item).map((option) => `<div class="small muted">&nbsp;&nbsp;└ ${escapeHtml(option)}</div>`).join('')}
       ${item.notes ? `<div class="small muted">${escapeHtml(item.notes)}</div>` : ''}
     `).join('')}
     <div class="divider"></div>
@@ -206,6 +216,7 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     ...totals.items.flatMap((item) => [
       row(`${itemQuantityLabel(item)} ${item.menuItem?.name ?? 'Item'}`, receiptMoney(item.unitPrice * item.quantity)),
       ...(item.variant ? [`  ${item.variant.name}`] : []),
+      ...receiptItemOptions(item).map((option) => `  └ ${option}`),
       ...(item.notes ? [`  ${item.notes}`] : []),
     ]),
     divider,

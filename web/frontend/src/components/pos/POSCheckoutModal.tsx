@@ -11,6 +11,7 @@ import { downloadReceiptHtml, printReceipt } from '@/lib/pos/receiptPrinter'
 import { DEFAULT_POS_CURRENCY, formatPOSMoney, restaurantFromResponse } from '@/lib/pos/currency'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import { POSVisualNumpadField } from './POSVisualInput'
+import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
 import { toast } from 'sonner'
 import type { TenderType, POSCheckoutTotals, POSOrder } from '@/lib/types/pos'
 
@@ -46,8 +47,8 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const restaurantCurrency = (restaurant?.currency?.trim() || DEFAULT_POS_CURRENCY).toUpperCase()
   const printerMethod = usePOSPrinterStore((s) => s.method)
   const receiptWidth = usePOSPrinterStore((s) => s.receiptWidth)
-  const autoPrintOnPayment = usePOSPrinterStore((s) => s.autoPrintOnPayment)
   const setLastPrinter = usePOSPrinterStore((s) => s.setLastPrinter)
+  const tippingEnabled = usePOSPreferencesStore((s) => s.tippingEnabled)
 
   const [totals, setTotals] = useState<POSCheckoutTotals | null>(null)
   const [totalsLoading, setTotalsLoading] = useState(false)
@@ -153,12 +154,13 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       changeGiven: changeGiven > 0 ? changeGiven : undefined,
     })
     setPaidSummary(summary)
-    setPaid(true)
-    if (autoPrintOnPayment && order) {
-      setTimeout(() => {
-        handlePrint(order, summary).catch(() => undefined)
-      }, 150)
-    }
+    if (order) await handlePrint(order, summary).catch(() => undefined)
+    onClose()
+  }
+
+  const handleLeaveUnpaid = async () => {
+    if (order) await handlePrint(order, null).catch(() => undefined)
+    onClose()
   }
 
   const handlePrint = async (receiptOrder = order, summary = paidSummary) => {
@@ -247,6 +249,11 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                         : `${item.quantity}× `}{item.menuItem?.name}
                       {item.variant ? ` (${item.variant.name})` : ''}
                       {item.weightIsEstimate === true && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">estimate</span>}
+                      {Array.isArray(item.modifiers) && item.modifiers.length > 0 && (
+                        <span className="mt-0.5 block border-l border-amber-400/40 pl-2 text-xs text-[var(--color-text-muted)]">
+                          {item.modifiers.map((option: any) => `└ ${Math.max(1, Number(option.quantity) || 1) > 1 ? `${Math.max(1, Number(option.quantity) || 1)}× ` : ''}${option.group ? `${option.group}: ` : ''}${option.name}`).join(' · ')}
+                        </span>
+                      )}
                     </span>
                     <span className="text-[var(--color-text-secondary)] shrink-0 ml-2">
                       {money(item.unitPrice * item.quantity)}
@@ -336,7 +343,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
             </div>
 
             {/* Tip — shown when amount covers balance */}
-            {enteredAmount >= balance && balance > 0 && (
+            {tippingEnabled && enteredAmount >= balance && balance > 0 && (
               <div>
                 <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-1">Tip</p>
                 <div className="flex gap-1 mb-1">
@@ -379,6 +386,9 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
               disabled={!totals || enteredAmount <= 0 || unweighedItems.length > 0}
             >
               Process Payment
+            </Button>
+            <Button variant="secondary" className="w-full" onClick={handleLeaveUnpaid} disabled={!order || printing}>
+              Not paid · print & close
             </Button>
           </div>
         </div>
