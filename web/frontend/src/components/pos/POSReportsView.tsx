@@ -126,8 +126,33 @@ const EVENT_LABELS: Record<string, string> = {
 }
 
 function OrderHistoryDetail({ order, money, onPay }: { order: POSOrder; money: (n: number) => string; onPay: () => void }) {
-  const { data: timelineResp } = usePOSOrderTimeline(order.documentId)
-  const timeline = (timelineResp as any)?.data?.data ?? (timelineResp as any)?.data ?? []
+  const { data: timelineResp, isLoading: timelineLoading, isError: timelineError } = usePOSOrderTimeline(order.documentId)
+  const auditTimeline = ((timelineResp as any)?.data ?? []) as any[]
+  const timeline = useMemo(() => {
+    const fallback: any[] = [{ documentId: `opened-${order.documentId}`, action: 'ORDER_CREATED', occurredAt: order.openedAt }]
+    const sentTimes = (order.orderItems ?? []).map((item) => item.sentToKitchenAt).filter(Boolean) as string[]
+    if (sentTimes.length) fallback.push({ documentId: `sent-${order.documentId}`, action: 'SENT_TO_KITCHEN', occurredAt: sentTimes.sort()[0] })
+    for (const payment of order.payments ?? []) {
+      fallback.push({
+        documentId: `payment-${payment.documentId}`,
+        action: payment.status === 'refunded' ? 'PAYMENT_REFUNDED' : 'PAYMENT_PROCESSED',
+        occurredAt: payment.processedAt,
+        afterState: { amount: payment.amount, tenderType: payment.tenderType },
+      })
+    }
+    if (order.closedAt) fallback.push({
+      documentId: `closed-${order.documentId}`,
+      action: order.status === 'voided' ? 'ORDER_VOIDED' : 'ORDER_STATUS_CHANGED',
+      occurredAt: order.closedAt,
+      afterState: { status: order.status },
+    })
+    const combined = [...auditTimeline]
+    for (const event of fallback) {
+      const duplicate = combined.some((existing) => existing.action === event.action && Math.abs(new Date(existing.occurredAt).getTime() - new Date(event.occurredAt).getTime()) < 2_000)
+      if (!duplicate) combined.push(event)
+    }
+    return combined.sort((a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime())
+  }, [auditTimeline, order])
   const refund = useRefundPOSPayment()
   const removeItem = useRemoveOrderItem()
   const updateQty = useUpdateOrderItemQty()
@@ -165,7 +190,7 @@ function OrderHistoryDetail({ order, money, onPay }: { order: POSOrder; money: (
         <div className="mt-3 space-y-1 border-t border-[var(--color-border-subtle)] pt-3 text-sm"><div className="flex justify-between"><span>Total</span><strong>{money(total)}</strong></div><div className="flex justify-between"><span>Paid</span><strong>{money(paid)}</strong></div><div className={`flex justify-between font-bold ${balance > 0 ? 'text-red-400' : 'text-green-400'}`}><span>{balance > 0 ? 'Not paid' : 'Balance'}</span><span>{money(balance)}</span></div></div>
         {(order.payments ?? []).length > 0 && <div className="mt-4"><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Payments</h3>{order.payments.map((payment) => <div key={payment.documentId} className="flex items-center gap-2 border-b border-[var(--color-border-subtle)] py-2 text-sm"><span className="flex-1 capitalize">{payment.tenderType.replace('_', ' ')}</span><span>{money(payment.amount)}</span><span className="text-xs uppercase text-[var(--color-text-muted)]">{payment.status}</span>{payment.status === 'completed' && <Button variant="secondary" size="sm" disabled={refund.isPending} onClick={() => { if (window.confirm(`Refund ${money(payment.amount)}?`)) refund.mutate({ paymentDocumentId: payment.documentId, orderDocumentId: order.documentId }) }}><RotateCcw className="h-3.5 w-3.5" /> Refund</Button>}</div>)}</div>}
       </section>
-      <section><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Lifecycle timeline</h3><div className="space-y-0">{timeline.length === 0 ? <p className="text-sm text-[var(--color-text-muted)]">Timeline will appear after this order syncs.</p> : timeline.map((event: any, index: number) => <div key={event.documentId ?? index} className="relative flex gap-3 pb-4"><div className="relative z-[1] mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-bg-elevated)] text-[var(--color-accent-amber)]"><Clock3 className="h-3.5 w-3.5" /></div>{index < timeline.length - 1 && <div className="absolute left-[13px] top-7 h-full w-px bg-[var(--color-border-default)]" />}<div className="min-w-0 flex-1"><p className="font-bold text-[var(--color-text-primary)]">{EVENT_LABELS[event.action] ?? event.action?.replaceAll('_', ' ').toLowerCase()}</p><p className="text-xs tabular-nums text-[var(--color-text-muted)]">{format(new Date(event.occurredAt), 'HH:mm:ss')}</p>{event.afterState?.itemName && <p className="text-xs text-[var(--color-text-secondary)]">{event.afterState.itemName}</p>}{event.cameraReplayUrl ? <a href={event.cameraReplayUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[var(--color-accent-amber)]"><Video className="h-3.5 w-3.5" /> Watch replay</a> : <span className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)]"><Video className="h-3.5 w-3.5" /> Replay anchor ready</span>}</div></div>)}</div></section>
+      <section><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Lifecycle timeline</h3>{order.documentId.startsWith('temp-') && <p className="mb-3 text-xs text-amber-400">Saved locally · detailed audit events will sync when online.</p>}{timelineError && <p className="mb-3 text-xs text-red-400">Detailed audit events could not be loaded. Showing timestamps stored on the order.</p>}{timelineLoading && !order.documentId.startsWith('temp-') && <p className="mb-3 text-xs text-[var(--color-text-muted)]">Loading detailed events…</p>}<div className="space-y-0">{timeline.map((event: any, index: number) => <div key={event.documentId ?? index} className="relative flex gap-3 pb-4"><div className="relative z-[1] mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-bg-elevated)] text-[var(--color-accent-amber)]"><Clock3 className="h-3.5 w-3.5" /></div>{index < timeline.length - 1 && <div className="absolute left-[13px] top-7 h-full w-px bg-[var(--color-border-default)]" />}<div className="min-w-0 flex-1"><p className="font-bold text-[var(--color-text-primary)]">{EVENT_LABELS[event.action] ?? event.action?.replaceAll('_', ' ').toLowerCase()}</p><p className="text-xs tabular-nums text-[var(--color-text-muted)]">{format(new Date(event.occurredAt), 'HH:mm:ss')}</p>{event.afterState?.itemName && <p className="text-xs text-[var(--color-text-secondary)]">{event.afterState.itemName}</p>}{event.cameraReplayUrl ? <a href={event.cameraReplayUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[var(--color-accent-amber)]"><Video className="h-3.5 w-3.5" /> Watch replay</a> : <span className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)]"><Video className="h-3.5 w-3.5" /> Replay anchor ready</span>}</div></div>)}</div></section>
     </div>
   </div>
 }

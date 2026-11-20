@@ -594,7 +594,7 @@ export function usePOSOrder(documentId: string | null) {
 export function usePOSOrderTimeline(documentId: string | null) {
   return useQuery({
     queryKey: ['pos-order-timeline', documentId],
-    queryFn: () => strapiGet<{ data: POSOrderTimelineEvent[] }>(`/api/pos/orders/${documentId}/timeline`),
+    queryFn: () => strapiGet<POSOrderTimelineEvent[]>(`/api/pos/orders/${documentId}/timeline`),
     enabled: !!documentId && !documentId.startsWith('temp-'),
     staleTime: 5_000,
   })
