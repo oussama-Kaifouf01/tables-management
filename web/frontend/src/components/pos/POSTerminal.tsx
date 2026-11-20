@@ -130,6 +130,21 @@ function relatedChildExtras(parent: MenuItem, allItems: MenuItem[]) {
   ))
 }
 
+function groupDuplicateTicketLines(items: POSOrderItem[]) {
+  const byMenuItem = new Map<string, POSOrderItem[]>()
+  for (const item of items) {
+    const key = item.menuItem?.documentId ?? item.documentId
+    byMenuItem.set(key, [...(byMenuItem.get(key) ?? []), item])
+  }
+  const emitted = new Set<string>()
+  return items.flatMap((item) => {
+    const key = item.menuItem?.documentId ?? item.documentId
+    if (emitted.has(key)) return []
+    emitted.add(key)
+    return byMenuItem.get(key) ?? [item]
+  })
+}
+
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 const ProductTile = memo(function ProductTile({
@@ -670,7 +685,10 @@ export function POSTerminal({
     return source.filter((item) => item.orderRole !== 'child_only')
   }, [allItems, categoryItems, isSearching, search])
 
-  const orderItems = order?.orderItems?.filter((i) => i.status !== 'voided') ?? []
+  const orderItems = useMemo(
+    () => groupDuplicateTicketLines(order?.orderItems?.filter((item) => item.status !== 'voided') ?? []),
+    [order?.orderItems],
+  )
   const pendingCount = orderItems.filter((i) => i.status === 'pending').length
   const totalItemCount = orderItems.reduce((s, i) => s + i.quantity, 0)
   const grossTotal   = orderItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0)
