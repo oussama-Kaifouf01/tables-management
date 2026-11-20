@@ -3,7 +3,7 @@ import { CheckCircle2, CreditCard, Banknote, Smartphone, Printer, Download } fro
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { usePOSOrder, useProcessPayment } from '@/lib/queries/usePOS'
+import { useMenuItems, usePOSOrder, useProcessPayment } from '@/lib/queries/usePOS'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { strapiPost } from '@/lib/strapi'
 import { db } from '@/lib/db/database'
@@ -41,6 +41,9 @@ interface PaidSummary {
 export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const { data: orderResp } = usePOSOrder(orderDocumentId)
   const order = (orderResp as any)?.data as POSOrder | null | undefined
+  const { data: menuResp } = useMenuItems()
+  const menuItems = (menuResp as any)?.data ?? []
+  const menuById = new Map(menuItems.map((item: any) => [item.documentId, item]))
   const isUnsyncedOrder = !!orderDocumentId?.startsWith('temp-')
   const { data: restaurantResp } = useMyRestaurant()
   const restaurant = restaurantFromResponse(restaurantResp)
@@ -237,29 +240,45 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                 {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} variant="text" />)}
               </div>
             ) : (
-              <div className="space-y-1 max-h-48 overflow-y-auto">
-                {order.orderItems?.map((item: any) => (
+              <div className="max-h-64 space-y-2 overflow-y-auto pr-2">
+                {order.orderItems?.map((rawItem: any) => {
+                  const item = { ...rawItem, menuItem: menuById.get(rawItem.menuItem?.documentId) ?? rawItem.menuItem }
+                  return (
                   <div
                     key={item.documentId}
-                    className={`flex justify-between text-sm ${item.status === 'voided' ? 'line-through opacity-40' : ''}`}
+                    className={`rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-3 py-2 ${item.status === 'voided' ? 'line-through opacity-40' : ''}`}
                   >
-                    <span className="text-[var(--color-text-primary)]">
-                      {item.weightGrams != null
-                        ? `${item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`} `
-                        : `${item.quantity}× `}{item.menuItem?.name}
-                      {item.variant ? ` (${item.variant.name})` : ''}
-                      {item.weightIsEstimate === true && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">estimate</span>}
-                      {Array.isArray(item.modifiers) && item.modifiers.length > 0 && (
-                        <span className="mt-0.5 block border-l border-amber-400/40 pl-2 text-xs text-[var(--color-text-muted)]">
-                          {item.modifiers.map((option: any) => `└ ${Math.max(1, Number(option.quantity) || 1) > 1 ? `${Math.max(1, Number(option.quantity) || 1)}× ` : ''}${option.group ? `${option.group}: ` : ''}${option.name}`).join(' · ')}
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-[var(--color-text-secondary)] shrink-0 ml-2">
-                      {money(item.unitPrice * item.quantity)}
-                    </span>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{item.menuItem?.category?.name ?? 'Menu item'}</p>
+                    <div className="flex items-start justify-between gap-3 text-sm">
+                      <div className="min-w-0 font-bold leading-5 text-[var(--color-text-primary)]">
+                        {item.weightGrams != null
+                          ? `${item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`} `
+                          : `${item.quantity}× `}{item.menuItem?.name}
+                        {item.variant ? <span className="ml-1 text-xs text-[var(--color-text-muted)]">({item.variant.name})</span> : null}
+                        {item.weightIsEstimate === true && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">estimate</span>}
+                      </div>
+                      <span className="shrink-0 font-bold text-[var(--color-text-primary)]">{money(item.unitPrice * item.quantity)}</span>
+                    </div>
+                    {Array.isArray(item.modifiers) && item.modifiers.length > 0 && (
+                      <div className="mt-2 space-y-1 border-l-2 border-amber-400/40 pl-3">
+                        {item.modifiers.map((option: any, index: number) => {
+                          const quantity = Math.max(1, Number(option.quantity) || 1)
+                          return (
+                            <div key={`${option.documentId ?? option.menuItemDocumentId ?? option.name}-${index}`} className="flex items-start gap-2 text-xs text-[var(--color-text-secondary)]">
+                              <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400/70" />
+                              <span className="min-w-0 flex-1 break-words">
+                                {quantity > 1 ? `${quantity}× ` : ''}{option.group ? `${option.group}: ` : ''}{option.name}
+                                {option.notes ? <span className="mt-0.5 block italic text-[var(--color-text-muted)]">{option.notes}</span> : null}
+                              </span>
+                              {Number(option.priceDelta ?? 0) !== 0 && <span className="shrink-0">+{money(Number(option.priceDelta) * quantity)}</span>}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
                   </div>
-                ))}
+                  )
+                })}
               </div>
             )}
 
