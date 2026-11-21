@@ -37,6 +37,16 @@ interface PaidSummary {
   tableName: string
 }
 
+function unwrapKitchenTicketResponse(value: unknown) {
+  let current: any = value
+  for (let depth = 0; depth < 6; depth += 1) {
+    if (current && typeof current === 'object' && typeof current.shouldPrint === 'boolean') return current
+    if (!current || typeof current !== 'object' || !('data' in current)) break
+    current = current.data
+  }
+  return null
+}
+
 function localCheckoutTotals(order: POSOrder | null | undefined, currency: string): POSCheckoutTotals | null {
   if (!order) return null
   const items = order.orderItems?.filter((item) => item.status !== 'voided') ?? []
@@ -201,9 +211,8 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         kitchenOrder = receiptOrder
       } else {
         const response = await strapiPost<{ data: { shouldPrint: boolean; kitchenTicket: POSOrder | null; reason?: string } }>(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: true })
-        const envelope = (response as any)?.data
-        const result = envelope?.data ?? envelope
-        if (typeof result?.shouldPrint !== 'boolean') throw new Error('Kitchen ticket preparation returned an invalid response')
+        const result = unwrapKitchenTicketResponse(response)
+        if (!result) throw new Error('Kitchen ticket preparation returned an invalid response')
         shouldPrintKitchen = result?.shouldPrint === true
         kitchenOrder = result?.kitchenTicket ?? null
       }
