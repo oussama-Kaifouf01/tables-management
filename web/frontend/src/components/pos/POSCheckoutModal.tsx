@@ -200,8 +200,9 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         shouldPrintKitchen = !receiptOrder.kitchenPrintedAt
         kitchenOrder = receiptOrder
       } else {
-        const response = await strapiPost<{ shouldPrint: boolean; kitchenTicket: POSOrder | null; reason?: string }>(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: true })
-        const result = (response as any)?.data
+        const response = await strapiPost<{ data: { shouldPrint: boolean; kitchenTicket: POSOrder | null; reason?: string } }>(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: true })
+        const envelope = (response as any)?.data
+        const result = envelope?.data ?? envelope
         if (typeof result?.shouldPrint !== 'boolean') throw new Error('Kitchen ticket preparation returned an invalid response')
         shouldPrintKitchen = result?.shouldPrint === true
         kitchenOrder = result?.kitchenTicket ?? null
