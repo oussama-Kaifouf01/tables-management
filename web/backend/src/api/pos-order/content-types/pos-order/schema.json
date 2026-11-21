@@ -26,6 +26,7 @@
     "orderNumberDate": { "type": "string" },
     "kitchenPrintedAt": { "type": "datetime" },
     "kitchenPrintConfirmedAt": { "type": "datetime" },
+    "kitchenPrintProtocolVersion": { "type": "integer" },
     "kitchenTicketSnapshot": { "type": "json" },
     "serviceMode": {
       "type": "enumeration",

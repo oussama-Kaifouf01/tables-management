@@ -141,6 +141,7 @@ export interface POSOrder {
   orderNumberDate?: string | null
   kitchenPrintedAt?: string | null
   kitchenPrintConfirmedAt?: string | null
+  kitchenPrintProtocolVersion?: number | null
   kitchenTicketSnapshot?: Record<string, unknown> | null
   serviceMode?: POSServiceMode
   table: { id: number; documentId: string; name: string; seatsMax: number } | null
