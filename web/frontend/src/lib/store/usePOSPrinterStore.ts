@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 
 export type POSPrinterMethod = 'system' | 'network' | 'webusb' | 'webserial'
 export type POSReceiptWidth = '58mm' | '80mm'
+export type POSNetworkPrintMode = 'visual' | 'text'
 
 interface POSPrinterStore {
   method: POSPrinterMethod
@@ -10,12 +11,14 @@ interface POSPrinterStore {
   autoPrintOnPayment: boolean
   networkHost: string
   networkPort: number
+  networkPrintMode: POSNetworkPrintMode
   lastDetectedAt: string | null
   lastPrinterLabel: string | null
   setMethod: (method: POSPrinterMethod) => void
   setReceiptWidth: (width: POSReceiptWidth) => void
   setAutoPrintOnPayment: (enabled: boolean) => void
   setNetworkPrinter: (host: string, port: number) => void
+  setNetworkPrintMode: (mode: POSNetworkPrintMode) => void
   setLastPrinter: (label: string | null) => void
 }
 
@@ -27,6 +30,7 @@ export const usePOSPrinterStore = create<POSPrinterStore>()(
       autoPrintOnPayment: false,
       networkHost: '192.168.100.136',
       networkPort: 9100,
+      networkPrintMode: 'visual',
       lastDetectedAt: null,
       lastPrinterLabel: null,
 
@@ -34,6 +38,7 @@ export const usePOSPrinterStore = create<POSPrinterStore>()(
       setReceiptWidth: (receiptWidth) => set({ receiptWidth }),
       setAutoPrintOnPayment: (autoPrintOnPayment) => set({ autoPrintOnPayment }),
       setNetworkPrinter: (networkHost, networkPort) => set({ networkHost, networkPort }),
+      setNetworkPrintMode: (networkPrintMode) => set({ networkPrintMode }),
       setLastPrinter: (lastPrinterLabel) => set({
         lastPrinterLabel,
         lastDetectedAt: lastPrinterLabel ? new Date().toISOString() : null,
@@ -47,6 +52,7 @@ export const usePOSPrinterStore = create<POSPrinterStore>()(
         autoPrintOnPayment: state.autoPrintOnPayment,
         networkHost: state.networkHost,
         networkPort: state.networkPort,
+        networkPrintMode: state.networkPrintMode,
         lastDetectedAt: state.lastDetectedAt,
         lastPrinterLabel: state.lastPrinterLabel,
       }),

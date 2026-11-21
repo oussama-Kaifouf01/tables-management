@@ -4,6 +4,7 @@ import { STRAPI_BASE_URL } from '@/config/api'
 import { DEFAULT_POS_CURRENCY, formatPOSMoney } from './currency'
 import { getLocalRecorderConfig } from './localVideoRecorder'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
+import html2canvas from 'html2canvas'
 
 export interface PrinterCapabilities {
   systemPrint: boolean
@@ -131,20 +132,20 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
       color: #111;
       background: #fff;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-      font-size: 12px;
-      line-height: 1.35;
+      font-size: 15px;
+      line-height: 1.45;
     }
     .receipt { padding: 2mm; }
     .center { text-align: center; }
     .logo { max-width: ${width === '58mm' ? '42mm' : '58mm'}; max-height: 24mm; object-fit: contain; margin: 0 auto 6px; display: block; }
-    .name { font-size: 16px; font-weight: 800; }
+    .name { font-size: 22px; font-weight: 900; }
     .muted { color: #444; }
     .divider { border-top: 1px dashed #111; margin: 8px 0; }
     .row { display: flex; justify-content: space-between; gap: 8px; }
     .item-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .item-total { white-space: nowrap; }
-    .total { font-size: 15px; font-weight: 800; }
-    .small { font-size: 10px; }
+    .total { font-size: 20px; font-weight: 900; margin-top: 4px; }
+    .small { font-size: 13px; }
     @media print {
       body { width: ${width}; }
     }
@@ -234,6 +235,57 @@ function escposBytes(text: string) {
   return new Uint8Array([...init, ...Array.from(encoder.encode(text)), ...feedAndCut])
 }
 
+async function visualReceiptBytes(input: ReceiptPrintInput) {
+  const iframe = document.createElement('iframe')
+  iframe.setAttribute('aria-hidden', 'true')
+  Object.assign(iframe.style, { position: 'fixed', left: '-10000px', top: '0', width: input.width, height: '1px', border: '0', background: '#fff' })
+  document.body.appendChild(iframe)
+  try {
+    await new Promise<void>((resolvePromise, reject) => {
+      iframe.onload = () => resolvePromise()
+      iframe.onerror = () => reject(new Error('Could not render receipt'))
+      iframe.srcdoc = buildReceiptHtml(input)
+    })
+    const frameDocument = iframe.contentDocument
+    const receipt = frameDocument?.querySelector('.receipt') as HTMLElement | null
+    if (!receipt) throw new Error('Receipt layout did not render')
+    await frameDocument?.fonts?.ready
+    const images = Array.from(receipt.querySelectorAll('img'))
+    await Promise.all(images.map((image) => image.complete ? Promise.resolve() : new Promise<void>((resolvePromise) => { image.onload = () => resolvePromise(); image.onerror = () => resolvePromise() })))
+    const targetWidth = input.width === '58mm' ? 384 : 576
+    const sourceWidth = Math.max(1, receipt.getBoundingClientRect().width)
+    const canvas = await html2canvas(receipt, { backgroundColor: '#ffffff', scale: targetWidth / sourceWidth, useCORS: true, logging: false })
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) throw new Error('Receipt image conversion failed')
+    const image = context.getImageData(0, 0, canvas.width, canvas.height)
+    const widthBytes = Math.ceil(canvas.width / 8)
+    const output: number[] = [0x1b, 0x40]
+    const chunkHeight = 192
+    for (let chunkY = 0; chunkY < canvas.height; chunkY += chunkHeight) {
+      const height = Math.min(chunkHeight, canvas.height - chunkY)
+      output.push(0x1d, 0x76, 0x30, 0x00, widthBytes & 0xff, (widthBytes >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff)
+      for (let y = 0; y < height; y++) {
+        for (let byteX = 0; byteX < widthBytes; byteX++) {
+          let value = 0
+          for (let bit = 0; bit < 8; bit++) {
+            const x = byteX * 8 + bit
+            if (x >= canvas.width) continue
+            const offset = ((chunkY + y) * canvas.width + x) * 4
+            const luminance = image.data[offset] * 0.299 + image.data[offset + 1] * 0.587 + image.data[offset + 2] * 0.114
+            if (image.data[offset + 3] > 32 && luminance < 190) value |= 0x80 >> bit
+          }
+          output.push(value)
+        }
+      }
+      output.push(0x0a)
+    }
+    output.push(0x0a, 0x0a, 0x1d, 0x56, 0x00)
+    return new Uint8Array(output)
+  } finally {
+    iframe.remove()
+  }
+}
+
 export async function printWithSystemDialog(input: ReceiptPrintInput) {
   const receiptWindow = window.open('', 'pos-receipt-print', 'width=420,height=720')
   if (!receiptWindow) throw new Error('Popup blocked. Allow popups to print receipts.')
@@ -280,7 +332,7 @@ async function printWithWebSerial(input: ReceiptPrintInput) {
 async function printWithNetwork(input: ReceiptPrintInput) {
   const companion = getLocalRecorderConfig()
   const printer = usePOSPrinterStore.getState()
-  const bytes = escposBytes(buildReceiptText(input))
+  const bytes = printer.networkPrintMode === 'visual' ? await visualReceiptBytes(input) : escposBytes(buildReceiptText(input))
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)
   const response = await fetch(`${companion.agentUrl.replace(/\/$/, '')}/printers/print`, {

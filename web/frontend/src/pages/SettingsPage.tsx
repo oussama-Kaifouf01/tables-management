@@ -24,7 +24,7 @@ import { GoogleLocationPicker, type LocationSelection } from '@/components/maps/
 import { uploadImage } from '@/lib/queries/useBookingPageConfig'
 import { STRAPI_BASE_URL } from '@/config/api'
 import { detectPrinterCapabilities, printReceipt } from '@/lib/pos/receiptPrinter'
-import { usePOSPrinterStore, type POSPrinterMethod, type POSReceiptWidth } from '@/lib/store/usePOSPrinterStore'
+import { usePOSPrinterStore, type POSNetworkPrintMode, type POSPrinterMethod, type POSReceiptWidth } from '@/lib/store/usePOSPrinterStore'
 import { useThemeStore, type ThemeMode } from '@/lib/store/useThemeStore'
 import { usePOSPreferencesStore, getPOSRestaurantPreferences, type POSOrderTypeKey } from '@/lib/store/usePOSPreferencesStore'
 import type { POSOrder } from '@/lib/types/pos'
@@ -1099,12 +1099,14 @@ function PrinterSetupCard({ restaurant }: { restaurant: any }) {
   const autoPrintOnPayment = usePOSPrinterStore((s) => s.autoPrintOnPayment)
   const networkHost = usePOSPrinterStore((s) => s.networkHost)
   const networkPort = usePOSPrinterStore((s) => s.networkPort)
+  const networkPrintMode = usePOSPrinterStore((s) => s.networkPrintMode)
   const lastDetectedAt = usePOSPrinterStore((s) => s.lastDetectedAt)
   const lastPrinterLabel = usePOSPrinterStore((s) => s.lastPrinterLabel)
   const setMethod = usePOSPrinterStore((s) => s.setMethod)
   const setReceiptWidth = usePOSPrinterStore((s) => s.setReceiptWidth)
   const setAutoPrintOnPayment = usePOSPrinterStore((s) => s.setAutoPrintOnPayment)
   const setNetworkPrinter = usePOSPrinterStore((s) => s.setNetworkPrinter)
+  const setNetworkPrintMode = usePOSPrinterStore((s) => s.setNetworkPrintMode)
   const setLastPrinter = usePOSPrinterStore((s) => s.setLastPrinter)
   const [capabilities, setCapabilities] = useState(() => detectPrinterCapabilities())
   const [testing, setTesting] = useState(false)
@@ -1295,7 +1297,7 @@ function PrinterSetupCard({ restaurant }: { restaurant: any }) {
           ))}
         </div>
 
-        {method === 'network' && <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3"><div className="grid gap-2 md:grid-cols-[1fr_140px_auto]"><input value={networkHost} onChange={(event) => setNetworkPrinter(event.target.value, networkPort)} placeholder="192.168.100.136" className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><input type="number" value={networkPort} onChange={(event) => setNetworkPrinter(networkHost, Number(event.target.value) || 9100)} className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><Button variant="secondary" onClick={() => void discoverNetworkPrinters()} loading={discovering}>Discover LAN</Button></div>{discoveredPrinters.length > 0 && <div className="flex flex-wrap gap-2">{discoveredPrinters.map((printer) => <button key={`${printer.host}:${printer.port}`} type="button" onClick={() => setNetworkPrinter(printer.host, printer.port)} className={cn('rounded border px-3 py-1.5 text-xs', networkHost === printer.host && networkPort === printer.port ? 'border-[var(--color-accent-amber)] text-[var(--color-accent-amber)]' : 'border-[var(--color-border-default)]')}>{printer.host}:{printer.port}</button>)}</div>}<p className="text-xs text-[var(--color-text-muted)]">The local companion must be running. Browser receipts are sent to it, then forwarded over raw TCP to the printer.</p></div>}
+        {method === 'network' && <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3"><div className="grid gap-2 md:grid-cols-[1fr_140px_auto]"><input value={networkHost} onChange={(event) => setNetworkPrinter(event.target.value, networkPort)} placeholder="192.168.100.136" className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><input type="number" value={networkPort} onChange={(event) => setNetworkPrinter(networkHost, Number(event.target.value) || 9100)} className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><Button variant="secondary" onClick={() => void discoverNetworkPrinters()} loading={discovering}>Discover LAN</Button></div><label className="block space-y-1"><span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Network receipt style</span><select value={networkPrintMode} onChange={(event) => setNetworkPrintMode(event.target.value as POSNetworkPrintMode)} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3"><option value="visual">Visual receipt · logo, large text and exact layout</option><option value="text">Fast text · basic ESC/POS fallback</option></select></label>{discoveredPrinters.length > 0 && <div className="flex flex-wrap gap-2">{discoveredPrinters.map((printer) => <button key={`${printer.host}:${printer.port}`} type="button" onClick={() => setNetworkPrinter(printer.host, printer.port)} className={cn('rounded border px-3 py-1.5 text-xs', networkHost === printer.host && networkPort === printer.port ? 'border-[var(--color-accent-amber)] text-[var(--color-accent-amber)]' : 'border-[var(--color-border-default)]')}>{printer.host}:{printer.port}</button>)}</div>}<p className="text-xs text-[var(--color-text-muted)]">Visual mode produces a high-contrast monochrome raster at 576 dots for 80 mm or 384 dots for 58 mm. The companion forwards it to the printer.</p></div>}
 
         <div className="grid gap-3 md:grid-cols-2">
           <label className="space-y-1.5">
