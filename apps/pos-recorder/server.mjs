@@ -3,6 +3,8 @@ import { spawn, spawnSync } from 'node:child_process'
 import { createReadStream, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { resolve, join, basename } from 'node:path'
 import bundledFfmpegPath from 'ffmpeg-static'
+import net from 'node:net'
+import os from 'node:os'
 
 const host = process.env.ORDEVO_RECORDER_HOST || '127.0.0.1'
 const port = Number(process.env.ORDEVO_RECORDER_PORT || 17871)
@@ -45,6 +47,42 @@ function stopActive(orderId) {
   stopTimers.delete(orderId)
 }
 
+function privatePrinterHost(value) {
+  const address = String(value || '').trim()
+  if (net.isIP(address) !== 4) throw new Error('Printer host must be a private IPv4 address')
+  const octets = address.split('.').map(Number)
+  const allowed = octets[0] === 10 || (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) || (octets[0] === 192 && octets[1] === 168)
+  if (!allowed) throw new Error('Printer must be on the local private network')
+  return address
+}
+
+function connectPrinter(hostname, printerPort, payload) {
+  return new Promise((resolvePromise, reject) => {
+    const socket = net.createConnection({ host: hostname, port: printerPort })
+    const timeout = setTimeout(() => socket.destroy(new Error('Printer connection timed out')), 1500)
+    socket.once('error', reject)
+    socket.once('connect', () => {
+      clearTimeout(timeout)
+      if (payload) socket.end(payload, () => resolvePromise(true))
+      else { socket.end(); resolvePromise(true) }
+    })
+  })
+}
+
+async function discoverPrinters() {
+  const prefixes = new Set()
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries || []) {
+      if (entry.family === 'IPv4' && !entry.internal && entry.netmask === '255.255.255.0') prefixes.add(entry.address.split('.').slice(0, 3).join('.'))
+    }
+  }
+  const candidates = [...prefixes].flatMap((prefix) => Array.from({ length: 254 }, (_, index) => `${prefix}.${index + 1}`))
+  const found = await Promise.all(candidates.map(async (address) => {
+    try { await connectPrinter(address, 9100); return { host: address, port: 9100, protocol: 'escpos-tcp' } } catch { return null }
+  }))
+  return found.filter(Boolean)
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return json(res, 204, {})
   const url = new URL(req.url, `http://${req.headers.host || `${host}:${port}`}`)
@@ -53,6 +91,25 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/health') {
       const installed = spawnSync(ffmpeg, ['-version'], { stdio: 'ignore' }).status === 0
       return json(res, 200, { ok: true, ffmpeg: installed, activeOrderIds: [...active.keys()] })
+    }
+    if (req.method === 'GET' && url.pathname === '/printers/discover') {
+      return json(res, 200, { printers: await discoverPrinters() })
+    }
+    if (req.method === 'POST' && url.pathname === '/printers/check') {
+      const body = await readBody(req)
+      const printerHost = privatePrinterHost(body.host)
+      const printerPort = Math.min(65535, Math.max(1, Number(body.port || 9100)))
+      await connectPrinter(printerHost, printerPort)
+      return json(res, 200, { ok: true, host: printerHost, port: printerPort })
+    }
+    if (req.method === 'POST' && url.pathname === '/printers/print') {
+      const body = await readBody(req)
+      const printerHost = privatePrinterHost(body.host)
+      const printerPort = Math.min(65535, Math.max(1, Number(body.port || 9100)))
+      const payload = Buffer.from(String(body.data || ''), 'base64')
+      if (!payload.length || payload.length > 1024 * 1024) return json(res, 400, { error: 'Print job must contain 1 byte to 1 MB' })
+      await connectPrinter(printerHost, printerPort, payload)
+      return json(res, 200, { ok: true, label: `${printerHost}:${printerPort}` })
     }
     if (req.method === 'POST' && url.pathname === '/recordings/start') {
       const body = await readBody(req)

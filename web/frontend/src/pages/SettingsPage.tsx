@@ -29,6 +29,7 @@ import { useThemeStore, type ThemeMode } from '@/lib/store/useThemeStore'
 import { usePOSPreferencesStore, getPOSRestaurantPreferences, type POSOrderTypeKey } from '@/lib/store/usePOSPreferencesStore'
 import type { POSOrder } from '@/lib/types/pos'
 import { ReceiptLayoutPreview } from '@/components/receipts/ReceiptLayoutPreview'
+import { getLocalRecorderConfig } from '@/lib/pos/localVideoRecorder'
 
 type SettingsTab = 'identity' | 'features' | 'appearance' | 'api-keys' | 'notifications' | 'usage'
 type RestaurantSettingsTab = 'profile' | 'location' | 'delivery' | 'payments' | 'public-link' | 'receipt'
@@ -1096,18 +1097,38 @@ function PrinterSetupCard({ restaurant }: { restaurant: any }) {
   const method = usePOSPrinterStore((s) => s.method)
   const receiptWidth = usePOSPrinterStore((s) => s.receiptWidth)
   const autoPrintOnPayment = usePOSPrinterStore((s) => s.autoPrintOnPayment)
+  const networkHost = usePOSPrinterStore((s) => s.networkHost)
+  const networkPort = usePOSPrinterStore((s) => s.networkPort)
   const lastDetectedAt = usePOSPrinterStore((s) => s.lastDetectedAt)
   const lastPrinterLabel = usePOSPrinterStore((s) => s.lastPrinterLabel)
   const setMethod = usePOSPrinterStore((s) => s.setMethod)
   const setReceiptWidth = usePOSPrinterStore((s) => s.setReceiptWidth)
   const setAutoPrintOnPayment = usePOSPrinterStore((s) => s.setAutoPrintOnPayment)
+  const setNetworkPrinter = usePOSPrinterStore((s) => s.setNetworkPrinter)
   const setLastPrinter = usePOSPrinterStore((s) => s.setLastPrinter)
   const [capabilities, setCapabilities] = useState(() => detectPrinterCapabilities())
   const [testing, setTesting] = useState(false)
+  const [discovering, setDiscovering] = useState(false)
+  const [discoveredPrinters, setDiscoveredPrinters] = useState<Array<{ host: string; port: number }>>([])
 
   const refreshCapabilities = () => {
     setCapabilities(detectPrinterCapabilities())
     toast.success('Printer capabilities refreshed')
+  }
+
+  const discoverNetworkPrinters = async () => {
+    const companion = getLocalRecorderConfig()
+    setDiscovering(true)
+    try {
+      const response = await fetch(`${companion.agentUrl.replace(/\/$/, '')}/printers/discover`, { headers: companion.apiKey ? { 'x-ordevo-recorder-key': companion.apiKey } : {} })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error || 'Printer discovery failed')
+      const printers = payload.printers ?? []
+      setDiscoveredPrinters(printers)
+      if (printers.length === 1) setNetworkPrinter(printers[0].host, printers[0].port)
+      toast.success(printers.length ? `${printers.length} network printer(s) found` : 'No raw TCP printers found')
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'Printer discovery failed') }
+    finally { setDiscovering(false) }
   }
 
   const testPrint = async () => {
@@ -1164,7 +1185,7 @@ function PrinterSetupCard({ restaurant }: { restaurant: any }) {
           id: -1,
           documentId: 'sample-payment',
           bookosId: 'sample-payment',
-          amount: 14.4,
+          amount: 12,
           tenderType: 'cash',
           gatewayRef: null,
           status: 'completed',
@@ -1182,9 +1203,9 @@ function PrinterSetupCard({ restaurant }: { restaurant: any }) {
         order: sampleOrder,
         restaurant,
         payment: {
-          amountPaid: 14.4,
+          amountPaid: 12,
           tipAmount: 0,
-          taxTotal: 2.4,
+          taxTotal: 0,
           change: 0,
           tenderType: 'cash',
         },
@@ -1211,6 +1232,13 @@ function PrinterSetupCard({ restaurant }: { restaurant: any }) {
       icon: Monitor,
       enabled: capabilities.systemPrint,
       hint: 'Uses the operating system print dialog. Most reliable fallback.',
+    },
+    {
+      value: 'network',
+      label: 'Network thermal',
+      icon: Cable,
+      enabled: true,
+      hint: 'Silent ESC/POS printing through the local Ordevo companion.',
     },
     {
       value: 'webusb',
@@ -1241,7 +1269,7 @@ function PrinterSetupCard({ restaurant }: { restaurant: any }) {
           Browsers cannot silently list installed OS printers. Select a direct printer method when the browser supports it, or use the system print dialog fallback.
         </div>
 
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="grid gap-2 md:grid-cols-4">
           {methods.map(({ value, label, icon: Icon, enabled, hint }) => (
             <button
               key={value}
@@ -1266,6 +1294,8 @@ function PrinterSetupCard({ restaurant }: { restaurant: any }) {
             </button>
           ))}
         </div>
+
+        {method === 'network' && <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3"><div className="grid gap-2 md:grid-cols-[1fr_140px_auto]"><input value={networkHost} onChange={(event) => setNetworkPrinter(event.target.value, networkPort)} placeholder="192.168.100.136" className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><input type="number" value={networkPort} onChange={(event) => setNetworkPrinter(networkHost, Number(event.target.value) || 9100)} className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><Button variant="secondary" onClick={() => void discoverNetworkPrinters()} loading={discovering}>Discover LAN</Button></div>{discoveredPrinters.length > 0 && <div className="flex flex-wrap gap-2">{discoveredPrinters.map((printer) => <button key={`${printer.host}:${printer.port}`} type="button" onClick={() => setNetworkPrinter(printer.host, printer.port)} className={cn('rounded border px-3 py-1.5 text-xs', networkHost === printer.host && networkPort === printer.port ? 'border-[var(--color-accent-amber)] text-[var(--color-accent-amber)]' : 'border-[var(--color-border-default)]')}>{printer.host}:{printer.port}</button>)}</div>}<p className="text-xs text-[var(--color-text-muted)]">The local companion must be running. Browser receipts are sent to it, then forwarded over raw TCP to the printer.</p></div>}
 
         <div className="grid gap-3 md:grid-cols-2">
           <label className="space-y-1.5">
@@ -1306,8 +1336,8 @@ function PrinterSetupCard({ restaurant }: { restaurant: any }) {
             )}
           </div>
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={refreshCapabilities}>
-              Detect
+            <Button variant="secondary" size="sm" onClick={method === 'network' ? () => void discoverNetworkPrinters() : refreshCapabilities} loading={method === 'network' && discovering}>
+              {method === 'network' ? 'Discover LAN' : 'Detect'}
             </Button>
             <Button size="sm" onClick={testPrint} loading={testing}>
               <Printer className="h-3.5 w-3.5" />

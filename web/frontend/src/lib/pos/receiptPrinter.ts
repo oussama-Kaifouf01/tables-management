@@ -2,6 +2,8 @@ import type { POSOrder, TenderType } from '@/lib/types/pos'
 import type { POSPrinterMethod, POSReceiptWidth } from '@/lib/store/usePOSPrinterStore'
 import { STRAPI_BASE_URL } from '@/config/api'
 import { DEFAULT_POS_CURRENCY, formatPOSMoney } from './currency'
+import { getLocalRecorderConfig } from './localVideoRecorder'
+import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 
 export interface PrinterCapabilities {
   systemPrint: boolean
@@ -77,12 +79,10 @@ function logoUrl(restaurant?: ReceiptRestaurant | null) {
 function receiptTotals(order: POSOrder, payment?: ReceiptPaymentSummary | null) {
   const items = (order.orderItems ?? []).filter((i) => i.status !== 'voided')
   const subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
-  const taxTotal = payment?.taxTotal ?? items.reduce((sum, item) => sum + item.unitPrice * item.quantity * (item.taxRate ?? 0), 0)
   const paidTotal = payment?.amountPaid ?? (order.payments ?? [])
     .filter((p) => p.status === 'completed')
     .reduce((sum, p) => sum + p.amount + (p.tipAmount ?? 0), 0)
-  const total = subtotal + taxTotal
-  return { items, subtotal, taxTotal, paidTotal, total }
+  return { items, subtotal, paidTotal, total: subtotal }
 }
 
 function receiptItemOptions(item: POSOrder['orderItems'][number]) {
@@ -175,7 +175,6 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
     `).join('')}
     <div class="divider"></div>
     <div class="row"><span>Subtotal</span><span>${receiptMoney(totals.subtotal)}</span></div>
-    <div class="row"><span>Tax</span><span>${receiptMoney(totals.taxTotal)}</span></div>
     <div class="row total"><span>Total</span><span>${receiptMoney(totals.total)}</span></div>
     <div class="divider"></div>
     <div class="row"><span>Paid</span><span>${receiptMoney(totals.paidTotal)}</span></div>
@@ -217,7 +216,6 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     ]),
     divider,
     row('Subtotal', receiptMoney(totals.subtotal)),
-    row('Tax', receiptMoney(totals.taxTotal)),
     row('Total', receiptMoney(totals.total)),
     divider,
     row('Paid', receiptMoney(totals.paidTotal)),
@@ -279,7 +277,24 @@ async function printWithWebSerial(input: ReceiptPrintInput) {
   return 'Serial printer'
 }
 
+async function printWithNetwork(input: ReceiptPrintInput) {
+  const companion = getLocalRecorderConfig()
+  const printer = usePOSPrinterStore.getState()
+  const bytes = escposBytes(buildReceiptText(input))
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  const response = await fetch(`${companion.agentUrl.replace(/\/$/, '')}/printers/print`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(companion.apiKey ? { 'x-ordevo-recorder-key': companion.apiKey } : {}) },
+    body: JSON.stringify({ host: printer.networkHost, port: printer.networkPort, data: btoa(binary) }),
+  })
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(payload.error || `Network printer failed (${response.status})`)
+  return `Network printer ${printer.networkHost}:${printer.networkPort}`
+}
+
 export async function printReceipt(options: PrintReceiptOptions): Promise<string> {
+  if (options.method === 'network') return printWithNetwork(options)
   if (options.method === 'webusb') return printWithWebUsb(options)
   if (options.method === 'webserial') return printWithWebSerial(options)
   await printWithSystemDialog(options)

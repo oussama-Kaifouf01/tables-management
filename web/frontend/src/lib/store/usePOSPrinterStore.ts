@@ -1,18 +1,21 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type POSPrinterMethod = 'system' | 'webusb' | 'webserial'
+export type POSPrinterMethod = 'system' | 'network' | 'webusb' | 'webserial'
 export type POSReceiptWidth = '58mm' | '80mm'
 
 interface POSPrinterStore {
   method: POSPrinterMethod
   receiptWidth: POSReceiptWidth
   autoPrintOnPayment: boolean
+  networkHost: string
+  networkPort: number
   lastDetectedAt: string | null
   lastPrinterLabel: string | null
   setMethod: (method: POSPrinterMethod) => void
   setReceiptWidth: (width: POSReceiptWidth) => void
   setAutoPrintOnPayment: (enabled: boolean) => void
+  setNetworkPrinter: (host: string, port: number) => void
   setLastPrinter: (label: string | null) => void
 }
 
@@ -22,12 +25,15 @@ export const usePOSPrinterStore = create<POSPrinterStore>()(
       method: 'system',
       receiptWidth: '80mm',
       autoPrintOnPayment: false,
+      networkHost: '192.168.100.136',
+      networkPort: 9100,
       lastDetectedAt: null,
       lastPrinterLabel: null,
 
       setMethod: (method) => set({ method }),
       setReceiptWidth: (receiptWidth) => set({ receiptWidth }),
       setAutoPrintOnPayment: (autoPrintOnPayment) => set({ autoPrintOnPayment }),
+      setNetworkPrinter: (networkHost, networkPort) => set({ networkHost, networkPort }),
       setLastPrinter: (lastPrinterLabel) => set({
         lastPrinterLabel,
         lastDetectedAt: lastPrinterLabel ? new Date().toISOString() : null,
@@ -39,6 +45,8 @@ export const usePOSPrinterStore = create<POSPrinterStore>()(
         method: state.method,
         receiptWidth: state.receiptWidth,
         autoPrintOnPayment: state.autoPrintOnPayment,
+        networkHost: state.networkHost,
+        networkPort: state.networkPort,
         lastDetectedAt: state.lastDetectedAt,
         lastPrinterLabel: state.lastPrinterLabel,
       }),
