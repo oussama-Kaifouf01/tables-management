@@ -214,7 +214,10 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
           )
         : await printReceipt(customerPrint)
       if (shouldPrintKitchen && kitchenOrder && receiptOrder.documentId.startsWith('temp-')) {
-        await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: new Date().toISOString(), kitchenTicketSnapshot: kitchenOrder as any })
+        const confirmedAt = new Date().toISOString()
+        await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: confirmedAt, kitchenPrintConfirmedAt: confirmedAt, kitchenTicketSnapshot: kitchenOrder as any })
+      } else if (shouldPrintKitchen && kitchenOrder) {
+        await strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { confirmKitchenPrinted: true })
       }
       setLastPrinter(label)
       toast.success(shouldPrintKitchen ? 'Kitchen ticket and customer receipt printed' : 'Customer receipt printed')

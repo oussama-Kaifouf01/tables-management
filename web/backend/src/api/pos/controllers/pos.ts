@@ -596,13 +596,22 @@ export default {
     });
     if (!order) return ctx.notFound('Order not found');
     if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+    if (ctx.request.body?.confirmKitchenPrinted === true) {
+      if (!order.kitchenTicketSnapshot) return ctx.badRequest('Kitchen ticket has not been prepared');
+      const confirmedAt = new Date().toISOString();
+      await strapi.documents('api::pos-order.pos-order').update({
+        documentId: ctx.params.id,
+        data: { kitchenPrintedAt: confirmedAt, kitchenPrintConfirmedAt: confirmedAt } as any,
+      });
+      return ctx.send({ data: { confirmed: true, kitchenPrintedAt: confirmedAt } });
+    }
     if (!['open', 'sent', 'partially_paid', 'paid'].includes(order.status)) {
       return ctx.badRequest('Order cannot send to kitchen in its current status');
     }
 
     const pendingItems = (order.orderItems ?? []).filter((i: any) => i.status === 'pending');
     const issueKitchenTicket = ctx.request.body?.issueKitchenTicket === true;
-    if (!pendingItems.length && (!issueKitchenTicket || order.kitchenPrintedAt)) return ctx.send({ data: { sentCount: 0, shouldPrint: false, message: 'All items already sent' } });
+    if (!pendingItems.length && (!issueKitchenTicket || order.kitchenPrintConfirmedAt)) return ctx.send({ data: { sentCount: 0, shouldPrint: false, message: 'All items already sent' } });
 
     const now = new Date().toISOString();
     const sequence = order.orderNumber
@@ -622,14 +631,14 @@ export default {
       orderItems: (order.orderItems ?? []).filter((item: any) => item.status !== 'voided'),
       payments: [],
     };
-    const shouldPrint = issueKitchenTicket && !order.kitchenPrintedAt;
+    const shouldPrint = issueKitchenTicket && !order.kitchenPrintConfirmedAt;
     if (order.status === 'open' || shouldPrint) {
       await strapi.documents('api::pos-order.pos-order').update({
         documentId: ctx.params.id,
         data: {
           ...(order.status === 'open' ? { status: 'sent' } : {}),
           ...(!order.orderNumber ? sequence : {}),
-          ...(shouldPrint ? { kitchenPrintedAt: now, kitchenTicketSnapshot: kitchenTicket } : {}),
+          ...(shouldPrint ? { kitchenTicketSnapshot: kitchenTicket } : {}),
         },
       });
     }
