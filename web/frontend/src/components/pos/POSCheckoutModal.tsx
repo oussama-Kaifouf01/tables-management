@@ -7,7 +7,7 @@ import { useMenuItems, usePOSOrder, useProcessPayment } from '@/lib/queries/useP
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { strapiPost } from '@/lib/strapi'
 import { db } from '@/lib/db/database'
-import { downloadReceiptHtml, printReceipt } from '@/lib/pos/receiptPrinter'
+import { downloadReceiptHtml, printReceipt, printReceiptPair } from '@/lib/pos/receiptPrinter'
 import { DEFAULT_POS_CURRENCY, formatPOSMoney, restaurantFromResponse } from '@/lib/pos/currency'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import { POSVisualNumpadField } from './POSVisualInput'
@@ -205,15 +205,17 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         shouldPrintKitchen = result?.shouldPrint === true
         kitchenOrder = result?.kitchenTicket ?? null
       }
-      if (shouldPrintKitchen && kitchenOrder) {
-        const label = await printReceipt({ order: kitchenOrder, restaurant, width: receiptWidth, method: printerMethod, kind: 'kitchen' })
-        setLastPrinter(label)
-        if (receiptOrder.documentId.startsWith('temp-')) {
-          await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: new Date().toISOString(), kitchenTicketSnapshot: kitchenOrder as any })
-        }
-      }
       const customerOrder = kitchenOrder?.orderNumber ? { ...receiptOrder, orderNumber: kitchenOrder.orderNumber, orderNumberDate: kitchenOrder.orderNumberDate } : receiptOrder
-      const label = await printReceipt({ order: customerOrder, restaurant, payment: summary, width: receiptWidth, method: printerMethod, kind: 'customer' })
+      const customerPrint = { order: customerOrder, restaurant, payment: summary, width: receiptWidth, method: printerMethod, kind: 'customer' as const }
+      const label = shouldPrintKitchen && kitchenOrder
+        ? await printReceiptPair(
+            { order: kitchenOrder, restaurant, width: receiptWidth, method: printerMethod, kind: 'kitchen' },
+            customerPrint,
+          )
+        : await printReceipt(customerPrint)
+      if (shouldPrintKitchen && kitchenOrder && receiptOrder.documentId.startsWith('temp-')) {
+        await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: new Date().toISOString(), kitchenTicketSnapshot: kitchenOrder as any })
+      }
       setLastPrinter(label)
       toast.success(shouldPrintKitchen ? 'Kitchen ticket and customer receipt printed' : 'Customer receipt printed')
     } catch (err) {

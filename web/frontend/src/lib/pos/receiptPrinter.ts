@@ -359,10 +359,15 @@ async function printWithWebSerial(input: ReceiptPrintInput) {
 }
 
 async function printWithNetwork(input: ReceiptPrintInput) {
-  const companion = getLocalRecorderConfig()
   const printer = usePOSPrinterStore.getState()
   const textReceipt = input.kind === 'kitchen' ? buildKitchenTicketText(input) : buildReceiptText(input)
   const bytes = printer.networkPrintMode === 'visual' ? await visualReceiptBytes(input) : escposBytes(textReceipt)
+  return sendNetworkBytes(bytes)
+}
+
+async function sendNetworkBytes(bytes: Uint8Array) {
+  const companion = getLocalRecorderConfig()
+  const printer = usePOSPrinterStore.getState()
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)
   const response = await fetch(`${companion.agentUrl.replace(/\/$/, '')}/printers/print`, {
@@ -373,6 +378,24 @@ async function printWithNetwork(input: ReceiptPrintInput) {
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(payload.error || `Network printer failed (${response.status})`)
   return `Network printer ${printer.networkHost}:${printer.networkPort}`
+}
+
+export async function printReceiptPair(kitchen: PrintReceiptOptions, customer: PrintReceiptOptions): Promise<string> {
+  if (kitchen.method !== 'network' || customer.method !== 'network') {
+    await printReceipt(kitchen)
+    return printReceipt(customer)
+  }
+  const printer = usePOSPrinterStore.getState()
+  const kitchenBytes = printer.networkPrintMode === 'visual'
+    ? await visualReceiptBytes({ ...kitchen, kind: 'kitchen' })
+    : escposBytes(buildKitchenTicketText({ ...kitchen, kind: 'kitchen' }))
+  const customerBytes = printer.networkPrintMode === 'visual'
+    ? await visualReceiptBytes({ ...customer, kind: 'customer' })
+    : escposBytes(buildReceiptText({ ...customer, kind: 'customer' }))
+  const combined = new Uint8Array(kitchenBytes.length + customerBytes.length)
+  combined.set(kitchenBytes, 0)
+  combined.set(customerBytes, kitchenBytes.length)
+  return sendNetworkBytes(combined)
 }
 
 export async function printReceipt(options: PrintReceiptOptions): Promise<string> {
