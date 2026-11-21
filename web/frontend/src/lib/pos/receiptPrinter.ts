@@ -91,8 +91,19 @@ function receiptItemOptions(item: POSOrder['orderItems'][number]) {
   return item.modifiers.flatMap((raw: any) => {
     if (!raw?.name) return []
     const quantity = Math.max(1, Number(raw.quantity) || 1)
-    return [`${quantity > 1 ? `${quantity}x ` : ''}${raw.group ? `${raw.group}: ` : ''}${raw.name}${raw.notes ? ` - ${raw.notes}` : ''}`]
+    const price = Number(raw.priceDelta ?? 0) * quantity * Math.max(1, Number(item.quantity) || 1)
+    return [{
+      label: `${quantity > 1 ? `${quantity}x ` : ''}${raw.group ? `${raw.group}: ` : ''}${raw.name}${raw.notes ? ` - ${raw.notes}` : ''}`,
+      price: Number.isFinite(price) ? price : 0,
+    }]
   })
+}
+
+function receiptItemBaseTotal(item: POSOrder['orderItems'][number]) {
+  const extrasPerItem = Array.isArray(item.modifiers)
+    ? item.modifiers.reduce((sum: number, option: any) => sum + Number(option?.priceDelta ?? 0) * Math.max(1, Number(option?.quantity) || 1), 0)
+    : 0
+  return Math.max(0, Number(item.unitPrice) - extrasPerItem) * Math.max(1, Number(item.quantity) || 1)
 }
 
 export function detectPrinterCapabilities(): PrinterCapabilities {
@@ -108,7 +119,6 @@ export function detectPrinterCapabilities(): PrinterCapabilities {
 export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptPrintInput) {
   const totals = receiptTotals(order, payment)
   const receiptMoney = (amount: number) => money(amount, restaurant?.currency)
-  const printedAt = new Date().toLocaleString()
   const service = order.table?.name ? `Table ${order.table.name}` : order.serviceMode === 'takeaway' ? 'Takeaway' : 'Counter sale'
   const logo = logoUrl(restaurant)
   const address = [
@@ -142,8 +152,10 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
     .muted { color: #444; }
     .divider { border-top: 1px dashed #111; margin: 8px 0; }
     .row { display: flex; justify-content: space-between; gap: 8px; }
+    .item-row { font-size: 18px; font-weight: 900; line-height: 1.3; margin: 7px 0 2px; }
     .item-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-    .item-total { white-space: nowrap; }
+    .item-total { white-space: nowrap; font-weight: 900; }
+    .extra-row { font-size: 15px; font-weight: 700; line-height: 1.35; padding-left: 8px; }
     .total { font-size: 20px; font-weight: 900; margin-top: 4px; }
     .small { font-size: 13px; }
     @media print {
@@ -154,28 +166,22 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
 <body>
   <div class="receipt">
     <div class="center">
-      ${logo ? `<img class="logo" src="${escapeHtml(logo)}" alt="" />` : ''}
-      <div class="name">${escapeHtml(restaurant?.name ?? 'Restaurant')}</div>
+      ${logo ? `<img class="logo" src="${escapeHtml(logo)}" alt="" />` : `<div class="name">${escapeHtml(restaurant?.name ?? 'Restaurant')}</div>`}
       ${address ? `<div class="muted small">${escapeHtml(address)}</div>` : ''}
       ${restaurant?.phone ? `<div class="muted small">${escapeHtml(restaurant.phone)}</div>` : ''}
-      ${restaurant?.email ? `<div class="muted small">${escapeHtml(restaurant.email)}</div>` : ''}
     </div>
     <div class="divider"></div>
-    <div class="row small"><span>Receipt</span><span>${escapeHtml(order.documentId)}</span></div>
-    <div class="row small"><span>Opened</span><span>${escapeHtml(new Date(order.openedAt).toLocaleString())}</span></div>
-    <div class="row small"><span>Printed</span><span>${escapeHtml(printedAt)}</span></div>
     <div class="row small"><span>Service</span><span>${escapeHtml(service)}</span></div>
     <div class="divider"></div>
     ${totals.items.map((item) => `
-      <div class="row">
+      <div class="row item-row">
         <span class="item-name">${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? 'Item')}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
-        <span class="item-total">${receiptMoney(item.unitPrice * item.quantity)}</span>
+        <span class="item-total">${receiptMoney(receiptItemBaseTotal(item))}</span>
       </div>
-      ${receiptItemOptions(item).map((option) => `<div class="small muted">&nbsp;&nbsp;└ ${escapeHtml(option)}</div>`).join('')}
+      ${receiptItemOptions(item).map((option) => `<div class="row extra-row"><span>└ ${escapeHtml(option.label)}</span><span>${option.price ? `+${receiptMoney(option.price)}` : 'Included'}</span></div>`).join('')}
       ${item.notes ? `<div class="small muted">${escapeHtml(item.notes)}</div>` : ''}
     `).join('')}
     <div class="divider"></div>
-    <div class="row"><span>Subtotal</span><span>${receiptMoney(totals.subtotal)}</span></div>
     <div class="row total"><span>Total</span><span>${receiptMoney(totals.total)}</span></div>
     <div class="divider"></div>
     <div class="row"><span>Paid</span><span>${receiptMoney(totals.paidTotal)}</span></div>
@@ -205,18 +211,15 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     center(restaurant?.name ?? 'Restaurant'),
     ...(restaurant?.phone ? [restaurant.phone] : []),
     divider,
-    row('Receipt', order.documentId.slice(-10)),
     row('Service', service),
-    row('Printed', new Date().toLocaleString()),
     divider,
     ...totals.items.flatMap((item) => [
-      row(`${itemQuantityLabel(item)} ${item.menuItem?.name ?? 'Item'}`, receiptMoney(item.unitPrice * item.quantity)),
+      row(`${itemQuantityLabel(item)} ${item.menuItem?.name ?? 'Item'}`, receiptMoney(receiptItemBaseTotal(item))),
       ...(item.variant ? [`  ${item.variant.name}`] : []),
-      ...receiptItemOptions(item).map((option) => `  └ ${option}`),
+      ...receiptItemOptions(item).map((option) => row(`  ${option.label}`, option.price ? `+${receiptMoney(option.price)}` : 'Included')),
       ...(item.notes ? [`  ${item.notes}`] : []),
     ]),
     divider,
-    row('Subtotal', receiptMoney(totals.subtotal)),
     row('Total', receiptMoney(totals.total)),
     divider,
     row('Paid', receiptMoney(totals.paidTotal)),

@@ -193,7 +193,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     const existing = await (strapi as any).documents('api::pos-order-item.pos-order-item').findOne({
       documentId: ctx.params.documentId ?? ctx.params.id,
       populate: {
-        menuItem: { fields: ['documentId', 'name', 'soldByWeight', 'minimumWeightGrams', 'basePrice', 'taxClass'], populate: { modifiers: true, category: true } },
+        menuItem: { fields: ['documentId', 'name', 'soldByWeight', 'minimumWeightGrams', 'basePrice', 'taxClass', 'promotionRules'], populate: { modifiers: true, category: true } },
         variant: { fields: ['priceDelta'] },
         order: { populate: { restaurant: { fields: ['documentId', 'timezoneId'] } } },
       },
