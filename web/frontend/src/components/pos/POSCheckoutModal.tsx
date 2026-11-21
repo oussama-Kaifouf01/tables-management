@@ -240,12 +240,12 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
               </div>
             ) : (
               <div className="max-h-64 space-y-2 overflow-y-auto pr-2">
-                {order.orderItems?.map((rawItem: any) => {
+                {order.orderItems?.filter((item: any) => item.status !== 'voided').map((rawItem: any) => {
                   const item = { ...rawItem, menuItem: menuById.get(rawItem.menuItem?.documentId) ?? rawItem.menuItem }
                   return (
                   <div
                     key={item.documentId}
-                    className={`rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-3 py-2 ${item.status === 'voided' ? 'line-through opacity-40' : ''}`}
+                    className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-3 py-2"
                   >
                     <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{item.menuItem?.category?.name ?? 'Menu item'}</p>
                     <div className="flex items-start justify-between gap-3 text-sm">
