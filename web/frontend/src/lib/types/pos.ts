@@ -137,6 +137,10 @@ export interface POSOrder {
   notes: string
   openedAt: string
   closedAt: string | null
+  orderNumber?: number | null
+  orderNumberDate?: string | null
+  kitchenPrintedAt?: string | null
+  kitchenTicketSnapshot?: Record<string, unknown> | null
   serviceMode?: POSServiceMode
   table: { id: number; documentId: string; name: string; seatsMax: number } | null
   booking: {

@@ -42,6 +42,7 @@ export interface ReceiptPrintInput {
   restaurant?: ReceiptRestaurant | null
   payment?: ReceiptPaymentSummary | null
   width: POSReceiptWidth
+  kind?: 'customer' | 'kitchen'
 }
 
 export interface PrintReceiptOptions extends ReceiptPrintInput {
@@ -119,7 +120,6 @@ export function detectPrinterCapabilities(): PrinterCapabilities {
 export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptPrintInput) {
   const totals = receiptTotals(order, payment)
   const receiptMoney = (amount: number) => money(amount, restaurant?.currency)
-  const service = order.table?.name ? `Table ${order.table.name}` : order.serviceMode === 'takeaway' ? 'Takeaway' : 'Counter sale'
   const logo = logoUrl(restaurant)
   const address = [
     restaurant?.address?.address1,
@@ -127,6 +127,8 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
     restaurant?.address?.city,
     restaurant?.address?.country,
   ].filter(Boolean).join(', ')
+  const takenAt = new Date(order.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const takenDate = new Date(order.openedAt).toLocaleDateString()
 
   return `<!doctype html>
 <html>
@@ -171,11 +173,12 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
       ${restaurant?.phone ? `<div class="muted small">${escapeHtml(restaurant.phone)}</div>` : ''}
     </div>
     <div class="divider"></div>
-    <div class="row small"><span>Service</span><span>${escapeHtml(service)}</span></div>
+    <div class="row item-row"><span>ORDER #${escapeHtml(order.orderNumber ?? '—')}</span><span>${escapeHtml(takenAt)}</span></div>
+    <div class="center small">${escapeHtml(takenDate)}</div>
     <div class="divider"></div>
     ${totals.items.map((item) => `
       <div class="row item-row">
-        <span class="item-name">${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? 'Item')}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
+        <span class="item-name">${item.menuItem?.category?.name ? `<span class="small">${escapeHtml(item.menuItem.category.name)}</span><br>` : ''}${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? 'Item')}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
         <span class="item-total">${receiptMoney(receiptItemBaseTotal(item))}</span>
       </div>
       ${receiptItemOptions(item).map((option) => `<div class="row extra-row"><span>└ ${escapeHtml(option.label)}</span><span>${option.price ? `+${receiptMoney(option.price)}` : 'Included'}</span></div>`).join('')}
@@ -194,12 +197,24 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
 </html>`
 }
 
+function buildKitchenTicketHtml(input: ReceiptPrintInput) {
+  const { order, restaurant, width } = input
+  const takenAt = new Date(order.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const takenDate = new Date(order.openedAt).toLocaleDateString()
+  const items = (order.orderItems ?? []).filter((item) => item.status !== 'voided')
+  const serviceHeading = order.table?.name ? `TABLE ${order.table.name}` : order.serviceMode === 'takeaway' ? 'TAKEAWAY' : ''
+  return `<!doctype html><html><head><meta charset="utf-8"/><style>
+    @page{size:${width} auto;margin:3mm}*{box-sizing:border-box}body{width:${width};margin:0 auto;color:#000;background:#fff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:18px;line-height:1.3}.receipt{padding:2mm}.center{text-align:center}.header{font-size:28px;font-weight:900}.meta{display:flex;justify-content:space-between;font-size:22px;font-weight:900;margin:8px 0}.divider{border-top:2px dashed #000;margin:9px 0}.item{font-size:22px;font-weight:900;margin-top:9px}.extra{font-size:17px;font-weight:700;padding-left:9px}.note{border:2px solid #000;margin-top:5px;padding:4px;font-size:18px;font-weight:900}
+  </style></head><body><div class="receipt"><div class="center header">KITCHEN</div><div class="meta"><span>#${escapeHtml(order.orderNumber ?? '—')}</span><span>${escapeHtml(takenAt)}</span></div><div class="center">${escapeHtml(takenDate)}</div>${serviceHeading ? `<div class="center header">${escapeHtml(serviceHeading)}</div>` : ''}<div class="divider"></div>${items.map((item) => `<div class="item">${item.menuItem?.category?.name ? `<small>${escapeHtml(item.menuItem.category.name)}</small><br>` : ''}${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? 'Item')}${item.variant ? ` — ${escapeHtml(item.variant.name)}` : ''}</div>${receiptItemOptions(item).map((option) => `<div class="extra">└ ${escapeHtml(option.label)}</div>`).join('')}${item.notes ? `<div class="note">NOTE: ${escapeHtml(item.notes)}</div>` : ''}`).join('')}<div class="divider"></div><div class="center">${escapeHtml(restaurant?.name ?? '')}</div></div></body></html>`
+}
+
 export function buildReceiptText(input: ReceiptPrintInput) {
   const { order, restaurant, payment } = input
   const totals = receiptTotals(order, payment)
   const receiptMoney = (amount: number) => money(amount, restaurant?.currency)
   const lineWidth = input.width === '58mm' ? 32 : 42
-  const service = order.table?.name ? `Table ${order.table.name}` : order.serviceMode === 'takeaway' ? 'Takeaway' : 'Counter sale'
+  const takenAt = new Date(order.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const takenDate = new Date(order.openedAt).toLocaleDateString()
   const center = (s: string) => s.padStart(Math.max(0, Math.floor((lineWidth + s.length) / 2))).slice(0, lineWidth)
   const divider = '-'.repeat(lineWidth)
   const row = (left: string, right: string) => {
@@ -211,9 +226,11 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     center(restaurant?.name ?? 'Restaurant'),
     ...(restaurant?.phone ? [restaurant.phone] : []),
     divider,
-    row('Service', service),
+    row(`ORDER #${order.orderNumber ?? '—'}`, takenAt),
+    center(takenDate),
     divider,
     ...totals.items.flatMap((item) => [
+      ...(item.menuItem?.category?.name ? [String(item.menuItem.category.name)] : []),
       row(`${itemQuantityLabel(item)} ${item.menuItem?.name ?? 'Item'}`, receiptMoney(receiptItemBaseTotal(item))),
       ...(item.variant ? [`  ${item.variant.name}`] : []),
       ...receiptItemOptions(item).map((option) => row(`  ${option.label}`, option.price ? `+${receiptMoney(option.price)}` : 'Included')),
@@ -232,6 +249,16 @@ export function buildReceiptText(input: ReceiptPrintInput) {
   return lines.join('\n')
 }
 
+function buildKitchenTicketText(input: ReceiptPrintInput) {
+  const { order } = input
+  const width = input.width === '58mm' ? 32 : 42
+  const divider = '='.repeat(width)
+  const time = new Date(order.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const date = new Date(order.openedAt).toLocaleDateString()
+  const service = order.table?.name ? `TABLE ${order.table.name}` : order.serviceMode === 'takeaway' ? 'TAKEAWAY' : ''
+  return ['KITCHEN'.padStart(Math.floor((width + 7) / 2)), divider, `ORDER #${order.orderNumber ?? '—'}  ${time}`, date, ...(service ? [service] : []), divider, ...(order.orderItems ?? []).filter((item) => item.status !== 'voided').flatMap((item) => [...(item.menuItem?.category?.name ? [String(item.menuItem.category.name)] : []), `${itemQuantityLabel(item)} ${item.menuItem?.name ?? 'Item'}${item.variant ? ` - ${item.variant.name}` : ''}`, ...receiptItemOptions(item).map((option) => `  + ${option.label}`), ...(item.notes ? [`NOTE: ${item.notes}`] : [])]), divider].join('\n')
+}
+
 function escposBytes(text: string) {
   const init = [0x1b, 0x40]
   const feedAndCut = [0x0a, 0x0a, 0x1d, 0x56, 0x00]
@@ -247,7 +274,7 @@ async function visualReceiptBytes(input: ReceiptPrintInput) {
     await new Promise<void>((resolvePromise, reject) => {
       iframe.onload = () => resolvePromise()
       iframe.onerror = () => reject(new Error('Could not render receipt'))
-      iframe.srcdoc = buildReceiptHtml(input)
+      iframe.srcdoc = input.kind === 'kitchen' ? buildKitchenTicketHtml(input) : buildReceiptHtml(input)
     })
     const frameDocument = iframe.contentDocument
     const receipt = frameDocument?.querySelector('.receipt') as HTMLElement | null
@@ -280,7 +307,6 @@ async function visualReceiptBytes(input: ReceiptPrintInput) {
           output.push(value)
         }
       }
-      output.push(0x0a)
     }
     output.push(0x0a, 0x0a, 0x1d, 0x56, 0x00)
     return new Uint8Array(output)
@@ -292,7 +318,7 @@ async function visualReceiptBytes(input: ReceiptPrintInput) {
 export async function printWithSystemDialog(input: ReceiptPrintInput) {
   const receiptWindow = window.open('', 'pos-receipt-print', 'width=420,height=720')
   if (!receiptWindow) throw new Error('Popup blocked. Allow popups to print receipts.')
-  receiptWindow.document.write(buildReceiptHtml(input))
+  receiptWindow.document.write(input.kind === 'kitchen' ? buildKitchenTicketHtml(input) : buildReceiptHtml(input))
   receiptWindow.document.close()
   receiptWindow.focus()
   setTimeout(() => receiptWindow.print(), 250)
@@ -312,7 +338,7 @@ async function printWithWebUsb(input: ReceiptPrintInput) {
   await device.claimInterface(iface.interfaceNumber)
   const alternate = iface.alternates.find((alt: any) => alt.endpoints.some((ep: any) => ep.direction === 'out'))
   const endpoint = alternate.endpoints.find((ep: any) => ep.direction === 'out')
-  await device.transferOut(endpoint.endpointNumber, escposBytes(buildReceiptText(input)))
+  await device.transferOut(endpoint.endpointNumber, escposBytes(input.kind === 'kitchen' ? buildKitchenTicketText(input) : buildReceiptText(input)))
   await device.releaseInterface(iface.interfaceNumber).catch(() => undefined)
   await device.close().catch(() => undefined)
   return device.productName || device.manufacturerName || 'USB printer'
@@ -326,7 +352,7 @@ async function printWithWebSerial(input: ReceiptPrintInput) {
   await port.open({ baudRate: 9600 })
   const writer = port.writable?.getWriter()
   if (!writer) throw new Error('Serial printer is not writable')
-  await writer.write(escposBytes(buildReceiptText(input)))
+    await writer.write(escposBytes(input.kind === 'kitchen' ? buildKitchenTicketText(input) : buildReceiptText(input)))
   writer.releaseLock()
   await port.close()
   return 'Serial printer'
@@ -335,7 +361,8 @@ async function printWithWebSerial(input: ReceiptPrintInput) {
 async function printWithNetwork(input: ReceiptPrintInput) {
   const companion = getLocalRecorderConfig()
   const printer = usePOSPrinterStore.getState()
-  const bytes = printer.networkPrintMode === 'visual' ? await visualReceiptBytes(input) : escposBytes(buildReceiptText(input))
+  const textReceipt = input.kind === 'kitchen' ? buildKitchenTicketText(input) : buildReceiptText(input)
+  const bytes = printer.networkPrintMode === 'visual' ? await visualReceiptBytes(input) : escposBytes(textReceipt)
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)
   const response = await fetch(`${companion.agentUrl.replace(/\/$/, '')}/printers/print`, {

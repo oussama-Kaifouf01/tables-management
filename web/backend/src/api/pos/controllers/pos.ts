@@ -161,6 +161,29 @@ function computeOrderTotals(order: any) {
   };
 }
 
+function restaurantDate(value: Date, timezoneId?: string | null) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezoneId || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(value)
+}
+
+async function nextOrderNumber(strapiInstance: any, restaurant: any) {
+  const now = new Date()
+  const date = restaurantDate(now, restaurant?.timezoneId)
+  const recent = await strapiInstance.documents('api::pos-order.pos-order').findMany({
+    filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, orderNumberDate: { $eq: date } },
+    fields: ['orderNumber', 'openedAt'], sort: ['orderNumber:desc'], pagination: { pageSize: 10000 },
+  })
+  const sessions = await strapiInstance.documents('api::pos-day-session.pos-day-session').findMany({
+    filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, status: { $eq: 'closed' } },
+    fields: ['closedAt'], sort: ['closedAt:desc'], pagination: { pageSize: 1 },
+  })
+  const lastClose = sessions?.[0]?.closedAt ? new Date(sessions[0].closedAt).getTime() : 0
+  const afterClose = (recent ?? []).filter((order: any) => new Date(order.openedAt).getTime() > lastClose)
+  const highest = afterClose.reduce((max: number, order: any) => Math.max(max, Number(order.orderNumber) || 0), 0)
+  return { orderNumber: highest + 1, orderNumberDate: date }
+}
+
 function normalizeCouponCode(input: unknown) {
   return String(input ?? '').trim().replace(/\s+/g, '').toUpperCase();
 }
@@ -452,6 +475,7 @@ export default {
     }
 
     const bookosId = `pord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const sequence = await nextOrderNumber(strapi, restaurant);
     const order = await strapi.documents('api::pos-order.pos-order').create({
       data: {
         bookosId,
@@ -459,6 +483,7 @@ export default {
         covers: covers ? Number(covers) : null,
         notes: notes ?? null,
         openedAt: new Date().toISOString(),
+        ...sequence,
         serviceMode,
         restaurant: restaurant.documentId,
         table: tableDocumentId ?? null,
@@ -562,25 +587,27 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+    const order: any = await strapi.documents('api::pos-order.pos-order').findOne({
       documentId: ctx.params.id,
       populate: {
-        orderItems: true,
+        orderItems: { populate: { menuItem: { fields: ['documentId', 'name'], populate: { category: { fields: ['documentId', 'name'] } } }, variant: { fields: ['documentId', 'name'] } } },
         restaurant: { fields: ['documentId'] },
       },
     });
     if (!order) return ctx.notFound('Order not found');
     if (order.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
-    if (!['open', 'sent'].includes(order.status)) {
+    if (!['open', 'sent', 'partially_paid', 'paid'].includes(order.status)) {
       return ctx.badRequest('Order cannot send to kitchen in its current status');
     }
 
     const pendingItems = (order.orderItems ?? []).filter((i: any) => i.status === 'pending');
-    if (!pendingItems.length) {
-      return ctx.send({ data: { sentCount: 0, message: 'All items already sent' } });
-    }
+    const issueKitchenTicket = ctx.request.body?.issueKitchenTicket === true;
+    if (!pendingItems.length && (!issueKitchenTicket || order.kitchenPrintedAt)) return ctx.send({ data: { sentCount: 0, shouldPrint: false, message: 'All items already sent' } });
 
     const now = new Date().toISOString();
+    const sequence = order.orderNumber
+      ? { orderNumber: order.orderNumber, orderNumberDate: order.orderNumberDate }
+      : await nextOrderNumber(strapi, restaurant);
     // Sequential writes — SQLite pool=1
     for (const item of pendingItems) {
       await strapi.documents('api::pos-order-item.pos-order-item').update({
@@ -589,16 +616,27 @@ export default {
       });
     }
 
-    if (order.status === 'open') {
+    const kitchenTicket = order.kitchenTicketSnapshot ?? {
+      ...order,
+      ...sequence,
+      orderItems: (order.orderItems ?? []).filter((item: any) => item.status !== 'voided'),
+      payments: [],
+    };
+    const shouldPrint = issueKitchenTicket && !order.kitchenPrintedAt;
+    if (order.status === 'open' || shouldPrint) {
       await strapi.documents('api::pos-order.pos-order').update({
         documentId: ctx.params.id,
-        data: { status: 'sent' },
+        data: {
+          ...(order.status === 'open' ? { status: 'sent' } : {}),
+          ...(!order.orderNumber ? sequence : {}),
+          ...(shouldPrint ? { kitchenPrintedAt: now, kitchenTicketSnapshot: kitchenTicket } : {}),
+        },
       });
     }
 
     writeAuditLog(strapi, restaurant.documentId, 'SENT_TO_KITCHEN', 'pos-order', ctx.params.id, null, { sentCount: pendingItems.length });
 
-    return ctx.send({ data: { sentCount: pendingItems.length } });
+    return ctx.send({ data: { sentCount: pendingItems.length, shouldPrint, kitchenTicket: shouldPrint ? kitchenTicket : null } });
   },
 
   // POST /pos/orders/:id/checkout

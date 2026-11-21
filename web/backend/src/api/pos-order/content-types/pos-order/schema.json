@@ -22,6 +22,10 @@
     "notes": { "type": "text" },
     "openedAt": { "type": "datetime" },
     "closedAt": { "type": "datetime" },
+    "orderNumber": { "type": "integer" },
+    "orderNumberDate": { "type": "string" },
+    "kitchenPrintedAt": { "type": "datetime" },
+    "kitchenTicketSnapshot": { "type": "json" },
     "serviceMode": {
       "type": "enumeration",
       "enum": ["table", "counter", "takeaway"],

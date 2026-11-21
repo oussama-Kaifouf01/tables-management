@@ -162,12 +162,12 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       changeGiven: changeGiven > 0 ? changeGiven : undefined,
     })
     setPaidSummary(summary)
-    if (order) await handlePrint(order, summary).catch(() => undefined)
+    if (order) await handleCheckoutPrint(order, summary).catch(() => undefined)
     onClose()
   }
 
   const handleLeaveUnpaid = async () => {
-    if (order) await handlePrint(order, null).catch(() => undefined)
+    if (order) await handleCheckoutPrint(order, null).catch(() => undefined)
     onClose()
   }
 
@@ -186,6 +186,39 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       toast.success('Receipt sent to printer')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Receipt print failed')
+    } finally {
+      setPrinting(false)
+    }
+  }
+
+  const handleCheckoutPrint = async (receiptOrder: POSOrder, summary: PaidSummary | null) => {
+    try {
+      setPrinting(true)
+      let kitchenOrder: POSOrder | null = null
+      let shouldPrintKitchen = false
+      if (receiptOrder.documentId.startsWith('temp-')) {
+        shouldPrintKitchen = !receiptOrder.kitchenPrintedAt
+        kitchenOrder = receiptOrder
+      } else {
+        const response = await strapiPost<{ data: { shouldPrint: boolean; kitchenTicket: POSOrder | null } }>(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: true })
+        const result = (response as any)?.data
+        shouldPrintKitchen = result?.shouldPrint === true
+        kitchenOrder = result?.kitchenTicket ?? null
+      }
+      if (shouldPrintKitchen && kitchenOrder) {
+        const label = await printReceipt({ order: kitchenOrder, restaurant, width: receiptWidth, method: printerMethod, kind: 'kitchen' })
+        setLastPrinter(label)
+        if (receiptOrder.documentId.startsWith('temp-')) {
+          await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: new Date().toISOString(), kitchenTicketSnapshot: kitchenOrder as any })
+        }
+      }
+      const customerOrder = kitchenOrder?.orderNumber ? { ...receiptOrder, orderNumber: kitchenOrder.orderNumber, orderNumberDate: kitchenOrder.orderNumberDate } : receiptOrder
+      const label = await printReceipt({ order: customerOrder, restaurant, payment: summary, width: receiptWidth, method: printerMethod, kind: 'customer' })
+      setLastPrinter(label)
+      toast.success(shouldPrintKitchen ? 'Kitchen ticket and customer receipt printed' : 'Customer receipt printed')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Ticket printing failed')
+      throw err
     } finally {
       setPrinting(false)
     }
