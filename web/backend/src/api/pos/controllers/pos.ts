@@ -645,7 +645,7 @@ export default {
 
     writeAuditLog(strapi, restaurant.documentId, 'SENT_TO_KITCHEN', 'pos-order', ctx.params.id, null, { sentCount: pendingItems.length });
 
-    return ctx.send({ data: { sentCount: pendingItems.length, shouldPrint, kitchenTicket: shouldPrint ? kitchenTicket : null } });
+    return ctx.send({ data: { sentCount: pendingItems.length, shouldPrint, kitchenTicket } });
   },
 
   // POST /pos/orders/:id/checkout

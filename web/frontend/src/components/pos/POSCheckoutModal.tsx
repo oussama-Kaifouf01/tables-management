@@ -37,6 +37,16 @@ interface PaidSummary {
   tableName: string
 }
 
+function findKitchenTicket(value: unknown): POSOrder | null {
+  let current: any = value
+  for (let depth = 0; depth < 6; depth += 1) {
+    if (current?.kitchenTicket?.orderItems && current.kitchenTicket.openedAt) return current.kitchenTicket as POSOrder
+    if (!current || typeof current !== 'object' || !('data' in current)) break
+    current = current.data
+  }
+  return null
+}
+
 function localCheckoutTotals(order: POSOrder | null | undefined, currency: string): POSCheckoutTotals | null {
   if (!order) return null
   const items = order.orderItems?.filter((item) => item.status !== 'voided') ?? []
@@ -201,10 +211,15 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       } else {
         // Submission and physical printing are intentionally independent. A proxy
         // response shape must never decide whether the kitchen original exists.
-        await strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: false })
-        kitchenOrder = receiptOrder
+        const submission = await strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: false })
+        kitchenOrder = findKitchenTicket(submission) ?? receiptOrder
       }
-      const customerOrder = kitchenOrder?.orderNumber ? { ...receiptOrder, orderNumber: kitchenOrder.orderNumber, orderNumberDate: kitchenOrder.orderNumberDate } : receiptOrder
+      const customerOrder = kitchenOrder ? {
+        ...receiptOrder,
+        orderItems: kitchenOrder.orderItems?.length ? kitchenOrder.orderItems : receiptOrder.orderItems,
+        orderNumber: kitchenOrder.orderNumber ?? receiptOrder.orderNumber,
+        orderNumberDate: kitchenOrder.orderNumberDate ?? receiptOrder.orderNumberDate,
+      } : receiptOrder
       const customerPrint = { order: customerOrder, restaurant, payment: summary, width: receiptWidth, method: printerMethod, kind: 'customer' as const }
       const label = shouldPrintKitchen && kitchenOrder
         ? await printReceiptPair(
