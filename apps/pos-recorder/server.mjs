@@ -109,7 +109,9 @@ const server = http.createServer(async (req, res) => {
       const payload = Buffer.from(String(body.data || ''), 'base64')
       if (!payload.length || payload.length > 1024 * 1024) return json(res, 400, { error: 'Print job must contain 1 byte to 1 MB' })
       await connectPrinter(printerHost, printerPort, payload)
-      return json(res, 200, { ok: true, label: `${printerHost}:${printerPort}` })
+      const cutCommands = payload.reduce((count, byte, index) => count + (byte === 0x1d && payload[index + 1] === 0x56 ? 1 : 0), 0)
+      console.log(`[printer] ${body.jobType || 'receipt'} ${payload.length} bytes, ${cutCommands} cut command(s) -> ${printerHost}:${printerPort}`)
+      return json(res, 200, { ok: true, label: `${printerHost}:${printerPort}`, bytes: payload.length, cutCommands })
     }
     if (req.method === 'POST' && url.pathname === '/recordings/start') {
       const body = await readBody(req)

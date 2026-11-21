@@ -365,7 +365,7 @@ async function printWithNetwork(input: ReceiptPrintInput) {
   return sendNetworkBytes(bytes)
 }
 
-async function sendNetworkBytes(bytes: Uint8Array) {
+async function sendNetworkBytes(bytes: Uint8Array, jobType = 'pos-receipt') {
   const companion = getLocalRecorderConfig()
   const printer = usePOSPrinterStore.getState()
   let binary = ''
@@ -373,7 +373,7 @@ async function sendNetworkBytes(bytes: Uint8Array) {
   const response = await fetch(`${companion.agentUrl.replace(/\/$/, '')}/printers/print`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(companion.apiKey ? { 'x-ordevo-recorder-key': companion.apiKey } : {}) },
-    body: JSON.stringify({ host: printer.networkHost, port: printer.networkPort, data: btoa(binary) }),
+    body: JSON.stringify({ host: printer.networkHost, port: printer.networkPort, data: btoa(binary), jobType }),
   })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(payload.error || `Network printer failed (${response.status})`)
@@ -395,7 +395,7 @@ export async function printReceiptPair(kitchen: PrintReceiptOptions, customer: P
   const combined = new Uint8Array(kitchenBytes.length + customerBytes.length)
   combined.set(kitchenBytes, 0)
   combined.set(customerBytes, kitchenBytes.length)
-  return sendNetworkBytes(combined)
+  return sendNetworkBytes(combined, 'checkout-pair')
 }
 
 export async function printReceipt(options: PrintReceiptOptions): Promise<string> {

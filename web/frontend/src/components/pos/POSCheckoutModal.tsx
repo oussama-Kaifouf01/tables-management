@@ -37,16 +37,6 @@ interface PaidSummary {
   tableName: string
 }
 
-function unwrapKitchenTicketResponse(value: unknown) {
-  let current: any = value
-  for (let depth = 0; depth < 6; depth += 1) {
-    if (current && typeof current === 'object' && typeof current.shouldPrint === 'boolean') return current
-    if (!current || typeof current !== 'object' || !('data' in current)) break
-    current = current.data
-  }
-  return null
-}
-
 function localCheckoutTotals(order: POSOrder | null | undefined, currency: string): POSCheckoutTotals | null {
   if (!order) return null
   const items = order.orderItems?.filter((item) => item.status !== 'voided') ?? []
@@ -205,16 +195,14 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
     try {
       setPrinting(true)
       let kitchenOrder: POSOrder | null = null
-      let shouldPrintKitchen = false
+      let shouldPrintKitchen = !receiptOrder.kitchenPrintConfirmedAt || Number(receiptOrder.kitchenPrintProtocolVersion) < 3
       if (receiptOrder.documentId.startsWith('temp-')) {
-        shouldPrintKitchen = !receiptOrder.kitchenPrintedAt
         kitchenOrder = receiptOrder
       } else {
-        const response = await strapiPost<{ data: { shouldPrint: boolean; kitchenTicket: POSOrder | null; reason?: string } }>(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: true })
-        const result = unwrapKitchenTicketResponse(response)
-        if (!result) throw new Error('Kitchen ticket preparation returned an invalid response')
-        shouldPrintKitchen = result?.shouldPrint === true
-        kitchenOrder = result?.kitchenTicket ?? null
+        // Submission and physical printing are intentionally independent. A proxy
+        // response shape must never decide whether the kitchen original exists.
+        await strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: false })
+        kitchenOrder = receiptOrder
       }
       const customerOrder = kitchenOrder?.orderNumber ? { ...receiptOrder, orderNumber: kitchenOrder.orderNumber, orderNumberDate: kitchenOrder.orderNumberDate } : receiptOrder
       const customerPrint = { order: customerOrder, restaurant, payment: summary, width: receiptWidth, method: printerMethod, kind: 'customer' as const }
@@ -228,7 +216,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         const confirmedAt = new Date().toISOString()
         await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: confirmedAt, kitchenPrintConfirmedAt: confirmedAt, kitchenTicketSnapshot: kitchenOrder as any })
       } else if (shouldPrintKitchen && kitchenOrder) {
-        await strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { confirmKitchenPrinted: true })
+        await strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { confirmKitchenPrinted: true, protocolVersion: 3 })
       }
       setLastPrinter(label)
       toast.success(shouldPrintKitchen ? 'Kitchen ticket and customer receipt printed' : 'Customer receipt printed')

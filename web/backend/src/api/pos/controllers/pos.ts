@@ -601,7 +601,7 @@ export default {
       const confirmedAt = new Date().toISOString();
       await strapi.documents('api::pos-order.pos-order').update({
         documentId: ctx.params.id,
-        data: { kitchenPrintedAt: confirmedAt, kitchenPrintConfirmedAt: confirmedAt, kitchenPrintProtocolVersion: 2 } as any,
+        data: { kitchenPrintedAt: confirmedAt, kitchenPrintConfirmedAt: confirmedAt, kitchenPrintProtocolVersion: 3 } as any,
       });
       return ctx.send({ data: { confirmed: true, kitchenPrintedAt: confirmedAt } });
     }
@@ -611,8 +611,7 @@ export default {
 
     const pendingItems = (order.orderItems ?? []).filter((i: any) => i.status === 'pending');
     const issueKitchenTicket = ctx.request.body?.issueKitchenTicket === true;
-    const kitchenPrintIsConfirmed = !!order.kitchenPrintConfirmedAt && Number(order.kitchenPrintProtocolVersion) >= 2;
-    if (!pendingItems.length && (!issueKitchenTicket || kitchenPrintIsConfirmed)) return ctx.send({ data: { sentCount: 0, shouldPrint: false, reason: kitchenPrintIsConfirmed ? 'already_confirmed' : 'not_requested', kitchenPrintedAt: order.kitchenPrintConfirmedAt ?? null, message: 'All items already sent' } });
+    const kitchenPrintIsConfirmed = !!order.kitchenPrintConfirmedAt && Number(order.kitchenPrintProtocolVersion) >= 3;
 
     const now = new Date().toISOString();
     const sequence = order.orderNumber
@@ -633,13 +632,13 @@ export default {
       payments: [],
     };
     const shouldPrint = issueKitchenTicket && !kitchenPrintIsConfirmed;
-    if (order.status === 'open' || shouldPrint) {
+    if (order.status === 'open' || shouldPrint || !order.kitchenTicketSnapshot) {
       await strapi.documents('api::pos-order.pos-order').update({
         documentId: ctx.params.id,
         data: {
           ...(order.status === 'open' ? { status: 'sent' } : {}),
           ...(!order.orderNumber ? sequence : {}),
-          ...(shouldPrint ? { kitchenTicketSnapshot: kitchenTicket } : {}),
+          ...(!order.kitchenTicketSnapshot ? { kitchenTicketSnapshot: kitchenTicket } : {}),
         },
       });
     }
