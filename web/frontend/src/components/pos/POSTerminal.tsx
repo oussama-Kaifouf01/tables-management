@@ -258,9 +258,9 @@ const OrderRow = memo(function OrderRow({
       }}
       aria-pressed={selected}
       className={cn(
-      'group flex min-h-10 items-start gap-1.5 rounded-[var(--radius-sm)] px-2 py-1.5 text-white transition-colors',
+      'group flex min-h-10 items-start gap-1.5 px-2 py-1.5 text-white transition-[filter,box-shadow]',
       color,
-      selected && 'ring-2 ring-inset ring-white/70',
+      selected && 'brightness-125 shadow-[inset_5px_0_0_rgba(255,255,255,0.95)]',
     )}>
       <div className="min-w-0 flex-1 whitespace-normal break-words text-sm font-bold leading-4 text-white">
         <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-white/80">{item.menuItem?.category?.name ?? 'Uncategorized'}</span>
@@ -735,8 +735,8 @@ export function POSTerminal({
     } else if (matchingAdded && (!selectedItemId || !orderItems.some((item) => item.documentId === selectedItemId))) {
       setSelectedItemId(matchingAdded.documentId)
       if (!matchingAdded.documentId.startsWith('temp-')) lastAddedSelectionRef.current = null
-    } else if (!selectedItemId || !orderItems.some((item) => item.documentId === selectedItemId)) {
-      setSelectedItemId(orderItems[0].documentId)
+    } else if (selectedItemId && !orderItems.some((item) => item.documentId === selectedItemId)) {
+      setSelectedItemId(null)
     }
     if (noteEditorItemId && !orderItems.some((item) => item.documentId === noteEditorItemId)) {
       setNoteEditorItemId(null)
@@ -895,7 +895,10 @@ export function POSTerminal({
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col h-full bg-[var(--color-bg-base)]">
+    <div
+      className="flex h-full select-none flex-col bg-[var(--color-bg-base)]"
+      onContextMenu={(event) => event.preventDefault()}
+    >
 
       {/* ── Top bar ──────────────────────────────────────────────────────── */}
       <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-1.5 sm:px-4">
@@ -1005,6 +1008,11 @@ export function POSTerminal({
                 <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
                   {activeOrder ? tableName : 'No open order'}
                 </p>
+                {activeOrder && (
+                  <p className="text-sm font-bold text-[var(--color-accent-amber)]">
+                    Order #{order?.orderNumber ?? activeOrder.orderNumber ?? 'Pending'}
+                  </p>
+                )}
               </div>
               <div className="shrink-0 text-right">
                 <p className="text-xs text-[var(--color-text-muted)]">Items</p>
@@ -1110,7 +1118,7 @@ export function POSTerminal({
                 }}
               >
                 <CreditCard className="h-4 w-4" />
-                Pay · {money(grossTotal)}
+                Submit · {money(grossTotal)}
               </Button>
             </div>
           )}
@@ -1222,6 +1230,11 @@ export function POSTerminal({
           onClose={() => {
             setShowCheckout(false)
             setCheckoutOrderDocumentId(null)
+            setSelectedItemId(null)
+            pendingSelectionRef.current = null
+            lastAddedSelectionRef.current = null
+            setExtrasMode(false)
+            setNoteEditorItemId(null)
             if (!activeOrder) onBack()
           }}
           orderDocumentId={checkoutOrderDocumentId}

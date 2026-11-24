@@ -174,17 +174,17 @@ test('counter sale keeps checkout available while sync is pending', async ({ pag
   await expect(page.getByText('Sync pending')).toBeVisible()
   await expect(page.locator('[role="button"][aria-pressed="true"]', { hasText: 'Burger' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Kitchen/i })).toBeDisabled()
-  await expect(page.getByRole('button', { name: /Pay/i })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /Submit/i })).toBeEnabled()
 })
 
 test('standalone POS completes and queues a cash sale fully offline', async ({ page }) => {
   await stubApi(page, 'standalone')
   await seedApp(page, 'standalone')
   await page.locator('button', { hasText: 'Burger' }).click()
-  await page.getByRole('button', { name: /Pay/i }).click()
-  await expect(page.getByRole('button', { name: 'Process Payment' })).toBeEnabled()
-  await page.getByRole('button', { name: 'Process Payment' }).click()
-  await expect(page.getByText('Order Paid')).toBeVisible()
+  await page.getByRole('button', { name: /Submit/i }).click()
+  await expect(page.getByRole('button', { name: 'Pay', exact: true })).toBeEnabled()
+  await page.getByRole('button', { name: 'Pay', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Checkout' })).toHaveCount(0)
 
   await expect.poll(async () => page.evaluate(async () => {
     const { db } = await import('/src/lib/db/database.ts')

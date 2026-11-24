@@ -7,6 +7,7 @@ export type { HttpMethod, QueuedOp } from '@/lib/db/database'
 
 const MAX_RETRIES = 3
 let activeDrain: Promise<ProcessResult> | null = null
+const resolvedIdCache: Record<string, string> = {}
 
 export interface ProcessResult {
   succeeded: number
@@ -43,12 +44,18 @@ function resolveBody(body: unknown, resolvedIds: Record<string, string>): unknow
 }
 
 export const queueManager = {
+  resolveId(id: string): string {
+    return resolvedIdCache[id] ?? id
+  },
+
   async enqueue(
     op: Omit<import('@/lib/db/database').QueuedOp, 'id' | 'idempotencyKey' | 'createdAt' | 'retries'> & { idempotencyKey?: string },
   ): Promise<void> {
     const id = crypto.randomUUID()
     await db.syncQueue.add({
       ...op,
+      path: resolveStr(op.path, resolvedIdCache),
+      body: resolveBody(op.body, resolvedIdCache),
       id,
       idempotencyKey: op.idempotencyKey ?? id,
       createdAt: Date.now(),
@@ -76,7 +83,7 @@ export const queueManager = {
     let failed = 0
     const toDelete: string[] = []
     // Accumulates tempId→realId mappings as POSTs succeed, for path substitution
-    const resolvedIds: Record<string, string> = {}
+    const resolvedIds: Record<string, string> = { ...resolvedIdCache }
 
     for (const op of queue) {
       const resolvedPath = resolveStr(op.path, resolvedIds)
@@ -97,6 +104,19 @@ export const queueManager = {
           const responseData = result?.data as any
           const serverDocumentId = responseData?.documentId ?? responseData?.payment?.documentId ?? ''
           resolvedIds[op.tempId] = serverDocumentId
+          if (serverDocumentId) {
+            resolvedIdCache[op.tempId] = serverDocumentId
+            // Rewrite operations that arrived after this drain took its snapshot.
+            // This persists the mapping so a later drain or page reload cannot send
+            // a child write with a parent temp ID that has already been removed.
+            const pendingOperations = await db.syncQueue.toArray()
+            await Promise.all(pendingOperations
+              .filter((pending) => pending.id !== op.id)
+              .map((pending) => db.syncQueue.update(pending.id, {
+                path: resolveStr(pending.path, resolvedIds),
+                body: resolveBody(pending.body, resolvedIds),
+              })))
+          }
 
           if (op.path === '/api/bookings') {
             // Bookings use the eventBus so useBookingStore can react

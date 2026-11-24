@@ -114,6 +114,20 @@ html {
   min-height: 100%;
 }
 
+html.pos-terminal-ui {
+  font-size: 18px;
+}
+
+html.pos-terminal-ui body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html.pos-terminal-ui :is(input, textarea) {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 body {
   margin: 0;
   font-family: var(--font-body);

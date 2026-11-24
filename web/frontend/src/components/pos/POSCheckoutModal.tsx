@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react'
-import { CheckCircle2, CreditCard, Banknote, Smartphone, Printer, Download } from 'lucide-react'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { CreditCard, Banknote, Smartphone } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -7,7 +7,7 @@ import { useMenuItems, usePOSOrder, useProcessPayment } from '@/lib/queries/useP
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { strapiPost } from '@/lib/strapi'
 import { db } from '@/lib/db/database'
-import { downloadReceiptHtml, printReceipt, printReceiptPair } from '@/lib/pos/receiptPrinter'
+import { printReceipt, printReceiptPair } from '@/lib/pos/receiptPrinter'
 import { DEFAULT_POS_CURRENCY, formatPOSMoney, restaurantFromResponse } from '@/lib/pos/currency'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import { POSVisualNumpadField } from './POSVisualInput'
@@ -82,9 +82,9 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const [totalsLoading, setTotalsLoading] = useState(false)
   const [tender, setTender] = useState<TenderType>('cash')
   const [amount, setAmount] = useState('')
-  const [paid, setPaid] = useState(false)
-  const [paidSummary, setPaidSummary] = useState<PaidSummary | null>(null)
   const [printing, setPrinting] = useState(false)
+  const checkoutRequestRef = useRef(0)
+  const paymentLockRef = useRef(false)
   const displayCurrency = restaurantCurrency
   const money = useCallback(
     (amount: number, currency = displayCurrency) => formatPOSMoney(amount, currency),
@@ -97,6 +97,10 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   // Fetch server-computed totals on open; fall back to local computation when offline
   useEffect(() => {
     if (!open || !orderDocumentId) return
+    const requestId = ++checkoutRequestRef.current
+    setTotals(null)
+    setAmount('')
+    setTender('cash')
     const immediateTotals = localCheckoutTotals(order, restaurantCurrency)
     if (immediateTotals) {
       setTotals(immediateTotals)
@@ -105,6 +109,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
     setTotalsLoading(true)
     strapiPost<{ data: POSCheckoutTotals }>(`/api/pos/orders/${orderDocumentId}/checkout`, {})
       .then((res) => {
+        if (checkoutRequestRef.current !== requestId) return
         const t = (res as any)?.data
         const currentLocal = localCheckoutTotals(order, restaurantCurrency)
         const serverIsCurrent = t && (!currentLocal || Math.abs(Number(t.subtotal) - currentLocal.subtotal) < 0.01)
@@ -117,6 +122,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       .catch(async () => {
         // Offline fallback: compute totals from Dexie order data
         const storedOrder = await db.posOrders.get(orderDocumentId)
+        if (checkoutRequestRef.current !== requestId) return
         if (!storedOrder) {
           toast.error('Order data unavailable offline')
           setTotalsLoading(false)
@@ -127,16 +133,21 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         setTotals(fallback)
         setAmount(fallback.balance.toFixed(2))
       })
-      .finally(() => setTotalsLoading(false))
+      .finally(() => {
+        if (checkoutRequestRef.current === requestId) setTotalsLoading(false)
+      })
+    return () => {
+      if (checkoutRequestRef.current === requestId) checkoutRequestRef.current += 1
+    }
   }, [open, orderDocumentId, order, restaurantCurrency])
 
   // Reset on close
   useEffect(() => {
     if (!open) {
+      checkoutRequestRef.current += 1
+      paymentLockRef.current = false
       setTotals(null)
       setAmount('')
-      setPaid(false)
-      setPaidSummary(null)
       setTender('cash')
     }
   }, [open])
@@ -147,7 +158,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const change = tender === 'cash' && enteredAmount > balance ? enteredAmount - balance : 0
 
   const handleProcess = async () => {
-    if (enteredAmount <= 0) return
+    if (paymentLockRef.current || processPayment.isPending || enteredAmount <= 0 || balance <= 0) return
     if (isUnsyncedOrder && tender !== 'cash') {
       toast.error('Only cash can be recorded while this order is offline')
       return
@@ -165,15 +176,21 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       tableName:  order?.table?.name ?? '',
     }
 
-    await processPayment.mutateAsync({
-      orderDocumentId,
-      amount: appliedAmount,
-      tenderType: tender,
-      changeGiven: changeGiven > 0 ? changeGiven : undefined,
-    })
-    setPaidSummary(summary)
-    if (order) await handleCheckoutPrint(order, summary).catch(() => undefined)
-    onClose()
+    if (appliedAmount <= 0) return
+    paymentLockRef.current = true
+    try {
+      await processPayment.mutateAsync({
+        orderDocumentId,
+        amount: appliedAmount,
+        tenderType: tender,
+        changeGiven: changeGiven > 0 ? changeGiven : undefined,
+      })
+      const receiptOrder = order
+      onClose()
+      if (receiptOrder) await handleCheckoutPrint(receiptOrder, summary).catch(() => undefined)
+    } finally {
+      paymentLockRef.current = false
+    }
   }
 
   const handleLeaveUnpaid = async () => {
@@ -181,39 +198,22 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
     onClose()
   }
 
-  const handlePrint = async (receiptOrder = order, summary = paidSummary) => {
-    if (!receiptOrder) return
-    try {
-      setPrinting(true)
-      const label = await printReceipt({
-        order: receiptOrder,
-        restaurant,
-        payment: summary,
-        width: receiptWidth,
-        method: printerMethod,
-      })
-      setLastPrinter(label)
-      toast.success('Receipt sent to printer')
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Receipt print failed')
-    } finally {
-      setPrinting(false)
-    }
-  }
-
   const handleCheckoutPrint = async (receiptOrder: POSOrder, summary: PaidSummary | null) => {
     try {
       setPrinting(true)
-      let kitchenOrder: POSOrder | null = null
-      let shouldPrintKitchen = !receiptOrder.kitchenPrintConfirmedAt || Number(receiptOrder.kitchenPrintProtocolVersion) < 3
-      if (receiptOrder.documentId.startsWith('temp-')) {
-        kitchenOrder = receiptOrder
-      } else {
-        // Submission and physical printing are intentionally independent. A proxy
-        // response shape must never decide whether the kitchen original exists.
-        const submission = await strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: false })
-        kitchenOrder = findKitchenTicket(submission) ?? receiptOrder
-      }
+      const shouldPrintKitchen = !receiptOrder.kitchenPrintConfirmedAt || Number(receiptOrder.kitchenPrintProtocolVersion) < 3
+      // Start server submission without putting it in front of physical output.
+      // The local order snapshot is complete and gives USB printers an immediate
+      // path while the network request proceeds concurrently.
+      let submissionError: unknown = null
+      const submissionPromise = receiptOrder.documentId.startsWith('temp-')
+        ? null
+        : strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: false })
+            .catch((error) => {
+              submissionError = error
+              return null
+            })
+      const kitchenOrder = receiptOrder
       const customerOrder = kitchenOrder ? {
         ...receiptOrder,
         orderItems: kitchenOrder.orderItems?.length ? kitchenOrder.orderItems : receiptOrder.orderItems,
@@ -227,14 +227,17 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
             customerPrint,
           )
         : await printReceipt(customerPrint)
+      const submission = submissionPromise ? await submissionPromise : null
+      const submittedKitchenOrder = findKitchenTicket(submission)
       if (shouldPrintKitchen && kitchenOrder && receiptOrder.documentId.startsWith('temp-')) {
         const confirmedAt = new Date().toISOString()
-        await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: confirmedAt, kitchenPrintConfirmedAt: confirmedAt, kitchenTicketSnapshot: kitchenOrder as any })
-      } else if (shouldPrintKitchen && kitchenOrder) {
+        await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: confirmedAt, kitchenPrintConfirmedAt: confirmedAt, kitchenTicketSnapshot: (submittedKitchenOrder ?? kitchenOrder) as any })
+      } else if (shouldPrintKitchen && kitchenOrder && submission) {
         await strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { confirmKitchenPrinted: true, protocolVersion: 3 })
       }
       setLastPrinter(label)
       toast.success(shouldPrintKitchen ? 'Kitchen ticket and customer receipt printed' : 'Customer receipt printed')
+      if (submissionError) toast.warning('Printed successfully; kitchen sync will retry when the connection is available')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Ticket printing failed')
       throw err
@@ -243,46 +246,9 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
     }
   }
 
-  const handleDownload = () => {
-    if (!order) return
-    downloadReceiptHtml({
-      order,
-      restaurant,
-      payment: paidSummary,
-      width: receiptWidth,
-    })
-  }
-
   return (
     <Modal open={open} onClose={onClose} title="Checkout" size="lg">
-      {paid && paidSummary ? (
-        <div className="flex flex-col items-center py-8 gap-4 text-center">
-          <CheckCircle2 className="h-16 w-16 text-[var(--color-accent-green)]" />
-          <div>
-            <p className="text-xl font-semibold text-[var(--color-text-primary)]">Order Paid</p>
-            {paidSummary.tableName && (
-              <p className="text-sm text-[var(--color-text-muted)] mt-1">
-                Table {paidSummary.tableName} — {money(paidSummary.amountPaid)}
-              </p>
-            )}
-            {paidSummary.change > 0 && (
-              <p className="text-sm font-medium text-green-400 mt-1">Change: {money(paidSummary.change)}</p>
-            )}
-          </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button variant="secondary" onClick={() => handlePrint()} loading={printing} disabled={!order}>
-              <Printer className="h-4 w-4" />
-              Print receipt
-            </Button>
-            <Button variant="secondary" onClick={handleDownload} disabled={!order}>
-              <Download className="h-4 w-4" />
-              Download
-            </Button>
-            <Button onClick={onClose}>Close</Button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex gap-6">
+      <div className="flex gap-6">
           {/* Bill summary */}
           <div className="flex-1 space-y-3">
             <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Order Summary</p>
@@ -413,16 +379,15 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
               className="w-full"
               onClick={handleProcess}
               loading={processPayment.isPending}
-              disabled={!totals || enteredAmount <= 0 || unweighedItems.length > 0}
+              disabled={!totals || balance <= 0 || enteredAmount <= 0 || unweighedItems.length > 0}
             >
-              Process Payment
+              Pay
             </Button>
             <Button variant="secondary" className="w-full" onClick={handleLeaveUnpaid} disabled={!order || printing}>
               Not paid · print & close
             </Button>
           </div>
-        </div>
-      )}
+      </div>
     </Modal>
   )
 }

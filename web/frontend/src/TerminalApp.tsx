@@ -41,6 +41,16 @@ export default function TerminalApp() {
   const syncResolvedTheme = useThemeStore((state) => state.syncResolvedTheme)
 
   useEffect(() => {
+    const preventContextMenu = (event: MouseEvent) => event.preventDefault()
+    document.documentElement.classList.add('pos-terminal-ui')
+    document.addEventListener('contextmenu', preventContextMenu)
+    return () => {
+      document.documentElement.classList.remove('pos-terminal-ui')
+      document.removeEventListener('contextmenu', preventContextMenu)
+    }
+  }, [])
+
+  useEffect(() => {
     i18next.changeLanguage(languageCode)
     applyRTL(languageCode)
   }, [languageCode])

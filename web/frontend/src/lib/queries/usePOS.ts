@@ -662,17 +662,25 @@ export function useCreatePOSOrder() {
   return useMutation({
     mutationFn: async (data: { tableDocumentId?: string | null; covers?: number; notes?: string; bookingDocumentId?: string; serviceMode?: 'table' | 'counter' | 'takeaway' }) => {
       const serviceMode = data.serviceMode ?? (data.tableDocumentId ? 'table' : 'counter')
-      const tempId = `temp-order-${Date.now()}`
+      const tempId = `temp-order-${crypto.randomUUID()}`
+      const openedAt = new Date().toISOString()
+      const orderNumberDate = openedAt.slice(0, 10)
+      const localOrders = await db.posOrders.toArray()
+      const orderNumber = localOrders
+        .filter((order) => order.orderNumberDate === orderNumberDate)
+        .reduce((highest, order) => Math.max(highest, Number(order.orderNumber) || 0), 0) + 1
       const tableRecord = data.tableDocumentId ? await db.floorTables.get(data.tableDocumentId) : null
       const tempOrder: POSOrder = {
         id: -1,
         documentId: tempId,
         clientRequestId: tempId,
-        bookosId: `pos-${Date.now()}`,
+        bookosId: `pos-${crypto.randomUUID()}`,
+        orderNumber,
+        orderNumberDate,
         status: 'open',
         covers: data.covers ?? null,
         notes: data.notes ?? '',
-        openedAt: new Date().toISOString(),
+        openedAt,
         closedAt: null,
         serviceMode,
         table: tableRecord
@@ -812,11 +820,11 @@ export function useProcessPayment() {
       const order = await db.posOrders.get(data.orderDocumentId)
       if (!order) throw new Error('Order not found')
 
-      const tempPaymentId = `temp-pay-${Date.now()}`
+      const tempPaymentId = `temp-pay-${crypto.randomUUID()}`
       const tempPayment: POSPayment = {
         id: -1,
         documentId: tempPaymentId,
-        bookosId: `pay-${Date.now()}`,
+        bookosId: `pay-${crypto.randomUUID()}`,
         amount: data.amount,
         tenderType: data.tenderType as POSPayment['tenderType'],
         gatewayRef: data.gatewayRef ?? null,
@@ -826,15 +834,16 @@ export function useProcessPayment() {
         clientRequestId: tempPaymentId,
       }
 
-      // Compute new order status from totals (include tax in gross total)
+      // Keep payment status aligned with checkout/receipt totals. Unit prices are
+      // already final sale prices; adding tax here left fully-paid orders open.
       const existingPaid = order.payments
         .filter((p) => p.status === 'completed')
         .reduce((s, p) => s + p.amount, 0)
       const totalPaid = existingPaid + data.amount
       const grossTotal = order.orderItems
         .filter((i) => i.status !== 'voided')
-        .reduce((s, i) => s + i.unitPrice * i.quantity * (1 + (i.taxRate ?? 0)), 0)
-      const newStatus: POSOrder['status'] = totalPaid >= grossTotal ? 'paid' : 'partially_paid'
+        .reduce((s, i) => s + i.unitPrice * i.quantity, 0)
+      const newStatus: POSOrder['status'] = totalPaid + 0.005 >= grossTotal ? 'paid' : 'partially_paid'
       const now = new Date().toISOString()
 
       await db.posOrders.update(data.orderDocumentId, {
@@ -893,7 +902,8 @@ export function useAddOrderItem() {
       course?: string
       notes?: string
     }) => {
-      const { orderDocumentId, menuItemDocumentId, menuItemSnapshot, variantDocumentId, ...rest } = data
+      const { orderDocumentId: requestedOrderDocumentId, menuItemDocumentId, menuItemSnapshot, variantDocumentId, ...rest } = data
+      const orderDocumentId = queueManager.resolveId(requestedOrderDocumentId)
 
       // Fetch order from Dexie (with server fallback if not cached yet)
       let order = await db.posOrders.get(orderDocumentId)
@@ -911,7 +921,7 @@ export function useAddOrderItem() {
       const rawMenuItem = await db.menuItems.get(menuItemDocumentId)
       const menuItem = rawMenuItem ? normalizeMenuItem(rawMenuItem) : (menuItemSnapshot ? normalizeMenuItem(menuItemSnapshot) : undefined)
       const variant = menuItem?.variants?.find((v) => v.documentId === variantDocumentId) ?? null
-      const tempItemId = `temp-item-${Date.now()}`
+      const tempItemId = `temp-item-${crypto.randomUUID()}`
       const tempItem: POSOrderItem = {
         id: -1,
         documentId: tempItemId,
