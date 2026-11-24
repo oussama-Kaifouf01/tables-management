@@ -118,6 +118,27 @@ html.pos-terminal-ui {
   font-size: 18px;
 }
 
+/* POS interactions should feel immediate on low-powered terminals. Keep
+   loading placeholders steady instead of pulsing and avoid smooth scrolling
+   that visually lags behind rapid taps. */
+html.pos-terminal-ui .animate-pulse {
+  animation: none !important;
+}
+
+html.pos-terminal-ui {
+  scroll-behavior: auto;
+}
+
+html.pos-terminal-ui *,
+html.pos-terminal-ui *::before,
+html.pos-terminal-ui *::after {
+  transition-property: none !important;
+}
+
+html.pos-terminal-ui button {
+  touch-action: manipulation;
+}
+
 html.pos-terminal-ui body {
   user-select: none;
   -webkit-user-select: none;

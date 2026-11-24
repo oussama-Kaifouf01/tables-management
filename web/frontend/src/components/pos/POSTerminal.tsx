@@ -124,7 +124,9 @@ function groupDuplicateTicketLines(items: POSOrderItem[]) {
   const byMenuItem = new Map<string, POSOrderItem[]>()
   for (const item of items) {
     const key = item.menuItem?.documentId ?? item.documentId
-    byMenuItem.set(key, [...(byMenuItem.get(key) ?? []), item])
+    const group = byMenuItem.get(key)
+    if (group) group.push(item)
+    else byMenuItem.set(key, [item])
   }
   const emitted = new Set<string>()
   return items.flatMap((item) => {
@@ -155,9 +157,9 @@ const ProductTile = memo(function ProductTile({
       disabled={!item.isAvailable}
       aria-label={`${item.name}, ${money(item.basePrice)}${item.isAvailable ? '' : ', sold out'}`}
       className={[
-        'relative flex min-h-[96px] touch-manipulation flex-col justify-end p-3 rounded-[var(--radius-md)] text-white select-none',
-        'aspect-[4/3] transition-transform',
-        item.isAvailable ? `${color} cursor-pointer active:scale-[0.97]` : 'bg-zinc-700 opacity-40 cursor-not-allowed',
+        'relative flex min-h-[96px] touch-manipulation flex-col justify-end p-3 rounded-[var(--radius-md)] text-white select-none [contain:layout_paint]',
+        'aspect-[4/3]',
+        item.isAvailable ? `${color} cursor-pointer` : 'bg-zinc-700 opacity-40 cursor-not-allowed',
       ].join(' ')}
     >
       {item.category?.name && (
@@ -205,7 +207,7 @@ const CategoryFilterButton = memo(function CategoryFilterButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'flex min-h-11 min-w-0 items-center gap-2 rounded-[var(--radius-md)] border px-2.5 py-2 text-left text-xs font-semibold transition-colors',
+        'flex min-h-11 min-w-0 items-center gap-2 rounded-[var(--radius-md)] border px-2.5 py-2 text-left text-xs font-semibold',
         active
           ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] text-[var(--color-text-primary)]'
           : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]',
@@ -258,11 +260,11 @@ const OrderRow = memo(function OrderRow({
       }}
       aria-pressed={selected}
       className={cn(
-      'group flex min-h-10 items-start gap-1.5 px-2 py-1.5 text-white transition-[filter,box-shadow]',
+      'group flex min-h-12 items-stretch gap-1.5 pl-2 text-white [contain:layout_paint]',
       color,
       selected && 'brightness-125 shadow-[inset_5px_0_0_rgba(255,255,255,0.95)]',
     )}>
-      <div className="min-w-0 flex-1 whitespace-normal break-words text-sm font-bold leading-4 text-white">
+      <div className="min-w-0 flex-1 self-center whitespace-normal break-words py-1.5 text-sm font-bold leading-4 text-white">
         <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-white/80">{item.menuItem?.category?.name ?? 'Uncategorized'}</span>
         <span className="mr-1 font-bold text-white/80">
           {item.weightGrams != null
@@ -277,10 +279,10 @@ const OrderRow = memo(function OrderRow({
           <span className="ml-1 text-xs font-bold italic text-white/80">{item.notes}</span>
         )}
       </div>
-      <div className={cn(
-        'flex shrink-0 items-center gap-0.5 rounded-[var(--radius-sm)] bg-black/25 p-0.5',
-        !selected && 'invisible pointer-events-none',
-      )} aria-hidden={!selected}>
+      <div
+        className="flex min-h-12 shrink-0 self-stretch items-stretch bg-black/25"
+        aria-label={`Controls for ${item.menuItem?.name ?? 'item'}`}
+      >
           <button
             type="button"
             aria-label={item.quantity <= 1 ? `Remove ${item.menuItem?.name ?? 'item'}` : 'Decrease item quantity'}
@@ -290,9 +292,9 @@ const OrderRow = memo(function OrderRow({
               else onQuantityChange(item.quantity - 1)
             }}
             disabled={saving}
-            className="flex h-6 w-6 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-40"
+            className="flex min-h-12 w-11 touch-manipulation items-center justify-center border-r border-white/10 text-white hover:bg-white/15 disabled:opacity-40"
           >
-            {item.quantity <= 1 ? <X className="h-3 w-3" /> : <Minus className="h-3 w-3" />}
+            {item.quantity <= 1 ? <X className="h-5 w-5" /> : <Minus className="h-5 w-5" />}
           </button>
           {item.weightGrams == null && <button
             type="button"
@@ -302,9 +304,9 @@ const OrderRow = memo(function OrderRow({
               onQuantityChange(item.quantity + 1)
             }}
             disabled={saving}
-            className="flex h-6 w-6 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-40"
+            className="flex min-h-12 w-11 touch-manipulation items-center justify-center border-r border-white/10 text-white hover:bg-white/15 disabled:opacity-40"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-5 w-5" />
           </button>}
           <button
             type="button"
@@ -314,11 +316,11 @@ const OrderRow = memo(function OrderRow({
               onEditNote()
             }}
             className={cn(
-              'flex h-6 w-6 items-center justify-center rounded text-white/80 hover:bg-white/15',
+              'flex min-h-12 w-11 touch-manipulation items-center justify-center border-r border-white/10 text-white hover:bg-white/15',
               item.notes && 'text-white',
             )}
           >
-            <StickyNote className="h-3.5 w-3.5" />
+            <StickyNote className="h-5 w-5" />
           </button>
           {item.weightGrams != null && (
             <button
@@ -327,13 +329,13 @@ const OrderRow = memo(function OrderRow({
               title="Enter actual scale weight"
               onClick={(event) => { event.stopPropagation(); onEditWeight() }}
               disabled={saving}
-              className="flex h-6 w-6 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-50"
+              className="flex min-h-12 w-11 touch-manipulation items-center justify-center border-r border-white/10 text-white hover:bg-white/15 disabled:opacity-50"
             >
-              <Scale className="h-3.5 w-3.5" />
+              <Scale className="h-5 w-5" />
             </button>
           )}
       </div>
-      <span className="self-center shrink-0 text-center text-sm font-bold text-white">
+      <span className="self-center shrink-0 py-1.5 pr-2 text-center text-sm font-bold text-white">
         {money(item.unitPrice * item.quantity)}
         {item.weightIsEstimate && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">est.</span>}
       </span>
@@ -483,7 +485,7 @@ function FocusedOrderItemEditor({
             type="button"
             aria-label="Close item note editor"
             onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -667,14 +669,14 @@ export function POSTerminal({
     return source.filter((item) => item.orderRole !== 'child_only')
   }, [allItems, categoryItems, isSearching, search])
 
+  const menuById = useMemo(() => new Map(allItems.map((item) => [item.documentId, item])), [allItems])
   const orderItems = useMemo(() => {
-    const menuById = new Map(allItems.map((item) => [item.documentId, item]))
     const activeItems = order?.orderItems?.filter((item) => item.status !== 'voided').map((item) => ({
       ...item,
       menuItem: menuById.get(item.menuItem?.documentId) ?? item.menuItem,
     })) ?? []
     return groupDuplicateTicketLines(activeItems)
-  }, [allItems, order?.orderItems])
+  }, [menuById, order?.orderItems])
   const totalItemCount = orderItems.reduce((s, i) => s + i.quantity, 0)
   const grossTotal   = orderItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0)
   const isSyncPending = !!activeOrder?.documentId.startsWith('temp-')
@@ -906,7 +908,7 @@ export function POSTerminal({
           <button
             type="button"
             onClick={onBack}
-            className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors pr-3 border-r border-[var(--color-border-subtle)]"
+            className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] pr-3 border-r border-[var(--color-border-subtle)]"
           >
             <ArrowLeft className="h-4 w-4" />
             Tables
@@ -928,7 +930,7 @@ export function POSTerminal({
                 disabled={!!activeOrder}
                 onClick={() => setSelectedOrderType(option.key)}
                 className={cn(
-                  'rounded-[var(--radius-sm)] px-2 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-70',
+                  'rounded-[var(--radius-sm)] px-2 py-1 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-70',
                   selectedOrderTypeOption?.key === option.key
                     ? 'bg-[var(--color-accent-amber)] text-black'
                     : 'text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]',
@@ -987,7 +989,7 @@ export function POSTerminal({
             <button
               type="button"
               onClick={handleVoid}
-              className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-colors px-2 py-1 rounded"
+              className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] px-2 py-1 rounded"
             >
               Void order
             </button>

@@ -7,6 +7,7 @@ export type { HttpMethod, QueuedOp } from '@/lib/db/database'
 
 const MAX_RETRIES = 3
 let activeDrain: Promise<ProcessResult> | null = null
+let drainRequested = false
 const resolvedIdCache: Record<string, string> = {}
 
 export interface ProcessResult {
@@ -61,11 +62,24 @@ export const queueManager = {
       createdAt: Date.now(),
       retries: 0,
     })
+    // If a drain already took its queue snapshot, make it take another pass
+    // before it reports completion. This keeps rapid optimistic actions from
+    // waiting for the periodic background sync.
+    if (activeDrain) drainRequested = true
   },
 
   async processAll(): Promise<ProcessResult> {
     if (activeDrain) return activeDrain
-    activeDrain = this.processAllUnlocked()
+    activeDrain = (async () => {
+      const total: ProcessResult = { succeeded: 0, failed: 0 }
+      do {
+        drainRequested = false
+        const pass = await this.processAllUnlocked()
+        total.succeeded += pass.succeeded
+        total.failed += pass.failed
+      } while (drainRequested)
+      return total
+    })()
     try {
       return await activeDrain
     } finally {
@@ -137,7 +151,7 @@ export const queueManager = {
                 const fullResp = await strapiGet(`/api/pos/orders/${serverDocumentId}`, {
                   populate: {
                     table: true,
-                    orderItems: { populate: { menuItem: true, variant: true } },
+                    orderItems: { populate: { menuItem: { populate: { category: true } }, variant: true } },
                     payments: true,
                     booking: true,
                   },

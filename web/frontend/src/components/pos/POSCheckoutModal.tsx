@@ -157,6 +157,14 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
 
   const change = tender === 'cash' && enteredAmount > balance ? enteredAmount - balance : 0
 
+  const withReceiptCategories = (sourceOrder: POSOrder): POSOrder => ({
+    ...sourceOrder,
+    orderItems: (sourceOrder.orderItems ?? []).map((item) => {
+      const fullMenuItem = menuById.get(item.menuItem?.documentId)
+      return fullMenuItem ? { ...item, menuItem: fullMenuItem } : item
+    }),
+  })
+
   const handleProcess = async () => {
     if (paymentLockRef.current || processPayment.isPending || enteredAmount <= 0 || balance <= 0) return
     if (isUnsyncedOrder && tender !== 'cash') {
@@ -185,7 +193,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         tenderType: tender,
         changeGiven: changeGiven > 0 ? changeGiven : undefined,
       })
-      const receiptOrder = order
+      const receiptOrder = order ? withReceiptCategories(order) : null
       onClose()
       if (receiptOrder) await handleCheckoutPrint(receiptOrder, summary).catch(() => undefined)
     } finally {
@@ -194,7 +202,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   }
 
   const handleLeaveUnpaid = async () => {
-    if (order) await handleCheckoutPrint(order, null).catch(() => undefined)
+    if (order) await handleCheckoutPrint(withReceiptCategories(order), null).catch(() => undefined)
     onClose()
   }
 
@@ -341,7 +349,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                     key={type}
                     onClick={() => setTender(type)}
                     className={[
-                      'flex-1 flex flex-col items-center gap-1 py-2 rounded-[var(--radius-md)] border text-xs font-medium transition-colors',
+                      'flex-1 flex flex-col items-center gap-1 py-2 rounded-[var(--radius-md)] border text-xs font-medium',
                       tender === type
                         ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber)]/10 text-[var(--color-accent-amber)]'
                         : 'border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:border-[var(--color-border-strong)]',

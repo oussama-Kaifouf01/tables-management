@@ -488,7 +488,7 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
         filters,
         populate: {
           table: true,
-          orderItems: { populate: { menuItem: true, variant: true } },
+          orderItems: { populate: { menuItem: { populate: { category: true } }, variant: true } },
           payments: true,
           booking: { populate: { bookingTables: { populate: { table: true } } } },
         },
@@ -535,7 +535,7 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
           const tempItems    = existing?.orderItems?.filter((i) => i.documentId.startsWith('temp-')) ?? []
           const localItemsById = new Map((existing?.orderItems ?? []).map((item) => [item.documentId, item]))
           const reconciledServerItems = (o.orderItems ?? [])
-            .filter((item) => !pendingItemDeletes.has(item.documentId))
+            .filter((item) => !pendingItemDeletes.has(item.documentId) && !pendingItemDeletes.has(item.clientRequestId ?? ''))
             .map((item) => pendingItemWrites.has(item.documentId) ? (localItemsById.get(item.documentId) ?? item) : item)
           const serverPaymentKeys = new Set((o.payments ?? []).map((p) => p.clientRequestId ?? p.bookosId))
           const tempPayments = existing?.payments?.filter((p) =>
@@ -910,7 +910,7 @@ export function useAddOrderItem() {
       if (!order && !orderDocumentId.startsWith('temp-')) {
         try {
           const resp = await strapiGet(`/api/pos/orders/${orderDocumentId}`, {
-            populate: { table: true, orderItems: { populate: { menuItem: true, variant: true } }, payments: true },
+            populate: { table: true, orderItems: { populate: { menuItem: { populate: { category: true } }, variant: true } }, payments: true },
           })
           order = (resp as any)?.data ?? (resp as any)
           if (order) await db.posOrders.put({ ...order, tableDocId: order.table?.documentId ?? '' })
@@ -987,20 +987,22 @@ export function useRemoveOrderItem() {
 
   return useMutation({
     mutationFn: async ({ documentId, orderDocumentId }: { documentId: string; orderDocumentId: string }) => {
-      const order = await db.posOrders.get(orderDocumentId)
-      if (!order) return
-      await db.posOrders.update(orderDocumentId, {
-        orderItems: order.orderItems.filter((i) => i.documentId !== documentId),
-      })
-      if (!documentId.startsWith('temp-')) {
+      // Keep the local removal and its server tombstone in one transaction.
+      // Dexie serialises these transactions, so rapid taps always operate on
+      // the latest order instead of restoring items from an older snapshot.
+      await db.transaction('rw', db.posOrders, db.syncQueue, async () => {
+        const order = await db.posOrders.get(orderDocumentId)
+        if (!order || !order.orderItems.some((item) => item.documentId === documentId)) return
+
+        // Temporary creates may already be inside an active sync snapshot.
+        // Queueing a DELETE after the POST guarantees the server copy is also
+        // removed; QueueManager rewrites this temp ID when the POST resolves.
         await queueManager.enqueue({ method: 'DELETE', path: `/api/pos-order-items/${documentId}` })
-        if (isOnline) syncService.processQueue(qc).catch(console.error)
-      } else {
-        const queuedCreates = await db.syncQueue
-          .filter((op) => op.tempId === documentId && op.method === 'POST' && op.path === '/api/pos-order-items')
-          .primaryKeys()
-        if (queuedCreates.length) await db.syncQueue.bulkDelete(queuedCreates as string[])
-      }
+        await db.posOrders.update(orderDocumentId, {
+          orderItems: order.orderItems.filter((item) => item.documentId !== documentId),
+        })
+      })
+      if (isOnline) syncService.processQueue(qc).catch(console.error)
     },
     onError: () => toast.error('Failed to remove item'),
   })
