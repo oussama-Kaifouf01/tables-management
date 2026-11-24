@@ -326,24 +326,37 @@ export async function printWithSystemDialog(input: ReceiptPrintInput) {
   setTimeout(() => receiptWindow.print(), 250)
 }
 
-async function printWithWebUsb(input: ReceiptPrintInput) {
+async function sendWebUsbBytes(bytes: Uint8Array) {
   const nav = navigator as any
   if (!nav.usb) throw new Error('WebUSB is not supported by this browser')
   const knownDevices = typeof nav.usb.getDevices === 'function' ? await nav.usb.getDevices() : []
   const device = knownDevices[0] ?? await nav.usb.requestDevice({ filters: [{ classCode: 7 }] })
   await device.open()
-  if (!device.configuration) await device.selectConfiguration(1)
-  const iface = device.configuration.interfaces.find((candidate: any) =>
-    candidate.alternates.some((alt: any) => alt.endpoints.some((ep: any) => ep.direction === 'out')),
-  )
-  if (!iface) throw new Error('No writable USB printer interface found')
-  await device.claimInterface(iface.interfaceNumber)
-  const alternate = iface.alternates.find((alt: any) => alt.endpoints.some((ep: any) => ep.direction === 'out'))
-  const endpoint = alternate.endpoints.find((ep: any) => ep.direction === 'out')
-  await device.transferOut(endpoint.endpointNumber, escposBytes(input.kind === 'kitchen' ? buildKitchenTicketText(input) : buildReceiptText(input)))
-  await device.releaseInterface(iface.interfaceNumber).catch(() => undefined)
-  await device.close().catch(() => undefined)
-  return device.productName || device.manufacturerName || 'USB printer'
+  let interfaceNumber: number | null = null
+  try {
+    if (!device.configuration) await device.selectConfiguration(1)
+    const iface = device.configuration.interfaces.find((candidate: any) =>
+      candidate.alternates.some((alt: any) => alt.endpoints.some((ep: any) => ep.direction === 'out')),
+    )
+    if (!iface) throw new Error('No writable USB printer interface found')
+    interfaceNumber = iface.interfaceNumber
+    await device.claimInterface(interfaceNumber)
+    const alternate = iface.alternates.find((alt: any) => alt.endpoints.some((ep: any) => ep.direction === 'out'))
+    if (!alternate) throw new Error('No writable USB printer endpoint found')
+    if (iface.alternate?.alternateSetting !== alternate.alternateSetting) {
+      await device.selectAlternateInterface(interfaceNumber, alternate.alternateSetting)
+    }
+    const endpoint = alternate.endpoints.find((ep: any) => ep.direction === 'out')
+    await device.transferOut(endpoint.endpointNumber, bytes)
+    return device.productName || device.manufacturerName || 'USB printer'
+  } finally {
+    if (interfaceNumber !== null) await device.releaseInterface(interfaceNumber).catch(() => undefined)
+    await device.close().catch(() => undefined)
+  }
+}
+
+async function printWithWebUsb(input: ReceiptPrintInput) {
+  return sendWebUsbBytes(await visualReceiptBytes(input))
 }
 
 async function printWithWebSerial(input: ReceiptPrintInput) {
@@ -383,6 +396,14 @@ async function sendNetworkBytes(bytes: Uint8Array, jobType = 'pos-receipt') {
 }
 
 export async function printReceiptPair(kitchen: PrintReceiptOptions, customer: PrintReceiptOptions): Promise<string> {
+  if (kitchen.method === 'webusb' && customer.method === 'webusb') {
+    const kitchenBytes = await visualReceiptBytes({ ...kitchen, kind: 'kitchen' })
+    const customerBytes = await visualReceiptBytes({ ...customer, kind: 'customer' })
+    const combined = new Uint8Array(kitchenBytes.length + customerBytes.length)
+    combined.set(kitchenBytes, 0)
+    combined.set(customerBytes, kitchenBytes.length)
+    return sendWebUsbBytes(combined)
+  }
   if (kitchen.method !== 'network' || customer.method !== 'network') {
     await printReceipt(kitchen)
     return printReceipt(customer)
