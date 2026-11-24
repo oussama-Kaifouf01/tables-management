@@ -5,14 +5,14 @@ import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useMenuItems, usePOSOrder, useProcessPayment } from '@/lib/queries/usePOS'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
-import { strapiPost } from '@/lib/strapi'
 import { db } from '@/lib/db/database'
 import { printReceipt, printReceiptPair } from '@/lib/pos/receiptPrinter'
 import { DEFAULT_POS_CURRENCY, formatPOSMoney, restaurantFromResponse } from '@/lib/pos/currency'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
+import { useNetworkStore } from '@/lib/store/useNetworkStore'
 import { POSVisualNumpadField } from './POSVisualInput'
 import { toast } from 'sonner'
-import type { TenderType, POSCheckoutTotals, POSOrder } from '@/lib/types/pos'
+import type { MenuItem, TenderType, POSCheckoutTotals, POSOrder } from '@/lib/types/pos'
 
 interface Props {
   open: boolean
@@ -37,16 +37,6 @@ interface PaidSummary {
   tableName: string
 }
 
-function findKitchenTicket(value: unknown): POSOrder | null {
-  let current: any = value
-  for (let depth = 0; depth < 6; depth += 1) {
-    if (current?.kitchenTicket?.orderItems && current.kitchenTicket.openedAt) return current.kitchenTicket as POSOrder
-    if (!current || typeof current !== 'object' || !('data' in current)) break
-    current = current.data
-  }
-  return null
-}
-
 function localCheckoutTotals(order: POSOrder | null | undefined, currency: string): POSCheckoutTotals | null {
   if (!order) return null
   const items = order.orderItems?.filter((item) => item.status !== 'voided') ?? []
@@ -68,9 +58,9 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const { data: orderResp } = usePOSOrder(orderDocumentId)
   const order = (orderResp as any)?.data as POSOrder | null | undefined
   const { data: menuResp } = useMenuItems()
-  const menuItems = (menuResp as any)?.data ?? []
-  const menuById = new Map(menuItems.map((item: any) => [item.documentId, item]))
-  const isUnsyncedOrder = !!orderDocumentId?.startsWith('temp-')
+  const menuItems: MenuItem[] = (menuResp as any)?.data ?? []
+  const menuById = new Map<string, MenuItem>(menuItems.map((item) => [item.documentId, item]))
+  const isOnline = useNetworkStore((state) => state.isOnline)
   const { data: restaurantResp } = useMyRestaurant()
   const restaurant = restaurantFromResponse(restaurantResp)
   const restaurantCurrency = (restaurant?.currency?.trim() || DEFAULT_POS_CURRENCY).toUpperCase()
@@ -106,36 +96,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       setTotals(immediateTotals)
       setAmount(immediateTotals.balance.toFixed(2))
     }
-    setTotalsLoading(true)
-    strapiPost<{ data: POSCheckoutTotals }>(`/api/pos/orders/${orderDocumentId}/checkout`, {})
-      .then((res) => {
-        if (checkoutRequestRef.current !== requestId) return
-        const t = (res as any)?.data
-        const currentLocal = localCheckoutTotals(order, restaurantCurrency)
-        const serverIsCurrent = t && (!currentLocal || Math.abs(Number(t.subtotal) - currentLocal.subtotal) < 0.01)
-        const nextTotals = serverIsCurrent ? t : currentLocal
-        if (nextTotals) {
-          setTotals(nextTotals)
-          setAmount(nextTotals.balance.toFixed(2))
-        }
-      })
-      .catch(async () => {
-        // Offline fallback: compute totals from Dexie order data
-        const storedOrder = await db.posOrders.get(orderDocumentId)
-        if (checkoutRequestRef.current !== requestId) return
-        if (!storedOrder) {
-          toast.error('Order data unavailable offline')
-          setTotalsLoading(false)
-          return
-        }
-        const fallback = localCheckoutTotals(storedOrder, restaurantCurrency)
-        if (!fallback) return
-        setTotals(fallback)
-        setAmount(fallback.balance.toFixed(2))
-      })
-      .finally(() => {
-        if (checkoutRequestRef.current === requestId) setTotalsLoading(false)
-      })
+    setTotalsLoading(false)
     return () => {
       if (checkoutRequestRef.current === requestId) checkoutRequestRef.current += 1
     }
@@ -167,7 +128,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
 
   const handleProcess = async () => {
     if (paymentLockRef.current || processPayment.isPending || enteredAmount <= 0 || balance <= 0) return
-    if (isUnsyncedOrder && tender !== 'cash') {
+    if (!isOnline && tender !== 'cash') {
       toast.error('Only cash can be recorded while this order is offline')
       return
     }
@@ -213,14 +174,6 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       // Start server submission without putting it in front of physical output.
       // The local order snapshot is complete and gives USB printers an immediate
       // path while the network request proceeds concurrently.
-      let submissionError: unknown = null
-      const submissionPromise = receiptOrder.documentId.startsWith('temp-')
-        ? null
-        : strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { issueKitchenTicket: false })
-            .catch((error) => {
-              submissionError = error
-              return null
-            })
       const kitchenOrder = receiptOrder
       const customerOrder = kitchenOrder ? {
         ...receiptOrder,
@@ -235,17 +188,12 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
             customerPrint,
           )
         : await printReceipt(customerPrint)
-      const submission = submissionPromise ? await submissionPromise : null
-      const submittedKitchenOrder = findKitchenTicket(submission)
-      if (shouldPrintKitchen && kitchenOrder && receiptOrder.documentId.startsWith('temp-')) {
+      if (shouldPrintKitchen && kitchenOrder) {
         const confirmedAt = new Date().toISOString()
-        await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: confirmedAt, kitchenPrintConfirmedAt: confirmedAt, kitchenTicketSnapshot: (submittedKitchenOrder ?? kitchenOrder) as any })
-      } else if (shouldPrintKitchen && kitchenOrder && submission) {
-        await strapiPost(`/api/pos/orders/${receiptOrder.documentId}/send-to-kitchen`, { confirmKitchenPrinted: true, protocolVersion: 3 })
+        await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: confirmedAt, kitchenPrintConfirmedAt: confirmedAt, kitchenPrintProtocolVersion: 3, kitchenTicketSnapshot: kitchenOrder as any })
       }
       setLastPrinter(label)
       toast.success(shouldPrintKitchen ? 'Kitchen ticket and customer receipt printed' : 'Customer receipt printed')
-      if (submissionError) toast.warning('Printed successfully; kitchen sync will retry when the connection is available')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Ticket printing failed')
       throw err

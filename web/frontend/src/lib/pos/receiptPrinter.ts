@@ -290,30 +290,54 @@ async function visualReceiptBytes(input: ReceiptPrintInput) {
     const context = canvas.getContext('2d', { willReadFrequently: true })
     if (!context) throw new Error('Receipt image conversion failed')
     const image = context.getImageData(0, 0, canvas.width, canvas.height)
-    const widthBytes = Math.ceil(canvas.width / 8)
-    const output: number[] = [0x1b, 0x40]
-    const chunkHeight = 192
-    for (let chunkY = 0; chunkY < canvas.height; chunkY += chunkHeight) {
-      const height = Math.min(chunkHeight, canvas.height - chunkY)
-      output.push(0x1d, 0x76, 0x30, 0x00, widthBytes & 0xff, (widthBytes >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff)
-      for (let y = 0; y < height; y++) {
-        for (let byteX = 0; byteX < widthBytes; byteX++) {
-          let value = 0
-          for (let bit = 0; bit < 8; bit++) {
-            const x = byteX * 8 + bit
-            if (x >= canvas.width) continue
-            const offset = ((chunkY + y) * canvas.width + x) * 4
-            const luminance = image.data[offset] * 0.299 + image.data[offset + 1] * 0.587 + image.data[offset + 2] * 0.114
-            if (image.data[offset + 3] > 32 && luminance < 190) value |= 0x80 >> bit
-          }
-          output.push(value)
-        }
-      }
-    }
-    output.push(0x0a, 0x0a, 0x1d, 0x56, 0x00)
-    return new Uint8Array(output)
+    return await packRasterOffThread(image.data, canvas.width, canvas.height)
   } finally {
     iframe.remove()
+  }
+}
+
+function packRasterOnThread(pixels: Uint8ClampedArray, width: number, imageHeight: number) {
+  const widthBytes = Math.ceil(width / 8)
+  const output: number[] = [0x1b, 0x40]
+  const chunkHeight = 192
+  for (let chunkY = 0; chunkY < imageHeight; chunkY += chunkHeight) {
+    const height = Math.min(chunkHeight, imageHeight - chunkY)
+    output.push(0x1d, 0x76, 0x30, 0x00, widthBytes & 0xff, (widthBytes >> 8) & 0xff, height & 0xff, (height >> 8) & 0xff)
+    for (let y = 0; y < height; y++) for (let byteX = 0; byteX < widthBytes; byteX++) {
+      let value = 0
+      for (let bit = 0; bit < 8; bit++) {
+        const x = byteX * 8 + bit
+        if (x >= width) continue
+        const offset = ((chunkY + y) * width + x) * 4
+        const luminance = pixels[offset] * 0.299 + pixels[offset + 1] * 0.587 + pixels[offset + 2] * 0.114
+        if (pixels[offset + 3] > 32 && luminance < 190) value |= 0x80 >> bit
+      }
+      output.push(value)
+    }
+  }
+  output.push(0x0a, 0x0a, 0x1d, 0x56, 0x00)
+  return new Uint8Array(output)
+}
+
+async function packRasterOffThread(pixels: Uint8ClampedArray, width: number, height: number): Promise<Uint8Array> {
+  if (typeof Worker === 'undefined') return packRasterOnThread(pixels, width, height)
+  const workerSource = `self.onmessage=function(event){const p=new Uint8ClampedArray(event.data.pixels),w=event.data.width,h=event.data.height,wb=Math.ceil(w/8),out=[27,64],ch=192;for(let cy=0;cy<h;cy+=ch){const hh=Math.min(ch,h-cy);out.push(29,118,48,0,wb&255,wb>>8&255,hh&255,hh>>8&255);for(let y=0;y<hh;y++)for(let bx=0;bx<wb;bx++){let v=0;for(let b=0;b<8;b++){const x=bx*8+b;if(x>=w)continue;const i=((cy+y)*w+x)*4,l=p[i]*.299+p[i+1]*.587+p[i+2]*.114;if(p[i+3]>32&&l<190)v|=128>>b}out.push(v)}}out.push(10,10,29,86,0);const bytes=new Uint8Array(out);self.postMessage(bytes.buffer,[bytes.buffer])}`
+  let worker: Worker | null = null
+  let workerUrl = ''
+  try {
+    workerUrl = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
+    worker = new Worker(workerUrl)
+    const copy = pixels.slice()
+    return await new Promise<Uint8Array>((resolvePromise, reject) => {
+      worker!.onmessage = (event) => resolvePromise(new Uint8Array(event.data))
+      worker!.onerror = () => reject(new Error('Receipt worker failed'))
+      worker!.postMessage({ pixels: copy.buffer, width, height }, [copy.buffer])
+    })
+  } catch {
+    return packRasterOnThread(pixels, width, height)
+  } finally {
+    worker?.terminate()
+    if (workerUrl) URL.revokeObjectURL(workerUrl)
   }
 }
 

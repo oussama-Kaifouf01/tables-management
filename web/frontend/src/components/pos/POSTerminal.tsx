@@ -157,7 +157,7 @@ const ProductTile = memo(function ProductTile({
       disabled={!item.isAvailable}
       aria-label={`${item.name}, ${money(item.basePrice)}${item.isAvailable ? '' : ', sold out'}`}
       className={[
-        'relative flex min-h-[96px] touch-manipulation flex-col justify-end p-3 rounded-[var(--radius-md)] text-white select-none [contain:layout_paint]',
+        'relative flex min-h-[96px] touch-manipulation flex-col justify-end p-3 rounded-[var(--radius-md)] text-white select-none [contain:layout_paint] [content-visibility:auto] [contain-intrinsic-size:96px_128px]',
         'aspect-[4/3]',
         item.isAvailable ? `${color} cursor-pointer` : 'bg-zinc-700 opacity-40 cursor-not-allowed',
       ].join(' ')}
@@ -601,6 +601,8 @@ export function POSTerminal({
   )
   const [selectedOrderType, setSelectedOrderType] = useState<POSOrderTypeKey>('dine_in')
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
+  const [optimisticQuantities, setOptimisticQuantities] = useState<Record<string, number>>({})
+  const [optimisticallyRemoved, setOptimisticallyRemoved] = useState<Set<string>>(() => new Set())
   const pendingSelectionRef = useRef<string | null>(null)
   const lastAddedSelectionRef = useRef<{ menuItemId: string; variantId?: string; optionKeys: string[] } | null>(null)
   const creatingOrderRef = useRef<Promise<string | null> | null>(null)
@@ -617,7 +619,11 @@ export function POSTerminal({
 
   // ── Data ──────────────────────────────────────────────────────────────────
 
-  const { data: ordersResp } = usePOSOrders(undefined, { refetchInterval: 30_000 })
+  const localToday = useMemo(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  }, [])
+  const { data: ordersResp } = usePOSOrders(localToday, { refetchInterval: 30_000 })
   const allOrders: POSOrder[] = (ordersResp as any)?.data ?? []
 
   const activeOrder = useMemo(() => {
@@ -671,12 +677,13 @@ export function POSTerminal({
 
   const menuById = useMemo(() => new Map(allItems.map((item) => [item.documentId, item])), [allItems])
   const orderItems = useMemo(() => {
-    const activeItems = order?.orderItems?.filter((item) => item.status !== 'voided').map((item) => ({
+    const activeItems = order?.orderItems?.filter((item) => item.status !== 'voided' && !optimisticallyRemoved.has(item.documentId)).map((item) => ({
       ...item,
+      quantity: optimisticQuantities[item.documentId] ?? item.quantity,
       menuItem: menuById.get(item.menuItem?.documentId) ?? item.menuItem,
     })) ?? []
     return groupDuplicateTicketLines(activeItems)
-  }, [menuById, order?.orderItems])
+  }, [menuById, optimisticQuantities, optimisticallyRemoved, order?.orderItems])
   const totalItemCount = orderItems.reduce((s, i) => s + i.quantity, 0)
   const grossTotal   = orderItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0)
   const isSyncPending = !!activeOrder?.documentId.startsWith('temp-')
@@ -703,6 +710,18 @@ export function POSTerminal({
     return [...direct, ...children]
   }, [selectedMenuItem, allItems])
   const selectedHasExtras = eligibleExtras.length > 0
+
+  useEffect(() => {
+    if (!order?.orderItems) return
+    setOptimisticQuantities((current) => Object.fromEntries(Object.entries(current).filter(([documentId, quantity]) => {
+      const stored = order.orderItems.find((item) => item.documentId === documentId)
+      return stored && stored.quantity !== quantity
+    })))
+    setOptimisticallyRemoved((current) => {
+      const next = new Set([...current].filter((documentId) => order.orderItems.some((item) => item.documentId === documentId)))
+      return next.size === current.size ? current : next
+    })
+  }, [order?.orderItems])
 
   useEffect(() => {
     if (!selectedOrderTypeOption && enabledOrderTypeOptions[0]) {
@@ -844,14 +863,22 @@ export function POSTerminal({
     (documentId: string, quantity: number) => {
       const current = orderItems.find((item) => item.documentId === documentId)
       if (!current) return
-      if (quantity > current.quantity) {
-        void doAddItem(current.menuItem, current.variant?.documentId, selectedOptions(current.modifiers), current.weightGrams ?? undefined, true)
-        return
-      }
+      setOptimisticQuantities((values) => ({ ...values, [documentId]: quantity }))
       updateItem.mutate({ documentId, patch: { quantity } })
     },
-    [doAddItem, orderItems, updateItem],
+    [orderItems, updateItem],
   )
+
+  const handleRemoveOrderItem = useCallback((args: { documentId: string; orderDocumentId: string }) => {
+    setOptimisticallyRemoved((current) => new Set(current).add(args.documentId))
+    removeItem.mutate(args, {
+      onError: () => setOptimisticallyRemoved((current) => {
+        const next = new Set(current)
+        next.delete(args.documentId)
+        return next
+      }),
+    })
+  }, [removeItem])
 
   const handleOrderItemExtraQuantityChange = useCallback((documentId: string, option: POSSelectedOption, quantity: number, notes?: string) => {
     const target = orderItems.find((item) => item.documentId === documentId)
@@ -953,7 +980,7 @@ export function POSTerminal({
 
         {isSyncPending && (
           <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-500/15 text-amber-400">
-            Sync pending
+            Local draft
           </span>
         )}
 
@@ -1064,7 +1091,7 @@ export function POSTerminal({
                 onEditNote={handleEditOrderItemNote}
                 onEditWeight={handleEditOrderItemWeight}
                 onExtraQuantityChange={handleOrderItemExtraQuantityChange}
-                onRemove={removeItem.mutate}
+                onRemove={handleRemoveOrderItem}
               />
             )}
           </div>
@@ -1104,7 +1131,7 @@ export function POSTerminal({
           {activeOrder && isSyncPending && (
             <div className="mx-3 mb-3 flex shrink-0 items-start gap-2 rounded-[var(--radius-md)] border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
               <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>This order is safely stored offline. Every action will sync automatically when the connection returns.</span>
+              <span>This order stays local while you edit it. The complete ticket is submitted when payment is confirmed.</span>
             </div>
           )}
 

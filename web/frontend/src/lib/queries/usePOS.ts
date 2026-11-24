@@ -54,25 +54,6 @@ function selectedOptionTotal(selectedOptions: unknown): number {
   }, 0)
 }
 
-async function enqueuePOSItemUpdate(documentId: string, baseRevision: number, data: Record<string, unknown>) {
-  const path = `/api/pos-order-items/${documentId}`
-  const pending = await db.syncQueue
-    .filter((operation) => operation.method === 'PUT' && operation.path === path)
-    .first()
-  if (pending) {
-    const body = pending.body as any
-    await db.syncQueue.update(pending.id, {
-      body: {
-        ...body,
-        baseRevision: body?.baseRevision ?? baseRevision,
-        data: { ...(body?.data ?? {}), ...data },
-      },
-    })
-    return
-  }
-  await queueManager.enqueue({ method: 'PUT', path, body: { baseRevision, data } })
-}
-
 // ── Menu Categories ────────────────────────────────────────────────────────────
 
 export function usePOSMenuSync() {
@@ -509,6 +490,7 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
             return openedAt >= from &&
               openedAt <= to &&
               !(o.documentId ?? '').startsWith('temp-') &&
+              !o.localDraftDirty &&
               !serverDocIdSet.has(o.documentId)
           })
           .primaryKeys()
@@ -532,6 +514,7 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
       await db.posOrders.bulkPut(
         orders.map((o: POSOrder) => {
           const existing = existingByDocId.get(o.documentId)
+          if (existing?.localDraftDirty) return existing
           const tempItems    = existing?.orderItems?.filter((i) => i.documentId.startsWith('temp-')) ?? []
           const localItemsById = new Map((existing?.orderItems ?? []).map((item) => [item.documentId, item]))
           const reconciledServerItems = (o.orderItems ?? [])
@@ -561,18 +544,17 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
 
   // Reactive Dexie read — updates instantly for local mutations (offline-safe)
   const [dataUpdatedAt, setDataUpdatedAt] = useState(() => Date.now())
-  const all = useLiveQuery(() => db.posOrders.toArray(), [])
+  const all = useLiveQuery(() => {
+    if (!date) return db.posOrders.toArray()
+    const from = new Date(`${date}T00:00:00.000`).toISOString()
+    const to = new Date(`${date}T23:59:59.999`).toISOString()
+    return db.posOrders.where('openedAt').between(from, to, true, true).toArray()
+  }, [date])
   useEffect(() => { if (all !== undefined) setDataUpdatedAt(Date.now()) }, [all])
 
   const data = useMemo(() => {
     if (all === undefined) return undefined
-    let orders = all
-    if (date) {
-      const from = new Date(`${date}T00:00:00.000`)
-      const to   = new Date(`${date}T23:59:59.999`)
-      orders = orders.filter((o) => { const t = new Date(o.openedAt); return t >= from && t <= to })
-    }
-    return orders.slice().sort((a, b) => new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime())
+    return all.slice().sort((a, b) => new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime())
   }, [all, date])
 
   return {
@@ -655,10 +637,6 @@ export function useDeletePOSExpense() {
 }
 
 export function useCreatePOSOrder() {
-  const restaurantId = useAppStore((s) => s.restaurantId)
-  const isOnline = useNetworkStore((s) => s.isOnline)
-  const qc = useQueryClient()
-
   return useMutation({
     mutationFn: async (data: { tableDocumentId?: string | null; covers?: number; notes?: string; bookingDocumentId?: string; serviceMode?: 'table' | 'counter' | 'takeaway' }) => {
       const serviceMode = data.serviceMode ?? (data.tableDocumentId ? 'table' : 'counter')
@@ -690,24 +668,10 @@ export function useCreatePOSOrder() {
         orderItems: [],
         payments: [],
         tableDocId: data.tableDocumentId ?? '',
+        localDraftDirty: true,
       }
       await db.posOrders.put(tempOrder)
       void startLocalOrderRecording(tempId, tempOrder.openedAt).catch((error) => console.warn('Local POS recording did not start:', error))
-      await queueManager.enqueue({
-        method: 'POST',
-        path: '/api/pos/orders',
-        body: {
-          tableDocumentId: data.tableDocumentId,
-          serviceMode,
-          covers: data.covers,
-          notes: data.notes,
-          ...(data.bookingDocumentId ? { bookingDocumentId: data.bookingDocumentId } : {}),
-          restaurant: restaurantId,
-          clientRequestId: tempId,
-        },
-        tempId,
-      })
-      if (isOnline) syncService.processQueue(qc).catch(console.error)
       // Return { data: order } shape so (res as any)?.data?.documentId works in POSTerminal
       return { data: tempOrder }
     },
@@ -717,9 +681,6 @@ export function useCreatePOSOrder() {
 }
 
 export function useSendToKitchen() {
-  const isOnline = useNetworkStore((s) => s.isOnline)
-  const qc = useQueryClient()
-
   return useMutation({
     mutationFn: async (orderDocumentId: string) => {
       const order = await db.posOrders.get(orderDocumentId)
@@ -729,16 +690,11 @@ export function useSendToKitchen() {
       const pendingCount = order.orderItems.filter((i) => i.status === 'pending').length
       await db.posOrders.update(orderDocumentId, {
         status: 'sent',
+        localDraftDirty: true,
         orderItems: order.orderItems.map((i) =>
           i.status === 'pending' ? { ...i, status: 'sent' as const, sentToKitchenAt: now } : i,
         ),
       })
-      await queueManager.enqueue({
-        method: 'POST',
-        path: `/api/pos/orders/${orderDocumentId}/send-to-kitchen`,
-        body: {},
-      })
-      if (isOnline) syncService.processQueue(qc).catch(console.error)
       void stopLocalOrderRecording(recordingOrderId, now, 30).catch((error) => console.warn('Local POS recording did not stop:', error))
       return pendingCount
     },
@@ -751,9 +707,6 @@ export function useSendToKitchen() {
 }
 
 export function useVoidOrder() {
-  const isOnline = useNetworkStore((s) => s.isOnline)
-  const qc = useQueryClient()
-
   return useMutation({
     mutationFn: async (orderDocumentId: string) => {
       const existingOrder = await db.posOrders.get(orderDocumentId)
@@ -772,14 +725,9 @@ export function useVoidOrder() {
       await db.posOrders.update(orderDocumentId, {
         status: 'voided',
         closedAt: new Date().toISOString(),
+        localDraftDirty: true,
       })
       void stopLocalOrderRecording(recordingOrderId, new Date().toISOString(), 30).catch((error) => console.warn('Local POS recording did not stop:', error))
-      await queueManager.enqueue({
-        method: 'POST',
-        path: `/api/pos/orders/${orderDocumentId}/void`,
-        body: {},
-      })
-      if (isOnline) syncService.processQueue(qc).catch(console.error)
     },
     onSuccess: () => toast.success('Order voided'),
     onError: (err: Error) => toast.error(err.message || 'Failed to void order'),
@@ -787,18 +735,9 @@ export function useVoidOrder() {
 }
 
 export function useUpdateOrderStatus() {
-  const isOnline = useNetworkStore((s) => s.isOnline)
-  const qc = useQueryClient()
-
   return useMutation({
     mutationFn: async ({ orderDocumentId, status }: { orderDocumentId: string; status: string }) => {
-      await db.posOrders.update(orderDocumentId, { status: status as POSOrder['status'] })
-      await queueManager.enqueue({
-        method: 'PATCH',
-        path: `/api/pos/orders/${orderDocumentId}/status`,
-        body: { status },
-      })
-      if (isOnline) syncService.processQueue(qc).catch(console.error)
+      await db.posOrders.update(orderDocumentId, { status: status as POSOrder['status'], localDraftDirty: true })
     },
     onError: () => toast.error('Failed to update order status'),
   })
@@ -846,36 +785,94 @@ export function useProcessPayment() {
       const newStatus: POSOrder['status'] = totalPaid + 0.005 >= grossTotal ? 'paid' : 'partially_paid'
       const now = new Date().toISOString()
 
-      await db.posOrders.update(data.orderDocumentId, {
-        status: newStatus,
-        payments: [...(order.payments ?? []), tempPayment],
-        ...(newStatus === 'paid' ? { closedAt: now } : {}),
-      })
+      // Payment is the single commit point. Until here the entire ticket lives
+      // only in the local draft. Build the ordered server submission snapshot
+      // in one IndexedDB transaction so an offline retry can never send half a
+      // ticket or an old intermediate edit.
+      await db.transaction('rw', db.posOrders, db.syncQueue, db.bookings, async () => {
+        const latest = await db.posOrders.get(data.orderDocumentId)
+        if (!latest) throw new Error('Order not found')
 
-      // When order is fully paid and linked to a booking, mark booking as 'left'
-      if (newStatus === 'paid' && order.booking?.documentId) {
-        const bookingDocId = order.booking.documentId
-        await db.bookings.update(bookingDocId, { status: 'left' })
+        const relatedQueueKeys = await db.syncQueue
+          .filter((operation) => operation.path.startsWith('/api/pos') && (
+            operation.tempId === data.orderDocumentId ||
+            operation.path.includes(data.orderDocumentId) ||
+            JSON.stringify(operation.body ?? {}).includes(data.orderDocumentId)
+          ))
+          .primaryKeys()
+        if (relatedQueueKeys.length) await db.syncQueue.bulkDelete(relatedQueueKeys as string[])
+
+        const isLocalOrder = data.orderDocumentId.startsWith('temp-')
+        if (isLocalOrder) {
+          await queueManager.enqueue({
+            method: 'POST',
+            path: '/api/pos/orders',
+            body: {
+              tableDocumentId: latest.table?.documentId ?? latest.tableDocId ?? null,
+              bookingDocumentId: latest.booking?.documentId,
+              serviceMode: latest.serviceMode,
+              covers: latest.covers,
+              notes: latest.notes,
+              clientRequestId: data.orderDocumentId,
+            },
+            tempId: data.orderDocumentId,
+          })
+        } else {
+          for (const deletedId of latest.localDeletedItemIds ?? []) {
+            await queueManager.enqueue({ method: 'DELETE', path: `/api/pos-order-items/${deletedId}` })
+          }
+        }
+
+        for (const item of latest.orderItems.filter((entry) => entry.status !== 'voided')) {
+          const itemData = {
+            clientRequestId: item.clientRequestId ?? item.documentId,
+            order: data.orderDocumentId,
+            menuItem: item.menuItem.documentId,
+            variant: item.variant?.documentId ?? null,
+            quantity: item.quantity,
+            weightGrams: item.weightGrams,
+            weightIsEstimate: item.weightIsEstimate,
+            modifiers: item.modifiers,
+            course: item.course,
+            seatNumber: item.seatNumber,
+            notes: item.notes,
+            status: item.status,
+            sentToKitchenAt: item.sentToKitchenAt,
+          }
+          if (isLocalOrder || item.documentId.startsWith('temp-')) {
+            await queueManager.enqueue({ method: 'POST', path: '/api/pos-order-items', body: { data: itemData }, tempId: item.documentId })
+          } else {
+            await queueManager.enqueue({ method: 'PUT', path: `/api/pos-order-items/${item.documentId}`, body: { baseRevision: item.syncRevision ?? 1, data: itemData } })
+          }
+        }
+
         await queueManager.enqueue({
-          method: 'PUT',
-          path: `/api/bookings/${bookingDocId}`,
-          body: { data: { status: 'left' } },
+          method: 'POST',
+          path: '/api/pos/payments',
+          body: {
+            orderDocumentId: data.orderDocumentId,
+            amount: data.amount,
+            tenderType: data.tenderType,
+            tipAmount: data.tipAmount,
+            changeGiven: data.changeGiven,
+            gatewayRef: data.gatewayRef,
+            clientRequestId: tempPaymentId,
+          },
+          tempId: tempPaymentId,
         })
-      }
 
-      await queueManager.enqueue({
-        method: 'POST',
-        path: '/api/pos/payments',
-        body: {
-          orderDocumentId: data.orderDocumentId,
-          amount: data.amount,
-          tenderType: data.tenderType,
-          tipAmount: data.tipAmount,
-          changeGiven: data.changeGiven,
-          gatewayRef: data.gatewayRef,
-          clientRequestId: tempPaymentId,
-        },
-        tempId: tempPaymentId,
+        await db.posOrders.update(data.orderDocumentId, {
+          status: newStatus,
+          payments: [...(latest.payments ?? []), tempPayment],
+          localDraftDirty: false,
+          localDeletedItemIds: [],
+          ...(newStatus === 'paid' ? { closedAt: now } : {}),
+        })
+
+        if (newStatus === 'paid' && latest.booking?.documentId) {
+          await db.bookings.update(latest.booking.documentId, { status: 'left' })
+          await queueManager.enqueue({ method: 'PUT', path: `/api/bookings/${latest.booking.documentId}`, body: { data: { status: 'left' } } })
+        }
       })
       if (isOnline) syncService.processQueue(qc).catch(console.error)
     },
@@ -884,9 +881,6 @@ export function useProcessPayment() {
 }
 
 export function useAddOrderItem() {
-  const isOnline = useNetworkStore((s) => s.isOnline)
-  const qc = useQueryClient()
-
   return useMutation({
     mutationFn: async (data: {
       orderDocumentId: string
@@ -950,31 +944,14 @@ export function useAddOrderItem() {
 
       // Keep rapid touchscreen taps atomic: re-read inside the write transaction
       // so concurrent additions cannot replace one another's local ticket state.
-      await db.transaction('rw', db.posOrders, db.syncQueue, async () => {
+      await db.transaction('rw', db.posOrders, async () => {
         const latestOrder = await db.posOrders.get(orderDocumentId)
         if (!latestOrder) throw new Error('Order not found')
         await db.posOrders.update(orderDocumentId, {
           orderItems: [...(latestOrder.orderItems ?? []), tempItem],
-        })
-        await queueManager.enqueue({
-          method: 'POST',
-          path: '/api/pos-order-items',
-          body: {
-            data: {
-              ...rest,
-              clientRequestId: tempItemId,
-              quantity: rest.quantity ?? 1,
-              weightGrams: rest.weightGrams,
-              weightIsEstimate: rest.weightGrams != null ? rest.weightIsEstimate !== false : false,
-              order: orderDocumentId,
-              menuItem: menuItemDocumentId,
-              variant: variantDocumentId ?? null,
-            },
-          },
-          tempId: tempItemId,
+          localDraftDirty: true,
         })
       })
-      if (isOnline) syncService.processQueue(qc).catch(console.error)
       return { data: tempItem }
     },
     onError: () => toast.error('Failed to add item'),
@@ -982,36 +959,26 @@ export function useAddOrderItem() {
 }
 
 export function useRemoveOrderItem() {
-  const isOnline = useNetworkStore((s) => s.isOnline)
-  const qc = useQueryClient()
-
   return useMutation({
     mutationFn: async ({ documentId, orderDocumentId }: { documentId: string; orderDocumentId: string }) => {
       // Keep the local removal and its server tombstone in one transaction.
       // Dexie serialises these transactions, so rapid taps always operate on
       // the latest order instead of restoring items from an older snapshot.
-      await db.transaction('rw', db.posOrders, db.syncQueue, async () => {
+      await db.transaction('rw', db.posOrders, async () => {
         const order = await db.posOrders.get(orderDocumentId)
         if (!order || !order.orderItems.some((item) => item.documentId === documentId)) return
-
-        // Temporary creates may already be inside an active sync snapshot.
-        // Queueing a DELETE after the POST guarantees the server copy is also
-        // removed; QueueManager rewrites this temp ID when the POST resolves.
-        await queueManager.enqueue({ method: 'DELETE', path: `/api/pos-order-items/${documentId}` })
         await db.posOrders.update(orderDocumentId, {
           orderItems: order.orderItems.filter((item) => item.documentId !== documentId),
+          localDeletedItemIds: documentId.startsWith('temp-') ? order.localDeletedItemIds : [...(order.localDeletedItemIds ?? []), documentId],
+          localDraftDirty: true,
         })
       })
-      if (isOnline) syncService.processQueue(qc).catch(console.error)
     },
     onError: () => toast.error('Failed to remove item'),
   })
 }
 
 export function useUpdateOrderItemQty() {
-  const isOnline = useNetworkStore((s) => s.isOnline)
-  const qc = useQueryClient()
-
   return useMutation({
     mutationFn: async ({ documentId, quantity }: { documentId: string; quantity: number }) => {
       // Limit scan to orders opened in the last 2 days to avoid O(n×m) on large stores
@@ -1024,34 +991,14 @@ export function useUpdateOrderItemQty() {
       if (!parentOrder) return
       await db.posOrders.update(parentOrder.documentId, {
         orderItems: parentOrder.orderItems.map((i) => i.documentId === documentId ? { ...i, quantity } : i),
+        localDraftDirty: true,
       })
-      if (documentId.startsWith('temp-')) {
-        const queuedCreate = await db.syncQueue
-          .filter((op) => op.tempId === documentId && op.method === 'POST' && op.path === '/api/pos-order-items')
-          .first()
-        if (queuedCreate) {
-          const body = queuedCreate.body as any
-          await db.syncQueue.update(queuedCreate.id, {
-            body: { ...body, data: { ...(body?.data ?? {}), quantity } },
-          })
-        }
-      } else {
-        await enqueuePOSItemUpdate(
-          documentId,
-          parentOrder.orderItems.find((item) => item.documentId === documentId)?.syncRevision ?? 1,
-          { quantity },
-        )
-        if (isOnline) syncService.processQueue(qc).catch(console.error)
-      }
     },
     onError: () => toast.error('Failed to update quantity'),
   })
 }
 
 export function useUpdateOrderItem() {
-  const isOnline = useNetworkStore((s) => s.isOnline)
-  const qc = useQueryClient()
-
   return useMutation({
     mutationFn: async ({ documentId, patch }: { documentId: string; patch: Partial<Pick<POSOrderItem, 'quantity' | 'notes' | 'weightGrams' | 'modifiers'>> }) => {
       const data: Partial<Pick<POSOrderItem, 'quantity' | 'notes' | 'weightGrams' | 'weightIsEstimate' | 'modifiers'>> = {}
@@ -1063,10 +1010,8 @@ export function useUpdateOrderItem() {
         data.weightIsEstimate = false
       }
 
-      const isTempItem = documentId.startsWith('temp-')
       let updated = false
-      let baseRevision = 1
-      await db.transaction('rw', db.posOrders, db.syncQueue, async () => {
+      await db.transaction('rw', db.posOrders, async () => {
         const cutoff = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
         const recentOrders = await db.posOrders.where('openedAt').aboveOrEqual(cutoff).toArray()
         const allOrders = recentOrders.length > 0 ? recentOrders : await db.posOrders.toArray()
@@ -1084,47 +1029,17 @@ export function useUpdateOrderItem() {
             : item.unitPrice
           return { ...item, ...data, unitPrice }
         })
-        const nextItem = nextItems.find((item) => item.documentId === documentId)
-        baseRevision = parentOrder.orderItems.find((item) => item.documentId === documentId)?.syncRevision ?? 1
-        await db.posOrders.update(parentOrder.documentId, { orderItems: nextItems })
+        await db.posOrders.update(parentOrder.documentId, { orderItems: nextItems, localDraftDirty: true })
         updated = true
-
-        if (isTempItem) {
-          const queuedCreate = await db.syncQueue
-            .filter((op) => op.tempId === documentId && op.method === 'POST' && op.path === '/api/pos-order-items')
-            .first()
-          if (queuedCreate) {
-            const body = queuedCreate.body as any
-            await db.syncQueue.update(queuedCreate.id, {
-              body: {
-                ...body,
-                data: {
-                  ...(body?.data ?? {}),
-                  quantity: nextItem?.quantity,
-                  notes: nextItem?.notes ?? '',
-                  ...(data.modifiers !== undefined ? { modifiers: data.modifiers, unitPrice: nextItem?.unitPrice } : {}),
-                  ...(data.weightGrams !== undefined ? { weightGrams: data.weightGrams, weightIsEstimate: false } : {}),
-                },
-              },
-            })
-          }
-        }
       })
 
       if (!updated) return
-      if (isTempItem) return
-
-      await enqueuePOSItemUpdate(documentId, baseRevision, data)
-      if (isOnline) syncService.processQueue(qc).catch(console.error)
     },
     onError: () => toast.error('Failed to update item'),
   })
 }
 
 export function useUpdateOrderItemStatus() {
-  const isOnline = useNetworkStore((s) => s.isOnline)
-  const qc = useQueryClient()
-
   return useMutation({
     mutationFn: async ({ documentId, status }: { documentId: string; status: string }) => {
       // Limit scan to orders opened in the last 2 days to avoid O(n×m) on large stores
@@ -1139,15 +1054,8 @@ export function useUpdateOrderItemStatus() {
         orderItems: parentOrder.orderItems.map((i) =>
           i.documentId === documentId ? { ...i, status: status as POSOrderItem['status'] } : i,
         ),
+        localDraftDirty: true,
       })
-      if (!documentId.startsWith('temp-')) {
-        await enqueuePOSItemUpdate(
-          documentId,
-          parentOrder.orderItems.find((item) => item.documentId === documentId)?.syncRevision ?? 1,
-          { status },
-        )
-        if (isOnline) syncService.processQueue(qc).catch(console.error)
-      }
     },
     onError: () => toast.error('Failed to update item'),
   })

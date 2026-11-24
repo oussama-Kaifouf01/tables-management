@@ -331,7 +331,7 @@ export async function runInitialSync(
     },
     populate: {
       table: true,
-      orderItems: { populate: { menuItem: true, variant: true } },
+      orderItems: { populate: { menuItem: { populate: { category: true } }, variant: true } },
       payments: true,
       booking: true,
     },
@@ -339,36 +339,41 @@ export async function runInitialSync(
     pagination: { pageSize: 200 },
   })
   const serverPosOrders = ((posOrdersResp as any).data ?? posOrdersResp) as POSOrder[]
-  // Preserve temp orders (not in server window) and temp items/payments inside real orders
-  const tempPosOrders = await db.posOrders.filter((o) => (o.documentId ?? '').startsWith('temp-')).toArray()
-  const serverDocIds = serverPosOrders.map((o) => o.documentId)
-  const existingOrders = await db.posOrders.where('documentId').anyOf(serverDocIds).toArray()
-  const existingByDocId = new Map(existingOrders.map((o) => [o.documentId, o]))
-  const mappedPosOrders = serverPosOrders.map((o) => {
-    const existing = existingByDocId.get(o.documentId)
-    const tempItems    = existing?.orderItems?.filter((i) => i.documentId.startsWith('temp-')) ?? []
-    const serverPaymentKeys = new Set((o.payments ?? []).map((p) => p.clientRequestId ?? p.bookosId))
-    const tempPayments = existing?.payments?.filter((p) =>
-      p.documentId.startsWith('temp-') && !serverPaymentKeys.has(p.clientRequestId ?? p.bookosId),
-    ) ?? []
-    return {
-      ...o,
-      tableDocId: o.table?.documentId ?? '',
-      orderItems: [...(o.orderItems ?? []), ...tempItems],
-      payments:   [...(o.payments   ?? []), ...tempPayments],
-    }
-  })
-  const serverPosOrderIds = new Set(serverPosOrders.map((o) => o.documentId))
-  const stalePosOrderKeys = await db.posOrders
-    .filter((o) => {
-      const openedDate = format(new Date(o.openedAt), 'yyyy-MM-dd')
-      return openedDate >= posFrom &&
-        openedDate <= posTo &&
-        !(o.documentId ?? '').startsWith('temp-') &&
-        !serverPosOrderIds.has(o.documentId)
+  // Re-read local drafts inside the final write transaction. A previous
+  // implementation captured them before other sync steps, then restored that
+  // stale snapshot over taps made while initial sync was still running.
+  await db.transaction('rw', db.posOrders, async () => {
+    const serverDocIds = serverPosOrders.map((o) => o.documentId)
+    const existingOrders = serverDocIds.length
+      ? await db.posOrders.where('documentId').anyOf(serverDocIds).toArray()
+      : []
+    const existingByDocId = new Map(existingOrders.map((o) => [o.documentId, o]))
+    const mappedPosOrders = serverPosOrders.map((o) => {
+      const existing = existingByDocId.get(o.documentId)
+      if (existing?.localDraftDirty) return existing
+      const tempItems = existing?.orderItems?.filter((i) => i.documentId.startsWith('temp-')) ?? []
+      const serverPaymentKeys = new Set((o.payments ?? []).map((p) => p.clientRequestId ?? p.bookosId))
+      const tempPayments = existing?.payments?.filter((p) =>
+        p.documentId.startsWith('temp-') && !serverPaymentKeys.has(p.clientRequestId ?? p.bookosId),
+      ) ?? []
+      return {
+        ...o,
+        tableDocId: o.table?.documentId ?? '',
+        orderItems: [...(o.orderItems ?? []), ...tempItems],
+        payments: [...(o.payments ?? []), ...tempPayments],
+      }
     })
-    .primaryKeys()
-  if (stalePosOrderKeys.length > 0) await db.posOrders.bulkDelete(stalePosOrderKeys as string[])
-  await db.posOrders.bulkPut([...mappedPosOrders, ...tempPosOrders])
+    const serverPosOrderIds = new Set(serverDocIds)
+    const stalePosOrderKeys = await db.posOrders
+      .filter((o) => {
+        const openedDate = format(new Date(o.openedAt), 'yyyy-MM-dd')
+        return openedDate >= posFrom && openedDate <= posTo &&
+          !(o.documentId ?? '').startsWith('temp-') && !o.localDraftDirty &&
+          !serverPosOrderIds.has(o.documentId)
+      })
+      .primaryKeys()
+    if (stalePosOrderKeys.length > 0) await db.posOrders.bulkDelete(stalePosOrderKeys as string[])
+    await db.posOrders.bulkPut(mappedPosOrders)
+  })
   setProgress(100, 'Ready')
 }

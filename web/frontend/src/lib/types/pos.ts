@@ -151,6 +151,10 @@ export interface POSOrder {
   } | null
   orderItems: POSOrderItem[]
   payments: POSPayment[]
+  /** Server item IDs removed while this order is an unsent local draft. */
+  localDeletedItemIds?: string[]
+  /** Prevent background reads from replacing locally edited draft state. */
+  localDraftDirty?: boolean
   /** Local-only: Dexie index field — mirrors table.documentId */
   tableDocId?: string
 }
