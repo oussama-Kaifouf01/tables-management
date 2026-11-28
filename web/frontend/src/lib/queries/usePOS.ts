@@ -796,8 +796,8 @@ export function useProcessPayment() {
             method: 'POST',
             path: '/api/pos/orders',
             body: {
-              tableDocumentId: latest.table?.documentId ?? latest.tableDocId ?? null,
-              bookingDocumentId: latest.booking?.documentId,
+              tableDocumentId: latest.table?.documentId || latest.tableDocId || null,
+              bookingDocumentId: latest.booking?.documentId || null,
               serviceMode: latest.serviceMode,
               covers: latest.covers,
               notes: latest.notes,

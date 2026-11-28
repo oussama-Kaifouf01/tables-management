@@ -431,7 +431,13 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { tableDocumentId, bookingDocumentId, covers, notes, serviceMode: rawServiceMode, clientRequestId } = ctx.request.body ?? {};
+    const { tableDocumentId: rawTableDocumentId, bookingDocumentId: rawBookingDocumentId, covers, notes, serviceMode: rawServiceMode, clientRequestId } = ctx.request.body ?? {};
+    // Offline counter orders historically queued an empty string for the table
+    // relation. Strapi treats it as a relation target and rejects the whole
+    // order with "Invalid relations". Normalize both optional relations here
+    // so already-persisted queues can recover after this deployment.
+    const tableDocumentId = String(rawTableDocumentId ?? '').trim() || null;
+    const bookingDocumentId = String(rawBookingDocumentId ?? '').trim() || null;
     const serviceMode = rawServiceMode ?? (tableDocumentId ? 'table' : 'counter');
     if (!['table', 'counter', 'takeaway'].includes(serviceMode)) {
       return ctx.badRequest('Invalid serviceMode');
@@ -492,8 +498,8 @@ export default {
         ...sequence,
         serviceMode,
         restaurant: restaurant.documentId,
-        table: tableDocumentId ?? null,
-        booking: bookingDocumentId ?? null,
+        table: tableDocumentId,
+        booking: bookingDocumentId,
         clientRequestId: clientRequestId ? String(clientRequestId) : null,
       },
     });
