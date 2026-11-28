@@ -11,6 +11,11 @@ export function useUnresolvedPrintJobCount() {
 }
 
 export function POSPrintQueueWorker() {
+  const pendingJobs = useLiveQuery(
+    () => db.printJobs.where('status').equals('pending').count(),
+    [],
+    0,
+  )
   useEffect(() => {
     const retry = () => { void processAutomaticPrintQueue() }
     // A job left in "printing" means the page or device stopped mid-transfer.
@@ -29,6 +34,9 @@ export function POSPrintQueueWorker() {
       window.clearInterval(timer)
     }
   }, [])
+  useEffect(() => {
+    if (pendingJobs > 0) void processAutomaticPrintQueue()
+  }, [pendingJobs])
   return null
 }
 

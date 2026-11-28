@@ -85,10 +85,9 @@ export function processAutomaticPrintQueue() {
   automaticDrain = (async () => {
     const jobs = await db.printJobs.where('status').anyOf('pending', 'failed').sortBy('createdAt')
     for (const job of jobs) {
-      const result = await processReceiptJob(job.id)
-      // A disconnected/off printer will fail every following job too. Leave
-      // them untouched until WebUSB reports that the printer reconnected.
-      if (result?.status === 'failed') break
+      // Each ticket is independent. A kitchen paper/status failure must never
+      // prevent the customer receipt behind it from getting its own attempt.
+      await processReceiptJob(job.id)
     }
   })().finally(() => { automaticDrain = null })
   return automaticDrain
