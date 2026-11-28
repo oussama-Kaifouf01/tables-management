@@ -480,22 +480,10 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
       // Merge server orders with any pending temp items/payments in Dexie.
       // Without this, a refresh before sync completes would wipe locally-added items.
       const serverDocIds = orders.map((o: POSOrder) => o.documentId)
-      if (date) {
-        const serverDocIdSet = new Set(serverDocIds)
-        const from = new Date(`${date}T00:00:00.000`)
-        const to = new Date(`${date}T23:59:59.999`)
-        const staleKeys = await db.posOrders
-          .filter((o) => {
-            const openedAt = new Date(o.openedAt)
-            return openedAt >= from &&
-              openedAt <= to &&
-              !(o.documentId ?? '').startsWith('temp-') &&
-              !o.localDraftDirty &&
-              !serverDocIdSet.has(o.documentId)
-          })
-          .primaryKeys()
-        if (staleKeys.length > 0) await db.posOrders.bulkDelete(staleKeys as string[])
-      }
+      // Never prune local POS history from a list response. A request started
+      // just before checkout can return after the order syncs and legitimately
+      // omit that new order. Treating that older response as authoritative used
+      // to erase the sale locally and reset the next local order number.
       const existingOrders = await db.posOrders.where('documentId').anyOf(serverDocIds).toArray()
       const existingByDocId = new Map(existingOrders.map((o) => [o.documentId, o]))
       const queuedOperations = await db.syncQueue.toArray()

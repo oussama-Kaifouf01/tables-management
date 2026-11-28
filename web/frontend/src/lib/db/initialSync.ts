@@ -363,16 +363,9 @@ export async function runInitialSync(
         payments: [...(o.payments ?? []), ...tempPayments],
       }
     })
-    const serverPosOrderIds = new Set(serverDocIds)
-    const stalePosOrderKeys = await db.posOrders
-      .filter((o) => {
-        const openedDate = format(new Date(o.openedAt), 'yyyy-MM-dd')
-        return openedDate >= posFrom && openedDate <= posTo &&
-          !(o.documentId ?? '').startsWith('temp-') && !o.localDraftDirty &&
-          !serverPosOrderIds.has(o.documentId)
-      })
-      .primaryKeys()
-    if (stalePosOrderKeys.length > 0) await db.posOrders.bulkDelete(stalePosOrderKeys as string[])
+    // Merge only. A POS list response can be older than a checkout that finishes
+    // while initial sync is running, so absence from this response is not proof
+    // that a locally stored order was deleted on the server.
     await db.posOrders.bulkPut(mappedPosOrders)
   })
   setProgress(100, 'Ready')
