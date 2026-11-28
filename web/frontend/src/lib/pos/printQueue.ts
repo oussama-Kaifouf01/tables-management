@@ -74,6 +74,10 @@ export async function confirmReceiptJob(id: string) {
   }
 }
 
+export async function clearPrintQueue() {
+  await db.printJobs.clear()
+}
+
 let automaticDrain: Promise<void> | null = null
 
 export function processAutomaticPrintQueue() {

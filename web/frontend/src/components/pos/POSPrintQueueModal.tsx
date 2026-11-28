@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect } from 'react'
-import { AlertTriangle, Check, Printer, RefreshCw, X } from 'lucide-react'
+import { AlertTriangle, Check, Printer, RefreshCw, Trash2, X } from 'lucide-react'
 import { db } from '@/lib/db/database'
-import { confirmReceiptJob, processAutomaticPrintQueue, processReceiptJob } from '@/lib/pos/printQueue'
+import { clearPrintQueue, confirmReceiptJob, processAutomaticPrintQueue, processReceiptJob } from '@/lib/pos/printQueue'
 import { Button } from '@/components/ui/Button'
 import { toast } from 'sonner'
 
@@ -19,9 +19,14 @@ export function POSPrintQueueWorker() {
     const usb = (navigator as Navigator & { usb?: EventTarget }).usb
     usb?.addEventListener('connect', retry)
     window.addEventListener('focus', retry)
+    // Opening/closing the XP-Q838L lid does not emit a WebUSB connect event.
+    // Poll only the durable queue; processing itself stops immediately when the
+    // printer is still unavailable and never opens the USB chooser.
+    const timer = window.setInterval(retry, 5_000)
     return () => {
       usb?.removeEventListener('connect', retry)
       window.removeEventListener('focus', retry)
+      window.clearInterval(timer)
     }
   }, [])
   return null
@@ -47,7 +52,10 @@ export function POSPrintQueueModal({ onClose }: { onClose: () => void }) {
       <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-[var(--radius-xl)] bg-[var(--color-bg-base)] p-4 shadow-2xl sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div><h2 className="text-lg font-bold">Print queue</h2><p className="text-xs text-[var(--color-text-muted)]">Kitchen tickets are never automatically retried when delivery is uncertain.</p></div>
-          <Button variant="secondary" size="sm" onClick={onClose} aria-label="Close print queue"><X className="h-4 w-4" /></Button>
+          <div className="flex gap-2">
+            {jobs.length > 0 && <Button variant="secondary" size="sm" onClick={() => { if (window.confirm('Clear every pending and uncertain print job?')) void clearPrintQueue() }} aria-label="Clear print queue"><Trash2 className="h-4 w-4" />Clear queue</Button>}
+            <Button variant="secondary" size="sm" onClick={onClose} aria-label="Close print queue"><X className="h-4 w-4" /></Button>
+          </div>
         </div>
         {jobs.length === 0 ? (
           <div className="rounded-lg border border-green-500/20 bg-green-500/5 p-4 text-sm text-green-400"><Check className="mr-2 inline h-4 w-4" />All print jobs are confirmed.</div>
