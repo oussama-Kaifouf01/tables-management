@@ -73,3 +73,19 @@ export async function confirmReceiptJob(id: string) {
     })
   }
 }
+
+let automaticDrain: Promise<void> | null = null
+
+export function processAutomaticPrintQueue() {
+  if (automaticDrain) return automaticDrain
+  automaticDrain = (async () => {
+    const jobs = await db.printJobs.where('status').anyOf('pending', 'failed').sortBy('createdAt')
+    for (const job of jobs) {
+      const result = await processReceiptJob(job.id)
+      // A disconnected/off printer will fail every following job too. Leave
+      // them untouched until WebUSB reports that the printer reconnected.
+      if (result?.status === 'failed') break
+    }
+  })().finally(() => { automaticDrain = null })
+  return automaticDrain
+}

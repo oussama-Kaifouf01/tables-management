@@ -15,7 +15,7 @@ import { useState } from 'react'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { PrinterSetupCard } from './SettingsPage'
 import { toast } from 'sonner'
-import { POSPrintQueueModal, useUnresolvedPrintJobCount } from '@/components/pos/POSPrintQueueModal'
+import { POSPrintQueueModal, POSPrintQueueWorker, useUnresolvedPrintJobCount } from '@/components/pos/POSPrintQueueModal'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -242,6 +242,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
             : 'h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-7rem)]',
       )}
     >
+      <POSPrintQueueWorker />
       {!posFullscreen && !terminalActive && (
         <PageHeader
           title="POS System"

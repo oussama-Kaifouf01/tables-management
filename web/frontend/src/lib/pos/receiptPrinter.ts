@@ -47,6 +47,8 @@ export interface ReceiptPrintInput {
 
 export interface PrintReceiptOptions extends ReceiptPrintInput {
   method: POSPrinterMethod
+  /** Automatic queue processing must never open the browser USB chooser. */
+  allowUsbPrompt?: boolean
 }
 
 const encoder = new TextEncoder()
@@ -387,11 +389,13 @@ async function readEscPosStatus(device: any, outEndpoint: number, inEndpoint: nu
   }
 }
 
-async function sendWebUsbBytes(bytes: Uint8Array) {
+async function sendWebUsbBytes(bytes: Uint8Array, allowPrompt = true) {
   const nav = navigator as any
   if (!nav.usb) throw new PrinterDeliveryError('WebUSB is not supported by this browser', 'not_sent')
   const knownDevices = typeof nav.usb.getDevices === 'function' ? await nav.usb.getDevices() : []
-  const device = knownDevices[0] ?? await nav.usb.requestDevice({ filters: [{ classCode: 7 }] })
+  const device = knownDevices[0]
+    ?? (allowPrompt ? await nav.usb.requestDevice({ filters: [{ classCode: 7 }] }) : null)
+  if (!device) throw new PrinterDeliveryError('USB printer is disconnected', 'not_sent')
   let transferStarted = false
   let interfaceNumber: number | null = null
   try {
@@ -451,7 +455,10 @@ async function sendWebUsbBytes(bytes: Uint8Array) {
 }
 
 async function printWithWebUsb(input: ReceiptPrintInput) {
-  return sendWebUsbBytes(await visualReceiptBytes(input))
+  return sendWebUsbBytes(
+    await visualReceiptBytes(input),
+    (input as PrintReceiptOptions).allowUsbPrompt !== false,
+  )
 }
 
 async function printWithWebSerial(input: ReceiptPrintInput) {

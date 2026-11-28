@@ -1,12 +1,30 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect } from 'react'
 import { AlertTriangle, Check, Printer, RefreshCw, X } from 'lucide-react'
 import { db } from '@/lib/db/database'
-import { confirmReceiptJob, processReceiptJob } from '@/lib/pos/printQueue'
+import { confirmReceiptJob, processAutomaticPrintQueue, processReceiptJob } from '@/lib/pos/printQueue'
 import { Button } from '@/components/ui/Button'
 import { toast } from 'sonner'
 
 export function useUnresolvedPrintJobCount() {
   return useLiveQuery(() => db.printJobs.where('status').anyOf('pending', 'printing', 'failed', 'uncertain').count(), [], 0)
+}
+
+export function POSPrintQueueWorker() {
+  useEffect(() => {
+    const retry = () => { void processAutomaticPrintQueue() }
+    // A job left in "printing" means the page or device stopped mid-transfer.
+    // Its physical outcome is unknown, so recover it as uncertain, never retry.
+    void db.printJobs.where('status').equals('printing').modify({ status: 'uncertain', updatedAt: Date.now() }).then(retry)
+    const usb = (navigator as Navigator & { usb?: EventTarget }).usb
+    usb?.addEventListener('connect', retry)
+    window.addEventListener('focus', retry)
+    return () => {
+      usb?.removeEventListener('connect', retry)
+      window.removeEventListener('focus', retry)
+    }
+  }, [])
+  return null
 }
 
 export function POSPrintQueueModal({ onClose }: { onClose: () => void }) {

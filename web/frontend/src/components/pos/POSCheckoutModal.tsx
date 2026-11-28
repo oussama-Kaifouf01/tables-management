@@ -192,9 +192,9 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       // Persist both jobs before touching USB. Kitchen and customer tickets are
       // separate so a paper-out between them cannot make both states ambiguous.
       const kitchenJob = shouldPrintKitchen && kitchenOrder
-        ? await enqueueReceiptJob({ order: kitchenOrder, restaurant, width: receiptWidth, method: printerMethod, kind: 'kitchen' })
+        ? await enqueueReceiptJob({ order: kitchenOrder, restaurant, width: receiptWidth, method: printerMethod, kind: 'kitchen', allowUsbPrompt: false })
         : null
-      const customerJob = await enqueueReceiptJob({ order: customerOrder, restaurant, payment: summary, width: receiptWidth, method: printerMethod, kind: 'customer' })
+      const customerJob = await enqueueReceiptJob({ order: customerOrder, restaurant, payment: summary, width: receiptWidth, method: printerMethod, kind: 'customer', allowUsbPrompt: false })
 
       const kitchenResult = kitchenJob ? await processReceiptJob(kitchenJob.id) : null
       const customerResult = await processReceiptJob(customerJob.id)
@@ -212,10 +212,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       if (label) setLastPrinter(label)
       if (kitchenResult?.status === 'uncertain') {
         toast.warning('Check the kitchen printer before retrying; delivery could not be proven.')
-      } else if (kitchenResult?.status === 'failed') {
-        toast.error(`Kitchen ticket queued: ${kitchenResult.error ?? 'printer unavailable'}`)
       }
-      if (customerResult?.status === 'failed') toast.error(`Customer receipt queued: ${customerResult.error ?? 'printer unavailable'}`)
       if ((!kitchenResult || kitchenResult.status === 'confirmed') && customerResult?.status === 'confirmed') {
         toast.success(shouldPrintKitchen ? 'Kitchen and customer receipts confirmed' : 'Customer receipt confirmed')
       }
