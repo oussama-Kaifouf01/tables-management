@@ -1,6 +1,6 @@
-const CACHE_NAME = 'ordevo-pos-shell-v3'
+const CACHE_NAME = 'ordevo-pos-shell-v4'
 const APP_SHELLS = ['/', '/index.html', '/terminal.html']
-const OPTIONAL_URLS = ['/pos.webmanifest']
+const OPTIONAL_URLS = ['/pos.webmanifest', '/pos-icon-192.png', '/pos-icon-512.png']
 
 async function cacheAppShell() {
   const cache = await caches.open(CACHE_NAME)
