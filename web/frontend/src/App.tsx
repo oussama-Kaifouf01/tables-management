@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -24,6 +24,46 @@ import { DebugPanel } from './components/DebugPanel'
 import i18next, { applyRTL } from './lib/i18n'
 import { useAppStore } from './lib/store/useAppStore'
 import { useThemeStore } from './lib/store/useThemeStore'
+import { useAuth } from './hooks/useAuth'
+import { Button } from './components/ui/Button'
+import { LogOut, MonitorSmartphone } from 'lucide-react'
+
+function enrolledPOSDevice(): { deviceName?: string } | null {
+  try {
+    return JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')
+  } catch {
+    return null
+  }
+}
+
+function PortalDeviceGuard({ children }: { children: ReactNode }) {
+  const { logout } = useAuth()
+  const device = enrolledPOSDevice()
+  if (!device) return children
+
+  const disconnect = () => {
+    localStorage.removeItem('ordevo_pos_device')
+    logout()
+    window.location.replace('/login')
+  }
+
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-[var(--color-bg-base)] p-6">
+      <section className="w-full max-w-lg rounded-[var(--radius-xl)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-8 text-center shadow-2xl">
+        <MonitorSmartphone className="mx-auto h-11 w-11 text-[var(--color-accent-amber)]" />
+        <h1 className="mt-4 font-display text-2xl font-bold text-[var(--color-text-primary)]">Restaurant portal unavailable</h1>
+        <p className="mt-3 text-sm leading-6 text-[var(--color-text-secondary)]">
+          This browser is enrolled as <strong>{device.deviceName || 'a POS terminal'}</strong>. POS device credentials cannot access restaurant administration.
+        </p>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <Button onClick={() => window.location.assign('/terminal.html')}>Open POS terminal</Button>
+          <Button variant="secondary" onClick={disconnect}><LogOut className="h-4 w-4" /> Disconnect POS</Button>
+        </div>
+        <p className="mt-4 text-xs text-[var(--color-text-muted)]">Disconnect only if you want to remove this terminal and sign in with an administrator account.</p>
+      </section>
+    </main>
+  )
+}
 
 function App() {
   const languageCode = useAppStore((s) => s.languageCode)
@@ -46,8 +86,9 @@ function App() {
 
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Routes>
+      <PortalDeviceGuard>
+        <BrowserRouter>
+          <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
             path="/onboarding"
@@ -91,9 +132,10 @@ function App() {
             }
           />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
-      <DebugPanel />
+          </Routes>
+        </BrowserRouter>
+        <DebugPanel />
+      </PortalDeviceGuard>
     </AuthProvider>
   )
 }

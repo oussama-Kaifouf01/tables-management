@@ -998,6 +998,46 @@ export function useUpdateOrderItemQty() {
   })
 }
 
+export function useSplitOrderItem() {
+  return useMutation({
+    mutationFn: async ({ documentId }: { documentId: string }) => {
+      let splitDocumentId: string | null = null
+      await db.transaction('rw', db.posOrders, async () => {
+        const cutoff = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
+        const recentOrders = await db.posOrders.where('openedAt').aboveOrEqual(cutoff).toArray()
+        const allOrders = recentOrders.length > 0 ? recentOrders : await db.posOrders.toArray()
+        const parentOrder = allOrders.find((order) => order.orderItems?.some((item) => item.documentId === documentId))
+        const source = parentOrder?.orderItems.find((item) => item.documentId === documentId)
+        if (!parentOrder || !source || source.quantity <= 1) return
+
+        splitDocumentId = `temp-item-${crypto.randomUUID()}`
+        const splitItem: POSOrderItem = {
+          ...source,
+          id: -1,
+          documentId: splitDocumentId,
+          clientRequestId: splitDocumentId,
+          syncRevision: 1,
+          quantity: 1,
+          status: 'pending',
+          sentToKitchenAt: null,
+          servedAt: null,
+        }
+        await db.posOrders.update(parentOrder.documentId, {
+          orderItems: [
+            ...parentOrder.orderItems.map((item) => item.documentId === documentId
+              ? { ...item, quantity: item.quantity - 1 }
+              : item),
+            splitItem,
+          ],
+          localDraftDirty: true,
+        })
+      })
+      return splitDocumentId
+    },
+    onError: () => toast.error('Failed to split item quantity'),
+  })
+}
+
 export function useUpdateOrderItem() {
   return useMutation({
     mutationFn: async ({ documentId, patch }: { documentId: string; patch: Partial<Pick<POSOrderItem, 'quantity' | 'notes' | 'weightGrams' | 'modifiers'>> }) => {
