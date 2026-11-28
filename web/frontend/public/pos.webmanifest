@@ -9,5 +9,13 @@
   "orientation": "any",
   "background_color": "#111111",
   "theme_color": "#111111",
+  "icons": [
+    {
+      "src": "/pos-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
   "categories": ["business", "food", "productivity"]
 }

@@ -10,6 +10,21 @@ import { initializeTheme, useThemeStore } from './lib/store/useThemeStore'
 
 initializeTheme()
 
+type TerminalInstallPromptEvent = Event & {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
+const terminalWindow = window as typeof window & { __ordevoInstallPrompt?: TerminalInstallPromptEvent }
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault()
+  terminalWindow.__ordevoInstallPrompt = event as TerminalInstallPromptEvent
+  window.dispatchEvent(new CustomEvent('ordevo:install-prompt-ready'))
+})
+window.addEventListener('appinstalled', () => {
+  delete terminalWindow.__ordevoInstallPrompt
+})
+
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/pos-sw.js').catch((error) => {

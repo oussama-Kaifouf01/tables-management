@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { ShoppingCart, UtensilsCrossed, History, Maximize2, Minimize2, Printer, X } from 'lucide-react'
+import { ShoppingCart, UtensilsCrossed, History, Maximize2, Minimize2, Printer, X, Download } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useUIStore } from '@/lib/store/useUIStore'
@@ -14,6 +14,17 @@ import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
 import { useState } from 'react'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { PrinterSetupCard } from './SettingsPage'
+import { toast } from 'sonner'
+
+type BeforeInstallPromptEvent = Event & {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
+}
+
+function isInstalledPwa() {
+  return window.matchMedia('(display-mode: standalone)').matches
+    || Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone)
+}
 
 const TABS = [
   { key: 'tables' as const, label: 'Tables', icon: ShoppingCart },
@@ -43,6 +54,8 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   const setPosFullscreen = useUIStore((s) => s.setPosFullscreen)
   const inputMode = usePOSPreferencesStore((s) => s.inputMode)
   const [printerOpen, setPrinterOpen] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [appInstalled, setAppInstalled] = useState(() => isInstalledPwa())
   const restaurantQuery = useMyRestaurant()
   const restaurant = restaurantQuery.data?.data?.[0]
   const isStandalone = posMode === 'standalone'
@@ -90,6 +103,39 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
 
   useEffect(() => () => setPosFullscreen(false), [setPosFullscreen])
 
+  useEffect(() => {
+    const terminalWindow = window as typeof window & { __ordevoInstallPrompt?: BeforeInstallPromptEvent }
+    const handleInstallPrompt = () => setInstallPrompt(terminalWindow.__ordevoInstallPrompt ?? null)
+    const handleInstalled = () => {
+      setInstallPrompt(null)
+      setAppInstalled(true)
+    }
+    const displayMode = window.matchMedia('(display-mode: standalone)')
+    const handleDisplayMode = () => setAppInstalled(isInstalledPwa())
+
+    handleInstallPrompt()
+    window.addEventListener('ordevo:install-prompt-ready', handleInstallPrompt)
+    window.addEventListener('appinstalled', handleInstalled)
+    displayMode.addEventListener('change', handleDisplayMode)
+    return () => {
+      window.removeEventListener('ordevo:install-prompt-ready', handleInstallPrompt)
+      window.removeEventListener('appinstalled', handleInstalled)
+      displayMode.removeEventListener('change', handleDisplayMode)
+    }
+  }, [])
+
+  const installApp = useCallback(async () => {
+    if (!installPrompt) {
+      toast.info('In Chromium, open the menu (⋮) and choose “Install Ordevo POS” or “Install page as app”.')
+      return
+    }
+    await installPrompt.prompt()
+    const choice = await installPrompt.userChoice
+    delete (window as typeof window & { __ordevoInstallPrompt?: BeforeInstallPromptEvent }).__ordevoInstallPrompt
+    setInstallPrompt(null)
+    if (choice.outcome === 'accepted') setAppInstalled(true)
+  }, [installPrompt])
+
   const fullscreenButton = posFullscreen ? (
     <Button
       variant="secondary"
@@ -116,6 +162,12 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
 
   const terminalHeaderActions = (
     <>
+      {!appInstalled && (
+        <Button variant="secondary" size="sm" onClick={installApp} aria-label="Install Ordevo POS on this device">
+          <Download className="h-4 w-4" />
+          Install
+        </Button>
+      )}
       <Button variant="secondary" size="sm" onClick={() => setPosTab('reports')} aria-label="Open today's order history">
         <History className="h-4 w-4" />
         History

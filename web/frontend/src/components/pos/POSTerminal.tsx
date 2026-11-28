@@ -287,6 +287,18 @@ const OrderRow = memo(function OrderRow({
         className="flex min-h-12 shrink-0 self-stretch items-stretch bg-black/25"
         aria-label={`Controls for ${item.menuItem?.name ?? 'item'}`}
       >
+          {selected && item.quantity > 1 && item.weightGrams == null && (
+            <button
+              type="button"
+              aria-label={`Split one ${item.menuItem?.name ?? 'item'} into a separate line`}
+              title="Split one item into a separate line"
+              onClick={(event) => { event.stopPropagation(); onSplit() }}
+              disabled={saving}
+              className="flex min-h-12 w-11 touch-manipulation items-center justify-center border-r border-white/10 text-white hover:bg-white/15 disabled:opacity-40"
+            >
+              <Scissors className="h-5 w-5" />
+            </button>
+          )}
           <button
             type="button"
             aria-label={item.quantity <= 1 ? `Remove ${item.menuItem?.name ?? 'item'}` : 'Decrease item quantity'}
@@ -312,18 +324,6 @@ const OrderRow = memo(function OrderRow({
           >
             <Plus className="h-5 w-5" />
           </button>}
-          {selected && item.quantity > 1 && item.weightGrams == null && (
-            <button
-              type="button"
-              aria-label={`Split one ${item.menuItem?.name ?? 'item'} into a separate line`}
-              title="Split one item into a separate line"
-              onClick={(event) => { event.stopPropagation(); onSplit() }}
-              disabled={saving}
-              className="flex min-h-12 w-11 touch-manipulation items-center justify-center border-r border-white/10 text-white hover:bg-white/15 disabled:opacity-40"
-            >
-              <Scissors className="h-5 w-5" />
-            </button>
-          )}
           <button
             type="button"
             aria-label={`Edit note for ${item.menuItem?.name ?? 'item'}`}
