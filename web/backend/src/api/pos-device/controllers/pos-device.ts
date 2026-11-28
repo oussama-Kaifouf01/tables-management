@@ -53,6 +53,11 @@ function publicUser(user: any) {
   return { id: user.id, username: user.username, email: user.email, fullName: user.fullName ?? null };
 }
 
+function normalizePOSDeviceType(value: unknown): string {
+  const type = String(value ?? 'hybrid').trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9_-]{0,39}$/.test(type) ? type : 'hybrid';
+}
+
 async function ownerRestaurant(userId: number) {
   const rows = await strapi.documents('api::restaurant.restaurant').findMany({
     filters: { user: { id: { $eq: userId } } },
@@ -119,6 +124,7 @@ export default {
     const data = {
       deviceId: enrollment.deviceId,
       deviceName: String(ctx.request.body?.deviceName ?? '').trim() || enrollment.deviceName,
+      posType: normalizePOSDeviceType(ctx.request.body?.posType),
       platform: enrollment.platform,
       station: String(ctx.request.body?.station ?? '').trim() || 'front-counter',
       permissions: DEFAULT_PERMISSIONS,
@@ -139,7 +145,7 @@ export default {
     enrollment.deviceDocumentId = device.documentId;
     sessions[enrollment.sessionId] = enrollment;
     await writeStore(sessions);
-    return ctx.send({ data: { approved: true, device: { documentId: device.documentId, deviceName: data.deviceName } } });
+    return ctx.send({ data: { approved: true, device: { documentId: device.documentId, deviceName: data.deviceName, posType: data.posType } } });
   },
 
   async enrollmentStatus(ctx: any) {
@@ -171,6 +177,7 @@ export default {
     return ctx.send({ data: { status: 'approved', jwt, user: publicUser(user), restaurant, device: {
       documentId: device.documentId,
       deviceName: device.deviceName,
+      posType: device.posType ?? 'hybrid',
       station: device.station,
       permissions: device.permissions,
     } } });
@@ -181,7 +188,7 @@ export default {
     if (!userId) return ctx.unauthorized();
     const devices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { user: { id: { $eq: userId } } },
-      fields: ['documentId', 'deviceId', 'deviceName', 'platform', 'status', 'station', 'permissions', 'lastSeenAt', 'createdAt'],
+      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'permissions', 'lastSeenAt', 'createdAt'],
       populate: { restaurant: { fields: ['documentId', 'name'] } },
       sort: ['createdAt:desc'],
       pagination: { pageSize: 100 },

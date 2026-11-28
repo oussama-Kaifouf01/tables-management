@@ -12,6 +12,7 @@
   "attributes": {
     "deviceId": { "type": "string", "required": true, "unique": true },
     "deviceName": { "type": "string", "required": true },
+    "posType": { "type": "string", "required": true, "default": "hybrid" },
     "platform": {
       "type": "enumeration",
       "enum": ["web", "windows", "android", "ios"],

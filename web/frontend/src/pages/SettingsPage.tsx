@@ -1093,7 +1093,7 @@ function TicketLogoCard({ restaurant }: { restaurant: any }) {
 
 // ─── Features Tab ──────────────────────────────────────────────────────────────
 
-function PrinterSetupCard({ restaurant }: { restaurant: any }) {
+export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
   const method = usePOSPrinterStore((s) => s.method)
   const receiptWidth = usePOSPrinterStore((s) => s.receiptWidth)
   const autoPrintOnPayment = usePOSPrinterStore((s) => s.autoPrintOnPayment)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { ShoppingCart, UtensilsCrossed, History, Maximize2, Minimize2 } from 'lucide-react'
+import { ShoppingCart, UtensilsCrossed, History, Maximize2, Minimize2, Printer, X } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useUIStore } from '@/lib/store/useUIStore'
@@ -11,6 +11,9 @@ import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import { usePOSMenuSync } from '@/lib/queries/usePOS'
 import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
+import { useState } from 'react'
+import { useMyRestaurant } from '@/lib/queries/useRestaurants'
+import { PrinterSetupCard } from './SettingsPage'
 
 const TABS = [
   { key: 'tables' as const, label: 'Tables', icon: ShoppingCart },
@@ -39,6 +42,9 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   const posFullscreen = useUIStore((s) => s.posFullscreen)
   const setPosFullscreen = useUIStore((s) => s.setPosFullscreen)
   const inputMode = usePOSPreferencesStore((s) => s.inputMode)
+  const [printerOpen, setPrinterOpen] = useState(false)
+  const restaurantQuery = useMyRestaurant()
+  const restaurant = restaurantQuery.data?.data?.[0]
   const isStandalone = posMode === 'standalone'
   const terminalActive = posTab === 'tables' && (isStandalone || !!selectedTerminalId)
   const tabs = TABS.map((tab) =>
@@ -113,6 +119,10 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
       <Button variant="secondary" size="sm" onClick={() => setPosTab('reports')} aria-label="Open today's order history">
         <History className="h-4 w-4" />
         History
+      </Button>
+      <Button variant="secondary" size="sm" onClick={() => setPrinterOpen(true)} aria-label="Configure receipt printer">
+        <Printer className="h-4 w-4" />
+        Printer
       </Button>
       {fullscreenButton}
     </>
@@ -242,6 +252,17 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
       <div className="min-h-0 flex-1 overflow-hidden">
         {renderTabContent()}
       </div>
+      {printerOpen && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label="Receipt printer setup">
+          <div className="max-h-[94dvh] w-full max-w-5xl overflow-y-auto rounded-[var(--radius-xl)] bg-[var(--color-bg-base)] p-4 shadow-2xl sm:p-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div><h2 className="text-lg font-bold">Connect this POS printer</h2><p className="text-xs text-[var(--color-text-muted)]">Saved only on this enrolled terminal. No admin login is required.</p></div>
+              <Button variant="secondary" size="sm" onClick={() => setPrinterOpen(false)} aria-label="Close printer setup"><X className="h-4 w-4" /></Button>
+            </div>
+            <PrinterSetupCard restaurant={restaurant ?? { name: 'Restaurant' }} />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

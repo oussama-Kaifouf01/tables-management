@@ -35,6 +35,8 @@ export function useSyncEngine() {
 
     window.addEventListener('online', handleOnline)
     window.addEventListener('offline', handleOffline)
+    if (navigator.onLine) void handleOnline()
+    else handleOffline()
     return () => {
       window.removeEventListener('online', handleOnline)
       window.removeEventListener('offline', handleOffline)

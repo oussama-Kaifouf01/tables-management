@@ -6,6 +6,7 @@ export interface POSDevice {
   documentId: string
   deviceId: string
   deviceName: string
+  posType: string
   platform: 'web' | 'windows' | 'android' | 'ios'
   status: 'active' | 'revoked'
   station: string | null

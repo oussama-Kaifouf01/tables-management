@@ -5,6 +5,16 @@ interface RequestOptions extends RequestInit {
   skipAuth?: boolean;
 }
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 class ApiService {
   private baseURL: string;
 
@@ -52,7 +62,7 @@ class ApiService {
         errorMessage = errorData.message;
       }
 
-      const error = new Error(errorMessage);
+      const error = new ApiError(errorMessage, response.status);
       console.error('API Error:', errorData, 'Extracted message:', errorMessage);
       throw error;
     }

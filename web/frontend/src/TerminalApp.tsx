@@ -7,6 +7,12 @@ import TerminalEnrollmentPage from './pages/TerminalEnrollmentPage'
 import i18next, { applyRTL } from './lib/i18n'
 import { useAppStore } from './lib/store/useAppStore'
 import { useThemeStore } from './lib/store/useThemeStore'
+import { useSyncEngine } from './hooks/useSyncEngine'
+
+function TerminalSyncEngine() {
+  useSyncEngine()
+  return null
+}
 
 function TerminalAccess({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth()
@@ -66,6 +72,7 @@ export default function TerminalApp() {
 
   return (
     <AuthProvider>
+      <TerminalSyncEngine />
       <HashRouter>
         <Routes>
           <Route

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import { authService } from '../services/auth.service';
+import { ApiError } from '../services/api.service';
 import { storage } from '../utils/storage';
 import { strapiGet } from '@/lib/strapi';
 import { useAppStore } from '@/lib/store/useAppStore';
@@ -31,11 +32,16 @@ async function syncRestaurant(_userId: number): Promise<void> {
       const restaurant = list.find((r) => r.onboardingCompleted) ?? list[list.length - 1];
       store.setRestaurantId(restaurant.documentId);
       store.setOnboardingCompleted(restaurant.onboardingCompleted ?? false);
+      let devicePOSMode = restaurant.posMode ?? 'hybrid';
+      try {
+        const device = JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null');
+        if (['standalone', 'integrated', 'hybrid'].includes(device?.posType)) devicePOSMode = device.posType;
+      } catch { /* fall back to the restaurant default */ }
       store.setFeatures({
         sheAnswers: restaurant.featureSheAnswers ?? false,
         customerPage: restaurant.featureCustomerPage ?? false,
         pos: restaurant.featurePOS ?? false,
-        posMode: restaurant.posMode ?? 'hybrid',
+        posMode: devicePOSMode,
       });
       const lang = restaurant.languageCode ?? 'en'
       store.setLanguageCode(lang)
@@ -80,8 +86,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
               isLoading: false,
               error: null,
             });
-          } catch {
-            // Token is invalid, clear storage
+          } catch (error) {
+            if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403)) {
+              // A saved session and its IndexedDB data remain valid when the API
+              // is unreachable. The queued writes will be verified and synced
+              // after connectivity returns.
+              setState({
+                user,
+                token,
+                isAuthenticated: true,
+                isLoading: false,
+                error: null,
+              });
+              return;
+            }
+
+            // Only an explicit authentication rejection invalidates local data.
             storage.clear();
             clearNativeCredentials();
             clearDb().catch(console.error);

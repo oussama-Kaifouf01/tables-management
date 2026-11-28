@@ -140,6 +140,8 @@ export default function OrdevoNetworkPage() {
   const [loading, setLoading] = useState(true)
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [posCode, setPosCode] = useState('')
+  const [posName, setPosName] = useState('')
+  const [posType, setPosType] = useState<'standalone' | 'integrated' | 'hybrid'>('hybrid')
   const [approvingPOS, setApprovingPOS] = useState(false)
   const [imou, setImou] = useState({ appId: '', appSecret: '', dataCenter: 'eu' })
   const [imouConfigured, setImouConfigured] = useState(false)
@@ -251,9 +253,15 @@ export default function OrdevoNetworkPage() {
     if (code.length !== 6) return toast.error('Enter the six-digit code shown on the POS.')
     setApprovingPOS(true)
     try {
-      const response = await strapiPost<{ approved: boolean; device: { deviceName: string } }>('/api/pos-device-enrollment/approve', { code })
+      if (!posName.trim()) return toast.error('Give this POS a name, for example “Bar POS”.')
+      const response = await strapiPost<{ approved: boolean; device: { deviceName: string } }>('/api/pos-device-enrollment/approve', {
+        code,
+        deviceName: posName.trim(),
+        posType,
+      })
       toast.success(`${response.data.device.deviceName} paired successfully`)
       setPosCode('')
+      setPosName('')
       await posDevicesQuery.refetch()
     } catch (error: any) {
       toast.error(error?.message ?? 'Could not pair POS terminal')
@@ -367,12 +375,16 @@ export default function OrdevoNetworkPage() {
         </CardContent>
       </Card>
 
-      {recorder.provider === 'imou' && <Card>
+      <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-[var(--color-accent-green)]" /> Pair a POS terminal</CardTitle>
-          <CardDescription>Enter the one-time code displayed by the Windows, iPad, Android, or web POS.</CardDescription>
+          <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-[var(--color-accent-green)]" /> Create and pair a POS</CardTitle>
+          <CardDescription>Name the POS, choose how it operates, then enter the one-time code shown on its terminal.html screen. Repeat this for every separate POS.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <div className="grid max-w-3xl gap-3 sm:grid-cols-2">
+            <label className="space-y-1"><span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">POS name</span><input value={posName} onChange={(event) => setPosName(event.target.value)} placeholder="Bar POS, Terrace POS…" className="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4" /></label>
+            <label className="space-y-1"><span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">POS type</span><select value={posType} onChange={(event) => setPosType(event.target.value as typeof posType)} className="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4"><option value="standalone">Standalone counter</option><option value="integrated">With tables</option><option value="hybrid">Hybrid · tables + counter</option></select></label>
+          </div>
           <div className="flex max-w-md gap-2">
             <input
               value={posCode}
@@ -383,10 +395,11 @@ export default function OrdevoNetworkPage() {
               aria-label="POS pairing code"
               className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4 py-2 font-mono text-xl tracking-[0.2em] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent-amber)]"
             />
-            <Button onClick={() => void approvePOS()} loading={approvingPOS}>Approve POS</Button>
+            <Button onClick={() => void approvePOS()} loading={approvingPOS}>Create & link</Button>
           </div>
+          <p className="text-xs text-[var(--color-text-muted)]">POS type is stored per device, so different terminals in the same restaurant can use different workflows.</p>
         </CardContent>
-      </Card>}
+      </Card>
 
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><Camera className="h-5 w-5 text-[var(--color-accent-amber)]" /> Imou Life camera</CardTitle><CardDescription>Connect the Open Platform app, choose the POS camera, and retrieve video around every order lifecycle timestamp.</CardDescription></CardHeader>
@@ -417,7 +430,7 @@ export default function OrdevoNetworkPage() {
                       <p className="font-semibold text-[var(--color-text-primary)]">{device.deviceName}</p>
                       <Badge variant={device.status === 'active' ? 'green' : 'default'}>{device.status}</Badge>
                     </div>
-                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">{device.platform} · {device.station ?? 'No station'} · last seen {timeLabel(device.lastSeenAt)}</p>
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">{device.posType === 'integrated' ? 'With tables' : device.posType === 'standalone' ? 'Standalone' : 'Hybrid'} · {device.platform} · {device.station ?? 'No station'} · last seen {timeLabel(device.lastSeenAt)}</p>
                   </div>
                   {device.status === 'active' && (
                     <Button

@@ -6,6 +6,7 @@ import { STRAPI_BASE_URL } from '@/config/api'
 import { getNativeShell, sendCredentialsToNative } from '@/lib/nativeShell'
 import { usePOSPreferencesStore, type POSInputMode } from '@/lib/store/usePOSPreferencesStore'
 import { storage } from '@/utils/storage'
+import { useAppStore } from '@/lib/store/useAppStore'
 
 type Enrollment = {
   sessionId: string
@@ -86,6 +87,9 @@ export default function TerminalEnrollmentPage() {
         storage.setToken(result.jwt)
         storage.setUser(result.user)
         localStorage.setItem('ordevo_pos_device', JSON.stringify(result.device))
+        if (['standalone', 'integrated', 'hybrid'].includes(result.device?.posType)) {
+          useAppStore.getState().setPOSMode(result.device.posType)
+        }
         sendCredentialsToNative({ jwt: result.jwt, user: result.user, device: result.device })
         window.location.reload()
       } catch (cause) {
