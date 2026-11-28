@@ -154,17 +154,28 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         tenderType: tender,
         changeGiven: changeGiven > 0 ? changeGiven : undefined,
       })
-      const receiptOrder = order ? withReceiptCategories(order) : null
+      const savedOrder = await db.posOrders.get(orderDocumentId)
+      const receiptOrder = savedOrder
+        ? withReceiptCategories(savedOrder)
+        : order ? withReceiptCategories(order) : null
+      toast.success('Order saved')
       onClose()
-      if (receiptOrder) await handleCheckoutPrint(receiptOrder, summary).catch(() => undefined)
+      // Printing is deliberately detached from checkout completion. Cancelling
+      // the USB chooser or losing the printer must never reject or roll back a sale.
+      if (receiptOrder) void handleCheckoutPrint(receiptOrder, summary).catch(() => undefined)
     } finally {
       paymentLockRef.current = false
     }
   }
 
   const handleLeaveUnpaid = async () => {
-    if (order) await handleCheckoutPrint(withReceiptCategories(order), null).catch(() => undefined)
+    const savedOrder = await db.posOrders.get(orderDocumentId)
+    const receiptOrder = savedOrder
+      ? withReceiptCategories(savedOrder)
+      : order ? withReceiptCategories(order) : null
+    toast.success('Order saved')
     onClose()
+    if (receiptOrder) void handleCheckoutPrint(receiptOrder, null).catch(() => undefined)
   }
 
   const handleCheckoutPrint = async (receiptOrder: POSOrder, summary: PaidSummary | null) => {
