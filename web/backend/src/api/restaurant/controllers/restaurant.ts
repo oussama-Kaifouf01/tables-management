@@ -240,9 +240,13 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
   },
 
   async findMe(ctx) {
-    // Return the restaurant owned by the authenticated user
+    // A paired POS must initialize from exactly the restaurant encoded in its
+    // device token. Portal sessions may continue to list all owned restaurants.
+    const deviceRestaurantId = ctx.state.posDevice?.restaurantId;
     const entities = await (strapi as any).documents('api::restaurant.restaurant').findMany({
-      filters: { user: { id: { $eq: ctx.state.user.id } } },
+      filters: deviceRestaurantId
+        ? { documentId: { $eq: deviceRestaurantId }, user: { id: { $eq: ctx.state.user.id } } }
+        : { user: { id: { $eq: ctx.state.user.id } } },
       populate: { address: true, bookingPageConfig: true, ticketLogo: true },
     });
     if (!entities.length) {

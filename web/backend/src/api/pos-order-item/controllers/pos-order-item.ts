@@ -16,7 +16,8 @@ function relationDocumentId(value: unknown): string | null {
   return null;
 }
 
-async function userOwnsRestaurant(strapiInstance: any, userId: number, restaurantDocumentId: string) {
+async function userOwnsRestaurant(strapiInstance: any, userId: number, restaurantDocumentId: string, deviceRestaurantId?: string) {
+  if (deviceRestaurantId && deviceRestaurantId !== restaurantDocumentId) return false;
   const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
     filters: {
       documentId: { $eq: restaurantDocumentId },
@@ -88,7 +89,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
         pagination: { pageSize: 1 },
       });
       if (existing?.[0]) {
-        if (!await userOwnsRestaurant(strapi, ctx.state.user.id, existing[0].order?.restaurant?.documentId ?? '')) return ctx.forbidden();
+        if (!await userOwnsRestaurant(strapi, ctx.state.user.id, existing[0].order?.restaurant?.documentId ?? '', ctx.state.posDevice?.restaurantId)) return ctx.forbidden();
         return ctx.send({ data: existing[0] });
       }
     }
@@ -102,7 +103,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     });
 
     if (!order) return ctx.notFound('Order not found');
-    if (!await userOwnsRestaurant(strapi, ctx.state.user.id, order.restaurant?.documentId ?? '')) {
+    if (!await userOwnsRestaurant(strapi, ctx.state.user.id, order.restaurant?.documentId ?? '', ctx.state.posDevice?.restaurantId)) {
       return ctx.forbidden();
     }
     if (['paid', 'voided', 'closed'].includes(order.status)) {
@@ -200,7 +201,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     });
 
     if (!existing) return ctx.notFound('Order item not found');
-    if (!await userOwnsRestaurant(strapi, ctx.state.user.id, existing.order?.restaurant?.documentId ?? '')) {
+    if (!await userOwnsRestaurant(strapi, ctx.state.user.id, existing.order?.restaurant?.documentId ?? '', ctx.state.posDevice?.restaurantId)) {
       return ctx.forbidden();
     }
     if (['paid', 'voided', 'closed'].includes(existing.order?.status)) {
@@ -285,7 +286,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     });
 
     if (!existing) return ctx.notFound('Order item not found');
-    if (!await userOwnsRestaurant(strapi, ctx.state.user.id, existing.order?.restaurant?.documentId ?? '')) {
+    if (!await userOwnsRestaurant(strapi, ctx.state.user.id, existing.order?.restaurant?.documentId ?? '', ctx.state.posDevice?.restaurantId)) {
       return ctx.forbidden();
     }
 

@@ -73,10 +73,13 @@ function toMoneyNumber(value: unknown): number {
 }
 
 async function assertPosEnabled(ctx: any, strapiInstance: any) {
+  const deviceRestaurantId = ctx.state.posDevice?.restaurantId;
   const restaurants = await strapiInstance
     .documents('api::restaurant.restaurant')
     .findMany({
-      filters: { user: { id: { $eq: ctx.state.user.id } } },
+      filters: deviceRestaurantId
+        ? { documentId: { $eq: deviceRestaurantId } }
+        : { user: { id: { $eq: ctx.state.user.id } } },
       fields: ['documentId', 'plan', 'featurePOS', 'timezoneId'],
       pagination: { pageSize: 1 },
     });
@@ -97,10 +100,13 @@ async function assertPosEnabled(ctx: any, strapiInstance: any) {
 // require POS to be enabled — restaurants on Free or with featurePOS=false can
 // still maintain their menu, e.g. for a customer-page collection flow only.
 async function assertMenuAccess(ctx: any, strapiInstance: any) {
+  const deviceRestaurantId = ctx.state.posDevice?.restaurantId;
   const restaurants = await strapiInstance
     .documents('api::restaurant.restaurant')
     .findMany({
-      filters: { user: { id: { $eq: ctx.state.user.id } } },
+      filters: deviceRestaurantId
+        ? { documentId: { $eq: deviceRestaurantId } }
+        : { user: { id: { $eq: ctx.state.user.id } } },
       fields: ['documentId'],
       pagination: { pageSize: 1 },
     });
