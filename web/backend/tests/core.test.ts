@@ -134,6 +134,7 @@ test('L\'Amalfitana delivery zones use the supplied fees and accept the unclear 
 test('Italian alphanumeric sender IDs are selected only for Italian recipients', () => {
   assert.equal(resolveReadyTimeSmsSender({ slug: 'lamalfitana' }, '+39 030 123 4567'), 'Amalfitana')
   assert.equal(resolveReadyTimeSmsSender({ slug: 'da-ciro' }, '+390301234567'), 'Da Ciro')
+  assert.equal(resolveReadyTimeSmsSender({ slug: 'la-bella-napoli' }, '+390811234567'), 'BellaNapoli')
   assert.equal(resolveReadyTimeSmsSender({ slug: 'lamalfitana', readyTimeSmsFromNumber: '+15550001111' }, '+1 555 123 4567'), '+15550001111')
 })
 
@@ -273,7 +274,7 @@ test('Italian scheduled ready-time SMS formats the date in Italian', () => {
   }), 'Il tuo ordine da Pizzeria da Sando \u00e8 stato accettato. Pronto gioved\u00ec 29 ottobre 2026 alle 19:30. Per informazioni: 0300000000.')
 })
 
-test('L\'Amalfitana and Da Ciro receive Italian ready-time SMS', () => {
+test('Italian restaurants receive Italian ready-time SMS', () => {
   assert.equal(buildReadyTimeSmsMessage({
     documentId: 'order-4',
     estimatedReadyMinutes: 15,
@@ -287,6 +288,13 @@ test('L\'Amalfitana and Da Ciro receive Italian ready-time SMS', () => {
     fulfillmentMethod: 'delivery',
     restaurant: { slug: 'da-ciro', name: 'Da Ciro' },
   }), 'Il tuo ordine da Da Ciro \u00e8 stato accettato. Pronto tra 15 minuti.')
+
+  assert.equal(buildReadyTimeSmsMessage({
+    documentId: 'order-6',
+    estimatedReadyMinutes: 25,
+    fulfillmentMethod: 'pickup',
+    restaurant: { slug: 'la-bella-napoli', name: 'La Bella Napoli', phone: '0810000000' },
+  }), 'Il tuo ordine da La Bella Napoli \u00e8 stato accettato. Pronto tra 25 minuti. Per informazioni: 0810000000.')
 })
 
 test('ready-time SMS for other restaurants keeps the English default', () => {

@@ -12,6 +12,7 @@ const ITALIAN_RESTAURANT_SENDER_IDS: Record<string, string> = {
   'da-sando': 'Da Sando',
   lamalfitana: 'Amalfitana',
   'da-ciro': 'Da Ciro',
+  'la-bella-napoli': 'BellaNapoli',
 };
 
 type SmsLanguage = 'en' | 'it';
