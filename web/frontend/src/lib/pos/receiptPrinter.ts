@@ -361,14 +361,41 @@ export async function printWithSystemDialog(input: ReceiptPrintInput) {
   setTimeout(() => receiptWindow.print(), 250)
 }
 
+export class PrinterDeliveryError extends Error {
+  constructor(message: string, public readonly delivery: 'not_sent' | 'uncertain') {
+    super(message)
+    this.name = 'PrinterDeliveryError'
+  }
+}
+
+async function readEscPosStatus(device: any, outEndpoint: number, inEndpoint: number) {
+  const query = async (n: number) => {
+    const sent = await device.transferOut(outEndpoint, new Uint8Array([0x10, 0x04, n]))
+    if (sent.status !== 'ok') throw new Error('Printer status request failed')
+    const response = await device.transferIn(inEndpoint, 1)
+    if (response.status !== 'ok' || !response.data?.byteLength) throw new Error('Printer did not return status')
+    return response.data.getUint8(0)
+  }
+  const printer = await query(1)
+  const offline = await query(2)
+  const paper = await query(4)
+  return {
+    offline: Boolean(printer & 0x08),
+    coverOpen: Boolean(offline & 0x04),
+    error: Boolean(offline & 0x08) || Boolean(offline & 0x20) || Boolean(offline & 0x40),
+    paperOut: Boolean(paper & 0x20) || Boolean(paper & 0x40),
+  }
+}
+
 async function sendWebUsbBytes(bytes: Uint8Array) {
   const nav = navigator as any
-  if (!nav.usb) throw new Error('WebUSB is not supported by this browser')
+  if (!nav.usb) throw new PrinterDeliveryError('WebUSB is not supported by this browser', 'not_sent')
   const knownDevices = typeof nav.usb.getDevices === 'function' ? await nav.usb.getDevices() : []
   const device = knownDevices[0] ?? await nav.usb.requestDevice({ filters: [{ classCode: 7 }] })
-  await device.open()
+  let transferStarted = false
   let interfaceNumber: number | null = null
   try {
+    await device.open()
     if (!device.configuration) await device.selectConfiguration(1)
     const iface = device.configuration.interfaces.find((candidate: any) =>
       candidate.alternates.some((alt: any) => alt.endpoints.some((ep: any) => ep.direction === 'out')),
@@ -382,8 +409,41 @@ async function sendWebUsbBytes(bytes: Uint8Array) {
       await device.selectAlternateInterface(interfaceNumber, alternate.alternateSetting)
     }
     const endpoint = alternate.endpoints.find((ep: any) => ep.direction === 'out')
-    await device.transferOut(endpoint.endpointNumber, bytes)
-    return device.productName || device.manufacturerName || 'USB printer'
+    const inputEndpoint = alternate.endpoints.find((ep: any) => ep.direction === 'in')
+    let statusSupported = false
+    if (inputEndpoint) {
+      try {
+        const before = await readEscPosStatus(device, endpoint.endpointNumber, inputEndpoint.endpointNumber)
+        statusSupported = true
+        if (before.paperOut) throw new PrinterDeliveryError('Printer is out of paper', 'not_sent')
+        if (before.coverOpen) throw new PrinterDeliveryError('Printer cover is open', 'not_sent')
+        if (before.offline || before.error) throw new PrinterDeliveryError('Printer is offline or has an error', 'not_sent')
+      } catch (error) {
+        if (error instanceof PrinterDeliveryError) throw error
+        // Some USB firmware exposes an IN endpoint but does not route ESC/POS
+        // status through it. Printing remains available but is unverified.
+      }
+    }
+    transferStarted = true
+    const transfer = await device.transferOut(endpoint.endpointNumber, bytes)
+    if (transfer.status !== 'ok' || Number(transfer.bytesWritten ?? bytes.length) < bytes.length) {
+      throw new PrinterDeliveryError('USB printer accepted only part of the ticket', 'uncertain')
+    }
+    if (inputEndpoint && statusSupported) {
+      const after = await readEscPosStatus(device, endpoint.endpointNumber, inputEndpoint.endpointNumber)
+      if (after.paperOut) throw new PrinterDeliveryError('Paper ran out while printing; check the kitchen ticket', 'uncertain')
+      if (after.coverOpen || after.offline || after.error) throw new PrinterDeliveryError('Printer reported an error after receiving the ticket', 'uncertain')
+    }
+    return {
+      label: device.productName || device.manufacturerName || 'USB printer',
+      statusVerified: statusSupported,
+    }
+  } catch (error) {
+    if (error instanceof PrinterDeliveryError) throw error
+    throw new PrinterDeliveryError(
+      error instanceof Error ? error.message : 'USB printer failed',
+      transferStarted ? 'uncertain' : 'not_sent',
+    )
   } finally {
     if (interfaceNumber !== null) await device.releaseInterface(interfaceNumber).catch(() => undefined)
     await device.close().catch(() => undefined)
@@ -437,7 +497,7 @@ export async function printReceiptPair(kitchen: PrintReceiptOptions, customer: P
     const combined = new Uint8Array(kitchenBytes.length + customerBytes.length)
     combined.set(kitchenBytes, 0)
     combined.set(customerBytes, kitchenBytes.length)
-    return sendWebUsbBytes(combined)
+    return (await sendWebUsbBytes(combined)).label
   }
   if (kitchen.method !== 'network' || customer.method !== 'network') {
     await printReceipt(kitchen)
@@ -458,10 +518,25 @@ export async function printReceiptPair(kitchen: PrintReceiptOptions, customer: P
 
 export async function printReceipt(options: PrintReceiptOptions): Promise<string> {
   if (options.method === 'network') return printWithNetwork(options)
-  if (options.method === 'webusb') return printWithWebUsb(options)
+  if (options.method === 'webusb') return (await printWithWebUsb(options)).label
   if (options.method === 'webserial') return printWithWebSerial(options)
   await printWithSystemDialog(options)
   return 'System print dialog'
+}
+
+export async function printReceiptWithVerification(options: PrintReceiptOptions): Promise<{
+  label: string
+  verification: 'printer-status' | 'transport-only' | 'user-dialog'
+}> {
+  if (options.method === 'webusb') {
+    const result = await printWithWebUsb(options)
+    return { label: result.label, verification: result.statusVerified ? 'printer-status' : 'transport-only' }
+  }
+  if (options.method === 'system') {
+    await printWithSystemDialog(options)
+    return { label: 'System print dialog', verification: 'user-dialog' }
+  }
+  return { label: await printReceipt(options), verification: 'transport-only' }
 }
 
 export function downloadReceiptHtml(input: ReceiptPrintInput) {
