@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { TrendingUp, DollarSign, Receipt, AlertCircle, Lock, LockOpen, Printer, Ban, RotateCcw, Clock3, ChefHat, ChevronRight, Minus, Plus, Video, WalletCards, PlusCircle, Trash2, Pencil } from 'lucide-react'
+import { TrendingUp, DollarSign, Receipt, AlertCircle, Lock, LockOpen, Printer, Ban, RotateCcw, Clock3, ChefHat, ChevronRight, Minus, Plus, Video, WalletCards, PlusCircle, Trash2, Pencil, RefreshCw } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Button } from '@/components/ui/Button'
@@ -33,6 +34,8 @@ import { restaurantFromResponse } from '@/lib/pos/currency'
 import { toast } from 'sonner'
 import { strapiPost } from '@/lib/strapi'
 import { getLocalOrderReplay, getLocalRecorderConfig } from '@/lib/pos/localVideoRecorder'
+import { syncService } from '@/lib/sync/SyncService'
+import { queueManager } from '@/lib/sync/QueueManager'
 
 type ReportTab = 'history' | 'analytics'
 
@@ -57,6 +60,8 @@ const STATUS_STYLE: Record<POSOrderStatus, { label: string; color: string }> = {
 
 function HistoryTab() {
   const [date, setDate] = useState(TODAY)
+  const [syncing, setSyncing] = useState(false)
+  const queryClient = useQueryClient()
   const currency = usePOSCurrency()
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const isToday = date === TODAY
@@ -78,6 +83,30 @@ function HistoryTab() {
   )
   const selected = sorted.find((order) => order.documentId === selectedId) ?? sorted[0] ?? null
 
+  const forceSync = async () => {
+    if (!navigator.onLine) {
+      toast.error('This POS is offline. Sync will resume when the internet returns.')
+      return
+    }
+    setSyncing(true)
+    try {
+      const result = await syncService.processQueue(queryClient)
+      await queryClient.refetchQueries({ queryKey: ['pos-orders-sync'], type: 'all' })
+      const remaining = await queueManager.getQueueLength()
+      if (remaining > 0) {
+        toast.warning(`${remaining} change${remaining === 1 ? '' : 's'} still waiting to sync. The POS will keep retrying automatically.`)
+      } else if (result.succeeded > 0) {
+        toast.success(`${result.succeeded} local change${result.succeeded === 1 ? '' : 's'} synced to the cloud.`)
+      } else {
+        toast.success('POS history is already synced with the cloud.')
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? `Sync failed: ${error.message}` : 'Sync failed. The POS will retry automatically.')
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex shrink-0 items-center justify-between gap-3 flex-wrap">
@@ -85,6 +114,10 @@ function HistoryTab() {
           <label className="text-sm text-[var(--color-text-secondary)]">Orders</label>
           <input type="date" value={date} max={TODAY} onChange={(e) => setDate(e.target.value)} className="px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)]" />
           {!isToday && <Button variant="secondary" size="sm" onClick={() => setDate(TODAY)}>Today</Button>}
+          <Button variant="secondary" size="sm" onClick={() => void forceSync()} disabled={syncing}>
+            <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
+            {syncing ? 'Syncing…' : 'Force sync'}
+          </Button>
         </div>
         {isToday && <DayControl session={session} isClosed={isClosed} onClose={() => closeDay.mutate(TODAY)} onReopen={() => reopenDay.mutate(TODAY)} pending={closeDay.isPending || reopenDay.isPending} />}
       </div>

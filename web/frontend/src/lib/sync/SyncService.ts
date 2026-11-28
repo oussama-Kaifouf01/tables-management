@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { queueManager } from './QueueManager'
 
 export const syncService = {
-  async processQueue(queryClient: QueryClient): Promise<void> {
+  async processQueue(queryClient: QueryClient) {
     const result = await queueManager.processAll()
     if (result.succeeded > 0) {
       queryClient.invalidateQueries({ queryKey: ['bookings'] })
@@ -22,5 +22,6 @@ export const syncService = {
       // Pre-order items are Dexie-backed — no React Query invalidation needed,
       // QueueManager handles temp→real replacement in Dexie directly
     }
+    return result
   },
 }
