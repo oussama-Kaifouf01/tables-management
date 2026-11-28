@@ -8,6 +8,7 @@ export type { HttpMethod, QueuedOp } from '@/lib/db/database'
 const MAX_RETRIES = 3
 let activeDrain: Promise<ProcessResult> | null = null
 let drainRequested = false
+let lastEnqueuedAt = 0
 const resolvedIdCache: Record<string, string> = {}
 
 export interface ProcessResult {
@@ -53,13 +54,18 @@ export const queueManager = {
     op: Omit<import('@/lib/db/database').QueuedOp, 'id' | 'idempotencyKey' | 'createdAt' | 'retries'> & { idempotencyKey?: string },
   ): Promise<void> {
     const id = crypto.randomUUID()
+    // IndexedDB does not guarantee insertion order for duplicate index values.
+    // An order, its items, and its payment are often queued in one millisecond,
+    // so give every operation a strictly increasing value to preserve causality.
+    const createdAt = Math.max(Date.now(), lastEnqueuedAt + 1)
+    lastEnqueuedAt = createdAt
     await db.syncQueue.add({
       ...op,
       path: resolveStr(op.path, resolvedIdCache),
       body: resolveBody(op.body, resolvedIdCache),
       id,
       idempotencyKey: op.idempotencyKey ?? id,
-      createdAt: Date.now(),
+      createdAt,
       retries: 0,
     })
     // If a drain already took its queue snapshot, make it take another pass
@@ -146,7 +152,6 @@ export const queueManager = {
             // Replace temp POS order with the real one fetched from server
             const tempOrder = await db.posOrders.get(op.tempId)
             if (tempOrder && serverDocumentId) {
-              await db.posOrders.delete(op.tempId)
               try {
                 const fullResp = await strapiGet(`/api/pos/orders/${serverDocumentId}`, {
                   populate: {
@@ -158,22 +163,34 @@ export const queueManager = {
                 })
                 const realOrder = (fullResp as any)?.data ?? fullResp
                 if (realOrder?.documentId) {
-                  await db.posOrders.put({
-                    ...realOrder,
-                    tableDocId: realOrder.table?.documentId ?? '',
-                    orderItems: [
-                      ...(realOrder.orderItems ?? []),
-                      ...(tempOrder.orderItems ?? []).filter((item) => item.documentId.startsWith('temp-')),
-                    ],
-                    payments: [
-                      ...(realOrder.payments ?? []),
-                      ...(tempOrder.payments ?? []).filter((payment) => payment.documentId.startsWith('temp-')),
-                    ],
+                  const localStatusIsNewer = ['sent', 'partially_paid', 'paid', 'voided', 'closed'].includes(tempOrder.status)
+                  await db.transaction('rw', db.posOrders, async () => {
+                    await db.posOrders.put({
+                      ...realOrder,
+                      ...(localStatusIsNewer ? { status: tempOrder.status } : {}),
+                      closedAt: tempOrder.closedAt ?? realOrder.closedAt ?? null,
+                      orderNumber: realOrder.orderNumber ?? tempOrder.orderNumber,
+                      orderNumberDate: realOrder.orderNumberDate ?? tempOrder.orderNumberDate,
+                      tableDocId: realOrder.table?.documentId ?? '',
+                      orderItems: [
+                        ...(realOrder.orderItems ?? []),
+                        ...(tempOrder.orderItems ?? []).filter((item) => item.documentId.startsWith('temp-')),
+                      ],
+                      payments: [
+                        ...(realOrder.payments ?? []),
+                        ...(tempOrder.payments ?? []).filter((payment) => payment.documentId.startsWith('temp-')),
+                      ],
+                      localDraftDirty: false,
+                    })
+                    await db.posOrders.delete(op.tempId!)
                   })
                 }
               } catch {
                 // Offline during sync cleanup — preserve temp data with real ID
-                await db.posOrders.put({ ...tempOrder, documentId: serverDocumentId })
+                await db.transaction('rw', db.posOrders, async () => {
+                  await db.posOrders.put({ ...tempOrder, documentId: serverDocumentId })
+                  await db.posOrders.delete(op.tempId!)
+                })
               }
             }
           } else if (op.path === '/api/pos-order-items') {
@@ -198,11 +215,18 @@ export const queueManager = {
               const order = await db.posOrders.get(orderDocId)
               if (order && serverDocumentId) {
                 const serverPay = (result as any)?.data?.payment ?? (result as any)?.data
+                const serverOrderStatus = (result as any)?.data?.orderStatus
                 const newPayments = order.payments.map((p) => {
                   if (p.documentId !== op.tempId) return p
                   return serverPay ? { ...p, ...serverPay } : { ...p, documentId: serverDocumentId }
                 })
-                await db.posOrders.update(orderDocId, { payments: newPayments })
+                await db.posOrders.update(orderDocId, {
+                  payments: newPayments,
+                  ...(serverOrderStatus ? {
+                    status: serverOrderStatus,
+                    ...(serverOrderStatus === 'paid' && !order.closedAt ? { closedAt: new Date().toISOString() } : {}),
+                  } : {}),
+                })
               }
             }
           }
