@@ -248,6 +248,16 @@ export const queueManager = {
           }
         }
       } catch (err) {
+        // A locally completed sale is durable data. If its parent order cannot
+        // be uploaded (expired device auth, temporary validation mismatch, or
+        // any other response), keep both the order and the entire dependent
+        // queue. Continuing would send its items/payments with an unresolved
+        // temp ID and the old cleanup path could erase the offline sale.
+        if (op.method === 'POST' && (op.path === '/api/pos/orders' || /^\/api\/pos\/bookings\/.+\/ensure-order$/.test(op.path))) {
+          failed++
+          await db.syncQueue.update(op.id, { retries: Math.min(MAX_RETRIES, op.retries + 1) })
+          break
+        }
         if (err instanceof StrapiError && err.status === 409) {
           await db.syncConflicts.put({
             id: crypto.randomUUID(),
@@ -276,8 +286,6 @@ export const queueManager = {
               })
             } else if (op.path === '/api/booking-pre-order-items') {
               await db.preOrderItems.delete(op.tempId)
-            } else if (op.path === '/api/pos/orders' || /^\/api\/pos\/bookings\/.+\/ensure-order$/.test(op.path)) {
-              await db.posOrders.delete(op.tempId)
             } else if (op.path === '/api/pos-order-items') {
               // Remove temp item from parent order
               const allOrders = await db.posOrders.toArray()
