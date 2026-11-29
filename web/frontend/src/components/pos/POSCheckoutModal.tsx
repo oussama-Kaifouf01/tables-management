@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { useMenuItems, usePOSOrder, useProcessPayment } from '@/lib/queries/usePOS'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { db } from '@/lib/db/database'
-import { enqueueReceiptJob, processReceiptJob } from '@/lib/pos/printQueue'
+import { printReceipt, printReceiptPair } from '@/lib/pos/receiptPrinter'
 import { DEFAULT_POS_CURRENCY, formatPOSMoney, restaurantFromResponse } from '@/lib/pos/currency'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import { useNetworkStore } from '@/lib/store/useNetworkStore'
@@ -182,6 +182,9 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
     try {
       setPrinting(true)
       const shouldPrintKitchen = !receiptOrder.kitchenPrintConfirmedAt || Number(receiptOrder.kitchenPrintProtocolVersion) < 3
+      // Start server submission without putting it in front of physical output.
+      // The local order snapshot is complete and gives USB printers an immediate
+      // path while the network request proceeds concurrently.
       const kitchenOrder = receiptOrder
       const customerOrder = kitchenOrder ? {
         ...receiptOrder,
@@ -189,35 +192,21 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         orderNumber: kitchenOrder.orderNumber ?? receiptOrder.orderNumber,
         orderNumberDate: kitchenOrder.orderNumberDate ?? receiptOrder.orderNumberDate,
       } : receiptOrder
-      // Persist both jobs before touching USB. Kitchen and customer tickets are
-      // separate so a paper-out between them cannot make both states ambiguous.
-      const kitchenJob = shouldPrintKitchen && kitchenOrder
-        ? await enqueueReceiptJob({ order: kitchenOrder, restaurant, width: receiptWidth, method: printerMethod, kind: 'kitchen', allowUsbPrompt: false })
-        : null
-      const customerJob = await enqueueReceiptJob({ order: customerOrder, restaurant, payment: summary, width: receiptWidth, method: printerMethod, kind: 'customer', allowUsbPrompt: false })
-
-      const kitchenResult = kitchenJob ? await processReceiptJob(kitchenJob.id) : null
-      const customerResult = await processReceiptJob(customerJob.id)
-
+      const customerPrint = { order: customerOrder, restaurant, payment: summary, width: receiptWidth, method: printerMethod, kind: 'customer' as const }
+      const label = shouldPrintKitchen && kitchenOrder
+        ? await printReceiptPair(
+            { order: kitchenOrder, restaurant, width: receiptWidth, method: printerMethod, kind: 'kitchen' },
+            customerPrint,
+          )
+        : await printReceipt(customerPrint)
       if (shouldPrintKitchen && kitchenOrder) {
-        const attemptedAt = new Date().toISOString()
-        await db.posOrders.update(receiptOrder.documentId, {
-          kitchenPrintedAt: attemptedAt,
-          kitchenPrintConfirmedAt: kitchenResult?.status === 'confirmed' ? attemptedAt : null,
-          kitchenPrintProtocolVersion: 4,
-          kitchenTicketSnapshot: kitchenOrder as any,
-        })
+        const confirmedAt = new Date().toISOString()
+        await db.posOrders.update(receiptOrder.documentId, { kitchenPrintedAt: confirmedAt, kitchenPrintConfirmedAt: confirmedAt, kitchenPrintProtocolVersion: 3, kitchenTicketSnapshot: kitchenOrder as any })
       }
-      const label = customerResult?.printerLabel ?? kitchenResult?.printerLabel
-      if (label) setLastPrinter(label)
-      if (kitchenResult?.status === 'uncertain') {
-        toast.warning('Check the kitchen printer before retrying; delivery could not be proven.')
-      }
-      if ((!kitchenResult || kitchenResult.status === 'confirmed') && customerResult?.status === 'confirmed') {
-        toast.success(shouldPrintKitchen ? 'Kitchen and customer receipts confirmed' : 'Customer receipt confirmed')
-      }
+      setLastPrinter(label)
+      toast.success(shouldPrintKitchen ? 'Kitchen ticket and customer receipt printed' : 'Customer receipt printed')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Receipts remain saved in the print queue')
+      toast.error(err instanceof Error ? err.message : 'Ticket printing failed')
       throw err
     } finally {
       setPrinting(false)
