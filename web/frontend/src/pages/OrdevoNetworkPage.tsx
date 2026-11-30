@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import { useSearchParams } from 'react-router-dom'
 import { Activity, Check, Clock3, Copy, QrCode, Radio, RefreshCw, Smartphone, Wifi, WifiOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -138,12 +139,13 @@ export default function OrdevoNetworkPage() {
   const [qr, setQr] = useState<ReceiverLoginQr | null>(null)
   const [loading, setLoading] = useState(true)
   const [secondsLeft, setSecondsLeft] = useState(0)
-  const [posCode, setPosCode] = useState('')
-  const [posName, setPosName] = useState('')
-  const [posType, setPosType] = useState<'standalone' | 'integrated' | 'hybrid'>('hybrid')
+  const [searchParams] = useSearchParams()
+  const [posCode, setPosCode] = useState(() => (searchParams.get('posCode') ?? '').replace(/\D/g, '').slice(0, 6))
+  const [selectedPOSId, setSelectedPOSId] = useState('')
   const [approvingPOS, setApprovingPOS] = useState(false)
   const devicesQuery = useReceiverDevices()
   const posDevicesQuery = usePOSDevices()
+  const unlinkedPOSSystems = (posDevicesQuery.data?.data ?? []).filter((device) => device.status === 'unlinked')
   const deviceReport = devicesQuery.data?.data
   const devices = deviceReport?.devices ?? []
   const summary = deviceReport?.summary ?? { total: 0, online: 0, offline: 0 }
@@ -196,17 +198,16 @@ export default function OrdevoNetworkPage() {
   async function approvePOS() {
     const code = posCode.replace(/\D/g, '')
     if (code.length !== 6) return toast.error('Enter the six-digit code shown on the POS.')
+    if (!selectedPOSId) return toast.error('Choose an existing unlinked POS system.')
     setApprovingPOS(true)
     try {
-      if (!posName.trim()) return toast.error('Give this POS a name, for example “Bar POS”.')
       const response = await strapiPost<{ approved: boolean; device: { deviceName: string } }>('/api/pos-device-enrollment/approve', {
         code,
-        deviceName: posName.trim(),
-        posType,
+        posDeviceDocumentId: selectedPOSId,
       })
       toast.success(`${response.data.device.deviceName} paired successfully`)
       setPosCode('')
-      setPosName('')
+      setSelectedPOSId('')
       await posDevicesQuery.refetch()
     } catch (error: any) {
       toast.error(error?.message ?? 'Could not pair POS terminal')
@@ -314,14 +315,11 @@ export default function OrdevoNetworkPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-[var(--color-accent-green)]" /> Create and pair a POS</CardTitle>
-          <CardDescription>Name the POS, choose how it operates, then enter the one-time code shown on its terminal.html screen. Repeat this for every separate POS.</CardDescription>
+          <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-[var(--color-accent-green)]" /> Link a POS device</CardTitle>
+          <CardDescription>Choose a POS already created in POS management, then enter the code or scan the QR shown on its terminal.html screen.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid max-w-3xl gap-3 sm:grid-cols-2">
-            <label className="space-y-1"><span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">POS name</span><input value={posName} onChange={(event) => setPosName(event.target.value)} placeholder="Bar POS, Terrace POS…" className="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4" /></label>
-            <label className="space-y-1"><span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">POS type</span><select value={posType} onChange={(event) => setPosType(event.target.value as typeof posType)} className="h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4"><option value="standalone">Standalone counter</option><option value="integrated">With tables</option><option value="hybrid">Hybrid · tables + counter</option></select></label>
-          </div>
+          <select value={selectedPOSId} onChange={(event) => setSelectedPOSId(event.target.value)} className="h-11 w-full max-w-md rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4"><option value="">Choose an unlinked POS…</option>{unlinkedPOSSystems.map((device) => <option key={device.documentId} value={device.documentId}>{device.deviceName} · {device.posType}</option>)}</select>
           <div className="flex max-w-md gap-2">
             <input
               value={posCode}
@@ -332,9 +330,9 @@ export default function OrdevoNetworkPage() {
               aria-label="POS pairing code"
               className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4 py-2 font-mono text-xl tracking-[0.2em] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent-amber)]"
             />
-            <Button onClick={() => void approvePOS()} loading={approvingPOS}>Create & link</Button>
+            <Button onClick={() => void approvePOS()} loading={approvingPOS} disabled={!selectedPOSId}>Link device</Button>
           </div>
-          <p className="text-xs text-[var(--color-text-muted)]">POS type is stored per device, so different terminals in the same restaurant can use different workflows.</p>
+          {unlinkedPOSSystems.length === 0 && <p className="text-xs text-[var(--color-text-muted)]">Create an unlinked POS in POS management before linking a physical device.</p>}
         </CardContent>
       </Card>
 

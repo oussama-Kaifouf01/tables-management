@@ -107,7 +107,7 @@ export default {
       secret,
       code,
       expiresAt,
-      qrPayload: JSON.stringify({ type: 'ordevo_pos_enrollment', code }),
+      qrPayload: `${String(process.env.FRONTEND_URL || 'https://app.sheanswers.com').replace(/\/$/, '')}/pos?posCode=${code}`,
     } });
   },
 
@@ -116,6 +116,8 @@ export default {
     if (!userId) return ctx.unauthorized();
     const code = String(ctx.request.body?.code ?? '').replace(/\D/g, '');
     if (code.length !== 6) return ctx.badRequest('Enter the six-digit pairing code.');
+    const targetDocumentId = String(ctx.request.body?.posDeviceDocumentId ?? '').trim();
+    if (!targetDocumentId) return ctx.badRequest('Choose the POS system that this device should use.');
 
     const restaurant = await ownerRestaurant(userId);
     if (!restaurant) return ctx.badRequest('Complete restaurant setup before pairing a POS.');
@@ -123,33 +125,38 @@ export default {
     const enrollment = Object.values(sessions).find((entry) => entry.code === code && !entry.approvedAt && !entry.consumedAt);
     if (!enrollment || new Date(enrollment.expiresAt).getTime() <= Date.now()) return ctx.badRequest('Pairing code is invalid or expired.');
 
-    const existing = await strapi.documents('api::pos-device.pos-device' as any).findMany({
+    const physicalDeviceMatches = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { deviceId: { $eq: enrollment.deviceId } },
-      fields: ['documentId', 'tokenVersion', 'sequencePrefix'],
+      fields: ['documentId'],
       pagination: { pageSize: 1 },
     });
-    const restaurantDevices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
-      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
-      fields: ['documentId'], pagination: { pageSize: 1000 },
+    if (physicalDeviceMatches.some((device: any) => device.documentId !== targetDocumentId)) {
+      return ctx.badRequest('This physical device is already linked to another POS.');
+    }
+    const targets = await strapi.documents('api::pos-device.pos-device' as any).findMany({
+      filters: { documentId: { $eq: targetDocumentId }, user: { id: { $eq: userId } }, restaurant: { documentId: { $eq: restaurant.documentId } } },
+      fields: ['documentId', 'deviceName', 'posType', 'station', 'status', 'tokenVersion', 'sequencePrefix'],
+      pagination: { pageSize: 1 },
     });
+    const target = targets?.[0];
+    if (!target) return ctx.notFound('POS system not found.');
+    if (target.status !== 'unlinked') return ctx.badRequest('This POS system is already linked to a device. Unlink it before assigning another device.');
     const data = {
       deviceId: enrollment.deviceId,
-      deviceName: String(ctx.request.body?.deviceName ?? '').trim() || enrollment.deviceName,
-      posType: normalizePOSDeviceType(ctx.request.body?.posType),
+      deviceName: target.deviceName,
+      posType: target.posType,
       platform: enrollment.platform,
-      station: String(ctx.request.body?.station ?? '').trim() || 'front-counter',
-      sequencePrefix: existing?.[0]?.sequencePrefix || alphabeticPrefix(restaurantDevices.length),
+      station: target.station || 'front-counter',
+      sequencePrefix: target.sequencePrefix,
       permissions: DEFAULT_PERMISSIONS,
       status: 'active',
-      tokenVersion: Number(existing?.[0]?.tokenVersion ?? 0) + 1,
+      tokenVersion: Number(target.tokenVersion ?? 0) + 1,
       lastSeenAt: new Date().toISOString(),
       restaurant: restaurant.documentId,
       user: userId,
     };
     const deviceDocuments: any = strapi.documents('api::pos-device.pos-device' as any);
-    const device = existing?.[0]
-      ? await deviceDocuments.update({ documentId: existing[0].documentId, data })
-      : await deviceDocuments.create({ data });
+    const device = await deviceDocuments.update({ documentId: target.documentId, data });
 
     enrollment.approvedAt = new Date().toISOString();
     enrollment.userId = userId;
@@ -210,6 +217,33 @@ export default {
     return ctx.send({ data: devices });
   },
 
+  async createDevice(ctx: any) {
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized();
+    const restaurant = await ownerRestaurant(userId);
+    if (!restaurant) return ctx.badRequest('Complete restaurant setup before creating a POS.');
+    const deviceName = String(ctx.request.body?.deviceName ?? '').trim();
+    if (!deviceName) return ctx.badRequest('POS name is required.');
+    const restaurantDevices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      fields: ['documentId'], pagination: { pageSize: 1000 },
+    });
+    const device = await strapi.documents('api::pos-device.pos-device' as any).create({
+      data: {
+        deviceName,
+        posType: normalizePOSDeviceType(ctx.request.body?.posType),
+        station: String(ctx.request.body?.station ?? '').trim() || 'front-counter',
+        sequencePrefix: alphabeticPrefix(restaurantDevices.length),
+        permissions: DEFAULT_PERMISSIONS,
+        status: 'unlinked',
+        tokenVersion: 0,
+        restaurant: restaurant.documentId,
+        user: userId,
+      },
+    });
+    return ctx.send({ data: device });
+  },
+
   async revokeDevice(ctx: any) {
     const userId = ctx.state.user?.id;
     if (!userId) return ctx.unauthorized();
@@ -222,9 +256,9 @@ export default {
     const deviceDocuments: any = strapi.documents('api::pos-device.pos-device' as any);
     const device = await deviceDocuments.update({
       documentId: rows[0].documentId,
-      data: { status: 'revoked', tokenVersion: Number(rows[0].tokenVersion ?? 1) + 1 },
+      data: { deviceId: null, status: 'unlinked', tokenVersion: Number(rows[0].tokenVersion ?? 1) + 1, lastSeenAt: null },
     });
-    return ctx.send({ data: { documentId: device.documentId, status: 'revoked' } });
+    return ctx.send({ data: { documentId: device.documentId, status: 'unlinked' } });
   },
 
   async updateDeviceStatus(ctx: any) {

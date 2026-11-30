@@ -32,6 +32,12 @@ export default {
     },
     {
       method: 'POST',
+      path: '/pos-devices',
+      handler: 'pos-device.createDevice',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
       path: '/pos-devices/:id/revoke',
       handler: 'pos-device.revokeDevice',
       config: { policies: [] },

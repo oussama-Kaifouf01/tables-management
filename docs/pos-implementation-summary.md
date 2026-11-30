@@ -47,12 +47,14 @@ Windows currently uses the standalone web/PWA or kiosk route. It is not produced
 
 A cashier terminal does not require access to the complete portal account.
 
-1. The new device opens the terminal enrollment screen.
-2. It generates a short-lived pairing code and QR payload.
-3. An authorized manager approves the device from Ordevo Network.
-4. The device claims its restricted credentials once.
-5. The browser stores the enrolled device state locally; the Expo shell additionally protects it with SecureStore.
-6. The backend scopes device access and synchronization to the assigned restaurant.
+1. An authorized manager creates an unlinked POS configuration in `/pos`, including its name and operating type.
+2. The new physical device opens the terminal enrollment screen.
+3. It generates a short-lived pairing code and QR link.
+4. The manager links that device to the existing POS from `/pos` or Ordevo Network. Scanning the QR opens `/pos` with the code prefilled.
+5. The device claims its restricted credentials once.
+6. Unlinking or replacing hardware preserves the POS identity, history, sequence, analytics, drawers, and expenses.
+7. The browser stores the enrolled device state locally; the Expo shell additionally protects it with SecureStore.
+8. The backend scopes device access and synchronization to the assigned restaurant.
 
 Enrollment supports online approval and preservation of an already enrolled terminal for offline operation. POS devices cannot administer other device enrollments.
 

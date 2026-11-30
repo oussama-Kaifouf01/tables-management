@@ -10,7 +10,7 @@
   "options": { "draftAndPublish": false },
   "pluginOptions": {},
   "attributes": {
-    "deviceId": { "type": "string", "required": true, "unique": true },
+    "deviceId": { "type": "string", "unique": true },
     "deviceName": { "type": "string", "required": true },
     "posType": { "type": "string", "required": true, "default": "hybrid" },
     "platform": {
@@ -20,8 +20,8 @@
     },
     "status": {
       "type": "enumeration",
-      "enum": ["active", "disabled", "revoked"],
-      "default": "active"
+      "enum": ["unlinked", "active", "disabled", "revoked"],
+      "default": "unlinked"
     },
     "station": { "type": "string" },
     "sequencePrefix": { "type": "string" },

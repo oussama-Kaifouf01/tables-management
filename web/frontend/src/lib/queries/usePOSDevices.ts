@@ -4,11 +4,11 @@ import { useAppStore } from '@/lib/store/useAppStore'
 
 export interface POSDevice {
   documentId: string
-  deviceId: string
+  deviceId: string | null
   deviceName: string
   posType: string
   platform: 'web' | 'windows' | 'android' | 'ios'
-  status: 'active' | 'disabled' | 'revoked'
+  status: 'unlinked' | 'active' | 'disabled' | 'revoked'
   station: string | null
   sequencePrefix?: string | null
   permissions: string[]
@@ -31,6 +31,23 @@ export function useRevokePOSDevice() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (documentId: string) => strapiPost(`/api/pos-devices/${documentId}/revoke`, {}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
+  })
+}
+
+export function useCreatePOSDevice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: { deviceName: string; posType: string; station?: string }) => strapiPost<POSDevice>('/api/pos-devices', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
+  })
+}
+
+export function useLinkPOSDevice() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ documentId, code }: { documentId: string; code: string }) =>
+      strapiPost('/api/pos-device-enrollment/approve', { posDeviceDocumentId: documentId, code }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
   })
 }

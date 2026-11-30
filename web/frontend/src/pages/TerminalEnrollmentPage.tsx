@@ -106,7 +106,7 @@ export default function TerminalEnrollmentPage() {
         <MonitorSmartphone className="mx-auto h-10 w-10 text-[var(--color-accent-amber)]" />
         <h1 className="mt-4 font-display text-2xl font-bold text-[var(--color-text-primary)]">Pair this POS</h1>
         <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-          Open Ordevo Network in the management portal and approve this terminal using the code below.
+          Link this device to an existing POS from POS management or Ordevo Network using the code or QR below.
         </p>
 
         <fieldset className="mt-6">
