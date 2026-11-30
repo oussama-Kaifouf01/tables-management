@@ -40,6 +40,23 @@ export interface SyncConflict {
   resolvedAt?: number
 }
 
+export type POSPrintJobStatus = 'pending' | 'printing' | 'confirmed' | 'failed' | 'uncertain'
+
+export interface POSPrintJob {
+  id: string
+  orderDocumentId: string
+  kind: 'kitchen' | 'customer'
+  status: POSPrintJobStatus
+  payload: Record<string, unknown>
+  attempts: number
+  createdAt: number
+  updatedAt: number
+  sentAt?: number
+  confirmedAt?: number
+  printerLabel?: string
+  error?: string
+}
+
 // ---------------------------------------------------------------------------
 // AppDatabase — one Dexie table per entity + syncQueue
 //
@@ -59,6 +76,7 @@ export class AppDatabase extends Dexie {
   posOrders!: Table<POSOrder, string>
   syncQueue!: Table<QueuedOp, string>
   syncConflicts!: Table<SyncConflict, string>
+  printJobs!: Table<POSPrintJob, string>
 
   constructor() {
     super('tablesmanagement')
@@ -108,11 +126,12 @@ export class AppDatabase extends Dexie {
       })
     })
 
-    // Keep the highest released schema version so terminals that previously
-    // created the receipt print queue can still open their existing database.
-    // Declaring the old store as null removes it without downgrading Dexie.
     this.version(8).stores({
-      printJobs: null,
+      printJobs: 'id, orderDocumentId, kind, status, createdAt',
+    }).upgrade(async (transaction) => {
+      // A browser or power failure during a print leaves physical delivery
+      // unknown. Never automatically retry a kitchen ticket in that state.
+      await transaction.table('printJobs').where('status').equals('printing').modify({ status: 'uncertain' })
     })
   }
 }
@@ -134,5 +153,6 @@ export async function clearDb(): Promise<void> {
     db.posOrders.clear(),
     db.syncQueue.clear(),
     db.syncConflicts.clear(),
+    db.printJobs.clear(),
   ])
 }
