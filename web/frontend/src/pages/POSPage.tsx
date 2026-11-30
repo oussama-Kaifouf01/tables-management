@@ -15,7 +15,6 @@ import { useState } from 'react'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { PrinterSetupCard } from './SettingsPage'
 import { toast } from 'sonner'
-import { POSPrintQueueModal, POSPrintQueueWorker, useUnresolvedPrintJobCount } from '@/components/pos/POSPrintQueueModal'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -55,8 +54,6 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   const setPosFullscreen = useUIStore((s) => s.setPosFullscreen)
   const inputMode = usePOSPreferencesStore((s) => s.inputMode)
   const [printerOpen, setPrinterOpen] = useState(false)
-  const [printQueueOpen, setPrintQueueOpen] = useState(false)
-  const unresolvedPrintJobs = useUnresolvedPrintJobCount()
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [appInstalled, setAppInstalled] = useState(() => isInstalledPwa())
   const restaurantQuery = useMyRestaurant()
@@ -179,10 +176,6 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
         <Printer className="h-4 w-4" />
         Printer
       </Button>
-      <Button variant="secondary" size="sm" onClick={() => setPrintQueueOpen(true)} aria-label={`${unresolvedPrintJobs} unresolved print jobs`}>
-        <Printer className="h-4 w-4" />
-        Queue{unresolvedPrintJobs > 0 ? ` (${unresolvedPrintJobs})` : ''}
-      </Button>
       {fullscreenButton}
     </>
   )
@@ -242,7 +235,6 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
             : 'h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] md:h-[calc(100dvh-7rem)]',
       )}
     >
-      <POSPrintQueueWorker />
       {!posFullscreen && !terminalActive && (
         <PageHeader
           title="POS System"
@@ -323,7 +315,6 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
           </div>
         </div>
       )}
-      {printQueueOpen && <POSPrintQueueModal onClose={() => setPrintQueueOpen(false)} />}
     </div>
   )
 }
