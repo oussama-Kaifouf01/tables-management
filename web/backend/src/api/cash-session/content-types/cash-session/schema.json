@@ -12,6 +12,7 @@
   "attributes": {
     "bookosId": { "type": "string", "unique": true, "required": true },
     "terminalId": { "type": "string" },
+    "terminalName": { "type": "string" },
     "openingFloat": { "type": "decimal" },
     "closingCash": { "type": "decimal" },
     "expectedCash": { "type": "decimal" },

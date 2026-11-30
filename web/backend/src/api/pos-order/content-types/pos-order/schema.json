@@ -24,6 +24,8 @@
     "closedAt": { "type": "datetime" },
     "orderNumber": { "type": "integer" },
     "orderNumberDate": { "type": "string" },
+    "terminalId": { "type": "string" },
+    "terminalName": { "type": "string" },
     "kitchenPrintedAt": { "type": "datetime" },
     "kitchenPrintConfirmedAt": { "type": "datetime" },
     "kitchenPrintProtocolVersion": { "type": "integer" },

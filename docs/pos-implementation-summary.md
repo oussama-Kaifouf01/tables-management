@@ -144,6 +144,12 @@ automatic retry. A history entry whose identifier is still local displays
 `Saved locally`; it is not yet available to another device or to restaurant-wide
 cloud analytics.
 
+Every newly synchronized order records the immutable paired POS device ID and a
+display-name snapshot. An enrolled terminal sees its own history by default;
+an administrator can use **All POS systems** or filter history and analytics by
+an individual terminal. Records created before terminal attribution was added
+remain visible to administrators as legacy/unassigned records.
+
 Lifecycle timestamps are designed as camera replay anchors. They can represent events such as order creation, submission, payment, item cancellation, refund, and order cancellation.
 
 ## Reports, expenses, and cash drawer
@@ -160,6 +166,9 @@ POS reporting was simplified around operational cash rather than tax/tip account
 - cash sales affect expected drawer cash;
 - card and wallet payments do not enter the physical cash drawer;
 - cash-paid expenses reduce expected drawer cash automatically;
+- opening float, payments, expenses, expected cash, and variance are attributed
+  to an individual paired POS drawer, allowing multiple drawers to remain open
+  and reconcile independently;
 - expenses support create, edit, and delete operations;
 - top-selling products are available with a category grouping option;
 - cash variance is calculated from starting cash, cash movements, expenses, and the declared closing amount.

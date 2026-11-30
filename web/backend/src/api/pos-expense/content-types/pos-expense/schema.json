@@ -9,6 +9,8 @@
     "amount": { "type": "decimal", "required": true, "min": 0.01 },
     "paidFrom": { "type": "enumeration", "enum": ["cash", "card", "other"], "default": "cash" },
     "occurredAt": { "type": "datetime", "required": true },
+    "terminalId": { "type": "string" },
+    "terminalName": { "type": "string" },
     "restaurant": { "type": "relation", "relation": "manyToOne", "target": "api::restaurant.restaurant" }
   }
 }

@@ -39,7 +39,7 @@ export default (_config: unknown, { strapi }: { strapi: any }) => async (ctx: an
 
   const device = await strapi.documents('api::pos-device.pos-device').findOne({
     documentId: payload.posDeviceId,
-    fields: ['documentId', 'status', 'tokenVersion'],
+    fields: ['documentId', 'deviceName', 'status', 'tokenVersion'],
     populate: { restaurant: { fields: ['documentId'] } },
   });
   if (!device || device.status !== 'active' || Number(device.tokenVersion) !== Number(payload.tokenVersion)) {
@@ -52,6 +52,6 @@ export default (_config: unknown, { strapi }: { strapi: any }) => async (ctx: an
     ctx.body = { error: { status: 401, name: 'UnauthorizedError', message: 'POS device restaurant scope is invalid.' } };
     return;
   }
-  ctx.state.posDevice = { documentId: device.documentId, restaurantId: payload.restaurantId };
+  ctx.state.posDevice = { documentId: device.documentId, deviceName: device.deviceName, restaurantId: payload.restaurantId };
   await next();
 };

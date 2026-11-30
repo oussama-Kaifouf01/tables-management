@@ -16,12 +16,12 @@ export interface POSDevice {
   restaurant: { documentId: string; name: string } | null
 }
 
-export function usePOSDevices() {
+export function usePOSDevices(enabled = true) {
   const restaurantId = useAppStore((state) => state.restaurantId)
   return useQuery({
     queryKey: ['pos-devices', restaurantId],
-    queryFn: () => strapiGet<POSDevice[]>('/api/pos-devices'),
-    enabled: !!restaurantId,
+    queryFn: () => strapiGet<POSDevice[]>('/api/pos-devices', { restaurantId }),
+    enabled: enabled && !!restaurantId,
     staleTime: 10_000,
   })
 }

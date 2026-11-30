@@ -186,8 +186,9 @@ export default {
   async listDevices(ctx: any) {
     const userId = ctx.state.user?.id;
     if (!userId) return ctx.unauthorized();
+    const restaurantId = String(ctx.query?.restaurantId ?? '').trim();
     const devices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
-      filters: { user: { id: { $eq: userId } } },
+      filters: { user: { id: { $eq: userId } }, ...(restaurantId ? { restaurant: { documentId: { $eq: restaurantId } } } : {}) },
       fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'permissions', 'lastSeenAt', 'createdAt'],
       populate: { restaurant: { fields: ['documentId', 'name'] } },
       sort: ['createdAt:desc'],

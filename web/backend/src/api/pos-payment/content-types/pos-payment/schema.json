@@ -27,6 +27,7 @@
     },
     "tipAmount": { "type": "decimal", "default": 0 },
     "processedAt": { "type": "datetime" },
+    "terminalId": { "type": "string" },
     "order": {
       "type": "relation",
       "relation": "manyToOne",

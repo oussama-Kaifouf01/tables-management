@@ -28,6 +28,18 @@ import { normalizeMenuItem, normalizeMenuItems } from '@/lib/utils/pos'
 import { toast } from 'sonner'
 import { startLocalOrderRecording, stopLocalOrderRecording } from '@/lib/pos/localVideoRecorder'
 
+function enrolledTerminalIdentity(): { terminalId: string | null; terminalName: string | null } {
+  try {
+    const device = JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')
+    return {
+      terminalId: String(device?.documentId ?? '').trim() || null,
+      terminalName: String(device?.deviceName ?? '').trim() || null,
+    }
+  } catch {
+    return { terminalId: null, terminalName: null }
+  }
+}
+
 // ── Tax class → rate helper ────────────────────────────────────────────────────
 export const TAX_CLASS_RATE: Record<string, number> = {
   standard: 0.2,
@@ -596,22 +608,22 @@ export function useRefundPOSPayment() {
   })
 }
 
-export function usePOSCashDrawer() {
-  return useQuery({ queryKey: ['pos-cash-drawer'], queryFn: () => strapiGet<POSCashDrawer>('/api/pos/cash-drawer'), refetchInterval: 30_000 })
+export function usePOSCashDrawer(terminalId?: string) {
+  return useQuery({ queryKey: ['pos-cash-drawer', terminalId ?? 'self'], queryFn: () => strapiGet<POSCashDrawer>('/api/pos/cash-drawer', terminalId ? { terminalId } : undefined), refetchInterval: 30_000 })
 }
 
-export function useOpenPOSCashSession() {
+export function useOpenPOSCashSession(terminalId?: string) {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (openingFloat: number) => strapiPost('/api/pos/cash-sessions/open', { openingFloat }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Cash drawer opened') }, onError: (error: Error) => toast.error(error.message) })
+  return useMutation({ mutationFn: (openingFloat: number) => strapiPost('/api/pos/cash-sessions/open', { openingFloat, ...(terminalId ? { terminalId } : {}) }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Cash drawer opened') }, onError: (error: Error) => toast.error(error.message) })
 }
 
-export function usePOSExpenses(date: string) {
-  return useQuery({ queryKey: ['pos-expenses', date], queryFn: () => strapiGet<POSExpense[]>('/api/pos/expenses', { date }) })
+export function usePOSExpenses(date: string, terminalId?: string) {
+  return useQuery({ queryKey: ['pos-expenses', date, terminalId ?? 'self'], queryFn: () => strapiGet<POSExpense[]>('/api/pos/expenses', { date, ...(terminalId ? { terminalId } : {}) }) })
 }
 
-export function useCreatePOSExpense() {
+export function useCreatePOSExpense(terminalId?: string) {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (data: Omit<POSExpense, 'documentId'>) => strapiPost('/api/pos/expenses', data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Expense saved') }, onError: (error: Error) => toast.error(error.message) })
+  return useMutation({ mutationFn: (data: Omit<POSExpense, 'documentId'>) => strapiPost('/api/pos/expenses', { ...data, ...(terminalId ? { terminalId } : {}) }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Expense saved') }, onError: (error: Error) => toast.error(error.message) })
 }
 
 export function useUpdatePOSExpense() {
@@ -635,6 +647,7 @@ export function useCreatePOSOrder() {
       const orderNumber = localOrders
         .filter((order) => order.orderNumberDate === orderNumberDate)
         .reduce((highest, order) => Math.max(highest, Number(order.orderNumber) || 0), 0) + 1
+      const terminal = enrolledTerminalIdentity()
       const tableRecord = data.tableDocumentId ? await db.floorTables.get(data.tableDocumentId) : null
       const tempOrder: POSOrder = {
         id: -1,
@@ -643,6 +656,8 @@ export function useCreatePOSOrder() {
         bookosId: `pos-${crypto.randomUUID()}`,
         orderNumber,
         orderNumberDate,
+        terminalId: terminal.terminalId,
+        terminalName: terminal.terminalName,
         status: 'open',
         covers: data.covers ?? null,
         notes: data.notes ?? '',
@@ -1091,12 +1106,12 @@ export function useUpdateOrderItemStatus() {
 
 // ── Reports ────────────────────────────────────────────────────────────────────
 
-export function useEndOfDayReport(date: string, enabled: boolean) {
+export function useEndOfDayReport(date: string, enabled: boolean, terminalId?: string) {
   const restaurantId = useAppStore((s) => s.restaurantId)
   return useQuery({
-    queryKey: ['pos-report-eod', restaurantId, date],
+    queryKey: ['pos-report-eod', restaurantId, date, terminalId ?? 'all'],
     queryFn: () =>
-      strapiGet<EndOfDayReport>(`/api/pos/reports/end-of-day`, { date }),
+      strapiGet<EndOfDayReport>(`/api/pos/reports/end-of-day`, { date, ...(terminalId ? { terminalId } : {}) }),
     enabled: enabled && !!restaurantId && !!date,
     staleTime: 60_000,
   })

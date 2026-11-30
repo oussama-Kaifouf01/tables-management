@@ -122,6 +122,7 @@ export interface POSPayment {
   status: 'pending' | 'completed' | 'failed' | 'refunded'
   tipAmount: number
   processedAt: string
+  terminalId?: string | null
   clientRequestId?: string | null
   syncRevision?: number
 }
@@ -139,6 +140,8 @@ export interface POSOrder {
   closedAt: string | null
   orderNumber?: number | null
   orderNumberDate?: string | null
+  terminalId?: string | null
+  terminalName?: string | null
   kitchenPrintedAt?: string | null
   kitchenPrintConfirmedAt?: string | null
   kitchenPrintProtocolVersion?: number | null
@@ -193,8 +196,8 @@ export interface EndOfDayReport {
   topCategories: { categoryId: string; name: string; qty: number; revenue: number }[]
 }
 
-export interface POSExpense { documentId: string; description: string; category?: string | null; amount: number; paidFrom: 'cash' | 'card' | 'other'; occurredAt: string }
-export interface POSCashDrawer { session: null | { documentId: string; openingFloat: number; openedAt: string }; openingCash: number; cashSales: number; cardSales: number; cashExpenses: number; expectedCash: number }
+export interface POSExpense { documentId: string; description: string; category?: string | null; amount: number; paidFrom: 'cash' | 'card' | 'other'; occurredAt: string; terminalId?: string | null; terminalName?: string | null }
+export interface POSCashDrawer { session: null | { documentId: string; terminalId?: string | null; terminalName?: string | null; openingFloat: number; openedAt: string }; openingCash: number; cashSales: number; cardSales: number; cashExpenses: number; expectedCash: number }
 
 export interface BookingPreOrderItem {
   id: number

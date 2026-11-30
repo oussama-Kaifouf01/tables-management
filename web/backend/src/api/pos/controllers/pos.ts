@@ -72,6 +72,15 @@ function toMoneyNumber(value: unknown): number {
   return Number.isFinite(numberValue) ? Math.round(numberValue * 100) / 100 : 0;
 }
 
+function terminalIdentity(ctx: any) {
+  const requestedId = String(ctx.request.body?.terminalId ?? ctx.query?.terminalId ?? '').trim();
+  const requestedName = String(ctx.request.body?.terminalName ?? '').trim();
+  return {
+    id: String(ctx.state.posDevice?.documentId ?? requestedId).trim() || null,
+    name: String(ctx.state.posDevice?.deviceName ?? requestedName).trim() || null,
+  };
+}
+
 async function assertPosEnabled(ctx: any, strapiInstance: any) {
   const deviceRestaurantId = ctx.state.posDevice?.restaurantId;
   const restaurants = await strapiInstance
@@ -410,6 +419,10 @@ export default {
     if (qFilters.status) {
       filters.status = qFilters.status;
     }
+    const requestedTerminalId = ctx.state.posDevice?.documentId ?? ctx.query?.terminalId;
+    if (requestedTerminalId) {
+      filters.terminalId = { $eq: String(requestedTerminalId) };
+    }
 
     const orders = await strapi.documents('api::pos-order.pos-order').findMany({
       filters,
@@ -438,6 +451,7 @@ export default {
     // so already-persisted queues can recover after this deployment.
     const tableDocumentId = String(rawTableDocumentId ?? '').trim() || null;
     const bookingDocumentId = String(rawBookingDocumentId ?? '').trim() || null;
+    const terminal = terminalIdentity(ctx);
     const serviceMode = rawServiceMode ?? (tableDocumentId ? 'table' : 'counter');
     if (!['table', 'counter', 'takeaway'].includes(serviceMode)) {
       return ctx.badRequest('Invalid serviceMode');
@@ -497,6 +511,8 @@ export default {
         openedAt: new Date().toISOString(),
         ...sequence,
         serviceMode,
+        terminalId: terminal.id,
+        terminalName: terminal.name,
         restaurant: restaurant.documentId,
         table: tableDocumentId,
         booking: bookingDocumentId,
@@ -504,7 +520,7 @@ export default {
       },
     });
 
-    writeAuditLog(strapi, restaurant.documentId, 'ORDER_CREATED', 'pos-order', order.documentId, null, { status: 'open' });
+    writeAuditLog(strapi, restaurant.documentId, 'ORDER_CREATED', 'pos-order', order.documentId, null, { status: 'open' }, terminal.id ?? undefined);
 
     ctx.status = 201;
     return ctx.send({ data: order });
@@ -589,7 +605,7 @@ export default {
       data: updateData,
     });
 
-    writeAuditLog(strapi, restaurant.documentId, 'ORDER_STATUS_CHANGED', 'pos-order', ctx.params.id, before, { status: newStatus });
+    writeAuditLog(strapi, restaurant.documentId, 'ORDER_STATUS_CHANGED', 'pos-order', ctx.params.id, before, { status: newStatus }, terminalIdentity(ctx).id ?? undefined);
 
     return ctx.send({ data: updated });
   },
@@ -655,7 +671,7 @@ export default {
       });
     }
 
-    writeAuditLog(strapi, restaurant.documentId, 'SENT_TO_KITCHEN', 'pos-order', ctx.params.id, null, { sentCount: pendingItems.length });
+    writeAuditLog(strapi, restaurant.documentId, 'SENT_TO_KITCHEN', 'pos-order', ctx.params.id, null, { sentCount: pendingItems.length }, terminalIdentity(ctx).id ?? undefined);
 
     return ctx.send({ data: { sentCount: pendingItems.length, shouldPrint, kitchenTicket } });
   },
@@ -716,7 +732,7 @@ export default {
       data: { status: 'voided', closedAt: now },
     });
 
-    writeAuditLog(strapi, restaurant.documentId, 'ORDER_VOIDED', 'pos-order', ctx.params.id, before, { status: 'voided' });
+    writeAuditLog(strapi, restaurant.documentId, 'ORDER_VOIDED', 'pos-order', ctx.params.id, before, { status: 'voided' }, terminalIdentity(ctx).id ?? undefined);
 
     return ctx.send({ data: updated });
   },
@@ -781,6 +797,7 @@ export default {
     }
 
     const bookosId = `ppay-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const terminal = terminalIdentity(ctx);
     const payment = await strapi.documents('api::pos-payment.pos-payment').create({
       data: {
         bookosId,
@@ -791,6 +808,7 @@ export default {
         clientRequestId: clientRequestId ? String(clientRequestId) : null,
         status: 'completed',
         processedAt: new Date().toISOString(),
+        terminalId: terminal.id ?? order.terminalId ?? null,
         order: orderDocumentId,
         restaurant: restaurant.documentId,
       },
@@ -812,7 +830,7 @@ export default {
       data: updateData,
     });
 
-    writeAuditLog(strapi, restaurant.documentId, 'PAYMENT_PROCESSED', 'pos-payment', payment.documentId, null, { amount, tenderType, orderStatus: newOrderStatus });
+    writeAuditLog(strapi, restaurant.documentId, 'PAYMENT_PROCESSED', 'pos-payment', payment.documentId, null, { amount, tenderType, orderStatus: newOrderStatus }, terminal.id ?? order.terminalId);
 
     ctx.status = 201;
     return ctx.send({ data: { payment, orderStatus: newOrderStatus, totals } });
@@ -861,7 +879,7 @@ export default {
       }
     }
 
-    writeAuditLog(strapi, restaurant.documentId, 'PAYMENT_REFUNDED', 'pos-payment', ctx.params.id, before, { status: 'refunded' });
+    writeAuditLog(strapi, restaurant.documentId, 'PAYMENT_REFUNDED', 'pos-payment', ctx.params.id, before, { status: 'refunded' }, terminalIdentity(ctx).id ?? undefined);
 
     return ctx.send({ data: updated });
   },
@@ -870,12 +888,14 @@ export default {
   async openCashSession(ctx: any) {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
+    const terminal = terminalIdentity(ctx);
 
     // Check for existing open session
     const existing = await strapi.documents('api::cash-session.cash-session').findMany({
       filters: {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         closedAt: { $null: true },
+        ...(terminal.id ? { terminalId: { $eq: terminal.id } } : {}),
       },
       fields: ['documentId'],
       pagination: { pageSize: 1 },
@@ -884,7 +904,7 @@ export default {
       return ctx.badRequest('A cash session is already open. Close it before opening a new one.');
     }
 
-    const { terminalId, openingFloat } = ctx.request.body ?? {};
+    const { openingFloat } = ctx.request.body ?? {};
     if (openingFloat === undefined || openingFloat === null) {
       return ctx.badRequest('openingFloat is required');
     }
@@ -893,14 +913,15 @@ export default {
     const session = await strapi.documents('api::cash-session.cash-session').create({
       data: {
         bookosId,
-        terminalId: terminalId ?? null,
+        terminalId: terminal.id,
+        terminalName: terminal.name,
         openingFloat: parseFloat(String(openingFloat)),
         openedAt: new Date().toISOString(),
         restaurant: restaurant.documentId,
       },
     });
 
-    writeAuditLog(strapi, restaurant.documentId, 'CASH_SESSION_OPENED', 'cash-session', session.documentId, null, { openingFloat });
+    writeAuditLog(strapi, restaurant.documentId, 'CASH_SESSION_OPENED', 'cash-session', session.documentId, null, { openingFloat }, terminal.id ?? undefined);
 
     ctx.status = 201;
     return ctx.send({ data: session });
@@ -910,11 +931,13 @@ export default {
   async closeCashSession(ctx: any) {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
+    const terminal = terminalIdentity(ctx);
 
     const sessions = await strapi.documents('api::cash-session.cash-session').findMany({
       filters: {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         closedAt: { $null: true },
+        ...(terminal.id ? { terminalId: { $eq: terminal.id } } : {}),
       },
       pagination: { pageSize: 1 },
     });
@@ -933,6 +956,7 @@ export default {
         tenderType: { $eq: 'cash' },
         status: { $eq: 'completed' },
         processedAt: { $gte: session.openedAt },
+        ...(session.terminalId ? { terminalId: { $eq: session.terminalId } } : {}),
       },
       fields: ['amount'],
       pagination: { pageSize: 10000 },
@@ -946,6 +970,7 @@ export default {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         paidFrom: { $eq: 'cash' },
         occurredAt: { $gte: session.openedAt },
+        ...(session.terminalId ? { terminalId: { $eq: session.terminalId } } : {}),
       },
       fields: ['amount'], pagination: { pageSize: 10000 },
     });
@@ -965,7 +990,7 @@ export default {
       },
     });
 
-    writeAuditLog(strapi, restaurant.documentId, 'CASH_SESSION_CLOSED', 'cash-session', session.documentId, { openingFloat: session.openingFloat }, { closingCash: closing, expectedCash, variance });
+    writeAuditLog(strapi, restaurant.documentId, 'CASH_SESSION_CLOSED', 'cash-session', session.documentId, { openingFloat: session.openingFloat }, { closingCash: closing, expectedCash, variance }, session.terminalId ?? undefined);
 
     return ctx.send({ data: updated });
   },
@@ -974,11 +999,13 @@ export default {
   async currentCashSession(ctx: any) {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
+    const terminal = terminalIdentity(ctx);
 
     const sessions = await strapi.documents('api::cash-session.cash-session').findMany({
       filters: {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         closedAt: { $null: true },
+        ...(terminal.id ? { terminalId: { $eq: terminal.id } } : {}),
       },
       pagination: { pageSize: 1 },
     });
@@ -989,15 +1016,16 @@ export default {
   async cashDrawer(ctx: any) {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
+    const terminal = terminalIdentity(ctx);
     const sessions = await strapi.documents('api::cash-session.cash-session').findMany({
-      filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, closedAt: { $null: true } },
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, closedAt: { $null: true }, ...(terminal.id ? { terminalId: { $eq: terminal.id } } : {}) },
       sort: ['openedAt:desc'], pagination: { pageSize: 1 },
     });
     const session = sessions?.[0] ?? null;
     if (!session) return ctx.send({ data: { session: null, openingCash: 0, cashSales: 0, cashExpenses: 0, expectedCash: 0, cardSales: 0 } });
     const [payments, expenses] = await Promise.all([
-      strapi.documents('api::pos-payment.pos-payment').findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, status: { $eq: 'completed' }, processedAt: { $gte: session.openedAt } }, fields: ['amount', 'tenderType'], pagination: { pageSize: 10000 } }),
-      strapi.documents(POS_EXPENSE_UID).findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, occurredAt: { $gte: session.openedAt } }, pagination: { pageSize: 10000 } }),
+      strapi.documents('api::pos-payment.pos-payment').findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, status: { $eq: 'completed' }, processedAt: { $gte: session.openedAt }, ...(session.terminalId ? { terminalId: { $eq: session.terminalId } } : {}) }, fields: ['amount', 'tenderType'], pagination: { pageSize: 10000 } }),
+      strapi.documents(POS_EXPENSE_UID).findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, occurredAt: { $gte: session.openedAt }, ...(session.terminalId ? { terminalId: { $eq: session.terminalId } } : {}) }, pagination: { pageSize: 10000 } }),
     ]);
     const openingCash = toMoneyNumber(session.openingFloat);
     const cashSales = toMoneyNumber((payments ?? []).filter((p: any) => p.tenderType === 'cash').reduce((sum: number, p: any) => sum + Number(p.amount), 0));
@@ -1008,9 +1036,10 @@ export default {
 
   async listExpenses(ctx: any) {
     const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    const terminal = terminalIdentity(ctx);
     const date = String(ctx.query.date ?? new Date().toISOString().slice(0, 10));
     const rows = await strapi.documents(POS_EXPENSE_UID).findMany({
-      filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, occurredAt: { $gte: `${date}T00:00:00.000Z`, $lte: `${date}T23:59:59.999Z` } },
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, occurredAt: { $gte: `${date}T00:00:00.000Z`, $lte: `${date}T23:59:59.999Z` }, ...(terminal.id ? { terminalId: { $eq: terminal.id } } : {}) },
       sort: ['occurredAt:desc'], pagination: { pageSize: 1000 },
     });
     return ctx.send({ data: rows });
@@ -1018,11 +1047,12 @@ export default {
 
   async createExpense(ctx: any) {
     const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
+    const terminal = terminalIdentity(ctx);
     const { description, category, amount, paidFrom, occurredAt } = ctx.request.body ?? {};
     if (!String(description ?? '').trim()) return ctx.badRequest('Description is required');
     if (!(Number(amount) > 0)) return ctx.badRequest('Amount must be greater than zero');
-    const row = await strapi.documents(POS_EXPENSE_UID).create({ data: { description: String(description).trim(), category: String(category ?? '').trim() || null, amount: Number(amount), paidFrom: ['cash', 'card', 'other'].includes(paidFrom) ? paidFrom : 'cash', occurredAt: occurredAt ?? new Date().toISOString(), restaurant: restaurant.documentId } });
-    writeAuditLog(strapi, restaurant.documentId, 'EXPENSE_CREATED', 'pos-expense', row.documentId, null, { description, amount, paidFrom });
+    const row = await strapi.documents(POS_EXPENSE_UID).create({ data: { description: String(description).trim(), category: String(category ?? '').trim() || null, amount: Number(amount), paidFrom: ['cash', 'card', 'other'].includes(paidFrom) ? paidFrom : 'cash', occurredAt: occurredAt ?? new Date().toISOString(), terminalId: terminal.id, terminalName: terminal.name, restaurant: restaurant.documentId } });
+    writeAuditLog(strapi, restaurant.documentId, 'EXPENSE_CREATED', 'pos-expense', row.documentId, null, { description, amount, paidFrom }, terminal.id ?? undefined);
     return ctx.send({ data: row });
   },
 
@@ -1363,6 +1393,7 @@ export default {
       filters: {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         openedAt: { $gte: start, $lte: end },
+        ...((ctx.state.posDevice?.documentId ?? ctx.query.terminalId) ? { terminalId: { $eq: String(ctx.state.posDevice?.documentId ?? ctx.query.terminalId) } } : {}),
       },
       populate: {
         orderItems: { populate: { menuItem: { fields: ['documentId', 'name'], populate: { category: { fields: ['documentId', 'name'] } } } } },

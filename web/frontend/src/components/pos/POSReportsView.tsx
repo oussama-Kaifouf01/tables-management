@@ -36,10 +36,16 @@ import { strapiPost } from '@/lib/strapi'
 import { getLocalOrderReplay, getLocalRecorderConfig } from '@/lib/pos/localVideoRecorder'
 import { syncService } from '@/lib/sync/SyncService'
 import { queueManager } from '@/lib/sync/QueueManager'
+import { usePOSDevices } from '@/lib/queries/usePOSDevices'
 
 type ReportTab = 'history' | 'analytics'
 
 const TODAY = format(new Date(), 'yyyy-MM-dd')
+
+function localTerminalId() {
+  try { return String(JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')?.documentId ?? '') }
+  catch { return '' }
+}
 
 function orderTotal(order: POSOrder) {
   return (order.orderItems ?? [])
@@ -60,8 +66,11 @@ const STATUS_STYLE: Record<POSOrderStatus, { label: string; color: string }> = {
 
 function HistoryTab() {
   const [date, setDate] = useState(TODAY)
+  const [terminalId, setTerminalId] = useState(() => localTerminalId())
   const [syncing, setSyncing] = useState(false)
   const queryClient = useQueryClient()
+  const enrolledTerminalId = localTerminalId()
+  const devicesQuery = usePOSDevices(!enrolledTerminalId)
   const currency = usePOSCurrency()
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const isToday = date === TODAY
@@ -74,12 +83,18 @@ function HistoryTab() {
   const reopenDay = useReopenPOSDay()
 
   const orders: POSOrder[] = (ordersResp as any)?.data ?? []
+  const terminals = useMemo(() => {
+    const byId = new Map<string, string>()
+    for (const device of devicesQuery.data?.data ?? []) if (device.status === 'active') byId.set(device.documentId, device.deviceName)
+    for (const order of orders) if (order.terminalId) byId.set(order.terminalId, order.terminalName || `POS ${order.terminalId.slice(-6)}`)
+    return [...byId.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [devicesQuery.data, orders])
   const session  = (sessionResp as any)?.data
   const isClosed = session?.status === 'closed'
 
   const sorted = useMemo(
-    () => [...orders].sort((a, b) => (b.openedAt > a.openedAt ? 1 : -1)),
-    [orders],
+    () => orders.filter((order) => !terminalId || order.terminalId === terminalId).sort((a, b) => (b.openedAt > a.openedAt ? 1 : -1)),
+    [orders, terminalId],
   )
   const selected = sorted.find((order) => order.documentId === selectedId) ?? sorted[0] ?? null
 
@@ -114,6 +129,10 @@ function HistoryTab() {
           <label className="text-sm text-[var(--color-text-secondary)]">Orders</label>
           <input type="date" value={date} max={TODAY} onChange={(e) => setDate(e.target.value)} className="px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)]" />
           {!isToday && <Button variant="secondary" size="sm" onClick={() => setDate(TODAY)}>Today</Button>}
+          <select value={terminalId} onChange={(event) => setTerminalId(event.target.value)} className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-1.5 text-sm text-[var(--color-text-primary)]">
+            {!localTerminalId() && <option value="">All POS systems</option>}
+            {terminals.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
           <Button variant="secondary" size="sm" onClick={() => void forceSync()} disabled={syncing}>
             <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
             {syncing ? 'Syncing…' : 'Force sync'}
@@ -155,7 +174,7 @@ function HistoryOrderRow({ order, selected, money, onClick }: { order: POSOrder;
   const unpaid = total > paid + 0.009 && order.status !== 'voided'
   return <button type="button" onClick={onClick} className={`flex w-full items-center gap-3 border-b border-[var(--color-border-subtle)] p-3 text-left last:border-0 ${selected ? 'bg-[var(--color-accent-amber-dim)]' : 'hover:bg-[var(--color-bg-elevated)]'}`}>
     <div className="w-12 shrink-0 text-sm font-bold tabular-nums text-[var(--color-text-primary)]">{format(new Date(order.openedAt), 'HH:mm')}</div>
-    <div className="min-w-0 flex-1"><p className="truncate font-bold text-[var(--color-text-primary)]">{order.table?.name ?? (order.serviceMode === 'takeaway' ? 'Takeaway' : 'Counter sale')}</p><p className="text-xs text-[var(--color-text-muted)]">{order.orderItems?.filter((item) => item.status !== 'voided').length ?? 0} lines · {money(total)}</p></div>
+    <div className="min-w-0 flex-1"><p className="truncate font-bold text-[var(--color-text-primary)]">{order.table?.name ?? (order.serviceMode === 'takeaway' ? 'Takeaway' : 'Counter sale')}</p><p className="text-xs text-[var(--color-text-muted)]">{order.orderItems?.filter((item) => item.status !== 'voided').length ?? 0} lines · {money(total)} · {order.terminalName || 'Legacy/unassigned POS'}</p></div>
     <div className="flex flex-col items-end gap-1">{unpaid ? <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-bold text-red-400">NOT PAID</span> : <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE[order.status].color}`}>{STATUS_STYLE[order.status].label}</span>}<ChevronRight className="h-4 w-4 text-[var(--color-text-muted)]" /></div>
   </button>
 }
@@ -282,14 +301,25 @@ function KpiCard({ label, value, icon: Icon, color }: { label: string; value: st
 function AnalyticsTab() {
   const currency = usePOSCurrency()
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
-  const { data: eodResp, isLoading } = useEndOfDayReport(TODAY, true)
+  const [terminalId, setTerminalId] = useState(() => localTerminalId())
+  const enrolledTerminalId = localTerminalId()
+  const devicesQuery = usePOSDevices(!enrolledTerminalId)
+  const { data: ordersResp } = usePOSOrders(TODAY)
+  const reportOrders = ((ordersResp as any)?.data ?? []) as POSOrder[]
+  const terminals = useMemo(() => {
+    const byId = new Map<string, string>()
+    for (const device of devicesQuery.data?.data ?? []) if (device.status === 'active') byId.set(device.documentId, device.deviceName)
+    for (const order of reportOrders) if (order.terminalId) byId.set(order.terminalId, order.terminalName || `POS ${order.terminalId.slice(-6)}`)
+    return [...byId.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [devicesQuery.data, reportOrders])
+  const { data: eodResp, isLoading } = useEndOfDayReport(TODAY, true, terminalId || undefined)
   const eod = (eodResp as any)?.data
-  const { data: drawerResp } = usePOSCashDrawer()
+  const { data: drawerResp } = usePOSCashDrawer(terminalId || undefined)
   const drawer = (drawerResp as any)?.data
-  const { data: expensesResp } = usePOSExpenses(TODAY)
+  const { data: expensesResp } = usePOSExpenses(TODAY, terminalId || undefined)
   const expenses = ((expensesResp as any)?.data ?? []) as any[]
-  const openDrawer = useOpenPOSCashSession()
-  const createExpense = useCreatePOSExpense()
+  const openDrawer = useOpenPOSCashSession(terminalId || undefined)
+  const createExpense = useCreatePOSExpense(terminalId || undefined)
   const updateExpense = useUpdatePOSExpense()
   const deleteExpense = useDeletePOSExpense()
   const [openingCash, setOpeningCash] = useState('')
@@ -321,19 +351,27 @@ function AnalyticsTab() {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <label className="text-sm font-medium text-[var(--color-text-secondary)]">POS system</label>
+        <select value={terminalId} onChange={(event) => setTerminalId(event.target.value)} className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
+          {!localTerminalId() && <option value="">All POS systems</option>}
+          {terminals.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </div>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         <KpiCard label="Orders"        value={String(eod.totalOrders)}      icon={Receipt}    color="bg-blue-500/10 text-blue-400" />
         <KpiCard label="Sales" value={money(eod.grossRevenue)} icon={TrendingUp} color="bg-green-500/10 text-green-400" />
         <KpiCard label="Cash in drawer" value={money(drawer?.expectedCash ?? 0)} icon={DollarSign} color="bg-amber-500/10 text-amber-400" />
       </div>
 
-      <Card><CardHeader><CardTitle className="flex items-center gap-2"><WalletCards className="h-5 w-5" /> Cash drawer</CardTitle></CardHeader><CardContent>
-        {!drawer?.session ? <div className="flex max-w-md gap-2"><input value={openingCash} onChange={(event) => setOpeningCash(event.target.value)} inputMode="decimal" placeholder="Starting cash" className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-[var(--color-text-primary)]" /><Button disabled={!(Number(openingCash) >= 0)} onClick={() => openDrawer.mutate(Number(openingCash))}>Open drawer</Button></div> : <div className="grid gap-3 sm:grid-cols-4"><KpiCard label="Starting cash" value={money(drawer.openingCash)} icon={DollarSign} color="bg-zinc-500/10" /><KpiCard label="Cash sales" value={money(drawer.cashSales)} icon={DollarSign} color="bg-green-500/10 text-green-400" /><KpiCard label="Cash expenses" value={`−${money(drawer.cashExpenses)}`} icon={DollarSign} color="bg-red-500/10 text-red-400" /><KpiCard label="Expected cash" value={money(drawer.expectedCash)} icon={DollarSign} color="bg-amber-500/10 text-amber-400" /></div>}
+      <Card><CardHeader><CardTitle className="flex items-center gap-2"><WalletCards className="h-5 w-5" /> Cash drawer{drawer?.session?.terminalName ? ` · ${drawer.session.terminalName}` : ''}</CardTitle></CardHeader><CardContent>
+        {!terminalId && !localTerminalId() ? <p className="text-sm text-[var(--color-text-muted)]">Select a POS system to inspect or open its individual cash drawer.</p> : !drawer?.session ? <div className="flex max-w-md gap-2"><input value={openingCash} onChange={(event) => setOpeningCash(event.target.value)} inputMode="decimal" placeholder="Starting cash" className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-[var(--color-text-primary)]" /><Button disabled={!(Number(openingCash) >= 0)} onClick={() => openDrawer.mutate(Number(openingCash))}>Open drawer</Button></div> : <div className="grid gap-3 sm:grid-cols-4"><KpiCard label="Starting cash" value={money(drawer.openingCash)} icon={DollarSign} color="bg-zinc-500/10" /><KpiCard label="Cash sales" value={money(drawer.cashSales)} icon={DollarSign} color="bg-green-500/10 text-green-400" /><KpiCard label="Cash expenses" value={`−${money(drawer.cashExpenses)}`} icon={DollarSign} color="bg-red-500/10 text-red-400" /><KpiCard label="Expected cash" value={money(drawer.expectedCash)} icon={DollarSign} color="bg-amber-500/10 text-amber-400" /></div>}
         <p className="mt-3 text-xs text-[var(--color-text-muted)]">Card and wallet sales ({money(drawer?.cardSales ?? 0)}) are reported separately and never added to the physical drawer.</p>
       </CardContent></Card>
 
       <Card><CardHeader><CardTitle>Expenses</CardTitle></CardHeader><CardContent className="space-y-3">
-        <div className="grid gap-2 md:grid-cols-[1fr_160px_120px_120px_auto]"><input placeholder="Description" value={expenseDraft.description} onChange={(e) => setExpenseDraft((d) => ({ ...d, description: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><input placeholder="Category" value={expenseDraft.category} onChange={(e) => setExpenseDraft((d) => ({ ...d, category: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><input placeholder="Amount" inputMode="decimal" value={expenseDraft.amount} onChange={(e) => setExpenseDraft((d) => ({ ...d, amount: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><select value={expenseDraft.paidFrom} onChange={(e) => setExpenseDraft((d) => ({ ...d, paidFrom: e.target.value as any }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-2"><option value="cash">Cash</option><option value="card">Card</option><option value="other">Other</option></select><Button disabled={!expenseDraft.description.trim() || !(Number(expenseDraft.amount) > 0)} onClick={() => { const payload = { description: expenseDraft.description, category: expenseDraft.category, amount: Number(expenseDraft.amount), paidFrom: expenseDraft.paidFrom, occurredAt: new Date().toISOString() }; if (expenseDraft.documentId) updateExpense.mutate({ documentId: expenseDraft.documentId, ...payload }); else createExpense.mutate(payload); setExpenseDraft({ documentId: '', description: '', category: '', amount: '', paidFrom: 'cash' }) }}><PlusCircle className="h-4 w-4" />{expenseDraft.documentId ? 'Update' : 'Add'}</Button></div>
+        {!terminalId && !localTerminalId() && <p className="text-xs text-[var(--color-text-muted)]">Select a POS system before recording a drawer expense.</p>}
+        <div className="grid gap-2 md:grid-cols-[1fr_160px_120px_120px_auto]"><input placeholder="Description" value={expenseDraft.description} onChange={(e) => setExpenseDraft((d) => ({ ...d, description: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><input placeholder="Category" value={expenseDraft.category} onChange={(e) => setExpenseDraft((d) => ({ ...d, category: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><input placeholder="Amount" inputMode="decimal" value={expenseDraft.amount} onChange={(e) => setExpenseDraft((d) => ({ ...d, amount: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><select value={expenseDraft.paidFrom} onChange={(e) => setExpenseDraft((d) => ({ ...d, paidFrom: e.target.value as any }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-2"><option value="cash">Cash</option><option value="card">Card</option><option value="other">Other</option></select><Button disabled={(!terminalId && !localTerminalId()) || !expenseDraft.description.trim() || !(Number(expenseDraft.amount) > 0)} onClick={() => { const payload = { description: expenseDraft.description, category: expenseDraft.category, amount: Number(expenseDraft.amount), paidFrom: expenseDraft.paidFrom, occurredAt: new Date().toISOString() }; if (expenseDraft.documentId) updateExpense.mutate({ documentId: expenseDraft.documentId, ...payload }); else createExpense.mutate(payload); setExpenseDraft({ documentId: '', description: '', category: '', amount: '', paidFrom: 'cash' }) }}><PlusCircle className="h-4 w-4" />{expenseDraft.documentId ? 'Update' : 'Add'}</Button></div>
         {expenses.map((expense) => <div key={expense.documentId} className="flex items-center gap-2 border-t border-[var(--color-border-subtle)] pt-2 text-sm"><span className="min-w-0 flex-1 font-medium">{expense.description}<span className="ml-2 text-xs text-[var(--color-text-muted)]">{expense.category || 'General'} · {expense.paidFrom}</span></span><strong>{money(Number(expense.amount))}</strong><Button variant="secondary" size="sm" onClick={() => setExpenseDraft({ documentId: expense.documentId, description: expense.description, category: expense.category ?? '', amount: String(expense.amount), paidFrom: expense.paidFrom })}><Pencil className="h-3.5 w-3.5" /></Button><Button variant="secondary" size="sm" onClick={() => deleteExpense.mutate(expense.documentId)}><Trash2 className="h-3.5 w-3.5" /></Button></div>)}
       </CardContent></Card>
 
