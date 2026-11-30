@@ -51,7 +51,7 @@ const PREVIEW_RECEIVER_RELEASE = {
   version: '1.0.5',
   versionCode: 7,
   runtimeVersion: '1.0.5',
-  apkUrl: 'https://github.com/oussama-Kaifouf01/sheanswers-order-receiver-app/releases/download/v1.0.5/ordevo-receiver-1.0.5-build-7.apk',
+  apkUrl: 'https://github.com/oussama-Kaifouf01/ordevo-receiver-releases/releases/download/v1.0.5/ordevo-receiver-1.0.5-build-7.apk',
   releaseNotes: 'Reliable native APK self-updates with Android installer permission and browser bootstrap fallback',
 };
 
