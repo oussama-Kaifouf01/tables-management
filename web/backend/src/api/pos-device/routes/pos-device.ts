@@ -1,7 +1,7 @@
 export default {
   routes: [
     {
-      method: 'PUT',
+      method: 'POST',
       path: '/pos-devices/:id/status',
       handler: 'pos-device.updateDeviceStatus',
       config: { policies: [] },
