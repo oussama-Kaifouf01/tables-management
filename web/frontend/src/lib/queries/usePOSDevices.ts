@@ -8,11 +8,13 @@ export interface POSDevice {
   deviceName: string
   posType: string
   platform: 'web' | 'windows' | 'android' | 'ios'
-  status: 'unlinked' | 'active' | 'disabled' | 'revoked'
+  status: 'unlinked' | 'active' | 'disabled' | 'revoked' | 'deleted'
   station: string | null
   sequencePrefix?: string | null
   permissions: string[]
   lastSeenAt: string | null
+  deletedAt?: string | null
+  statusBeforeDeletion?: string | null
   createdAt: string
   restaurant: { documentId: string; name: string } | null
 }
@@ -59,4 +61,20 @@ export function useSetPOSDeviceStatus() {
       strapiPost(`/api/pos-devices/${documentId}/status`, { status }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
   })
+}
+
+function usePOSDeviceAction(action: 'trash' | 'restore') {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (documentId: string) => strapiPost(`/api/pos-devices/${documentId}/${action}`, {}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
+  })
+}
+
+export function useTrashPOSDevice() {
+  return usePOSDeviceAction('trash')
+}
+
+export function useRestorePOSDevice() {
+  return usePOSDeviceAction('restore')
 }

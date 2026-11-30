@@ -209,7 +209,7 @@ export default {
     const restaurantId = String(ctx.query?.restaurantId ?? '').trim();
     const devices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { user: { id: { $eq: userId } }, ...(restaurantId ? { restaurant: { documentId: { $eq: restaurantId } } } : {}) },
-      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'lastSeenAt', 'createdAt'],
+      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'lastSeenAt', 'deletedAt', 'statusBeforeDeletion', 'createdAt'],
       populate: { restaurant: { fields: ['documentId', 'name'] } },
       sort: ['createdAt:desc'],
       pagination: { pageSize: 100 },
@@ -249,10 +249,10 @@ export default {
     if (!userId) return ctx.unauthorized();
     const rows = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { documentId: { $eq: ctx.params.id }, user: { id: { $eq: userId } } },
-      fields: ['documentId', 'tokenVersion'],
+      fields: ['documentId', 'tokenVersion', 'status'],
       pagination: { pageSize: 1 },
     });
-    if (!rows?.[0]) return ctx.notFound('POS device not found.');
+    if (!rows?.[0] || rows[0].status === 'deleted') return ctx.notFound('POS device not found.');
     const deviceDocuments: any = strapi.documents('api::pos-device.pos-device' as any);
     const device = await deviceDocuments.update({
       documentId: rows[0].documentId,
@@ -271,10 +271,45 @@ export default {
       fields: ['documentId', 'status'],
       pagination: { pageSize: 1 },
     });
-    if (!rows?.[0] || rows[0].status === 'revoked') return ctx.notFound('POS device not found.');
+    if (!rows?.[0] || ['revoked', 'deleted', 'unlinked'].includes(rows[0].status)) return ctx.notFound('Linked POS device not found.');
     const device = await strapi.documents('api::pos-device.pos-device' as any).update({
       documentId: rows[0].documentId,
       data: { status } as any,
+    });
+    return ctx.send({ data: { documentId: device.documentId, status: device.status } });
+  },
+
+  async trashDevice(ctx: any) {
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized();
+    const rows = await strapi.documents('api::pos-device.pos-device' as any).findMany({
+      filters: { documentId: { $eq: ctx.params.id }, user: { id: { $eq: userId } } },
+      fields: ['documentId', 'status'], pagination: { pageSize: 1 },
+    });
+    const current = rows?.[0];
+    if (!current || current.status === 'deleted') return ctx.notFound('POS system not found.');
+    const previousStatus = ['active', 'disabled', 'unlinked'].includes(current.status) ? current.status : 'unlinked';
+    const device = await strapi.documents('api::pos-device.pos-device' as any).update({
+      documentId: current.documentId,
+      data: { status: 'deleted', statusBeforeDeletion: previousStatus, deletedAt: new Date().toISOString() } as any,
+    });
+    return ctx.send({ data: { documentId: device.documentId, status: 'deleted', deletedAt: device.deletedAt } });
+  },
+
+  async restoreDevice(ctx: any) {
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized();
+    const rows = await strapi.documents('api::pos-device.pos-device' as any).findMany({
+      filters: { documentId: { $eq: ctx.params.id }, user: { id: { $eq: userId } } },
+      fields: ['documentId', 'status', 'statusBeforeDeletion', 'deviceId'], pagination: { pageSize: 1 },
+    });
+    const current = rows?.[0];
+    if (!current || current.status !== 'deleted') return ctx.notFound('Deleted POS system not found.');
+    const savedStatus = String(current.statusBeforeDeletion ?? '');
+    const status = current.deviceId && ['active', 'disabled'].includes(savedStatus) ? savedStatus : 'unlinked';
+    const device = await strapi.documents('api::pos-device.pos-device' as any).update({
+      documentId: current.documentId,
+      data: { status, statusBeforeDeletion: null, deletedAt: null } as any,
     });
     return ctx.send({ data: { documentId: device.documentId, status: device.status } });
   },

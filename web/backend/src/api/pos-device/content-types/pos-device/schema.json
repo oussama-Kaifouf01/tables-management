@@ -20,7 +20,7 @@
     },
     "status": {
       "type": "enumeration",
-      "enum": ["unlinked", "active", "disabled", "revoked"],
+      "enum": ["unlinked", "active", "disabled", "revoked", "deleted"],
       "default": "unlinked"
     },
     "station": { "type": "string" },
@@ -28,6 +28,8 @@
     "permissions": { "type": "json" },
     "tokenVersion": { "type": "integer", "default": 1 },
     "lastSeenAt": { "type": "datetime" },
+    "deletedAt": { "type": "datetime" },
+    "statusBeforeDeletion": { "type": "string" },
     "restaurant": {
       "type": "relation",
       "relation": "manyToOne",

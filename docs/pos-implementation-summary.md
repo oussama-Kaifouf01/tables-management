@@ -56,6 +56,8 @@ A cashier terminal does not require access to the complete portal account.
 7. The browser stores the enrolled device state locally; the Expo shell additionally protects it with SecureStore.
 8. The backend scopes device access and synchronization to the assigned restaurant.
 
+POS management also supports soft deletion. Deleted POS systems are hidden from the active list and immediately blocked from terminal API access, but remain in the Trash view with all history and configuration intact. Restoring returns the POS to its previous active, disabled, or unlinked state.
+
 Enrollment supports online approval and preservation of an already enrolled terminal for offline operation. POS devices cannot administer other device enrollments.
 
 Relevant areas:

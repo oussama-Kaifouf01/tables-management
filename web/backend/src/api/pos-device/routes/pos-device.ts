@@ -8,6 +8,18 @@ export default {
     },
     {
       method: 'POST',
+      path: '/pos-devices/:id/trash',
+      handler: 'pos-device.trashDevice',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos-devices/:id/restore',
+      handler: 'pos-device.restoreDevice',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
       path: '/pos-device-enrollment/start',
       handler: 'pos-device.startEnrollment',
       config: { auth: false, policies: [] },
