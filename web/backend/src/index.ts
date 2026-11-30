@@ -848,10 +848,10 @@ async function configurePermissions(strapi: Core.Strapi) {
     name: 'users-permissions',
   });
 
-  const marker = await pluginStore.get({ key: 'permissions_v51' });
-  if (marker) return;
-
-  strapi.log.info('Bootstrapping API permissions...');
+  // Reconcile permissions on every startup. The writes below are idempotent,
+  // and an early-return version marker would leave newly added custom actions
+  // forbidden in databases that were bootstrapped by an older deployment.
+  strapi.log.info('Reconciling API permissions...');
 
   const permissionQuery = strapi.query('plugin::users-permissions.permission');
   const roleQuery = strapi.query('plugin::users-permissions.role');
