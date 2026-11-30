@@ -48,11 +48,11 @@ function envFor(channel: string, name: string): string | null {
 }
 
 const PREVIEW_RECEIVER_RELEASE = {
-  version: '1.0.4',
-  versionCode: 6,
-  runtimeVersion: '1.0.4',
-  apkUrl: 'https://expo.dev/artifacts/eas/mYPgzfT0jXcg6HsB7NMYRaXEVruKl0d_ubvl_1CvYeY.apk',
-  releaseNotes: 'Native Android Canvas 384-dot bitmap receipt printing for Lamalfitana',
+  version: '1.0.5',
+  versionCode: 7,
+  runtimeVersion: '1.0.5',
+  apkUrl: 'https://github.com/oussama-Kaifouf01/sheanswers-order-receiver-app/releases/download/v1.0.5/ordevo-receiver-1.0.5-build-7.apk',
+  releaseNotes: 'Reliable native APK self-updates with Android installer permission and browser bootstrap fallback',
 };
 
 export default {
