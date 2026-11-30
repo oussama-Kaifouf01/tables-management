@@ -1,5 +1,6 @@
 import { factories } from '@strapi/strapi';
 import { effectiveMenuItemBasePrice } from '../../../utils/menuItemPromotion';
+import { buildEndOfDayReport } from '../../../utils/posReports';
 
 const TAX_CLASS_RATE: Record<string, number> = {
   standard: 0.2,
@@ -71,6 +72,14 @@ async function resolveSelectedOptions(strapiInstance: any, input: unknown, paren
 
 function selectedOptionsTotal(options: any[] | null) {
   return (options ?? []).reduce((sum, option) => sum + Number(option?.priceDelta ?? 0) * Math.max(1, Number(option?.quantity) || 1), 0);
+}
+
+async function refreshClosedDaySummary(strapiInstance: any, order: any) {
+  if (!order?.daySessionId) return;
+  const session = await strapiInstance.documents('api::pos-day-session.pos-day-session').findOne({ documentId: order.daySessionId });
+  if (session?.status !== 'closed') return;
+  const orders = await strapiInstance.documents('api::pos-order.pos-order').findMany({ filters: { restaurant: { documentId: { $eq: order.restaurant.documentId } }, daySessionId: { $eq: session.documentId } }, populate: { orderItems: true, payments: true }, pagination: { pageSize: 10000 } });
+  await strapiInstance.documents('api::pos-day-session.pos-day-session').update({ documentId: session.documentId, data: { salesSummary: buildEndOfDayReport(orders ?? [], session.date) } as any });
 }
 
 export default factories.createCoreController('api::pos-order-item.pos-order-item', ({ strapi }) => ({
@@ -187,7 +196,9 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       },
     };
 
-    return super.create(ctx);
+    const result = await super.create(ctx);
+    await refreshClosedDaySummary(strapi, order);
+    return result;
   },
 
   async update(ctx) {

@@ -99,6 +99,7 @@ const RECEIVER_LOGIN_ACTIONS = ['create'];
 const POS_DEVICE_ACTIONS = ['approveEnrollment', 'listDevices', 'revokeDevice'];
 
 const POS_ACTIONS = [
+  'currentDevice',
   'scanMenu',
   'bulkImportMenu',
   'getMenuOrder',
@@ -140,6 +141,8 @@ const POS_ACTIONS = [
   'shiftReport',
   'itemSalesReport',
   'getDaySession',
+  'listDaySessions',
+  'startDaySession',
   'closeDaySession',
   'reopenDaySession',
   'dailySummaryReport',

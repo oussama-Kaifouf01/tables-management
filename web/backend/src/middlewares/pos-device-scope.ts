@@ -39,7 +39,7 @@ export default (_config: unknown, { strapi }: { strapi: any }) => async (ctx: an
 
   const device = await strapi.documents('api::pos-device.pos-device').findOne({
     documentId: payload.posDeviceId,
-    fields: ['documentId', 'deviceName', 'status', 'tokenVersion'],
+    fields: ['documentId', 'deviceName', 'sequencePrefix', 'status', 'tokenVersion'],
     populate: { restaurant: { fields: ['documentId'] } },
   });
   if (!device || device.status !== 'active' || Number(device.tokenVersion) !== Number(payload.tokenVersion)) {
@@ -52,6 +52,16 @@ export default (_config: unknown, { strapi }: { strapi: any }) => async (ctx: an
     ctx.body = { error: { status: 401, name: 'UnauthorizedError', message: 'POS device restaurant scope is invalid.' } };
     return;
   }
-  ctx.state.posDevice = { documentId: device.documentId, deviceName: device.deviceName, restaurantId: payload.restaurantId };
+  if (!device.sequencePrefix) {
+    const devices = await strapi.documents('api::pos-device.pos-device').findMany({
+      filters: { restaurant: { documentId: { $eq: payload.restaurantId } } }, fields: ['documentId'], sort: ['createdAt:asc'], pagination: { pageSize: 1000 },
+    });
+    let value = Math.max(0, devices.findIndex((candidate: any) => candidate.documentId === device.documentId));
+    let prefix = '';
+    do { prefix = String.fromCharCode(65 + (value % 26)) + prefix; value = Math.floor(value / 26) - 1; } while (value >= 0);
+    device.sequencePrefix = prefix;
+    await strapi.documents('api::pos-device.pos-device').update({ documentId: device.documentId, data: { sequencePrefix: prefix } });
+  }
+  ctx.state.posDevice = { documentId: device.documentId, deviceName: device.deviceName, sequencePrefix: device.sequencePrefix, restaurantId: payload.restaurantId };
   await next();
 };

@@ -188,6 +188,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         orderItems: kitchenOrder.orderItems?.length ? kitchenOrder.orderItems : receiptOrder.orderItems,
         orderNumber: kitchenOrder.orderNumber ?? receiptOrder.orderNumber,
         orderNumberDate: kitchenOrder.orderNumberDate ?? receiptOrder.orderNumberDate,
+        orderLabel: kitchenOrder.orderLabel ?? receiptOrder.orderLabel,
       } : receiptOrder
       // Persist both jobs before touching USB. Kitchen and customer tickets are
       // separate so a paper-out between them cannot make both states ambiguous.

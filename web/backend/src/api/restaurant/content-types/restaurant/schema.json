@@ -138,6 +138,12 @@
       "enum": ["integrated", "standalone", "hybrid"],
       "default": "hybrid"
     },
+    "posNumberingEnabled": { "type": "boolean", "default": true },
+    "posNumberingMode": {
+      "type": "enumeration",
+      "enum": ["shared", "per_terminal"],
+      "default": "shared"
+    },
     "imouAppId": { "type": "string", "private": true },
     "imouAppSecret": { "type": "string", "private": true },
     "imouDataCenter": { "type": "string", "private": true },

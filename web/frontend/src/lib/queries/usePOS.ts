@@ -486,7 +486,7 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
           booking: { populate: { bookingTables: { populate: { table: true } } } },
         },
         sort: ['openedAt:desc'],
-        pagination: { pageSize: 200 },
+        pagination: { pageSize: 10000 },
       })
       const orders = (resp as any).data ?? resp
       // Merge server orders with any pending temp items/payments in Dexie.
@@ -642,12 +642,16 @@ export function useCreatePOSOrder() {
       const serviceMode = data.serviceMode ?? (data.tableDocumentId ? 'table' : 'counter')
       const tempId = `temp-order-${crypto.randomUUID()}`
       const openedAt = new Date().toISOString()
-      const orderNumberDate = openedAt.slice(0, 10)
+      const daySession = JSON.parse(localStorage.getItem('ordevo_pos_day_session') ?? 'null')
+      if (!daySession?.documentId || daySession.status !== 'open') throw new Error('Start the POS day before creating orders')
+      const numbering = JSON.parse(localStorage.getItem('ordevo_pos_numbering') ?? '{"enabled":true,"mode":"shared"}')
+      const orderNumberDate = daySession.date ?? openedAt.slice(0, 10)
       const localOrders = await db.posOrders.toArray()
-      const orderNumber = localOrders
-        .filter((order) => order.orderNumberDate === orderNumberDate)
-        .reduce((highest, order) => Math.max(highest, Number(order.orderNumber) || 0), 0) + 1
       const terminal = enrolledTerminalIdentity()
+      const sequenceOrders = localOrders.filter((order) => order.daySessionId === daySession.documentId && (numbering.mode !== 'per_terminal' || order.terminalId === terminal.terminalId))
+      const orderNumber = numbering.enabled === false ? null : sequenceOrders.reduce((highest, order) => Math.max(highest, Number(order.orderNumber) || 0), 0) + 1
+      const device = JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')
+      const orderLabel = orderNumber == null ? null : `${numbering.mode === 'per_terminal' ? (device?.sequencePrefix ?? '') : ''}${orderNumber}`
       const tableRecord = data.tableDocumentId ? await db.floorTables.get(data.tableDocumentId) : null
       const tempOrder: POSOrder = {
         id: -1,
@@ -656,6 +660,8 @@ export function useCreatePOSOrder() {
         bookosId: `pos-${crypto.randomUUID()}`,
         orderNumber,
         orderNumberDate,
+        orderLabel,
+        daySessionId: daySession.documentId,
         terminalId: terminal.terminalId,
         terminalName: terminal.terminalName,
         status: 'open',
@@ -679,7 +685,7 @@ export function useCreatePOSOrder() {
       return { data: tempOrder }
     },
     onSuccess: () => toast.success('Order opened'),
-    onError: () => toast.error('Failed to open order'),
+    onError: (error: Error) => toast.error(error.message || 'Failed to open order'),
   })
 }
 
@@ -816,6 +822,8 @@ export function useProcessPayment() {
               serviceMode: latest.serviceMode,
               covers: latest.covers,
               notes: latest.notes,
+              openedAt: latest.openedAt,
+              daySessionId: latest.daySessionId,
               clientRequestId: data.orderDocumentId,
             },
             tempId: data.orderDocumentId,
@@ -1145,9 +1153,40 @@ export function usePOSDaySession(date: string) {
   const restaurantId = useAppStore((s) => s.restaurantId)
   return useQuery({
     queryKey: ['pos-day-session', restaurantId, date],
-    queryFn: () => strapiGet<{ date: string; status: 'open' | 'closed'; closedAt: string | null }>(`/api/pos/day-sessions/${date}`),
+    queryFn: async () => {
+      const response = await strapiGet<{ documentId?: string; date: string; status: 'not_started' | 'open' | 'closed'; openedAt: string | null; closedAt: string | null }>(`/api/pos/day-sessions/${date}`)
+      localStorage.setItem('ordevo_pos_day_session', JSON.stringify(response.data))
+      return response
+    },
     enabled: !!restaurantId && !!date,
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchInterval: 5_000,
+  })
+}
+
+export function usePOSDaySessions() {
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  return useQuery({
+    queryKey: ['pos-day-sessions', restaurantId],
+    queryFn: () => strapiGet<Array<{ documentId: string; date: string; status: 'open' | 'closed'; openedAt: string | null; closedAt: string | null }>>('/api/pos/day-sessions'),
+    enabled: !!restaurantId,
+    staleTime: 0,
+    refetchInterval: 5_000,
+  })
+}
+
+export function useStartPOSDay() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => strapiPost<any>('/api/pos/day-sessions/start', {}),
+    onSuccess: (response) => {
+      localStorage.setItem('ordevo_pos_day_session', JSON.stringify(response.data))
+      qc.invalidateQueries({ queryKey: ['pos-day-session'] })
+      qc.invalidateQueries({ queryKey: ['pos-day-sessions'] })
+      qc.invalidateQueries({ queryKey: ['pos-orders'] })
+      toast.success('New POS day started · order sequence reset')
+    },
+    onError: (error: Error) => toast.error(error.message || 'Failed to start day'),
   })
 }
 
@@ -1156,7 +1195,9 @@ export function useClosePOSDay() {
   return useMutation({
     mutationFn: (date: string) => strapiPost(`/api/pos/day-sessions/${date}/close`, {}),
     onSuccess: (_data, date) => {
+      localStorage.setItem('ordevo_pos_day_session', JSON.stringify((_data as any).data))
       qc.invalidateQueries({ queryKey: ['pos-day-session'] })
+      qc.invalidateQueries({ queryKey: ['pos-day-sessions'] })
       qc.invalidateQueries({ queryKey: ['pos-report-eod'] })
       qc.invalidateQueries({ queryKey: ['pos-report-items'] })
       qc.invalidateQueries({ queryKey: ['pos-report-daily'] })
@@ -1171,7 +1212,9 @@ export function useReopenPOSDay() {
   return useMutation({
     mutationFn: (date: string) => strapiPost(`/api/pos/day-sessions/${date}/reopen`, {}),
     onSuccess: (_data, date) => {
+      localStorage.setItem('ordevo_pos_day_session', JSON.stringify((_data as any).data))
       qc.invalidateQueries({ queryKey: ['pos-day-session'] })
+      qc.invalidateQueries({ queryKey: ['pos-day-sessions'] })
       qc.invalidateQueries({ queryKey: ['pos-report-eod'] })
       qc.invalidateQueries({ queryKey: ['pos-report-items'] })
       qc.invalidateQueries({ queryKey: ['pos-report-daily'] })

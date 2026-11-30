@@ -150,6 +150,20 @@ an administrator can use **All POS systems** or filter history and analytics by
 an individual terminal. Records created before terminal attribution was added
 remain visible to administrators as legacy/unassigned records.
 
+### Business-day lifecycle and numbering
+
+- A POS business day must be explicitly started after confirmation.
+- All orders are attached to that business-day session until it is closed, so a
+  bar can continue operating past midnight without splitting its sales block.
+- Closing the day stores its sales summary and blocks creation of new orders.
+- Reopening continues the same session and its last order number.
+- Starting a new day creates a new session and resets numbering to 1.
+- Restaurant settings can disable order numbers, use one shared sequence, or
+  use independent alphabetic sequences per paired device (`A1`, `A2`, `B1`,
+  `B2`, and so on).
+- Order labels are displayed in the selling screen, history, print queue,
+  kitchen ticket, and customer receipt.
+
 Lifecycle timestamps are designed as camera replay anchors. They can represent events such as order creation, submission, payment, item cancellation, refund, and order cancellation.
 
 ## Reports, expenses, and cash drawer

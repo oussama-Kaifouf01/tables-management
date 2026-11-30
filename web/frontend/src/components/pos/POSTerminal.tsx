@@ -1046,7 +1046,7 @@ export function POSTerminal({
                 </p>
                 {activeOrder && (
                   <p className="text-sm font-bold text-[var(--color-accent-amber)]">
-                    Order #{order?.orderNumber ?? activeOrder.orderNumber ?? 'Pending'}
+                    Order #{order?.orderLabel ?? activeOrder.orderLabel ?? order?.orderNumber ?? activeOrder.orderNumber ?? 'Pending'}
                   </p>
                 )}
               </div>

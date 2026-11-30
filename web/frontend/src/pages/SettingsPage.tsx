@@ -1407,6 +1407,8 @@ function FeaturesTab() {
   const [customerPage, setCustomerPage] = useState(false)
   const [pos, setPos] = useState(false)
   const [posMode, setPosMode] = useState<POSMode>('hybrid')
+  const [posNumberingEnabled, setPOSNumberingEnabled] = useState(true)
+  const [posNumberingMode, setPOSNumberingMode] = useState<'shared' | 'per_terminal'>('shared')
   const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
   const setCoversEnabled = usePOSPreferencesStore((s) => s.setCoversEnabled)
   const inputMode = usePOSPreferencesStore((s) => s.inputMode)
@@ -1427,6 +1429,8 @@ function FeaturesTab() {
       setCustomerPage(restaurant.featureCustomerPage ?? false)
       setPos(restaurant.featurePOS ?? false)
       setPosMode(restaurant.posMode ?? 'hybrid')
+      setPOSNumberingEnabled(restaurant.posNumberingEnabled !== false)
+      setPOSNumberingMode(restaurant.posNumberingMode ?? 'shared')
     }
   }, [restaurant?.documentId])
 
@@ -1438,8 +1442,11 @@ function FeaturesTab() {
       featureCustomerPage: customerPage,
       featurePOS: pos,
       posMode,
+      posNumberingEnabled,
+      posNumberingMode,
     } as any, {
       onSuccess: () => {
+        localStorage.setItem('ordevo_pos_numbering', JSON.stringify({ enabled: posNumberingEnabled, mode: posNumberingMode }))
         useAppStore.getState().setFeatures({ sheAnswers, customerPage, pos, posMode })
         toast.success(t('settings.features.saved'))
       },
@@ -1511,6 +1518,17 @@ function FeaturesTab() {
                     <span className="mt-1 block text-xs text-[var(--color-text-muted)]">{option.hint}</span>
                   </button>
                 ))}
+              </div>
+
+              <div className="border-t border-[var(--color-border-subtle)] pt-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div><p className="text-sm font-semibold text-[var(--color-text-primary)]">Order numbers</p><p className="text-xs text-[var(--color-text-muted)]">Reset when a new business day starts. Reopening continues the previous sequence.</p></div>
+                  <button type="button" onClick={() => setPOSNumberingEnabled((value) => !value)} className={`relative inline-flex h-6 w-11 rounded-full transition-colors ${posNumberingEnabled ? 'bg-[var(--color-accent-amber)]' : 'bg-[var(--color-bg-base)]'}`}><span className={`mt-1 h-4 w-4 rounded-full bg-white transition-transform ${posNumberingEnabled ? 'translate-x-6' : 'translate-x-1'}`} /></button>
+                </div>
+                {posNumberingEnabled && <div className="mt-3 grid gap-2 sm:grid-cols-2">{[
+                  { value: 'shared' as const, label: 'One shared sequence', hint: 'All POS systems use 1, 2, 3… together.' },
+                  { value: 'per_terminal' as const, label: 'Separate POS sequences', hint: 'Each POS uses its letter: A1, A2… B1, B2…' },
+                ].map((option) => <button key={option.value} type="button" onClick={() => setPOSNumberingMode(option.value)} className={cn('rounded-[var(--radius-md)] border p-3 text-left', posNumberingMode === option.value ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)]' : 'border-[var(--color-border-subtle)]')}><span className="block text-sm font-semibold">{option.label}</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">{option.hint}</span></button>)}</div>}
               </div>
 
               <div className="border-t border-[var(--color-border-subtle)] pt-3">

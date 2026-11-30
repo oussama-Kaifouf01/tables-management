@@ -323,6 +323,16 @@ async function createPOSOrderFromBooking(bookingDocumentId: string) {
       return
     }
 
+    const sessions = await (strapi as any).documents('api::pos-day-session.pos-day-session').findMany({
+      filters: { restaurant: { documentId: { $eq: booking.restaurant?.documentId } }, status: { $eq: 'open' } },
+      sort: ['openedAt:desc', 'createdAt:desc'], pagination: { pageSize: 1 },
+    })
+    const daySession = sessions?.[0]
+    if (!daySession) {
+      strapi.log.info(`[POS] Booking ${bookingDocumentId} arrived while the POS day is closed — order creation deferred`)
+      return
+    }
+
     const order = await (strapi as any).documents('api::pos-order.pos-order').create({
       data: {
         bookosId: makeId('pos'),
@@ -330,6 +340,7 @@ async function createPOSOrderFromBooking(bookingDocumentId: string) {
         covers: booking.people ?? 2,
         notes: booking.comment || booking.note || '',
         openedAt: new Date().toISOString(),
+        daySessionId: daySession.documentId,
         restaurant: booking.restaurant?.documentId,
         table: table.documentId,
         booking: bookingDocumentId,

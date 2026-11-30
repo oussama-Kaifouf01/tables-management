@@ -43,6 +43,15 @@ async function syncRestaurant(_userId: number): Promise<void> {
         pos: restaurant.featurePOS ?? false,
         posMode: devicePOSMode,
       });
+      localStorage.setItem('ordevo_pos_numbering', JSON.stringify({
+        enabled: restaurant.posNumberingEnabled !== false,
+        mode: restaurant.posNumberingMode ?? 'shared',
+      }))
+      if (localStorage.getItem('ordevo_pos_device')) {
+        void strapiGet<any>('/api/pos/device/me').then((deviceResponse) => {
+          if (deviceResponse.data) localStorage.setItem('ordevo_pos_device', JSON.stringify({ ...JSON.parse(localStorage.getItem('ordevo_pos_device') ?? '{}'), ...deviceResponse.data }))
+        }).catch(() => undefined)
+      }
       const lang = restaurant.languageCode ?? 'en'
       store.setLanguageCode(lang)
       i18next.changeLanguage(lang)

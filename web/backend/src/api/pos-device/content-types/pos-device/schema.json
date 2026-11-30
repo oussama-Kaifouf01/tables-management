@@ -24,6 +24,7 @@
       "default": "active"
     },
     "station": { "type": "string" },
+    "sequencePrefix": { "type": "string" },
     "permissions": { "type": "json" },
     "tokenVersion": { "type": "integer", "default": 1 },
     "lastSeenAt": { "type": "datetime" },

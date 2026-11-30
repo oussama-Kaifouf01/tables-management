@@ -34,6 +34,8 @@ export interface Restaurant {
   featureCustomerPage?: boolean
   featurePOS?: boolean
   posMode?: POSMode
+  posNumberingEnabled?: boolean
+  posNumberingMode?: 'shared' | 'per_terminal'
   acceptAsapOrders?: boolean
   asapAvailabilityMode?: 'schedule' | 'manual_on' | 'manual_off'
   asapManualUntil?: string | null

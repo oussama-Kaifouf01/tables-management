@@ -10,6 +10,7 @@ export interface POSDevice {
   platform: 'web' | 'windows' | 'android' | 'ios'
   status: 'active' | 'revoked'
   station: string | null
+  sequencePrefix?: string | null
   permissions: string[]
   lastSeenAt: string | null
   createdAt: string

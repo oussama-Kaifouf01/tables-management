@@ -1,5 +1,7 @@
 export default {
   routes: [
+    { method: 'GET', path: '/pos/device/me', handler: 'pos.currentDevice', config: { policies: [] } },
+    { method: 'GET', path: '/pos/day-sessions', handler: 'pos.listDaySessions', config: { policies: [] } },
     // ── Booking → POS ────────────────────────────────────────────────────────
     {
       method: 'POST',
@@ -8,6 +10,12 @@ export default {
       config: { policies: [] },
     },
     // ── Orders ──────────────────────────────────────────────────────────────
+    {
+      method: 'POST',
+      path: '/pos/day-sessions/start',
+      handler: 'pos.startDaySession',
+      config: { policies: [] },
+    },
     {
       method: 'GET',
       path: '/pos/orders',

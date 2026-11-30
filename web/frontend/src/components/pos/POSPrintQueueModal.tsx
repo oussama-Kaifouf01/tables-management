@@ -77,7 +77,7 @@ export function POSPrintQueueModal({ onClose }: { onClose: () => void }) {
                   {uncertain ? <AlertTriangle className="h-5 w-5" /> : <Printer className="h-5 w-5" />}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold capitalize">{job.kind} ticket · Order #{order?.orderNumber ?? '?'}</p>
+                  <p className="font-bold capitalize">{job.kind} ticket · Order #{order?.orderLabel ?? order?.orderNumber ?? '?'}</p>
                   <p className="text-xs text-[var(--color-text-muted)]">{job.status.replace('_', ' ')} · {job.attempts} attempt{job.attempts === 1 ? '' : 's'}{job.error ? ` · ${job.error}` : ''}</p>
                 </div>
                 <div className="flex gap-2">

@@ -430,7 +430,7 @@ export default function OrdevoNetworkPage() {
                       <p className="font-semibold text-[var(--color-text-primary)]">{device.deviceName}</p>
                       <Badge variant={device.status === 'active' ? 'green' : 'default'}>{device.status}</Badge>
                     </div>
-                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">{device.posType === 'integrated' ? 'With tables' : device.posType === 'standalone' ? 'Standalone' : 'Hybrid'} · {device.platform} · {device.station ?? 'No station'} · last seen {timeLabel(device.lastSeenAt)}</p>
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)]">{device.posType === 'integrated' ? 'With tables' : device.posType === 'standalone' ? 'Standalone' : 'Hybrid'} · {device.platform} · {device.station ?? 'No station'}{device.sequencePrefix ? ` · sequence ${device.sequencePrefix}1, ${device.sequencePrefix}2…` : ''} · last seen {timeLabel(device.lastSeenAt)}</p>
                   </div>
                   {device.status === 'active' && (
                     <Button

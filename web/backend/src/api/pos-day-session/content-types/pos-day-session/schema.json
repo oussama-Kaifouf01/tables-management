@@ -11,12 +11,15 @@
   "pluginOptions": {},
   "attributes": {
     "date": { "type": "string", "required": true },
+    "openedAt": { "type": "datetime" },
     "status": {
       "type": "enumeration",
       "enum": ["open", "closed"],
       "default": "open"
     },
     "closedAt": { "type": "datetime" },
+    "reopenedAt": { "type": "datetime" },
+    "salesSummary": { "type": "json" },
     "restaurant": {
       "type": "relation",
       "relation": "manyToOne",

@@ -78,6 +78,7 @@ function terminalIdentity(ctx: any) {
   return {
     id: String(ctx.state.posDevice?.documentId ?? requestedId).trim() || null,
     name: String(ctx.state.posDevice?.deviceName ?? requestedName).trim() || null,
+    prefix: String(ctx.state.posDevice?.sequencePrefix ?? ctx.request.body?.sequencePrefix ?? '').trim() || null,
   };
 }
 
@@ -89,7 +90,7 @@ async function assertPosEnabled(ctx: any, strapiInstance: any) {
       filters: deviceRestaurantId
         ? { documentId: { $eq: deviceRestaurantId } }
         : { user: { id: { $eq: ctx.state.user.id } } },
-      fields: ['documentId', 'plan', 'featurePOS', 'timezoneId'],
+      fields: ['documentId', 'plan', 'featurePOS', 'timezoneId', 'posNumberingEnabled', 'posNumberingMode'],
       pagination: { pageSize: 1 },
     });
   const restaurant = restaurants?.[0];
@@ -182,21 +183,29 @@ function restaurantDate(value: Date, timezoneId?: string | null) {
   }).format(value)
 }
 
-async function nextOrderNumber(strapiInstance: any, restaurant: any) {
-  const now = new Date()
-  const date = restaurantDate(now, restaurant?.timezoneId)
-  const recent = await strapiInstance.documents('api::pos-order.pos-order').findMany({
-    filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, orderNumberDate: { $eq: date } },
-    fields: ['orderNumber', 'openedAt'], sort: ['orderNumber:desc'], pagination: { pageSize: 10000 },
-  })
+async function latestDaySession(strapiInstance: any, restaurantDocumentId: string) {
   const sessions = await strapiInstance.documents('api::pos-day-session.pos-day-session').findMany({
-    filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, status: { $eq: 'closed' } },
-    fields: ['closedAt'], sort: ['closedAt:desc'], pagination: { pageSize: 1 },
-  })
-  const lastClose = sessions?.[0]?.closedAt ? new Date(sessions[0].closedAt).getTime() : 0
-  const afterClose = (recent ?? []).filter((order: any) => new Date(order.openedAt).getTime() > lastClose)
-  const highest = afterClose.reduce((max: number, order: any) => Math.max(max, Number(order.orderNumber) || 0), 0)
-  return { orderNumber: highest + 1, orderNumberDate: date }
+    filters: { restaurant: { documentId: { $eq: restaurantDocumentId } } },
+    sort: ['openedAt:desc', 'createdAt:desc'], pagination: { pageSize: 1 },
+  });
+  return sessions?.[0] ?? null;
+}
+
+async function nextOrderNumber(strapiInstance: any, restaurant: any, session: any, terminal: { id: string | null; prefix?: string | null }) {
+  const date = restaurantDate(new Date(session.openedAt), restaurant?.timezoneId);
+  if (restaurant.posNumberingEnabled === false) return { orderNumber: null, orderNumberDate: date, orderLabel: null };
+  const perTerminal = restaurant.posNumberingMode === 'per_terminal';
+  const recent = await strapiInstance.documents('api::pos-order.pos-order').findMany({
+    filters: {
+      restaurant: { documentId: { $eq: restaurant.documentId } },
+      daySessionId: { $eq: session.documentId },
+      ...(perTerminal && terminal.id ? { terminalId: { $eq: terminal.id } } : {}),
+    },
+    fields: ['orderNumber'], sort: ['orderNumber:desc'], pagination: { pageSize: 1 },
+  });
+  const orderNumber = Number(recent?.[0]?.orderNumber ?? 0) + 1;
+  const prefix = perTerminal ? String(terminal.prefix ?? '').trim().toUpperCase() : '';
+  return { orderNumber, orderNumberDate: date, orderLabel: `${prefix}${orderNumber}` };
 }
 
 function normalizeCouponCode(input: unknown) {
@@ -296,6 +305,10 @@ async function assertCouponTargets(
 // ── Handlers ─────────────────────────────────────────────────────────────────
 
 export default {
+  async currentDevice(ctx: any) {
+    if (!ctx.state.posDevice) return ctx.send({ data: null });
+    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix } });
+  },
   // GET /pos/menu-order
   async getMenuOrder(ctx: any) {
     const restaurant = await assertMenuAccess(ctx, strapi);
@@ -404,7 +417,8 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { page = 1, pageSize = 50 } = ctx.query;
+    const page = Number(ctx.query?.pagination?.page ?? ctx.query?.page ?? 1);
+    const pageSize = Math.min(10000, Number(ctx.query?.pagination?.pageSize ?? ctx.query?.pageSize ?? 200));
 
     const filters: any = { restaurant: { documentId: { $eq: restaurant.documentId } } };
 
@@ -433,7 +447,7 @@ export default {
         booking: { fields: ['documentId', 'date', 'time', 'people'], populate: { bookingTables: { populate: { table: { fields: ['documentId', 'name'] } } } } },
       },
       sort: ['openedAt:desc'],
-      pagination: { page: Number(page), pageSize: Number(pageSize) },
+      pagination: { page, pageSize },
     });
 
     return ctx.send({ data: orders });
@@ -444,7 +458,7 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { tableDocumentId: rawTableDocumentId, bookingDocumentId: rawBookingDocumentId, covers, notes, serviceMode: rawServiceMode, clientRequestId } = ctx.request.body ?? {};
+    const { tableDocumentId: rawTableDocumentId, bookingDocumentId: rawBookingDocumentId, covers, notes, serviceMode: rawServiceMode, clientRequestId, daySessionId: requestedDaySessionId, openedAt: requestedOpenedAt } = ctx.request.body ?? {};
     // Offline counter orders historically queued an empty string for the table
     // relation. Strapi treats it as a relation target and rejects the whole
     // order with "Invalid relations". Normalize both optional relations here
@@ -468,6 +482,18 @@ export default {
         },
       });
       if (existing) return ctx.send({ data: existing });
+    }
+
+    let daySession = requestedDaySessionId
+      ? await strapi.documents('api::pos-day-session.pos-day-session').findOne({ documentId: String(requestedDaySessionId), populate: { restaurant: { fields: ['documentId'] } } })
+      : await latestDaySession(strapi, restaurant.documentId);
+    if (!daySession || daySession.restaurant?.documentId && daySession.restaurant.documentId !== restaurant.documentId) {
+      return ctx.conflict('Start the POS day before creating orders.');
+    }
+    const openedAt = requestedOpenedAt && Number.isFinite(new Date(requestedOpenedAt).getTime()) ? new Date(requestedOpenedAt).toISOString() : new Date().toISOString();
+    if (daySession.status !== 'open') {
+      const wasCreatedBeforeClose = requestedDaySessionId && daySession.closedAt && new Date(openedAt).getTime() <= new Date(daySession.closedAt).getTime();
+      if (!wasCreatedBeforeClose) return ctx.conflict('The POS day is closed. Start a new day before creating orders.');
     }
 
     // Validate table belongs to this restaurant
@@ -501,15 +527,16 @@ export default {
     }
 
     const bookosId = `pord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const sequence = await nextOrderNumber(strapi, restaurant);
+    const sequence = await nextOrderNumber(strapi, restaurant, daySession, terminal);
     const order = await strapi.documents('api::pos-order.pos-order').create({
       data: {
         bookosId,
         status: 'open',
         covers: covers ? Number(covers) : null,
         notes: notes ?? null,
-        openedAt: new Date().toISOString(),
+        openedAt,
         ...sequence,
+        daySessionId: daySession.documentId,
         serviceMode,
         terminalId: terminal.id,
         terminalName: terminal.name,
@@ -519,6 +546,11 @@ export default {
         clientRequestId: clientRequestId ? String(clientRequestId) : null,
       },
     });
+
+    if (daySession.status === 'closed') {
+      const sessionOrders = await strapi.documents('api::pos-order.pos-order').findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, daySessionId: { $eq: daySession.documentId } }, populate: { orderItems: true, payments: true }, pagination: { pageSize: 10000 } });
+      await strapi.documents('api::pos-day-session.pos-day-session').update({ documentId: daySession.documentId, data: { salesSummary: buildEndOfDayReport(sessionOrders ?? [], daySession.date) } as any });
+    }
 
     writeAuditLog(strapi, restaurant.documentId, 'ORDER_CREATED', 'pos-order', order.documentId, null, { status: 'open' }, terminal.id ?? undefined);
 
@@ -642,9 +674,13 @@ export default {
     const kitchenPrintIsConfirmed = !!order.kitchenPrintConfirmedAt && Number(order.kitchenPrintProtocolVersion) >= 3;
 
     const now = new Date().toISOString();
-    const sequence = order.orderNumber
-      ? { orderNumber: order.orderNumber, orderNumberDate: order.orderNumberDate }
-      : await nextOrderNumber(strapi, restaurant);
+    const orderSession = order.daySessionId
+      ? await strapi.documents('api::pos-day-session.pos-day-session').findOne({ documentId: order.daySessionId })
+      : await latestDaySession(strapi, restaurant.documentId);
+    const actionTerminal = terminalIdentity(ctx);
+    const sequence = order.orderNumber || !orderSession
+      ? { orderNumber: order.orderNumber ?? null, orderNumberDate: order.orderNumberDate ?? null, orderLabel: order.orderLabel ?? null }
+      : await nextOrderNumber(strapi, restaurant, orderSession, { id: order.terminalId ?? actionTerminal.id, prefix: actionTerminal.prefix });
     // Sequential writes — SQLite pool=1
     for (const item of pendingItems) {
       await strapi.documents('api::pos-order-item.pos-order-item').update({
@@ -666,6 +702,7 @@ export default {
         data: {
           ...(order.status === 'open' ? { status: 'sent' } : {}),
           ...(!order.orderNumber ? sequence : {}),
+          ...(!order.terminalId && actionTerminal.id ? { terminalId: actionTerminal.id, terminalName: actionTerminal.name } : {}),
           ...(!order.kitchenTicketSnapshot ? { kitchenTicketSnapshot: kitchenTicket } : {}),
         },
       });
@@ -829,6 +866,14 @@ export default {
       documentId: orderDocumentId,
       data: updateData,
     });
+
+    if (order.daySessionId) {
+      const session = await strapi.documents('api::pos-day-session.pos-day-session').findOne({ documentId: order.daySessionId });
+      if (session?.status === 'closed') {
+        const sessionOrders = await strapi.documents('api::pos-order.pos-order').findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, daySessionId: { $eq: session.documentId } }, populate: { orderItems: true, payments: true }, pagination: { pageSize: 10000 } });
+        await strapi.documents('api::pos-day-session.pos-day-session').update({ documentId: session.documentId, data: { salesSummary: buildEndOfDayReport(sessionOrders ?? [], session.date) } as any });
+      }
+    }
 
     writeAuditLog(strapi, restaurant.documentId, 'PAYMENT_PROCESSED', 'pos-payment', payment.documentId, null, { amount, tenderType, orderStatus: newOrderStatus }, terminal.id ?? order.terminalId);
 
@@ -1465,19 +1510,32 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { date } = ctx.params;
-    if (!date) return ctx.badRequest('date param required (YYYY-MM-DD)');
+    const session = await latestDaySession(strapi, restaurant.documentId);
+    return ctx.send({ data: session ?? { date: ctx.params.date, status: 'not_started', openedAt: null, closedAt: null } });
+  },
 
+  async listDaySessions(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
     const sessions = await strapi.documents('api::pos-day-session.pos-day-session').findMany({
-      filters: {
-        restaurant: { documentId: { $eq: restaurant.documentId } },
-        date: { $eq: date },
-      },
-      pagination: { pageSize: 1 },
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      sort: ['openedAt:desc', 'createdAt:desc'], pagination: { pageSize: 100 },
     });
+    return ctx.send({ data: sessions ?? [] });
+  },
 
-    const session = sessions?.[0] ?? null;
-    return ctx.send({ data: session ? { ...session, date, status: session.status } : { date, status: 'open', closedAt: null } });
+  async startDaySession(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+    const latest = await latestDaySession(strapi, restaurant.documentId);
+    if (latest?.status === 'open') return ctx.badRequest('A POS day is already open.');
+    const openedAt = new Date();
+    const date = restaurantDate(openedAt, restaurant.timezoneId);
+    const session = await strapi.documents('api::pos-day-session.pos-day-session').create({
+      data: { date, status: 'open', openedAt: openedAt.toISOString(), closedAt: null, restaurant: restaurant.documentId },
+    });
+    writeAuditLog(strapi, restaurant.documentId, 'DAY_STARTED', 'pos-day-session', session.documentId, null, { date, openedAt: openedAt.toISOString() }, terminalIdentity(ctx).id ?? undefined);
+    return ctx.send({ data: session });
   },
 
   // POST /pos/day-sessions/:date/close
@@ -1485,36 +1543,15 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { date } = ctx.params;
-    if (!date) return ctx.badRequest('date param required (YYYY-MM-DD)');
-
-    const sessions = await strapi.documents('api::pos-day-session.pos-day-session').findMany({
-      filters: {
-        restaurant: { documentId: { $eq: restaurant.documentId } },
-        date: { $eq: date },
-      },
-      pagination: { pageSize: 1 },
-    });
-
+    const session = await latestDaySession(strapi, restaurant.documentId);
+    if (!session || session.status !== 'open') return ctx.badRequest('No open POS day found.');
     const now = new Date().toISOString();
-    let session;
-    if (sessions?.[0]) {
-      session = await strapi.documents('api::pos-day-session.pos-day-session').update({
-        documentId: sessions[0].documentId,
-        data: { status: 'closed', closedAt: now },
-      });
-    } else {
-      session = await strapi.documents('api::pos-day-session.pos-day-session').create({
-        data: {
-          date,
-          status: 'closed',
-          closedAt: now,
-          restaurant: restaurant.documentId,
-        },
-      });
-    }
-
-    return ctx.send({ data: { ...session, date, status: 'closed' } });
+    const updated = await strapi.documents('api::pos-day-session.pos-day-session').update({ documentId: session.documentId, data: { status: 'closed', closedAt: now } });
+    const orders = await strapi.documents('api::pos-order.pos-order').findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, daySessionId: { $eq: session.documentId } }, populate: { orderItems: true, payments: true }, pagination: { pageSize: 10000 } });
+    const summary = buildEndOfDayReport(orders ?? [], session.date);
+    await strapi.documents('api::pos-day-session.pos-day-session').update({ documentId: session.documentId, data: { salesSummary: summary } as any });
+    writeAuditLog(strapi, restaurant.documentId, 'DAY_CLOSED', 'pos-day-session', session.documentId, { status: 'open' }, { status: 'closed', summary }, terminalIdentity(ctx).id ?? undefined);
+    return ctx.send({ data: { ...updated, summary } });
   },
 
   // POST /pos/day-sessions/:date/reopen
@@ -1522,25 +1559,13 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { date } = ctx.params;
-    if (!date) return ctx.badRequest('date param required (YYYY-MM-DD)');
-
-    const sessions = await strapi.documents('api::pos-day-session.pos-day-session').findMany({
-      filters: {
-        restaurant: { documentId: { $eq: restaurant.documentId } },
-        date: { $eq: date },
-      },
-      pagination: { pageSize: 1 },
-    });
-
-    if (!sessions?.[0]) return ctx.send({ data: { date, status: 'open', closedAt: null } });
-
-    const session = await strapi.documents('api::pos-day-session.pos-day-session').update({
-      documentId: sessions[0].documentId,
-      data: { status: 'open', closedAt: null },
-    });
-
-    return ctx.send({ data: { ...session, date, status: 'open' } });
+    const latest = await latestDaySession(strapi, restaurant.documentId);
+    if (!latest) return ctx.notFound('No POS day exists to reopen.');
+    if (latest.status === 'open') return ctx.send({ data: latest });
+    const reopenedAt = new Date().toISOString();
+    const session = await strapi.documents('api::pos-day-session.pos-day-session').update({ documentId: latest.documentId, data: { status: 'open', closedAt: null, reopenedAt } });
+    writeAuditLog(strapi, restaurant.documentId, 'DAY_REOPENED', 'pos-day-session', session.documentId, { status: 'closed' }, { status: 'open', reopenedAt }, terminalIdentity(ctx).id ?? undefined);
+    return ctx.send({ data: session });
   },
 
   // GET /pos/reports/daily-summary?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD
@@ -1652,6 +1677,10 @@ export default {
     });
 
     if (existing.length === 0) {
+      const daySession = await latestDaySession(strapi, restaurant.documentId);
+      if (!daySession || daySession.status !== 'open') return ctx.conflict('Start the POS day before creating orders.');
+      const terminal = terminalIdentity(ctx);
+      const sequence = await nextOrderNumber(strapi, restaurant, daySession, terminal);
       // Accept optional tableDocumentId in body as fallback when bookingTable relation is broken
       const { tableDocumentId: bodyTableId } = ctx.request.body ?? {};
       let table = booking.bookingTables?.[0]?.table ?? null;
@@ -1683,6 +1712,10 @@ export default {
           covers: booking.people ?? 2,
           notes: booking.comment || booking.note || '',
           openedAt: new Date().toISOString(),
+          ...sequence,
+          daySessionId: daySession.documentId,
+          terminalId: terminal.id,
+          terminalName: terminal.name,
           restaurant: restaurant.documentId,
           table: table.documentId,
           booking: documentId,

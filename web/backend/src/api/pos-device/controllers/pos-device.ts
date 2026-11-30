@@ -32,6 +32,13 @@ function sha256(value: string) {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
+function alphabeticPrefix(index: number) {
+  let value = Math.max(0, index);
+  let output = '';
+  do { output = String.fromCharCode(65 + (value % 26)) + output; value = Math.floor(value / 26) - 1; } while (value >= 0);
+  return output;
+}
+
 function storeApi() {
   return strapi.store({ type: 'plugin', name: 'users-permissions' });
 }
@@ -118,8 +125,12 @@ export default {
 
     const existing = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { deviceId: { $eq: enrollment.deviceId } },
-      fields: ['documentId', 'tokenVersion'],
+      fields: ['documentId', 'tokenVersion', 'sequencePrefix'],
       pagination: { pageSize: 1 },
+    });
+    const restaurantDevices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
+      fields: ['documentId'], pagination: { pageSize: 1000 },
     });
     const data = {
       deviceId: enrollment.deviceId,
@@ -127,6 +138,7 @@ export default {
       posType: normalizePOSDeviceType(ctx.request.body?.posType),
       platform: enrollment.platform,
       station: String(ctx.request.body?.station ?? '').trim() || 'front-counter',
+      sequencePrefix: existing?.[0]?.sequencePrefix || alphabeticPrefix(restaurantDevices.length),
       permissions: DEFAULT_PERMISSIONS,
       status: 'active',
       tokenVersion: Number(existing?.[0]?.tokenVersion ?? 0) + 1,
@@ -180,6 +192,7 @@ export default {
       posType: device.posType ?? 'hybrid',
       station: device.station,
       permissions: device.permissions,
+      sequencePrefix: device.sequencePrefix,
     } } });
   },
 
@@ -189,7 +202,7 @@ export default {
     const restaurantId = String(ctx.query?.restaurantId ?? '').trim();
     const devices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { user: { id: { $eq: userId } }, ...(restaurantId ? { restaurant: { documentId: { $eq: restaurantId } } } : {}) },
-      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'permissions', 'lastSeenAt', 'createdAt'],
+      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'lastSeenAt', 'createdAt'],
       populate: { restaurant: { fields: ['documentId', 'name'] } },
       sort: ['createdAt:desc'],
       pagination: { pageSize: 100 },

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { ShoppingCart, UtensilsCrossed, History, Maximize2, Minimize2, Printer, X, Download } from 'lucide-react'
+import { ShoppingCart, UtensilsCrossed, History, Maximize2, Minimize2, Printer, X, Download, LockKeyhole } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useUIStore } from '@/lib/store/useUIStore'
@@ -9,7 +9,7 @@ import { POSMenuView } from '@/components/pos/POSMenuView'
 import { POSReportsView } from '@/components/pos/POSReportsView'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
-import { usePOSMenuSync } from '@/lib/queries/usePOS'
+import { usePOSDaySession, usePOSMenuSync } from '@/lib/queries/usePOS'
 import { usePOSPreferencesStore } from '@/lib/store/usePOSPreferencesStore'
 import { useState } from 'react'
 import { useMyRestaurant } from '@/lib/queries/useRestaurants'
@@ -60,6 +60,8 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [appInstalled, setAppInstalled] = useState(() => isInstalledPwa())
   const restaurantQuery = useMyRestaurant()
+  const daySessionQuery = usePOSDaySession(new Date().toISOString().slice(0, 10))
+  const dayStatus = daySessionQuery.data?.data?.status
   const restaurant = restaurantQuery.data?.data?.[0]
   const isStandalone = posMode === 'standalone'
   const terminalActive = posTab === 'tables' && (isStandalone || !!selectedTerminalId)
@@ -309,8 +311,13 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
       )}
 
       {/* Tab content */}
-      <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="relative min-h-0 flex-1 overflow-hidden">
         {renderTabContent()}
+        {posTab === 'tables' && !daySessionQuery.isLoading && dayStatus !== 'open' && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-[var(--color-bg-base)]/95 p-6">
+            <div className="max-w-md text-center"><LockKeyhole className="mx-auto h-12 w-12 text-[var(--color-accent-amber)]" /><h2 className="mt-4 text-xl font-bold text-[var(--color-text-primary)]">POS day {dayStatus === 'closed' ? 'closed' : 'not started'}</h2><p className="mt-2 text-sm text-[var(--color-text-secondary)]">New orders are blocked. Start a new business day to reset numbering, or reopen the closed day to continue its sequence.</p><Button className="mt-5" onClick={() => setPosTab('reports')}>Open day controls</Button></div>
+          </div>
+        )}
       </div>
       {printerOpen && (
         <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label="Receipt printer setup">

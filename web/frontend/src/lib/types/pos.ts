@@ -140,6 +140,8 @@ export interface POSOrder {
   closedAt: string | null
   orderNumber?: number | null
   orderNumberDate?: string | null
+  orderLabel?: string | null
+  daySessionId?: string | null
   terminalId?: string | null
   terminalName?: string | null
   kitchenPrintedAt?: string | null

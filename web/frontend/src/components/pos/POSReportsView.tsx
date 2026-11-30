@@ -10,6 +10,8 @@ import {
   usePOSOrders,
   useEndOfDayReport,
   usePOSDaySession,
+  usePOSDaySessions,
+  useStartPOSDay,
   useClosePOSDay,
   useReopenPOSDay,
   usePOSOrderTimeline,
@@ -65,32 +67,39 @@ const STATUS_STYLE: Record<POSOrderStatus, { label: string; color: string }> = {
 // ── History tab ───────────────────────────────────────────────────────────────
 
 function HistoryTab() {
-  const [date, setDate] = useState(TODAY)
   const [terminalId, setTerminalId] = useState(() => localTerminalId())
+  const [selectedSessionId, setSelectedSessionId] = useState('')
   const [syncing, setSyncing] = useState(false)
+  const [confirmStart, setConfirmStart] = useState(false)
   const queryClient = useQueryClient()
   const enrolledTerminalId = localTerminalId()
   const devicesQuery = usePOSDevices(!enrolledTerminalId)
   const currency = usePOSCurrency()
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
-  const isToday = date === TODAY
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [checkoutId, setCheckoutId] = useState<string | null>(null)
 
-  const { data: ordersResp, isLoading } = usePOSOrders(date, { refetchInterval: isToday ? 30_000 : 0 })
+  const { data: ordersResp, isLoading } = usePOSOrders(undefined, { refetchInterval: 30_000 })
   const { data: sessionResp } = usePOSDaySession(TODAY)
+  const { data: sessionsResp } = usePOSDaySessions()
+  const startDay = useStartPOSDay()
   const closeDay  = useClosePOSDay()
   const reopenDay = useReopenPOSDay()
 
-  const orders: POSOrder[] = (ordersResp as any)?.data ?? []
+  const allOrders: POSOrder[] = (ordersResp as any)?.data ?? []
   const terminals = useMemo(() => {
     const byId = new Map<string, string>()
     for (const device of devicesQuery.data?.data ?? []) if (device.status === 'active') byId.set(device.documentId, device.deviceName)
-    for (const order of orders) if (order.terminalId) byId.set(order.terminalId, order.terminalName || `POS ${order.terminalId.slice(-6)}`)
+    for (const order of allOrders) if (order.terminalId) byId.set(order.terminalId, order.terminalName || `POS ${order.terminalId.slice(-6)}`)
     return [...byId.entries()].sort((a, b) => a[1].localeCompare(b[1]))
-  }, [devicesQuery.data, orders])
+  }, [devicesQuery.data, allOrders])
   const session  = (sessionResp as any)?.data
+  const sessions = ((sessionsResp as any)?.data ?? []) as any[]
+  const effectiveSessionId = selectedSessionId || session?.documentId || ''
+  const viewingCurrentSession = !selectedSessionId || selectedSessionId === session?.documentId
   const isClosed = session?.status === 'closed'
+  const hasLegacyOrders = allOrders.some((order) => !order.daySessionId)
+  const orders = effectiveSessionId === 'legacy' ? allOrders.filter((order) => !order.daySessionId) : effectiveSessionId ? allOrders.filter((order) => order.daySessionId === effectiveSessionId) : allOrders
 
   const sorted = useMemo(
     () => orders.filter((order) => !terminalId || order.terminalId === terminalId).sort((a, b) => (b.openedAt > a.openedAt ? 1 : -1)),
@@ -126,9 +135,12 @@ function HistoryTab() {
     <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="flex shrink-0 items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
-          <label className="text-sm text-[var(--color-text-secondary)]">Orders</label>
-          <input type="date" value={date} max={TODAY} onChange={(e) => setDate(e.target.value)} className="px-3 py-1.5 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)]" />
-          {!isToday && <Button variant="secondary" size="sm" onClick={() => setDate(TODAY)}>Today</Button>}
+          <label className="text-sm text-[var(--color-text-secondary)]">Business day</label>
+          <select value={effectiveSessionId} onChange={(event) => setSelectedSessionId(event.target.value)} className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-1.5 text-sm text-[var(--color-text-primary)]">
+            {sessions.length === 0 && <option value="">Not started</option>}
+            {sessions.map((entry) => <option key={entry.documentId} value={entry.documentId}>{entry.openedAt ? format(new Date(entry.openedAt), 'dd MMM yyyy HH:mm') : entry.date} · {entry.status}</option>)}
+            {hasLegacyOrders && <option value="legacy">Legacy / before business-day tracking</option>}
+          </select>
           <select value={terminalId} onChange={(event) => setTerminalId(event.target.value)} className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-1.5 text-sm text-[var(--color-text-primary)]">
             {!localTerminalId() && <option value="">All POS systems</option>}
             {terminals.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -138,7 +150,7 @@ function HistoryTab() {
             {syncing ? 'Syncing…' : 'Force sync'}
           </Button>
         </div>
-        {isToday && <DayControl session={session} isClosed={isClosed} onClose={() => closeDay.mutate(TODAY)} onReopen={() => reopenDay.mutate(TODAY)} pending={closeDay.isPending || reopenDay.isPending} />}
+        {viewingCurrentSession && <DayControl session={session} isClosed={isClosed} onStart={() => setConfirmStart(true)} onClose={() => { if (window.confirm('Close this business day? New orders will be blocked until a day is started or this day is reopened.')) closeDay.mutate(TODAY) }} onReopen={() => reopenDay.mutate(TODAY)} pending={startDay.isPending || closeDay.isPending || reopenDay.isPending} />}
       </div>
 
       {isLoading ? <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} variant="rectangular" height={64} />)}</div> : sorted.length === 0 ? (
@@ -152,15 +164,19 @@ function HistoryTab() {
         </div>
       )}
       {checkoutId && <POSCheckoutModal open onClose={() => setCheckoutId(null)} orderDocumentId={checkoutId} />}
+      {confirmStart && <div className="fixed inset-0 z-[160] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true"><div className="w-full max-w-md rounded-[var(--radius-xl)] bg-[var(--color-bg-surface)] p-6 shadow-2xl"><h2 className="text-lg font-bold text-[var(--color-text-primary)]">Start a new POS day?</h2><p className="mt-2 text-sm text-[var(--color-text-secondary)]">This creates a new business-day sales block and resets the order sequence to 1. Reopening the previous day instead will continue its last number.</p><div className="mt-5 flex justify-end gap-2"><Button variant="secondary" onClick={() => setConfirmStart(false)}>Cancel</Button><Button onClick={() => startDay.mutate(undefined, { onSuccess: () => setConfirmStart(false) })} disabled={startDay.isPending}>{startDay.isPending ? 'Starting…' : 'Confirm start day'}</Button></div></div></div>}
     </div>
   )
 }
 
-function DayControl({ session, isClosed, onClose, onReopen, pending }: any) {
-  return <div className={`flex items-center gap-2 rounded-[var(--radius-md)] border px-3 py-2 ${isClosed ? 'border-zinc-500/20' : 'border-green-500/20 bg-green-500/5'}`}>
-    {isClosed ? <Lock className="h-3.5 w-3.5 text-zinc-400" /> : <LockOpen className="h-3.5 w-3.5 text-green-400" />}
-    <span className={`text-xs font-medium ${isClosed ? 'text-zinc-400' : 'text-green-400'}`}>{isClosed ? `Day closed${session?.closedAt ? ` at ${format(new Date(session.closedAt), 'HH:mm')}` : ''}` : 'Day open'}</span>
-    <Button variant="secondary" size="sm" onClick={isClosed ? onReopen : onClose} disabled={pending}>{isClosed ? 'Reopen' : 'End Day'}</Button>
+function DayControl({ session, isClosed, onStart, onClose, onReopen, pending }: any) {
+  const notStarted = !session || session.status === 'not_started'
+  return <div className={`flex items-center gap-2 rounded-[var(--radius-md)] border px-3 py-2 ${isClosed || notStarted ? 'border-zinc-500/20' : 'border-green-500/20 bg-green-500/5'}`}>
+    {isClosed || notStarted ? <Lock className="h-3.5 w-3.5 text-zinc-400" /> : <LockOpen className="h-3.5 w-3.5 text-green-400" />}
+    <span className={`text-xs font-medium ${isClosed || notStarted ? 'text-zinc-400' : 'text-green-400'}`}>{notStarted ? 'Day not started' : isClosed ? `Day closed${session?.closedAt ? ` at ${format(new Date(session.closedAt), 'dd MMM HH:mm')}` : ''}` : `Day open${session?.openedAt ? ` since ${format(new Date(session.openedAt), 'dd MMM HH:mm')}` : ''}`}</span>
+    {isClosed && <Button variant="secondary" size="sm" onClick={onReopen} disabled={pending}>Reopen</Button>}
+    {(isClosed || notStarted) && <Button size="sm" onClick={onStart} disabled={pending}>Start new day</Button>}
+    {!isClosed && !notStarted && <Button variant="secondary" size="sm" onClick={onClose} disabled={pending}>Close day</Button>}
   </div>
 }
 
@@ -173,7 +189,7 @@ function HistoryOrderRow({ order, selected, money, onClick }: { order: POSOrder;
   const paid = paidAmount(order)
   const unpaid = total > paid + 0.009 && order.status !== 'voided'
   return <button type="button" onClick={onClick} className={`flex w-full items-center gap-3 border-b border-[var(--color-border-subtle)] p-3 text-left last:border-0 ${selected ? 'bg-[var(--color-accent-amber-dim)]' : 'hover:bg-[var(--color-bg-elevated)]'}`}>
-    <div className="w-12 shrink-0 text-sm font-bold tabular-nums text-[var(--color-text-primary)]">{format(new Date(order.openedAt), 'HH:mm')}</div>
+    <div className="w-16 shrink-0"><p className="text-sm font-bold tabular-nums text-[var(--color-text-primary)]">{format(new Date(order.openedAt), 'HH:mm')}</p>{order.orderLabel && <p className="text-xs font-bold text-[var(--color-accent-amber)]">#{order.orderLabel}</p>}</div>
     <div className="min-w-0 flex-1"><p className="truncate font-bold text-[var(--color-text-primary)]">{order.table?.name ?? (order.serviceMode === 'takeaway' ? 'Takeaway' : 'Counter sale')}</p><p className="text-xs text-[var(--color-text-muted)]">{order.orderItems?.filter((item) => item.status !== 'voided').length ?? 0} lines · {money(total)} · {order.terminalName || 'Legacy/unassigned POS'}</p></div>
     <div className="flex flex-col items-end gap-1">{unpaid ? <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-[11px] font-bold text-red-400">NOT PAID</span> : <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_STYLE[order.status].color}`}>{STATUS_STYLE[order.status].label}</span>}<ChevronRight className="h-4 w-4 text-[var(--color-text-muted)]" /></div>
   </button>
@@ -257,7 +273,7 @@ function OrderHistoryDetail({ order, money, onPay }: { order: POSOrder; money: (
 
   return <div className="min-h-0 overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
     <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3">
-      <div className="mr-auto"><p className="font-bold text-[var(--color-text-primary)]">Order {order.documentId.slice(-8)}</p><p className="text-xs text-[var(--color-text-muted)]">Opened {format(new Date(order.openedAt), 'HH:mm:ss')} · {order.table?.name ?? 'Counter sale'}</p></div>
+      <div className="mr-auto"><p className="font-bold text-[var(--color-text-primary)]">Order {order.orderLabel ? `#${order.orderLabel}` : order.documentId.slice(-8)}</p><p className="text-xs text-[var(--color-text-muted)]">Opened {format(new Date(order.openedAt), 'HH:mm:ss')} · {order.table?.name ?? 'Counter sale'}</p></div>
       {balance > 0 && order.status !== 'voided' && <Button size="sm" onClick={onPay}>Pay {money(balance)}</Button>}
       <Button variant="secondary" size="sm" onClick={reprint}><Printer className="h-4 w-4" /> Reprint</Button>
       {editable && <Button variant="secondary" size="sm" onClick={() => { if (window.confirm('Cancel this entire order?')) voidOrder.mutate(order.documentId) }}><Ban className="h-4 w-4" /> Cancel order</Button>}
