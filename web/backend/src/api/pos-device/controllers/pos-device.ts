@@ -274,7 +274,7 @@ export default {
     if (!rows?.[0] || rows[0].status === 'revoked') return ctx.notFound('POS device not found.');
     const device = await strapi.documents('api::pos-device.pos-device' as any).update({
       documentId: rows[0].documentId,
-      data: { status },
+      data: { status } as any,
     });
     return ctx.send({ data: { documentId: device.documentId, status: device.status } });
   },

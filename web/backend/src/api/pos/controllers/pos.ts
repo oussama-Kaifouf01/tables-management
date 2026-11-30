@@ -563,7 +563,7 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+    const order: any = await strapi.documents('api::pos-order.pos-order').findOne({
       documentId: ctx.params.id,
       populate: {
         orderItems: { populate: { menuItem: true, variant: true } },
@@ -793,7 +793,7 @@ export default {
       return ctx.badRequest('gatewayRef must not be a raw card number');
     }
 
-    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+    const order: any = await strapi.documents('api::pos-order.pos-order').findOne({
       documentId: orderDocumentId,
       populate: {
         orderItems: true,
@@ -1520,7 +1520,7 @@ export default {
     const sessions = await strapi.documents('api::pos-day-session.pos-day-session').findMany({
       filters: { restaurant: { documentId: { $eq: restaurant.documentId } } },
       sort: ['openedAt:desc', 'createdAt:desc'], pagination: { pageSize: 100 },
-    });
+    } as any);
     return ctx.send({ data: sessions ?? [] });
   },
 
