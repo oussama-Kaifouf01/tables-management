@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { strapiGet, strapiPost } from '@/lib/strapi'
+import { strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
 import { useAppStore } from '@/lib/store/useAppStore'
 
 export interface POSDevice {
@@ -8,7 +8,7 @@ export interface POSDevice {
   deviceName: string
   posType: string
   platform: 'web' | 'windows' | 'android' | 'ios'
-  status: 'active' | 'revoked'
+  status: 'active' | 'disabled' | 'revoked'
   station: string | null
   sequencePrefix?: string | null
   permissions: string[]
@@ -31,6 +31,15 @@ export function useRevokePOSDevice() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (documentId: string) => strapiPost(`/api/pos-devices/${documentId}/revoke`, {}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
+  })
+}
+
+export function useSetPOSDeviceStatus() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ documentId, status }: { documentId: string; status: 'active' | 'disabled' }) =>
+      strapiPut(`/api/pos-devices/${documentId}/status`, { status }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
   })
 }

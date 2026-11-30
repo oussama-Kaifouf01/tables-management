@@ -96,7 +96,7 @@ const ASSISTANT_ACTIONS = [
 ];
 
 const RECEIVER_LOGIN_ACTIONS = ['create'];
-const POS_DEVICE_ACTIONS = ['approveEnrollment', 'listDevices', 'revokeDevice'];
+const POS_DEVICE_ACTIONS = ['approveEnrollment', 'listDevices', 'revokeDevice', 'updateDeviceStatus'];
 
 const POS_ACTIONS = [
   'currentDevice',

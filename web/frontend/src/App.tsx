@@ -15,7 +15,7 @@ import OrdersPage from './pages/OrdersPage'
 import SettingsPage from './pages/SettingsPage'
 import SheAnswersPage from './pages/SheAnswersPage'
 import CustomerBookingPage from './pages/CustomerBookingPage'
-import POSPage from './pages/POSPage'
+import POSManagementPage from './pages/POSManagementPage'
 import KitchenPage from './pages/KitchenPage'
 import CollectionsPage from './pages/CollectionsPage'
 import CouponsPage from './pages/CouponsPage'
@@ -117,7 +117,7 @@ function App() {
             <Route path="/customer-page" element={<CustomerBookingPage />} />
             {/* Legacy alias — old links / bookmarks still resolve. */}
             <Route path="/booking-page" element={<CustomerBookingPage />} />
-            <Route path="/pos" element={<POSPage />} />
+            <Route path="/pos" element={<POSManagementPage />} />
             <Route path="/coupons" element={<CouponsPage />} />
             <Route path="/collections" element={<CollectionsPage />} />
             <Route path="/ordevo-network" element={<OrdevoNetworkPage />} />

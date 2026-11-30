@@ -226,4 +226,22 @@ export default {
     });
     return ctx.send({ data: { documentId: device.documentId, status: 'revoked' } });
   },
+
+  async updateDeviceStatus(ctx: any) {
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized();
+    const status = String(ctx.request.body?.status ?? '');
+    if (!['active', 'disabled'].includes(status)) return ctx.badRequest('Status must be active or disabled.');
+    const rows = await strapi.documents('api::pos-device.pos-device' as any).findMany({
+      filters: { documentId: { $eq: ctx.params.id }, user: { id: { $eq: userId } } },
+      fields: ['documentId', 'status'],
+      pagination: { pageSize: 1 },
+    });
+    if (!rows?.[0] || rows[0].status === 'revoked') return ctx.notFound('POS device not found.');
+    const device = await strapi.documents('api::pos-device.pos-device' as any).update({
+      documentId: rows[0].documentId,
+      data: { status },
+    });
+    return ctx.send({ data: { documentId: device.documentId, status: device.status } });
+  },
 };

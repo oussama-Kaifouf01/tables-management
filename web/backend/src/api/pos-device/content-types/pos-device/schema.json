@@ -20,7 +20,7 @@
     },
     "status": {
       "type": "enumeration",
-      "enum": ["active", "revoked"],
+      "enum": ["active", "disabled", "revoked"],
       "default": "active"
     },
     "station": { "type": "string" },

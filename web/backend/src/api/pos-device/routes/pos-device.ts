@@ -1,6 +1,12 @@
 export default {
   routes: [
     {
+      method: 'PUT',
+      path: '/pos-devices/:id/status',
+      handler: 'pos-device.updateDeviceStatus',
+      config: { policies: [] },
+    },
+    {
       method: 'POST',
       path: '/pos-device-enrollment/start',
       handler: 'pos-device.startEnrollment',

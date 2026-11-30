@@ -9,7 +9,7 @@ The work created a focused Ordevo point-of-sale experience from the POS feature 
 The target is one shared POS product that can be delivered through several channels:
 
 - the browser at `https://app.sheanswers.com/terminal.html`;
-- the existing portal route at `https://app.sheanswers.com/pos`;
+- the management portal at `https://app.sheanswers.com/pos`;
 - an installable browser/PWA experience;
 - Android and iOS/iPadOS through an Expo native shell;
 - desktop/kiosk installations through the web terminal and local hardware services.
@@ -20,8 +20,11 @@ The POS remains part of the `tables-management` repository. Its domain logic is 
 
 ### Web and portal
 
-- `/pos` is the authenticated portal route.
+- `/pos` is the authenticated management portal for creating, enabling, disabling, and reviewing separate POS systems. It does not expose order entry.
 - `/terminal.html` is the restricted standalone POS entry intended for enrolled counter devices.
+- `terminal.html` is the only web route that mounts the sales terminal.
+- Per-POS history, analytics, cash drawers, and expenses are available from the management portal and can be filtered by terminal.
+- Ordevo Network is limited to linking POS terminals and receiver devices.
 - The terminal has its own entry point and offline shell registration.
 - Enrolled POS credentials are restricted from navigating into restaurant administration.
 - A Chromium-compatible install manifest and icons make the terminal installable as a PWA where supported.
@@ -195,11 +198,11 @@ The design supports multiple replay providers selected per POS device.
 
 ### Imou cloud provider
 
-Ordevo Network contains the path for:
+The backend supports:
 
 - saving an Imou App ID, App Secret, and data center;
 - listing cameras available through the Imou Open Platform account;
-- selecting the camera associated with the POS;
+- selecting the camera associated with the POS through POS configuration;
 - previewing the selected camera;
 - retrieving replay around lifecycle timestamps.
 
