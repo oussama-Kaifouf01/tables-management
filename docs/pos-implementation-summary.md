@@ -1,0 +1,283 @@
+# Ordevo POS Implementation Summary
+
+Last updated: 2026-11-30
+
+## Goal and scope
+
+The work created a focused Ordevo point-of-sale experience from the POS feature that already existed in `tables-management`. The unrelated `restaurant-admin-order-app` was explicitly kept outside this work; it was consulted only where existing business rules were useful.
+
+The target is one shared POS product that can be delivered through several channels:
+
+- the browser at `https://app.sheanswers.com/terminal.html`;
+- the existing portal route at `https://app.sheanswers.com/pos`;
+- an installable browser/PWA experience;
+- Android and iOS/iPadOS through an Expo native shell;
+- desktop/kiosk installations through the web terminal and local hardware services.
+
+The POS remains part of the `tables-management` repository. Its domain logic is not duplicated in a separate native application. The standalone channels load the same React POS and add platform-specific capabilities around it.
+
+## Delivery architecture
+
+### Web and portal
+
+- `/pos` is the authenticated portal route.
+- `/terminal.html` is the restricted standalone POS entry intended for enrolled counter devices.
+- The terminal has its own entry point and offline shell registration.
+- Enrolled POS credentials are restricted from navigating into restaurant administration.
+- A Chromium-compatible install manifest and icons make the terminal installable as a PWA where supported.
+
+### Expo shell
+
+`apps/pos-expo/` packages the existing terminal in a controlled React Native WebView rather than rewriting the POS UI.
+
+- One React POS implementation remains the source of truth.
+- Android and iOS/iPadOS builds are delivered with Expo Application Services (EAS).
+- Preview, staging, and production build/update channels are configured.
+- Device identity and POS credentials are stored in Expo SecureStore.
+- Credentials are restored before the terminal page executes.
+- Navigation is limited to the configured POS origin.
+- Native-library and permission changes require a new binary; compatible JavaScript shell changes can use EAS Update.
+
+Windows currently uses the standalone web/PWA or kiosk route. It is not produced by the Expo iOS/Android shell.
+
+## Secure device enrollment
+
+A cashier terminal does not require access to the complete portal account.
+
+1. The new device opens the terminal enrollment screen.
+2. It generates a short-lived pairing code and QR payload.
+3. An authorized manager approves the device from Ordevo Network.
+4. The device claims its restricted credentials once.
+5. The browser stores the enrolled device state locally; the Expo shell additionally protects it with SecureStore.
+6. The backend scopes device access and synchronization to the assigned restaurant.
+
+Enrollment supports online approval and preservation of an already enrolled terminal for offline operation. POS devices cannot administer other device enrollments.
+
+Relevant areas:
+
+- `web/frontend/src/pages/TerminalEnrollmentPage.tsx`
+- `web/frontend/src/pages/OrdevoNetworkPage.tsx`
+- `web/backend/src/api/pos-device/`
+- `web/backend/src/middlewares/pos-device-scope.ts`
+- `apps/pos-expo/src/nativeCredentials.ts`
+
+## Offline-first data model
+
+The browser terminal uses Dexie/IndexedDB for immediate local operation. The backend uses the repository's Strapi persistence, currently backed by SQLite in the deployed configuration. These databases have separate responsibilities:
+
+- IndexedDB is the terminal's local working store and offline queue.
+- The backend database is the authoritative synchronized restaurant record.
+- Client request identifiers make retried writes idempotent.
+- Ticket edits remain local while the order is being composed.
+- Payment/finalization saves the order before receipt printing is attempted.
+- Failed synchronization does not erase local POS history.
+- Reconnect processing retries queued and stranded orders. The terminal also
+  retries every 15 seconds while online, when its window regains focus, and
+  when it becomes visible again; recovery does not depend on the browser
+  emitting another `online` event.
+- Stale server responses are prevented from overwriting newer local state.
+- Sync is restaurant-scoped and can also be forced from order history.
+- Optional table and booking relationships are normalized before persistence,
+  so a counter order cannot be rejected because an offline payload contains an
+  empty relation identifier.
+
+This separation avoids treating the backend SQLite database and the terminal's offline cache as competing authorities.
+
+## POS interaction and touchscreen work
+
+The terminal UI was revised for fast counter use and optimistic feedback:
+
+- Touchscreen or mouse interaction mode can be chosen during terminal setup.
+- Touch mode uses large full-page visual inputs and numeric pads when letters are unnecessary.
+- Hover-only actions were removed or given touch-accessible equivalents.
+- Ticket changes render locally without waiting for the backend.
+- Animations, blur, and visual transitions were reduced.
+- Newly added or duplicated items remain selected.
+- Duplicating an item creates an adjacent independent line so identical products can have different extras.
+- Item notes open the visual keyboard directly.
+- Ticket rows use stronger typography, category colors, category labels, centered pricing, and compact controls.
+- Long product names can wrap instead of being truncated.
+- The decrement control becomes removal at the final unit instead of showing separate minus and delete controls.
+- The redundant global navigation row, `All` category filter, kitchen button, and kitchen-status dot were removed from the selling screen.
+- Covers are hidden when cover tracking is disabled.
+
+## Extras and supplements
+
+Supplement behavior was adapted to the POS without copying the admin-order application UI.
+
+- Extras are hidden from the normal menu catalogue.
+- The Extras action is enabled only when the selected ticket line is eligible.
+- Activating Extras replaces the catalogue area with eligible extras; it does not open a modal.
+- The ticket displays extras as an indented hierarchy beneath their parent item.
+- Extra quantities can be changed directly in that tree.
+- Each duplicated parent item owns an independent extras selection.
+- Checkout and printed receipts include extras, quantities, and their prices.
+- Removed/voided item lines are excluded from the customer-facing checkout summary.
+
+## Checkout and payment
+
+- Tipping was removed entirely from checkout and analytics.
+- Tax calculation/display was removed from the POS reporting requirements.
+- `Cash`, `Card`, and supported wallet tender types remain distinct.
+- `Not paid` can finalize an order without falsely recording a payment.
+- Unpaid orders receive a visible red status and can be paid later from history.
+- Cash change is calculated from the actual order balance.
+- Checkout uses the same item/extras totals as the ticket and receipt flow.
+- The final confirmation modal was removed so finalization can continue directly into printing.
+
+## Order history and lifecycle
+
+The POS includes a same-day history screen with operational actions:
+
+- inspect order and payment details;
+- identify unpaid orders and take payment later;
+- cancel/refund an order or cancel a specific item;
+- modify and reprint where allowed;
+- inspect kitchen/submission state;
+- force synchronization for an order that has not reached the backend;
+- view a lifecycle timeline based on detailed audit events, with stable order timestamps as fallback anchors.
+
+The **Force sync** action drains the terminal's durable write queue and then
+refreshes cloud-backed history and reports. It reports whether synchronization
+completed, whether the device is offline, or how many changes remain queued for
+automatic retry. A history entry whose identifier is still local displays
+`Saved locally`; it is not yet available to another device or to restaurant-wide
+cloud analytics.
+
+Lifecycle timestamps are designed as camera replay anchors. They can represent events such as order creation, submission, payment, item cancellation, refund, and order cancellation.
+
+## Reports, expenses, and cash drawer
+
+POS reporting was simplified around operational cash rather than tax/tip accounting:
+
+- an administrator using the portal sees restaurant-wide cloud data aggregated
+  from every paired POS, rather than analytics for the Mac/browser itself;
+- locally saved orders appear in those reports only after the originating POS
+  successfully synchronizes them;
+- tax and tip totals were removed;
+- cover counts respect the restaurant's cover-tracking preference;
+- starting cash can be entered when opening the cash drawer;
+- cash sales affect expected drawer cash;
+- card and wallet payments do not enter the physical cash drawer;
+- cash-paid expenses reduce expected drawer cash automatically;
+- expenses support create, edit, and delete operations;
+- top-selling products are available with a category grouping option;
+- cash variance is calculated from starting cash, cash movements, expenses, and the declared closing amount.
+
+Relevant backend model: `web/backend/src/api/pos-expense/`.
+
+## Camera replay
+
+The design supports multiple replay providers selected per POS device.
+
+### Imou cloud provider
+
+Ordevo Network contains the path for:
+
+- saving an Imou App ID, App Secret, and data center;
+- listing cameras available through the Imou Open Platform account;
+- selecting the camera associated with the POS;
+- previewing the selected camera;
+- retrieving replay around lifecycle timestamps.
+
+This path requires valid Imou Open Platform credentials and camera/API capabilities. A local RTSP address alone cannot provide historical replay unless something records the stream.
+
+### Local RTSP recorder
+
+`apps/pos-recorder/` is a small authenticated localhost/LAN companion:
+
+- accepts an RTSP camera URL;
+- starts recording when the first order item is entered;
+- stops 30 seconds after submission by default;
+- uses bundled FFmpeg on supported macOS and Windows installations;
+- stores recordings outside the web browser;
+- returns authenticated local replay URLs to the POS.
+
+The service defaults to `127.0.0.1:17871`. Binding it to the LAN requires firewall restrictions and a trusted HTTPS reverse proxy; it must not be exposed directly to the public internet.
+
+## Receipt and kitchen printing
+
+The printing work supports both browser-connected USB printers and raw ESC/POS network printers.
+
+### Printer paths
+
+- USB thermal printing can use browser/native USB capabilities where the platform supports them.
+- Network printers use raw ESC/POS over TCP, normally port `9100`.
+- Browsers cannot freely scan or open arbitrary LAN sockets, so `apps/pos-recorder/` also provides authenticated discovery, connectivity checks, and print forwarding for network printers.
+- Android/iOS native printing still depends on the printer transport and any required vendor/native module; the shared receipt data and layouts remain reusable.
+
+### Receipt behavior
+
+- Visual USB and network receipts use matching receipt content/layout rules.
+- Receipts use large, bold, readable thermal-printer typography.
+- Email, redundant `Receipt` status text, service/counter-sale text, duplicate logo/name branding, and subtotal were removed where requested.
+- The customer receipt shows the total, item prices, extras quantities/prices, order number, date, and order time.
+- Categories are printed so identically named products from different menu categories remain distinguishable.
+- Category/item relationships use indentation.
+- A customer receipt and an immutable kitchen ticket are prepared as one paired printer job with a cut between them.
+- The kitchen ticket is marked printed only after successful physical output and is intended to print once.
+- Customer receipts can be reprinted independently.
+- Failed customer receipt retries do not incorrectly repeat a confirmed kitchen ticket.
+- Durable print retry logic handles temporary USB disconnects and printer-lid recovery.
+- Daily order numbers are preserved through offline synchronization and reset with the restaurant's end-of-day sequence.
+
+The kitchen ticket is preparation-focused; the customer receipt is payment-focused. Kitchen displays are expected to show only submitted orders.
+
+Relevant areas:
+
+- `web/frontend/src/lib/pos/receiptPrinter.ts`
+- `web/frontend/src/components/pos/POSCheckoutModal.tsx`
+- `apps/pos-recorder/server.mjs`
+- receipt settings and layouts in the restaurant backend/frontend settings
+
+## Hardware and legacy terminal decisions
+
+The evaluated legacy counter machine has Windows 7 SP1, a 32-bit Intel Atom around 1.66 GHz, and 4 GB RAM.
+
+- Modern Windows/Expo tooling is not a reliable target for this machine.
+- The preferred lightweight Linux option was antiX 32-bit with IceWM.
+- Q4OS Aquarius 32-bit with Trinity was identified as a more Windows-like alternative.
+- Before installation, live-boot testing should cover graphics, touchscreen, Ethernet, USB, printer, and the actual terminal page.
+- CUPS can manage a USB thermal printer on Linux.
+- A USB NFC reader in HID/keyboard mode is the simplest portable choice.
+- A PC/SC NFC reader requires `pcscd`, `pcsc-tools`, and `libccid`, plus a local bridge because an ordinary webpage cannot directly use PC/SC.
+- Contactless bank-card payment terminals are different from generic NFC readers and require a certified payment provider integration.
+- Android-x86 was not recommended for this old computer because 32-bit browser support and device drivers are uncertain. New Android POS hardware can use the Expo shell and direct native/network printer integration.
+
+The known XPrinter was moved onto the restaurant LAN at `192.168.100.136`; printer addresses should remain configurable per device rather than hard-coded into the application.
+
+## Important repository locations
+
+| Path | Responsibility |
+| --- | --- |
+| `web/frontend/src/pages/POSPage.tsx` | Main POS page and navigation |
+| `web/frontend/src/components/pos/` | Terminal, ticket, menu, checkout, reports, and visual inputs |
+| `web/frontend/src/lib/queries/usePOS.ts` | Optimistic/offline POS operations and synchronization |
+| `web/frontend/src/lib/db/database.ts` | Local IndexedDB/Dexie persistence |
+| `web/frontend/src/lib/pos/receiptPrinter.ts` | Receipt generation and printer transports |
+| `web/frontend/src/lib/pos/localVideoRecorder.ts` | Local recorder client |
+| `web/frontend/src/pages/TerminalEnrollmentPage.tsx` | Standalone terminal pairing |
+| `web/frontend/src/pages/OrdevoNetworkPage.tsx` | Devices, printer/video provider, and camera configuration |
+| `web/backend/src/api/pos/` | POS orders, history, reports, cash, expenses, and Imou APIs |
+| `web/backend/src/api/pos-device/` | Restricted device enrollment and identity |
+| `apps/pos-expo/` | Expo Android/iOS delivery shell |
+| `apps/pos-recorder/` | RTSP recorder and LAN ESC/POS bridge |
+
+## Current limitations and follow-up work
+
+- Verify the complete terminal flow on the selected 32-bit Linux browser before deploying the legacy Atom machine.
+- Complete native printer/NFC adapters for each Android/iOS hardware model that cannot use HID or the LAN bridge.
+- Validate Imou replay against a real Open Platform application, account region, camera model, and recording plan.
+- Keep local recordings under a retention/storage policy; remote Coolify storage requires secure upload, tenant isolation, and deletion rules.
+- Treat card refunds as provider workflows once a real payment processor is connected; changing an internal payment status is not itself a financial refund.
+- Run end-to-end acceptance checks for offline ordering, midnight/end-of-day numbering, reconnect synchronization, paired cutting, kitchen-ticket print-once behavior, customer reprints, printer recovery, and cash reconciliation on production hardware.
+
+## Design decisions to preserve
+
+1. `tables-management` is the POS source of truth; do not move this work into `restaurant-admin-order-app`.
+2. Keep one shared React POS rather than separate platform-specific business logic.
+3. Keep draft interactions local and optimistic; network latency must not make the ticket blink or revert.
+4. Save the order durably before printing and keep printing retryable independently of order synchronization.
+5. Keep kitchen printing immutable/print-once while allowing customer receipt reprints.
+6. Never expose RTSP credentials, printer sockets, recorder ports, or device secrets publicly.
+7. Preserve restaurant and device scoping for every offline synchronization and hardware operation.

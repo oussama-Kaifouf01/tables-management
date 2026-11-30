@@ -9,6 +9,7 @@ This directory documents Ordevo: the restaurant web app, Strapi backend, public 
 - [Frontend Web App](./frontend-web-app.md)
 - [Backend API](./backend-api.md)
 - [Mobile Apps](./mobile-apps.md)
+- [POS Implementation Summary](./pos-implementation-summary.md)
 - [SheAnswers Voice Ordering](./sheanswers.md)
 - [Operations Runbook](./operations-runbook.md)
 - [Data Model](./data-model.md)
