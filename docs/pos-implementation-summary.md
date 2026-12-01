@@ -1,6 +1,6 @@
 # Ordevo POS Implementation Summary
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 ## Goal and scope
 
@@ -107,6 +107,55 @@ The terminal UI was revised for fast counter use and optimistic feedback:
 - The decrement control becomes removal at the final unit instead of showing separate minus and delete controls.
 - The redundant global navigation row, `All` category filter, kitchen button, and kitchen-status dot were removed from the selling screen.
 - Covers are hidden when cover tracking is disabled.
+
+## Slot-driven POS
+
+`slot_driven` is a fourth POS operating type alongside standalone, table-driven
+(`integrated`), and hybrid. It is intended for kitchens and counters that can
+accept only a controlled number of orders during each time window.
+
+The manager configures each slot-driven POS independently when creating it in
+`/pos`: slot length, default orders per slot, first start time, and final end
+time. The stored configuration also supports overbooking and individual
+capacity overrides keyed by slot. Operating hours may cross midnight.
+
+On `terminal.html`, the visual slot board shows the time, capacity progress,
+and `remaining / capacity` for every slot. Selecting a tile pins that slot's
+orders on the left. **New order in this slot** creates a separate counter order
+in one action; selecting an existing active order reopens it. Multiple orders
+in one slot therefore remain independent tickets.
+
+Every slot-driven order, including a counter sale, stores `slotKey`,
+`slotStartAt`, `slotEndAt`, and `slotLabel`. Capacity is checked locally before
+offline creation and checked again by the backend during synchronization.
+Voided orders do not consume capacity. Unless overbooking is enabled, a full
+slot is blocked locally and a concurrent server submission returns HTTP `409
+Conflict`. The durable offline payload includes all slot fields.
+
+Slot configuration belongs to the POS device through `slotSettings`, not to
+the restaurant globally. Different POS systems may therefore use different
+intervals, operating hours, and capacities.
+
+Relevant areas:
+
+- `web/frontend/src/components/pos/POSSlotView.tsx`
+- `web/frontend/src/components/pos/POSTerminal.tsx`
+- `web/frontend/src/pages/POSManagementPage.tsx`
+- `web/backend/src/api/pos-device/`
+- `web/backend/src/api/pos/controllers/pos.ts`
+
+### Permissions and deployment
+
+The owner-only `updateSlotSettings` action is registered in
+`POS_DEVICE_ACTIONS`. Backend startup reconciles these permissions on every
+deployment, even when the permanent permissions migration marker exists. This
+prevents new POS-device actions from retaining a stale `403 Forbidden` role
+configuration.
+
+The frontend and backend must still run the same release. Before testing a new
+endpoint, confirm that its Coolify deployment has status `finished`; an older
+backend does not contain the new route even if the frontend already displays
+the feature.
 
 ## Extras and supplements
 
