@@ -1046,7 +1046,9 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       documentId,
       populate: { ticketLogo: true, bookingPageConfig: { populate: { logo: true } } },
     });
-    const logo = restaurant?.ticketLogo ?? restaurant?.bookingPageConfig?.logo;
+    // The portal logo is the restaurant's current branding and must win over a
+    // legacy ticketLogo (which may have been copied from a template restaurant).
+    const logo = restaurant?.bookingPageConfig?.logo ?? restaurant?.ticketLogo;
     if (!logo) return ctx.notFound('No restaurant logo');
 
     let buffer: Buffer | null = null;
