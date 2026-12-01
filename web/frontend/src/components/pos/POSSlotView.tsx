@@ -1,0 +1,88 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import { CalendarClock, Clock3, Plus, ShoppingBag } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { cn } from '@/lib/utils'
+import { useCreatePOSOrder, usePOSOrders } from '@/lib/queries/usePOS'
+import type { POSOrder } from '@/lib/types/pos'
+import { POSTerminal } from './POSTerminal'
+
+type SlotSettings = {
+  intervalMinutes?: number
+  defaultCapacity?: number
+  startTime?: string
+  endTime?: string
+  allowOverbooking?: boolean
+  capacityOverrides?: Record<string, number>
+}
+
+type Slot = { key: string; startAt: string; endAt: string; label: string; capacity: number }
+
+function localDate(value = new Date()) {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
+}
+
+function createSlots(date: string, settings: SlotSettings): Slot[] {
+  const minutes = Math.max(5, Number(settings.intervalMinutes) || 60)
+  const [startHour, startMinute] = (settings.startTime ?? '09:00').split(':').map(Number)
+  const [endHour, endMinute] = (settings.endTime ?? '23:00').split(':').map(Number)
+  const start = new Date(`${date}T00:00:00`); start.setHours(startHour, startMinute, 0, 0)
+  const end = new Date(`${date}T00:00:00`); end.setHours(endHour, endMinute, 0, 0)
+  if (end <= start) end.setDate(end.getDate() + 1)
+  const result: Slot[] = []
+  for (let cursor = start.getTime(); cursor < end.getTime(); cursor += minutes * 60_000) {
+    const slotStart = new Date(cursor)
+    const slotEnd = new Date(Math.min(cursor + minutes * 60_000, end.getTime()))
+    const hhmm = slotStart.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    const key = `${date}|${String(slotStart.getHours()).padStart(2, '0')}:${String(slotStart.getMinutes()).padStart(2, '0')}`
+    result.push({ key, startAt: slotStart.toISOString(), endAt: slotEnd.toISOString(), label: hhmm, capacity: Math.max(1, Number(settings.capacityOverrides?.[key] ?? settings.defaultCapacity) || 10) })
+  }
+  return result
+}
+
+export function POSSlotView({ headerActions }: { headerActions?: ReactNode }) {
+  const date = localDate()
+  const device = useMemo(() => { try { return JSON.parse(localStorage.getItem('ordevo_pos_device') ?? '{}') } catch { return {} } }, [])
+  const settings: SlotSettings = device.slotSettings ?? {}
+  const slots = useMemo(() => createSlots(date, settings), [date, settings])
+  const { data } = usePOSOrders(date, { refetchInterval: 15_000 })
+  const orders = ((data as any)?.data ?? []) as POSOrder[]
+  const [selectedKey, setSelectedKey] = useState(() => {
+    const now = Date.now()
+    return slots.find((slot) => new Date(slot.endAt).getTime() > now)?.key ?? slots[0]?.key ?? ''
+  })
+  const [selling, setSelling] = useState(false)
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
+  const createOrder = useCreatePOSOrder()
+  const selected = slots.find((slot) => slot.key === selectedKey) ?? slots[0]
+  const ordersBySlot = useMemo(() => new Map(slots.map((slot) => [slot.key, orders.filter((order) => order.slotKey === slot.key && order.status !== 'voided')])), [orders, slots])
+  const selectedOrders = selected ? ordersBySlot.get(selected.key) ?? [] : []
+  const remaining = selected ? Math.max(0, selected.capacity - selectedOrders.length) : 0
+  const openNewOrder = async () => {
+    if (!selected || (!remaining && !settings.allowOverbooking)) return
+    const response: any = await createOrder.mutateAsync({ serviceMode: 'counter', slotKey: selected.key, slotStartAt: selected.startAt, slotEndAt: selected.endAt, slotLabel: selected.label })
+    setSelectedOrderId(response?.data?.documentId ?? null)
+    setSelling(true)
+  }
+
+  if (!selected) return <div className="grid h-full place-items-center text-sm text-[var(--color-text-muted)]">No slots are configured for today.</div>
+
+  return <div className="flex h-full min-h-0 bg-[var(--color-bg-base)]">
+    <aside className="flex w-[310px] shrink-0 flex-col border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
+      <div className="border-b border-[var(--color-border-subtle)] p-4">
+        <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">Selected slot</p>
+        <div className="mt-2 flex items-end justify-between"><div><p className="text-3xl font-black">{selected.label}</p><p className="text-sm text-[var(--color-text-secondary)]">{date}</p></div><div className={cn('rounded-xl px-3 py-2 text-right', remaining ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400')}><b className="block text-xl">{remaining}/{selected.capacity}</b><span className="text-[10px] uppercase">orders left</span></div></div>
+        <Button className="mt-4 w-full" loading={createOrder.isPending} disabled={!remaining && !settings.allowOverbooking} onClick={() => void openNewOrder()}><Plus className="h-4 w-4" /> New order in this slot</Button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">Orders in this slot</p>
+        {selectedOrders.length === 0 ? <div className="rounded-xl border border-dashed border-[var(--color-border-subtle)] p-6 text-center"><ShoppingBag className="mx-auto h-7 w-7 text-[var(--color-text-muted)]"/><p className="mt-2 text-sm text-[var(--color-text-muted)]">No orders yet</p></div> : selectedOrders.map((order, index) => <button type="button" key={order.documentId} onClick={() => { setSelectedOrderId(order.documentId); setSelling(true) }} className="mb-2 flex w-full items-center justify-between rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-left hover:border-amber-400"><div><b>#{order.orderLabel ?? order.orderNumber ?? index + 1}</b><p className="text-xs capitalize text-[var(--color-text-muted)]">{order.serviceMode} · {order.status.replace('_', ' ')}</p></div><span className="text-xs">{order.orderItems?.reduce((sum, item) => sum + item.quantity, 0) ?? 0} items</span></button>)}
+      </div>
+    </aside>
+    <main className="min-w-0 flex-1">
+      {selling ? <POSTerminal tableName={`${selected.label} slot`} serviceMode="counter" showBack onBack={() => setSelling(false)} headerActions={headerActions} slot={selected} orderDocumentId={selectedOrderId} /> : <div className="flex h-full min-h-0 flex-col">
+        <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] p-4"><div><h2 className="flex items-center gap-2 text-xl font-black"><CalendarClock className="h-6 w-6 text-amber-400"/> Today’s order slots</h2><p className="text-sm text-[var(--color-text-muted)]">Pick a time, then open an order. Capacity updates instantly.</p></div><div className="flex gap-2">{headerActions}</div></div>
+        <div className="grid min-h-0 flex-1 auto-rows-[120px] grid-cols-2 gap-3 overflow-y-auto p-4 lg:grid-cols-3 xl:grid-cols-4">{slots.map((slot) => { const used = ordersBySlot.get(slot.key)?.length ?? 0; const left = Math.max(0, slot.capacity - used); const active = slot.key === selected.key; return <button type="button" key={slot.key} onClick={() => { setSelectedKey(slot.key); setSelectedOrderId(null); setSelling(false) }} className={cn('relative rounded-2xl border p-4 text-left transition-all', active ? 'border-amber-400 bg-amber-400/10 ring-2 ring-amber-400/20' : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] hover:-translate-y-0.5 hover:border-amber-400/60', left === 0 && 'opacity-70')}><div className="flex items-start justify-between"><span className="flex items-center gap-2 text-xl font-black"><Clock3 className="h-5 w-5"/>{slot.label}</span><span className={cn('rounded-full px-2.5 py-1 text-xs font-black', left ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400')}>{left}/{slot.capacity} left</span></div><div className="absolute inset-x-4 bottom-4 h-2 overflow-hidden rounded-full bg-black/20"><div className={cn('h-full rounded-full', left ? 'bg-amber-400' : 'bg-red-500')} style={{ width: `${Math.min(100, (used / slot.capacity) * 100)}%` }}/></div></button> })}</div>
+      </div>}
+    </main>
+  </div>
+}

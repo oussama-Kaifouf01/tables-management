@@ -11,6 +11,7 @@ export interface POSDevice {
   status: 'unlinked' | 'active' | 'disabled' | 'revoked' | 'deleted'
   station: string | null
   sequencePrefix?: string | null
+  slotSettings?: { intervalMinutes: number; defaultCapacity: number; startTime: string; endTime: string; allowOverbooking?: boolean; capacityOverrides?: Record<string, number> } | null
   permissions: string[]
   lastSeenAt: string | null
   deletedAt?: string | null
@@ -40,7 +41,15 @@ export function useRevokePOSDevice() {
 export function useCreatePOSDevice() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (data: { deviceName: string; posType: string; station?: string }) => strapiPost<POSDevice>('/api/pos-devices', data),
+    mutationFn: (data: { deviceName: string; posType: string; station?: string; slotSettings?: POSDevice['slotSettings'] }) => strapiPost<POSDevice>('/api/pos-devices', data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
+  })
+}
+
+export function useUpdatePOSSlotSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ documentId, slotSettings }: { documentId: string; slotSettings: NonNullable<POSDevice['slotSettings']> }) => strapiPost(`/api/pos-devices/${documentId}/slot-settings`, slotSettings),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
   })
 }

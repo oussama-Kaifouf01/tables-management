@@ -570,6 +570,8 @@ interface Props {
   serviceMode?: 'table' | 'counter' | 'takeaway'
   showBack?: boolean
   headerActions?: ReactNode
+  slot?: { key: string; startAt: string; endAt: string; label: string }
+  orderDocumentId?: string | null
 }
 
 export function POSTerminal({
@@ -579,6 +581,8 @@ export function POSTerminal({
   serviceMode = tableDocumentId ? 'table' : 'counter',
   showBack = true,
   headerActions,
+  slot,
+  orderDocumentId,
 }: Props) {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const currency = usePOSCurrency()
@@ -632,13 +636,15 @@ export function POSTerminal({
         (o) => {
           const isActive = o.status !== 'voided' && o.status !== 'paid' && o.status !== 'closed'
           if (!isActive) return false
+          if (orderDocumentId && o.documentId !== orderDocumentId) return false
+          if (slot && o.slotKey !== slot.key) return false
           if (effectiveServiceMode === 'table') return !!tableDocumentId && o.table?.documentId === tableDocumentId
           return (o.serviceMode ?? (o.table?.documentId ? 'table' : 'counter')) === effectiveServiceMode && !o.table?.documentId
         },
       )
       .sort((a, b) => (b.openedAt > a.openedAt ? 1 : -1))
     return candidates[0] ?? null
-  }, [allOrders, effectiveServiceMode, tableDocumentId])
+  }, [allOrders, effectiveServiceMode, tableDocumentId, slot, orderDocumentId])
 
   const { data: fullOrderResp } = usePOSOrder(activeOrder?.documentId ?? null)
   const order: POSOrder | null = (fullOrderResp as any)?.data ?? null
@@ -782,7 +788,7 @@ export function POSTerminal({
         try {
           if (!creatingOrderRef.current) {
             creatingOrderRef.current = createOrder
-              .mutateAsync({ tableDocumentId, covers: orderCovers, serviceMode: effectiveServiceMode, notes: orderTypeNote })
+              .mutateAsync({ tableDocumentId, covers: orderCovers, serviceMode: effectiveServiceMode, notes: orderTypeNote, slotKey: slot?.key, slotStartAt: slot?.startAt, slotEndAt: slot?.endAt, slotLabel: slot?.label })
               .then((res: any) => res?.data?.documentId ?? null)
               .finally(() => { creatingOrderRef.current = null })
           }
@@ -1075,6 +1081,10 @@ export function POSTerminal({
                       covers: orderCovers,
                       serviceMode: effectiveServiceMode,
                       notes: orderTypeNote,
+                      slotKey: slot?.key,
+                      slotStartAt: slot?.startAt,
+                      slotEndAt: slot?.endAt,
+                      slotLabel: slot?.label,
                     })
                   }
                 >

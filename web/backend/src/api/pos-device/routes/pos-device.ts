@@ -8,6 +8,12 @@ export default {
     },
     {
       method: 'POST',
+      path: '/pos-devices/:id/slot-settings',
+      handler: 'pos-device.updateSlotSettings',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
       path: '/pos-devices/:id/trash',
       handler: 'pos-device.trashDevice',
       config: { policies: [] },

@@ -26,6 +26,7 @@
     "station": { "type": "string" },
     "sequencePrefix": { "type": "string" },
     "permissions": { "type": "json" },
+    "slotSettings": { "type": "json" },
     "tokenVersion": { "type": "integer", "default": 1 },
     "lastSeenAt": { "type": "datetime" },
     "deletedAt": { "type": "datetime" },

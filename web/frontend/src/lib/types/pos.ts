@@ -144,6 +144,10 @@ export interface POSOrder {
   daySessionId?: string | null
   terminalId?: string | null
   terminalName?: string | null
+  slotKey?: string | null
+  slotStartAt?: string | null
+  slotEndAt?: string | null
+  slotLabel?: string | null
   kitchenPrintedAt?: string | null
   kitchenPrintConfirmedAt?: string | null
   kitchenPrintProtocolVersion?: number | null

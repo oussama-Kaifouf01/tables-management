@@ -40,6 +40,10 @@ function enrolledTerminalIdentity(): { terminalId: string | null; terminalName: 
   }
 }
 
+function deviceSlotSettings(): { defaultCapacity?: number; allowOverbooking?: boolean; capacityOverrides?: Record<string, number> } {
+  try { return JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')?.slotSettings ?? {} } catch { return {} }
+}
+
 // ── Tax class → rate helper ────────────────────────────────────────────────────
 export const TAX_CLASS_RATE: Record<string, number> = {
   standard: 0.2,
@@ -638,7 +642,7 @@ export function useDeletePOSExpense() {
 
 export function useCreatePOSOrder() {
   return useMutation({
-    mutationFn: async (data: { tableDocumentId?: string | null; covers?: number; notes?: string; bookingDocumentId?: string; serviceMode?: 'table' | 'counter' | 'takeaway' }) => {
+    mutationFn: async (data: { tableDocumentId?: string | null; covers?: number; notes?: string; bookingDocumentId?: string; serviceMode?: 'table' | 'counter' | 'takeaway'; slotKey?: string; slotStartAt?: string; slotEndAt?: string; slotLabel?: string }) => {
       const serviceMode = data.serviceMode ?? (data.tableDocumentId ? 'table' : 'counter')
       const tempId = `temp-order-${crypto.randomUUID()}`
       const openedAt = new Date().toISOString()
@@ -648,6 +652,12 @@ export function useCreatePOSOrder() {
       const orderNumberDate = daySession.date ?? openedAt.slice(0, 10)
       const localOrders = await db.posOrders.toArray()
       const terminal = enrolledTerminalIdentity()
+      if (data.slotKey) {
+        const settings = deviceSlotSettings()
+        const capacity = Math.max(1, Number(settings.capacityOverrides?.[data.slotKey] ?? settings.defaultCapacity ?? 10))
+        const used = localOrders.filter((order) => order.terminalId === terminal.terminalId && order.slotKey === data.slotKey && order.status !== 'voided').length
+        if (used >= capacity && settings.allowOverbooking !== true) throw new Error('This time slot is full. Choose another slot.')
+      }
       const sequenceOrders = localOrders.filter((order) => order.daySessionId === daySession.documentId && (numbering.mode !== 'per_terminal' || order.terminalId === terminal.terminalId))
       const orderNumber = numbering.enabled === false ? null : sequenceOrders.reduce((highest, order) => Math.max(highest, Number(order.orderNumber) || 0), 0) + 1
       const device = JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')
@@ -664,6 +674,10 @@ export function useCreatePOSOrder() {
         daySessionId: daySession.documentId,
         terminalId: terminal.terminalId,
         terminalName: terminal.terminalName,
+        slotKey: data.slotKey ?? null,
+        slotStartAt: data.slotStartAt ?? null,
+        slotEndAt: data.slotEndAt ?? null,
+        slotLabel: data.slotLabel ?? null,
         status: 'open',
         covers: data.covers ?? null,
         notes: data.notes ?? '',
@@ -825,6 +839,10 @@ export function useProcessPayment() {
               openedAt: latest.openedAt,
               daySessionId: latest.daySessionId,
               clientRequestId: data.orderDocumentId,
+              slotKey: latest.slotKey,
+              slotStartAt: latest.slotStartAt,
+              slotEndAt: latest.slotEndAt,
+              slotLabel: latest.slotLabel,
             },
             tempId: data.orderDocumentId,
           })

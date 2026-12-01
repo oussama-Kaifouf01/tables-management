@@ -135,7 +135,7 @@
     },
     "posMode": {
       "type": "enumeration",
-      "enum": ["integrated", "standalone", "hybrid"],
+      "enum": ["integrated", "standalone", "hybrid", "slot_driven"],
       "default": "hybrid"
     },
     "posNumberingEnabled": { "type": "boolean", "default": true },

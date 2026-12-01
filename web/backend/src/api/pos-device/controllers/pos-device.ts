@@ -65,6 +65,21 @@ function normalizePOSDeviceType(value: unknown): string {
   return /^[a-z0-9][a-z0-9_-]{0,39}$/.test(type) ? type : 'hybrid';
 }
 
+function normalizeSlotSettings(value: any) {
+  const source = value && typeof value === 'object' ? value : {};
+  const intervalMinutes = [5, 10, 15, 20, 30, 45, 60, 90, 120].includes(Number(source.intervalMinutes)) ? Number(source.intervalMinutes) : 60;
+  const defaultCapacity = Math.min(999, Math.max(1, Math.floor(Number(source.defaultCapacity) || 10)));
+  const time = (candidate: unknown, fallback: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(candidate ?? '')) ? String(candidate) : fallback;
+  return {
+    intervalMinutes,
+    defaultCapacity,
+    startTime: time(source.startTime, '09:00'),
+    endTime: time(source.endTime, '23:00'),
+    allowOverbooking: source.allowOverbooking === true,
+    ...(source.capacityOverrides && typeof source.capacityOverrides === 'object' ? { capacityOverrides: source.capacityOverrides } : {}),
+  };
+}
+
 async function ownerRestaurant(userId: number) {
   const rows = await strapi.documents('api::restaurant.restaurant').findMany({
     filters: { user: { id: { $eq: userId } } },
@@ -135,7 +150,7 @@ export default {
     }
     const targets = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { documentId: { $eq: targetDocumentId }, user: { id: { $eq: userId } }, restaurant: { documentId: { $eq: restaurant.documentId } } },
-      fields: ['documentId', 'deviceName', 'posType', 'station', 'status', 'tokenVersion', 'sequencePrefix'],
+      fields: ['documentId', 'deviceName', 'posType', 'station', 'status', 'tokenVersion', 'sequencePrefix', 'slotSettings'],
       pagination: { pageSize: 1 },
     });
     const target = targets?.[0];
@@ -148,6 +163,7 @@ export default {
       platform: enrollment.platform,
       station: target.station || 'front-counter',
       sequencePrefix: target.sequencePrefix,
+      slotSettings: target.slotSettings,
       permissions: DEFAULT_PERMISSIONS,
       status: 'active',
       tokenVersion: Number(target.tokenVersion ?? 0) + 1,
@@ -164,7 +180,7 @@ export default {
     enrollment.deviceDocumentId = device.documentId;
     sessions[enrollment.sessionId] = enrollment;
     await writeStore(sessions);
-    return ctx.send({ data: { approved: true, device: { documentId: device.documentId, deviceName: data.deviceName, posType: data.posType } } });
+    return ctx.send({ data: { approved: true, device: { documentId: device.documentId, deviceName: data.deviceName, posType: data.posType, slotSettings: data.slotSettings } } });
   },
 
   async enrollmentStatus(ctx: any) {
@@ -200,6 +216,7 @@ export default {
       station: device.station,
       permissions: device.permissions,
       sequencePrefix: device.sequencePrefix,
+      slotSettings: device.slotSettings,
     } } });
   },
 
@@ -209,7 +226,7 @@ export default {
     const restaurantId = String(ctx.query?.restaurantId ?? '').trim();
     const devices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { user: { id: { $eq: userId } }, ...(restaurantId ? { restaurant: { documentId: { $eq: restaurantId } } } : {}) },
-      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'lastSeenAt', 'deletedAt', 'statusBeforeDeletion', 'createdAt'],
+      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'slotSettings', 'lastSeenAt', 'deletedAt', 'statusBeforeDeletion', 'createdAt'],
       populate: { restaurant: { fields: ['documentId', 'name'] } },
       sort: ['createdAt:desc'],
       pagination: { pageSize: 100 },
@@ -232,6 +249,7 @@ export default {
       data: {
         deviceName,
         posType: normalizePOSDeviceType(ctx.request.body?.posType),
+        slotSettings: normalizeSlotSettings(ctx.request.body?.slotSettings),
         station: String(ctx.request.body?.station ?? '').trim() || 'front-counter',
         sequencePrefix: alphabeticPrefix(restaurantDevices.length),
         permissions: DEFAULT_PERMISSIONS,
@@ -277,6 +295,22 @@ export default {
       data: { status } as any,
     });
     return ctx.send({ data: { documentId: device.documentId, status: device.status } });
+  },
+
+  async updateSlotSettings(ctx: any) {
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized();
+    const rows = await strapi.documents('api::pos-device.pos-device' as any).findMany({
+      filters: { documentId: { $eq: ctx.params.id }, user: { id: { $eq: userId } } },
+      fields: ['documentId', 'posType'], pagination: { pageSize: 1 },
+    });
+    if (!rows?.[0]) return ctx.notFound('POS system not found.');
+    if (rows[0].posType !== 'slot_driven') return ctx.badRequest('Slot settings only apply to slot-driven POS systems.');
+    const slotSettings = normalizeSlotSettings(ctx.request.body);
+    const device = await strapi.documents('api::pos-device.pos-device' as any).update({
+      documentId: rows[0].documentId, data: { slotSettings } as any,
+    });
+    return ctx.send({ data: { documentId: device.documentId, slotSettings: device.slotSettings } });
   },
 
   async trashDevice(ctx: any) {

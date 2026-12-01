@@ -3,7 +3,7 @@ import { strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
 import { toast } from 'sonner'
 
 export type Plan = 'free' | 'pro' | 'enterprise'
-export type POSMode = 'integrated' | 'standalone' | 'hybrid'
+export type POSMode = 'integrated' | 'standalone' | 'hybrid' | 'slot_driven'
 
 export interface DeliveryZone {
   town: string

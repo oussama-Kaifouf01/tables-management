@@ -307,7 +307,7 @@ async function assertCouponTargets(
 export default {
   async currentDevice(ctx: any) {
     if (!ctx.state.posDevice) return ctx.send({ data: null });
-    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix } });
+    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix, posType: ctx.state.posDevice.posType, slotSettings: ctx.state.posDevice.slotSettings } });
   },
   // GET /pos/menu-order
   async getMenuOrder(ctx: any) {
@@ -458,7 +458,7 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { tableDocumentId: rawTableDocumentId, bookingDocumentId: rawBookingDocumentId, covers, notes, serviceMode: rawServiceMode, clientRequestId, daySessionId: requestedDaySessionId, openedAt: requestedOpenedAt } = ctx.request.body ?? {};
+    const { tableDocumentId: rawTableDocumentId, bookingDocumentId: rawBookingDocumentId, covers, notes, serviceMode: rawServiceMode, clientRequestId, daySessionId: requestedDaySessionId, openedAt: requestedOpenedAt, slotKey, slotStartAt, slotEndAt, slotLabel } = ctx.request.body ?? {};
     // Offline counter orders historically queued an empty string for the table
     // relation. Strapi treats it as a relation target and rejects the whole
     // order with "Invalid relations". Normalize both optional relations here
@@ -472,6 +472,16 @@ export default {
     }
     if (serviceMode === 'table' && !tableDocumentId) {
       return ctx.badRequest('tableDocumentId is required for table orders');
+    }
+    if (ctx.state.posDevice?.posType === 'slot_driven') {
+      if (!slotKey || !slotStartAt || !slotEndAt) return ctx.badRequest('Choose an available time slot before opening an order.');
+      const settings = ctx.state.posDevice.slotSettings ?? {};
+      const capacity = Math.max(1, Number(settings.capacityOverrides?.[String(slotKey)] ?? settings.defaultCapacity ?? 10));
+      const existingOrders = await strapi.documents('api::pos-order.pos-order').findMany({
+        filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, terminalId: { $eq: ctx.state.posDevice.documentId }, slotKey: { $eq: String(slotKey) }, status: { $notIn: ['voided'] } },
+        fields: ['documentId'], pagination: { pageSize: capacity + 1 },
+      });
+      if (existingOrders.length >= capacity && settings.allowOverbooking !== true) return ctx.conflict('This time slot is full. Choose another slot.');
     }
 
     if (clientRequestId) {
@@ -540,6 +550,10 @@ export default {
         serviceMode,
         terminalId: terminal.id,
         terminalName: terminal.name,
+        slotKey: slotKey ? String(slotKey) : null,
+        slotStartAt: slotStartAt || null,
+        slotEndAt: slotEndAt || null,
+        slotLabel: slotLabel ? String(slotLabel) : null,
         restaurant: restaurant.documentId,
         table: tableDocumentId,
         booking: bookingDocumentId,

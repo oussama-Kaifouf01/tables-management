@@ -68,7 +68,7 @@ export interface AdminRestaurantAgent {
   featureSheAnswers?: boolean
   featureCustomerPage?: boolean
   featurePOS?: boolean
-  posMode?: 'integrated' | 'standalone' | 'hybrid'
+  posMode?: 'integrated' | 'standalone' | 'hybrid' | 'slot_driven'
   acceptAsapOrders?: boolean
   asapAvailabilityMode?: 'schedule' | 'manual_on' | 'manual_off'
   onlinePaymentsEnabled?: boolean

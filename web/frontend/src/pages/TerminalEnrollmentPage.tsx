@@ -87,7 +87,7 @@ export default function TerminalEnrollmentPage() {
         storage.setToken(result.jwt)
         storage.setUser(result.user)
         localStorage.setItem('ordevo_pos_device', JSON.stringify(result.device))
-        if (['standalone', 'integrated', 'hybrid'].includes(result.device?.posType)) {
+        if (['standalone', 'integrated', 'hybrid', 'slot_driven'].includes(result.device?.posType)) {
           useAppStore.getState().setPOSMode(result.device.posType)
         }
         sendCredentialsToNative({ jwt: result.jwt, user: result.user, device: result.device })

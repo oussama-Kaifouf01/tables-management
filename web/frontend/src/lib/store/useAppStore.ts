@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+export type POSMode = 'integrated' | 'standalone' | 'hybrid' | 'slot_driven'
 interface AppStore {
   restaurantId: string | null
   onboardingCompleted: boolean
@@ -8,15 +9,15 @@ interface AppStore {
   featureSheAnswers: boolean
   featureCustomerPage: boolean
   featurePOS: boolean
-  posMode: 'integrated' | 'standalone' | 'hybrid'
+  posMode: POSMode
   languageCode: string
   workspaceMode: 'restaurant' | 'platform'
 
   setRestaurantId: (id: string | null) => void
   setOnboardingCompleted: (v: boolean) => void
   toggleSidebar: () => void
-  setFeatures: (f: { sheAnswers: boolean; customerPage: boolean; pos: boolean; posMode?: 'integrated' | 'standalone' | 'hybrid' }) => void
-  setPOSMode: (mode: 'integrated' | 'standalone' | 'hybrid') => void
+  setFeatures: (f: { sheAnswers: boolean; customerPage: boolean; pos: boolean; posMode?: POSMode }) => void
+  setPOSMode: (mode: POSMode) => void
   setLanguageCode: (lang: string) => void
   setWorkspaceMode: (mode: 'restaurant' | 'platform') => void
 }

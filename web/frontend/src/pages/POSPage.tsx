@@ -5,6 +5,7 @@ import { useAppStore } from '@/lib/store/useAppStore'
 import { useUIStore } from '@/lib/store/useUIStore'
 import { POSTablesView } from '@/components/pos/POSTablesView'
 import { POSTerminal } from '@/components/pos/POSTerminal'
+import { POSSlotView } from '@/components/pos/POSSlotView'
 import { POSMenuView } from '@/components/pos/POSMenuView'
 import { POSReportsView } from '@/components/pos/POSReportsView'
 import { Button } from '@/components/ui/Button'
@@ -37,6 +38,7 @@ const POS_MODE_LABEL = {
   hybrid: 'Hybrid POS',
   integrated: 'Tables bound',
   standalone: 'Standalone',
+  slot_driven: 'Slot driven',
 }
 
 type POSPageProps = {
@@ -64,10 +66,11 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   const dayStatus = daySessionQuery.data?.data?.status
   const restaurant = restaurantQuery.data?.data?.[0]
   const isStandalone = posMode === 'standalone'
-  const terminalActive = posTab === 'tables' && (isStandalone || !!selectedTerminalId)
+  const isSlotDriven = posMode === 'slot_driven'
+  const terminalActive = posTab === 'tables' && (isStandalone || isSlotDriven || !!selectedTerminalId)
   const tabs = TABS.map((tab) =>
     tab.key === 'tables'
-      ? { ...tab, label: isStandalone ? 'Terminal' : 'Tables' }
+      ? { ...tab, label: isStandalone ? 'Terminal' : isSlotDriven ? 'Slots' : 'Tables' }
       : tab,
   )
 
@@ -202,6 +205,8 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
             showBack={false}
             headerActions={terminalHeaderActions}
           />
+        ) : isSlotDriven ? (
+          <POSSlotView headerActions={terminalHeaderActions} />
         ) : (
           <POSTablesView allowCounterSale={posMode === 'hybrid'} terminalHeaderActions={terminalHeaderActions} />
         )}

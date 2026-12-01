@@ -35,7 +35,7 @@ async function syncRestaurant(_userId: number): Promise<void> {
       let devicePOSMode = restaurant.posMode ?? 'hybrid';
       try {
         const device = JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null');
-        if (['standalone', 'integrated', 'hybrid'].includes(device?.posType)) devicePOSMode = device.posType;
+        if (['standalone', 'integrated', 'hybrid', 'slot_driven'].includes(device?.posType)) devicePOSMode = device.posType;
       } catch { /* fall back to the restaurant default */ }
       store.setFeatures({
         sheAnswers: restaurant.featureSheAnswers ?? false,

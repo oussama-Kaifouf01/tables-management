@@ -11,7 +11,7 @@ import { useCreatePOSDevice, useLinkPOSDevice, usePOSDevices, useRestorePOSDevic
 import { formatRelative } from '@/lib/utils/date'
 
 type PortalTab = 'systems' | 'reports'
-const typeLabel = (type: string) => type === 'standalone' ? 'Standalone counter' : type === 'integrated' ? 'With tables' : 'Hybrid'
+const typeLabel = (type: string) => type === 'standalone' ? 'Standalone counter' : type === 'integrated' ? 'With tables' : type === 'slot_driven' ? 'Slot driven' : 'Hybrid'
 
 export default function POSManagementPage() {
   const [searchParams] = useSearchParams()
@@ -19,7 +19,8 @@ export default function POSManagementPage() {
   const [tab, setTab] = useState<PortalTab>('systems')
   const [creating, setCreating] = useState(false)
   const [showTrash, setShowTrash] = useState(false)
-  const [draft, setDraft] = useState({ deviceName: '', posType: 'hybrid', station: 'front-counter' })
+  const emptyDraft = () => ({ deviceName: '', posType: 'hybrid', station: 'front-counter', slotSettings: { intervalMinutes: 60, defaultCapacity: 10, startTime: '09:00', endTime: '23:00', allowOverbooking: false } })
+  const [draft, setDraft] = useState(emptyDraft)
   const [linkingId, setLinkingId] = useState('')
   const [pairingCode, setPairingCode] = useState(scannedCode)
   const devicesQuery = usePOSDevices()
@@ -37,7 +38,7 @@ export default function POSManagementPage() {
     onSuccess: (response) => {
       toast.success(`${response.data.deviceName} created and ready to link`)
       setCreating(false)
-      setDraft({ deviceName: '', posType: 'hybrid', station: 'front-counter' })
+      setDraft(emptyDraft())
     },
     onError: (error) => toast.error(error.message),
   })
@@ -61,7 +62,7 @@ export default function POSManagementPage() {
       </div>
       {scannedCode.length === 6 && !linkingId && <div className="rounded-[var(--radius-md)] border border-[var(--color-accent-amber)]/40 bg-[var(--color-accent-amber-dim)] px-4 py-3 text-sm">Terminal QR scanned. Choose <strong>Link device</strong> on the POS system you want to assign; code <span className="font-mono font-bold">{scannedCode}</span> is ready.</div>}
 
-      {creating && <Card><CardHeader><CardTitle>Create an unlinked POS</CardTitle><CardDescription>You can link it now or later using the code or QR shown on terminal.html.</CardDescription></CardHeader><CardContent className="grid gap-3 md:grid-cols-[1fr_220px_200px_auto_auto]"><input value={draft.deviceName} onChange={(e) => setDraft((d) => ({ ...d, deviceName: e.target.value }))} placeholder="POS name, e.g. Terrace" className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><select value={draft.posType} onChange={(e) => setDraft((d) => ({ ...d, posType: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2"><option value="standalone">Standalone counter</option><option value="integrated">With tables</option><option value="hybrid">Hybrid</option></select><input value={draft.station} onChange={(e) => setDraft((d) => ({ ...d, station: e.target.value }))} placeholder="Station" className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><Button disabled={!draft.deviceName.trim()} loading={createPOS.isPending} onClick={create}>Create</Button><Button variant="secondary" onClick={() => setCreating(false)}>Cancel</Button></CardContent></Card>}
+      {creating && <Card><CardHeader><CardTitle>Create an unlinked POS</CardTitle><CardDescription>You can link it now or later using the code or QR shown on terminal.html.</CardDescription></CardHeader><CardContent className="space-y-3"><div className="grid gap-3 md:grid-cols-[1fr_220px_200px]"><input value={draft.deviceName} onChange={(e) => setDraft((d) => ({ ...d, deviceName: e.target.value }))} placeholder="POS name, e.g. Terrace" className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /><select value={draft.posType} onChange={(e) => setDraft((d) => ({ ...d, posType: e.target.value }))} className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2"><option value="standalone">Standalone counter</option><option value="integrated">With tables</option><option value="hybrid">Hybrid</option><option value="slot_driven">Slot driven</option></select><input value={draft.station} onChange={(e) => setDraft((d) => ({ ...d, station: e.target.value }))} placeholder="Station" className="rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2" /></div>{draft.posType === 'slot_driven' && <div className="grid gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 sm:grid-cols-4"><label className="text-xs">Slot length<select value={draft.slotSettings.intervalMinutes} onChange={(e) => setDraft((d) => ({ ...d, slotSettings: { ...d.slotSettings, intervalMinutes: Number(e.target.value) } }))} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2"><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="90">90 min</option><option value="120">2 hours</option></select></label><label className="text-xs">Orders per slot<input type="number" min="1" max="999" value={draft.slotSettings.defaultCapacity} onChange={(e) => setDraft((d) => ({ ...d, slotSettings: { ...d.slotSettings, defaultCapacity: Number(e.target.value) } }))} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="text-xs">First slot<input type="time" value={draft.slotSettings.startTime} onChange={(e) => setDraft((d) => ({ ...d, slotSettings: { ...d.slotSettings, startTime: e.target.value } }))} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="text-xs">Last slot ends<input type="time" value={draft.slotSettings.endTime} onChange={(e) => setDraft((d) => ({ ...d, slotSettings: { ...d.slotSettings, endTime: e.target.value } }))} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label></div>}<div className="flex gap-2"><Button disabled={!draft.deviceName.trim()} loading={createPOS.isPending} onClick={create}>Create</Button><Button variant="secondary" onClick={() => setCreating(false)}>Cancel</Button></div></CardContent></Card>}
 
       {tab === 'systems' ? <Card><CardHeader><div className="flex items-start justify-between gap-3"><div><CardTitle>{showTrash ? 'Deleted POS systems' : 'Restaurant POS systems'}</CardTitle><CardDescription>{showTrash ? 'Restore a POS to its previous state. Its configuration and history are preserved.' : 'Unlinked POS systems retain their configuration; linking only assigns a physical device.'}</CardDescription></div><Button variant="secondary" size="sm" onClick={() => void devicesQuery.refetch()} loading={devicesQuery.isFetching}><Activity className="h-4 w-4" /> Refresh</Button></div></CardHeader><CardContent>
         {devicesQuery.isLoading ? <p className="py-10 text-center text-sm text-[var(--color-text-muted)]">Loading POS systems…</p> : devices.length === 0 ? (
