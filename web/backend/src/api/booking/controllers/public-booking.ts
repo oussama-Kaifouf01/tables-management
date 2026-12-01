@@ -830,6 +830,8 @@ async function calculateDeliveryCharge(
 
   const flatFee = Math.max(0, Number(restaurant?.deliveryFlatFee ?? 0) || 0);
   const rate = Math.max(0, Number(restaurant?.deliveryChargePerKm ?? 0) || 0);
+  const minimumFee = Math.max(0, Number(restaurant?.deliveryMinimumFee ?? 0) || 0);
+  const maxDistanceKm = Math.max(0, Number(restaurant?.deliveryMaxDistanceKm ?? 0) || 0);
   if (zone?.deliveryFee != null) {
     const deliveryFee = roundMoney(zone.deliveryFee);
     return {
@@ -837,6 +839,9 @@ async function calculateDeliveryCharge(
       originConfigured: isValidCoordinates(coordinatesFromAddress(restaurant?.address)),
       destinationConfigured: isValidCoordinates(destination),
       distanceKm: 0,
+      inDeliveryZone: true,
+      maxDistanceKm: null,
+      minimumDeliveryFee: minimumFee,
       deliveryFee,
       deliveryChargePerKm: 0,
       deliveryFlatFee: deliveryFee,
@@ -852,6 +857,9 @@ async function calculateDeliveryCharge(
       originConfigured: isValidCoordinates(coordinatesFromAddress(restaurant?.address)),
       destinationConfigured: isValidCoordinates(destination),
       distanceKm: 0,
+      inDeliveryZone: true,
+      maxDistanceKm: null,
+      minimumDeliveryFee: minimumFee,
       deliveryFee: roundMoney(flatFee),
       deliveryChargePerKm: 0,
       deliveryFlatFee: roundMoney(flatFee),
@@ -866,6 +874,9 @@ async function calculateDeliveryCharge(
       originConfigured: isValidCoordinates(coordinatesFromAddress(restaurant?.address)),
       destinationConfigured: isValidCoordinates(destination),
       distanceKm: 0,
+      inDeliveryZone: true,
+      maxDistanceKm: null,
+      minimumDeliveryFee: minimumFee,
       deliveryFee: 0,
       deliveryChargePerKm: 0,
       deliveryFlatFee: 0,
@@ -884,12 +895,20 @@ async function calculateDeliveryCharge(
 
   const route = await getRouteDistanceKm(origin, destination);
   const distanceKm = roundDistance(route.distanceKm);
+  const inDeliveryZone = maxDistanceKm <= 0 || distanceKm <= maxDistanceKm;
+  const rawFee = Math.max(minimumFee, distanceKm * rate);
+  const deliveryFee = restaurant?.roundDeliveryFeeToNearestEuro === true
+    ? Math.round(rawFee)
+    : roundMoney(rawFee);
   return {
     enabled: true,
     originConfigured: true,
     destinationConfigured: true,
     distanceKm,
-    deliveryFee: roundMoney(distanceKm * rate),
+    deliveryFee: inDeliveryZone ? deliveryFee : null,
+    inDeliveryZone,
+    maxDistanceKm: maxDistanceKm || null,
+    minimumDeliveryFee: minimumFee,
     deliveryChargePerKm: rate,
     deliveryFlatFee: 0,
     method: route.method,
@@ -2561,6 +2580,9 @@ export default {
           'timezoneId',
           'deliveryChargePerKm',
           'deliveryFlatFee',
+          'deliveryMinimumFee',
+          'deliveryMaxDistanceKm',
+          'roundDeliveryFeeToNearestEuro',
           'deliveryZones',
           'onlinePaymentsEnabled',
           'onlinePaymentsOptional',
@@ -2618,6 +2640,9 @@ export default {
         deliveryOrderSlotCapacity: Number(restaurant.bookingPageConfig?.deliveryOrderSlotCapacity ?? 0),
         deliveryChargePerKm: Number(restaurant.deliveryChargePerKm ?? 0),
         deliveryFlatFee: Number(restaurant.deliveryFlatFee ?? 0),
+        deliveryMinimumFee: Number(restaurant.deliveryMinimumFee ?? 0),
+        deliveryMaxDistanceKm: Number(restaurant.deliveryMaxDistanceKm ?? 0),
+        roundDeliveryFeeToNearestEuro: restaurant.roundDeliveryFeeToNearestEuro === true,
         deliveryZones: getDeliveryZones(restaurant).map((zone) => ({
           ...zone,
           deliveryFee: zone.deliveryFee ?? (Number(restaurant.deliveryFlatFee ?? 0) > 0
@@ -2663,7 +2688,7 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryZones'],
+        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryMinimumFee', 'deliveryMaxDistanceKm', 'roundDeliveryFeeToNearestEuro', 'deliveryZones'],
         populate: { address: true },
       });
     const restaurant = restaurants?.[0];
@@ -2704,7 +2729,7 @@ export default {
 
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
       filters: { slug: { $eq: slug } },
-      fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryZones'],
+      fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryMinimumFee', 'deliveryMaxDistanceKm', 'roundDeliveryFeeToNearestEuro', 'deliveryZones'],
       populate: { address: true },
       pagination: { pageSize: 1 },
     });
@@ -2804,9 +2829,12 @@ export default {
           town: zone?.town ?? match.town,
           lat: match.latitude,
           lng: match.longitude,
-          inDeliveryZone: zones.length === 0 || zone != null,
+          inDeliveryZone: (zones.length === 0 || zone != null) && quote?.inDeliveryZone !== false,
           zoneName: zone?.town ?? null,
           deliveryFee: quote?.deliveryFee ?? null,
+          distanceKm: quote?.distanceKm ?? null,
+          distanceMethod: quote?.method ?? null,
+          maxDistanceKm: quote?.maxDistanceKm ?? null,
           minimumOrder: zone?.minimumOrder ?? null,
           alternatives: results
             .filter((result) => result !== match)
@@ -3031,6 +3059,9 @@ export default {
         'sheAnswersAllowOrders',
         'deliveryChargePerKm',
         'deliveryFlatFee',
+        'deliveryMinimumFee',
+        'deliveryMaxDistanceKm',
+        'roundDeliveryFeeToNearestEuro',
         'deliveryZones',
         'currency',
         'onlinePaymentsEnabled',
@@ -3134,6 +3165,13 @@ export default {
           deliveryTown,
           true,
         );
+        if (deliveryQuote.inDeliveryZone === false) {
+          return badOrderRequest('Delivery address outside maximum delivery distance.', {
+            code: 'outside_delivery_zone',
+            distanceKm: deliveryQuote.distanceKm,
+            maxDistanceKm: deliveryQuote.maxDistanceKm,
+          });
+        }
       } catch (err: any) {
         const message = err?.message ?? 'Could not calculate delivery fee.';
         return badOrderRequest(message, message === 'Delivery address outside delivery zones'

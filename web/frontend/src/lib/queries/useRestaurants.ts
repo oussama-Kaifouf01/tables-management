@@ -41,6 +41,9 @@ export interface Restaurant {
   asapManualUntil?: string | null
   deliveryChargePerKm?: number | string
   deliveryFlatFee?: number | string
+  deliveryMinimumFee?: number | string
+  deliveryMaxDistanceKm?: number | string
+  roundDeliveryFeeToNearestEuro?: boolean
   deliveryZones?: DeliveryZone[] | null
   onlinePaymentsEnabled?: boolean
   onlinePaymentsOptional?: boolean

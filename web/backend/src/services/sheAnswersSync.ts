@@ -54,6 +54,11 @@ export async function triggerSheAnswersSync(
     return;
   }
 
+  if (restaurant.sheAnswersAllowPromptOverwrite === false) {
+    strapiInstance.log.info(`[SheAnswers Sync] ${restaurant.slug} is custom-managed; skipped automatic agent sync.`);
+    return;
+  }
+
   // 2. Load full restaurant data needed for knowledge base + prompt generation
   const fullRestaurant = await strapiInstance
     .documents('api::restaurant.restaurant')

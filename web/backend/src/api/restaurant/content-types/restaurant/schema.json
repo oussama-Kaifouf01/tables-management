@@ -172,6 +172,20 @@
       "default": 0,
       "min": 0
     },
+    "deliveryMinimumFee": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
+    "deliveryMaxDistanceKm": {
+      "type": "decimal",
+      "default": 0,
+      "min": 0
+    },
+    "roundDeliveryFeeToNearestEuro": {
+      "type": "boolean",
+      "default": false
+    },
     "deliveryZones": {
       "type": "json"
     },

@@ -189,6 +189,7 @@ export default {
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await configurePermissions(strapi);
     await fixImpasto48DeliveryPricing(strapi);
+    await configureAltroCheImpastoDelivery(strapi);
     await backfillExistingRestaurantNtfyTopics(strapi);
     if (process.env.MIGRATE_BOOKING_ORDERS === 'true') {
       await migrateLegacyBookingOrders(strapi);
@@ -266,6 +267,31 @@ async function fixImpasto48DeliveryPricing(strapi: Core.Strapi) {
   }
 
   await pluginStore.set({ key: 'impasto48_delivery_flat_fee_v1', value: true });
+}
+
+async function configureAltroCheImpastoDelivery(strapi: Core.Strapi) {
+  const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
+  const markerKey = 'altro_che_impasto_delivery_limits_v1';
+  if (await pluginStore.get({ key: markerKey })) return;
+
+  const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
+    filters: { slug: { $eq: 'altrocheimpasto' } },
+    fields: ['documentId', 'slug'],
+    pagination: { pageSize: 1 },
+  });
+  const restaurant = restaurants?.[0];
+  if (!restaurant) return;
+
+  await (strapi as any).documents('api::restaurant.restaurant').update({
+    documentId: restaurant.documentId,
+    data: {
+      deliveryMinimumFee: 4,
+      deliveryMaxDistanceKm: 10,
+      roundDeliveryFeeToNearestEuro: true,
+    },
+  });
+  await pluginStore.set({ key: markerKey, value: true });
+  strapi.log.info('Altro Che Impasto delivery limits configured: €4 minimum, 10 km maximum, whole-euro rounding.');
 }
 
 async function migrateLegacyBookingOrders(strapi: Core.Strapi) {

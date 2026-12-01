@@ -120,6 +120,9 @@ const identitySchema = z.object({
   timezoneId: z.string().trim().min(1, 'Timezone is required'),
   deliveryFlatFee: z.string().optional(),
   deliveryChargePerKm: z.string().optional(),
+  deliveryMinimumFee: z.string().optional(),
+  deliveryMaxDistanceKm: z.string().optional(),
+  roundDeliveryFeeToNearestEuro: z.boolean().optional(),
   onlinePaymentsEnabled: z.boolean().optional(),
   onlinePaymentsOptional: z.boolean().optional(),
   onlinePaymentProvider: z.enum(['revolut', 'stripe']).optional(),
@@ -224,6 +227,9 @@ function IdentityTab() {
       timezoneId: DEFAULT_TIMEZONE,
       deliveryFlatFee: '',
       deliveryChargePerKm: '',
+      deliveryMinimumFee: '',
+      deliveryMaxDistanceKm: '',
+      roundDeliveryFeeToNearestEuro: false,
       onlinePaymentsEnabled: false,
       onlinePaymentsOptional: true,
       onlinePaymentProvider: 'revolut',
@@ -255,6 +261,11 @@ function IdentityTab() {
           restaurant.deliveryFlatFee != null ? String(restaurant.deliveryFlatFee) : '',
         deliveryChargePerKm:
           restaurant.deliveryChargePerKm != null ? String(restaurant.deliveryChargePerKm) : '',
+        deliveryMinimumFee:
+          restaurant.deliveryMinimumFee != null ? String(restaurant.deliveryMinimumFee) : '',
+        deliveryMaxDistanceKm:
+          restaurant.deliveryMaxDistanceKm != null ? String(restaurant.deliveryMaxDistanceKm) : '',
+        roundDeliveryFeeToNearestEuro: restaurant.roundDeliveryFeeToNearestEuro === true,
         onlinePaymentsEnabled: restaurant.onlinePaymentsEnabled === true,
         onlinePaymentsOptional: restaurant.onlinePaymentsOptional !== false,
         onlinePaymentProvider: restaurant.onlinePaymentProvider === 'stripe' ? 'stripe' : 'revolut',
@@ -297,6 +308,9 @@ function IdentityTab() {
       timezoneId: data.timezoneId || 'UTC',
       deliveryFlatFee: deliveryPricing.deliveryFlatFee,
       deliveryChargePerKm: deliveryPricing.deliveryChargePerKm,
+      deliveryMinimumFee: optionalNumber(data.deliveryMinimumFee) ?? 0,
+      deliveryMaxDistanceKm: optionalNumber(data.deliveryMaxDistanceKm) ?? 0,
+      roundDeliveryFeeToNearestEuro: data.roundDeliveryFeeToNearestEuro === true,
       deliveryZones: deliveryZones
         .filter((zone) => zone.town.trim())
         .map((zone) => ({
@@ -527,6 +541,26 @@ function IdentityTab() {
                       },
                     })}
                   />
+                  <Input
+                    label="Minimum delivery fee"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    {...form.register('deliveryMinimumFee')}
+                  />
+                  <Input
+                    label="Maximum delivery distance (km)"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    placeholder="0"
+                    {...form.register('deliveryMaxDistanceKm')}
+                  />
+                  <label className="flex items-center gap-2 text-sm text-[var(--color-text-primary)]">
+                    <input type="checkbox" {...form.register('roundDeliveryFeeToNearestEuro')} />
+                    Round delivery fee to the nearest euro
+                  </label>
                   <p className="text-xs text-[var(--color-text-muted)]">
                     Use flat fee for a fixed delivery charge. Per-km charging requires the restaurant GPS in Location and a pinned customer delivery location.
                   </p>

@@ -71,6 +71,9 @@ export default {
     if (Object.prototype.hasOwnProperty.call(event.params?.data ?? {}, 'elevenlabsAgentId')) return;
     // Only sync if SheAnswers is provisioned for this restaurant
     if (!event.result?.elevenlabsAgentId) return;
+    // A false value marks a custom-managed ElevenLabs agent. Settings and
+    // opening-hour saves must not replace its prompt, tools, or knowledge base.
+    if (event.result?.sheAnswersAllowPromptOverwrite === false) return;
 
     const restaurantDbId =
       typeof event.result.id === 'number' ? event.result.id : null;

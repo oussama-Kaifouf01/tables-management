@@ -368,8 +368,11 @@ export async function printWithSystemDialog(input: ReceiptPrintInput) {
 }
 
 export class PrinterDeliveryError extends Error {
-  constructor(message: string, public readonly delivery: 'not_sent' | 'uncertain') {
+  public readonly delivery: 'not_sent' | 'uncertain'
+
+  constructor(message: string, delivery: 'not_sent' | 'uncertain') {
     super(message)
+    this.delivery = delivery
     this.name = 'PrinterDeliveryError'
   }
 }
