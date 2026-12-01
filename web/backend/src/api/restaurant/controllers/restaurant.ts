@@ -130,7 +130,7 @@ function pickReceiptSettings(data: Record<string, any> | undefined | null): { er
 const RECEIPT_LAYOUT_TEMPLATES = new Set(['classic', 'category_grouped', 'category_grouped_prices', 'large_text', 'large_text_compact_prices', 'per_uncountable_qty', 'fish_market']);
 const RECEIPT_PAPER_WIDTH_MM = 58;
 const RECEIPT_PRINT_WIDTH_PX = 384;
-const DEFAULT_BITMAP_CONFIG = { contentWidthPx: RECEIPT_PRINT_WIDTH_PX, fontSizePx: 22, lineHeightPx: 27, paddingPx: 10, ruleThicknessPx: 2, showLogo: true };
+const DEFAULT_BITMAP_CONFIG = { preset: 'lamalfitana_style', contentWidthPx: RECEIPT_PRINT_WIDTH_PX, fontSizePx: 22, lineHeightPx: 27, paddingPx: 10, ruleThicknessPx: 2, showLogo: true };
 const DEFAULT_RECEIPT_LAYOUTS = [
   { id: 'classic', name: 'Classic', paperWidthMm: RECEIPT_PAPER_WIDTH_MM, renderer: 'native-v1', template: 'classic', config: DEFAULT_BITMAP_CONFIG },
   { id: 'category_grouped', name: 'Category grouped', paperWidthMm: RECEIPT_PAPER_WIDTH_MM, renderer: 'native-v1', template: 'category_grouped', config: DEFAULT_BITMAP_CONFIG },
@@ -149,7 +149,7 @@ function receiptLayoutState(restaurant: any) {
   const sourceLayouts = storedLayouts.length ? [...storedLayouts, ...missingDefaults] : DEFAULT_RECEIPT_LAYOUTS;
   const receiptLayouts = sourceLayouts.map((layout: any) => {
     const storedConfig = layout.config ?? {};
-    const preset = storedConfig.preset === 'lamalfitana_exact' ? 'lamalfitana_exact' : 'default';
+    const preset = storedConfig.preset === 'lamalfitana_exact' ? 'lamalfitana_exact' : 'lamalfitana_style';
     const storedWidth = Number(storedConfig.contentWidthPx);
     // 264/272 dots were the legacy 40 mm defaults. Expand only those known
     // defaults; preserve any deliberate custom width and L'Amalfitana's exact
@@ -222,7 +222,11 @@ function pickReceiptLayouts(data: Record<string, any> | undefined | null) {
     receiptLayouts.push({
       id, name, paperWidthMm: RECEIPT_PAPER_WIDTH_MM, renderer: 'native-v1', template,
       config: {
-        preset: config.preset === 'lamalfitana_exact' ? 'lamalfitana_exact' : 'default',
+        preset: config.preset === 'lamalfitana_exact'
+          ? 'lamalfitana_exact'
+          : config.preset === 'default'
+            ? 'default'
+            : 'lamalfitana_style',
         contentWidthPx: numberInRange(config.contentWidthPx, RECEIPT_PRINT_WIDTH_PX, 200, RECEIPT_PRINT_WIDTH_PX),
         fontSizePx: numberInRange(config.fontSizePx, 22, 14, 34),
         lineHeightPx: numberInRange(config.lineHeightPx, 27, 16, 42),

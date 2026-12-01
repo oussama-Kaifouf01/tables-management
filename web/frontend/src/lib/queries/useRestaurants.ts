@@ -100,7 +100,7 @@ export interface ReceiptLayoutDefinition {
   renderer: 'native-v1' | 'bitmap-v1'
   template: 'classic' | 'category_grouped' | 'category_grouped_prices' | 'large_text' | 'large_text_compact_prices' | 'per_uncountable_qty' | 'fish_market'
   config: {
-    preset?: 'default' | 'lamalfitana_exact'
+    preset?: 'default' | 'lamalfitana_style' | 'lamalfitana_exact'
     contentWidthPx: number
     fontSizePx: number
     lineHeightPx: number

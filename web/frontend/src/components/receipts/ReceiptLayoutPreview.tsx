@@ -177,7 +177,7 @@ export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) 
   const layout: PreviewLayout = selected.template === 'classic' ? 'customer_detail' : selected.template === 'large_text' ? 'large_text_compact' : 'compact_kitchen'
   const restaurantName = restaurant?.name?.trim() || "L'Amalfitana"
   const currency = restaurant?.currency?.trim().toUpperCase() || 'EUR'
-  const updateConfig = (key: keyof ReceiptLayoutDefinition['config'], value: number | boolean | 'default' | 'lamalfitana_exact') => {
+  const updateConfig = (key: keyof ReceiptLayoutDefinition['config'], value: number | boolean | 'default' | 'lamalfitana_style' | 'lamalfitana_exact') => {
     setSavedLayouts(current => current.map(item => item.id === selected.id
       ? { ...item, config: { ...item.config, [key]: value } }
       : item))
@@ -236,10 +236,11 @@ export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) 
             <span>Native composition</span>
             <select
               value={selected.config.preset ?? 'default'}
-              onChange={event => updateConfig('preset', event.target.value as 'default' | 'lamalfitana_exact')}
+              onChange={event => updateConfig('preset', event.target.value as 'default' | 'lamalfitana_style' | 'lamalfitana_exact')}
               className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3"
             >
               <option value="default">Standard line renderer</option>
+              <option value="lamalfitana_style">L'Amalfitana style (generic)</option>
               <option value="lamalfitana_exact">L'Amalfitana exact 384-dot</option>
             </select>
           </label>
