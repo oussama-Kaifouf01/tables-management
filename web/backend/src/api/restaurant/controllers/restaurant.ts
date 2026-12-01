@@ -1044,11 +1044,11 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
 
     const restaurant = await (strapi as any).documents('api::restaurant.restaurant').findOne({
       documentId,
-      populate: { ticketLogo: true },
+      populate: { ticketLogo: true, bookingPageConfig: { populate: { logo: true } } },
     });
-    if (!restaurant?.ticketLogo) return ctx.notFound('No ticket logo');
+    const logo = restaurant?.ticketLogo ?? restaurant?.bookingPageConfig?.logo;
+    if (!logo) return ctx.notFound('No restaurant logo');
 
-    const logo = restaurant.ticketLogo;
     let buffer: Buffer | null = null;
 
     try {
