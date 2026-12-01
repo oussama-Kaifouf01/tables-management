@@ -281,7 +281,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
       filters: deviceRestaurantId
         ? { documentId: { $eq: deviceRestaurantId }, user: { id: { $eq: ctx.state.user.id } } }
         : { user: { id: { $eq: ctx.state.user.id } } },
-      populate: { address: true, bookingPageConfig: true, ticketLogo: true },
+      populate: { address: true, bookingPageConfig: { populate: { logo: true } }, ticketLogo: true },
     });
     if (!entities.length) {
       const sanitizedEntities = await this.sanitizeOutput(entities, ctx);
@@ -604,7 +604,7 @@ export default factories.createCoreController('api::restaurant.restaurant', ({ s
 
     const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
       filters,
-      populate: { address: true, bookingPageConfig: true, ticketLogo: true },
+      populate: { address: true, bookingPageConfig: { populate: { logo: true } }, ticketLogo: true },
       pagination: { pageSize: 1 },
     });
     const restaurant = restaurants?.[0];
