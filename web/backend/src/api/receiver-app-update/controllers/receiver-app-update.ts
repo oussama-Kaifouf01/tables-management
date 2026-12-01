@@ -89,9 +89,11 @@ export default {
       latestVersionCode !== null &&
       currentVersionCode !== null &&
       latestVersionCode > currentVersionCode;
+    // OTA manifests can expose the new project's versionCode even while the
+    // device is still running the older native APK. Runtime versions come from
+    // the installed native binary and remain the reliable compatibility
+    // boundary, so a mismatch must always offer the APK upgrade.
     const hasDifferentRuntime =
-      latestVersionCode === null &&
-      currentVersionCode === null &&
       !!latestRuntimeVersion &&
       !!currentRuntimeVersion &&
       latestRuntimeVersion !== currentRuntimeVersion;
