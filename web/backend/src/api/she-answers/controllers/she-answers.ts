@@ -1164,24 +1164,9 @@ export default {
     if (!restaurant) return ctx.notFound('Restaurant not found.');
     if (!restaurant.elevenlabsAgentId) return ctx.badRequest('SheAnswers is not provisioned.');
 
-    // Rebuild system prompt when behavior settings change
-    const newMood = mood ?? (restaurant as any).sheAnswersMood ?? 'professional';
     const nextAllowBookings = allowBookings ?? (restaurant.sheAnswersAllowBookings === true);
     const nextAllowOrders = allowOrders ?? (restaurant.sheAnswersAllowOrders === true);
     const nextAllowPromptOverwrite = allowPromptOverwrite ?? ((restaurant as any).sheAnswersAllowPromptOverwrite !== false);
-    const promptChanged = mood !== undefined || allowBookings !== undefined || allowOrders !== undefined;
-    const systemPrompt = (nextAllowPromptOverwrite && promptChanged)
-      ? buildAgentSystemPrompt({
-          name: restaurant.name,
-          slug: restaurant.slug,
-          phone: restaurant.phone,
-          languageCode: restaurant.languageCode,
-          mood: newMood,
-          allowBookings: nextAllowBookings,
-          allowOrders: nextAllowOrders,
-          promptTemplate: loadGlobalConfig().promptTemplate,
-        })
-      : undefined;
 
     // Custom-managed agents must retain their hand-authored tool set as well
     // as their prompt. Rebuild tools only when backend overwrite is enabled.
@@ -1195,7 +1180,9 @@ export default {
       await el.updateAgentTools(restaurant.elevenlabsAgentId, elTools);
     }
 
-    await el.updateAgentConfig(restaurant.elevenlabsAgentId, { firstMessage, voiceId, systemPrompt });
+    // Settings may change the greeting and voice, but never the existing
+    // ElevenLabs system prompt.
+    await el.updateAgentConfig(restaurant.elevenlabsAgentId, { firstMessage, voiceId });
 
     if (mood !== undefined || allowBookings !== undefined || allowOrders !== undefined || allowPromptOverwrite !== undefined) {
       await strapiInstance.documents('api::restaurant.restaurant').update({
