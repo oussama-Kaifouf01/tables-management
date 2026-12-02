@@ -1183,15 +1183,17 @@ export default {
         })
       : undefined;
 
-    // Replace tools first on every settings save. ElevenLabs may reject any
-    // agent PATCH while the current config references deleted tool documents.
-    const strapiPublicBase = process.env.STRAPI_PUBLIC_URL ?? 'http://localhost:1337';
-    const serverTools = buildSheAnswersServerTools(strapiPublicBase, restaurant.slug, {
-      allowBookings: nextAllowBookings,
-      allowOrders: nextAllowOrders,
-    });
-    const elTools = toElevenLabsWebhookTools(serverTools);
-    await el.updateAgentTools(restaurant.elevenlabsAgentId, elTools);
+    // Custom-managed agents must retain their hand-authored tool set as well
+    // as their prompt. Rebuild tools only when backend overwrite is enabled.
+    if (nextAllowPromptOverwrite) {
+      const strapiPublicBase = process.env.STRAPI_PUBLIC_URL ?? 'http://localhost:1337';
+      const serverTools = buildSheAnswersServerTools(strapiPublicBase, restaurant.slug, {
+        allowBookings: nextAllowBookings,
+        allowOrders: nextAllowOrders,
+      });
+      const elTools = toElevenLabsWebhookTools(serverTools);
+      await el.updateAgentTools(restaurant.elevenlabsAgentId, elTools);
+    }
 
     await el.updateAgentConfig(restaurant.elevenlabsAgentId, { firstMessage, voiceId, systemPrompt });
 
