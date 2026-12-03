@@ -2771,11 +2771,7 @@ export default {
       const requestedZone = findDeliveryZone(zones, { town });
       const normalizedStreet = normalizedKey(street);
       const normalizedNumber = normalizedKey(number);
-      const match = results.find((result) => {
-        const resultStreet = normalizedKey(result.street);
-        const streetMatches = resultStreet.includes(normalizedStreet) || normalizedStreet.includes(resultStreet);
-        const numberMatches = result.number != null && normalizedKey(result.number) === normalizedNumber;
-        if (!streetMatches || !numberMatches) return false;
+      const matchesAllowedArea = (result: (typeof results)[number]) => {
         if (zones.length === 0) return true;
         if (requestedZone) {
           const resultZone = findDeliveryZone(zones, { town: result.town, address: result.formattedAddress });
@@ -2789,7 +2785,20 @@ export default {
             });
         }
         return normalizedKey(result.town) === normalizedKey(town);
-      }) ?? null;
+      };
+      const streetMatches = (result: (typeof results)[number]) => {
+        const resultStreet = normalizedKey(result.street);
+        return resultStreet.includes(normalizedStreet) || normalizedStreet.includes(resultStreet);
+      };
+      const match = results.find((result) => {
+        const numberMatches = result.number != null && normalizedKey(result.number) === normalizedNumber;
+        return streetMatches(result) && numberMatches && matchesAllowedArea(result);
+      }) ?? results.find((result) => (
+        result.number == null
+        && streetMatches(result)
+        && normalizedKey(result.searchTown) === normalizedKey(restaurant.address?.city)
+        && matchesAllowedArea(result)
+      )) ?? null;
 
       if (!match) {
         ctx.body = {
@@ -2823,9 +2832,11 @@ export default {
       ctx.body = {
         data: {
           found: true,
-          formattedAddress: match.formattedAddress,
+          formattedAddress: match.number == null
+            ? `${match.street} ${number}, ${match.postalCode ? `${match.postalCode} ` : ''}${match.town}`
+            : match.formattedAddress,
           street: match.street,
-          number: match.number,
+          number: match.number ?? number,
           town: zone?.town ?? match.town,
           lat: match.latitude,
           lng: match.longitude,

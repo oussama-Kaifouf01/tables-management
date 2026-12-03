@@ -6,6 +6,8 @@ export interface GeocodedDeliveryAddress {
   postalCode: string | null;
   latitude: number;
   longitude: number;
+  /** Locality used for the successful lookup (the spoken town or restaurant comune). */
+  searchTown: string;
 }
 
 let lastNominatimRequestAt = 0;
@@ -16,6 +18,27 @@ function firstString(...values: unknown[]): string {
 
 function normalize(value: unknown): string {
   return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function restaurantArea(restaurant: any) {
+  const address = restaurant?.address ?? {};
+  return {
+    comune: firstString(address.city, address.town),
+    province: firstString(address.province, address.county, address.state),
+    postalCode: firstString(address.postalCode, address.postcode),
+    latitude: Number(address.latitude),
+    longitude: Number(address.longitude),
+  };
+}
+
+function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
+  const toRadians = (value: number) => value * Math.PI / 180;
+  const dLat = toRadians(b.latitude - a.latitude);
+  const dLon = toRadians(b.longitude - a.longitude);
+  const lat1 = toRadians(a.latitude);
+  const lat2 = toRadians(b.latitude);
+  const value = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
 }
 
 function googleAddressComponents(components: any[] = []) {
@@ -39,14 +62,14 @@ function googleAddressComponents(components: any[] = []) {
   };
 }
 
-function normalizeGoogleResult(result: any): GeocodedDeliveryAddress | null {
+function normalizeGoogleResult(result: any, searchTown: string): GeocodedDeliveryAddress | null {
   const location = result?.geometry?.location;
   const latitude = Number(location?.lat);
   const longitude = Number(location?.lng);
   const parts = googleAddressComponents(result?.address_components);
   const formattedAddress = String(result?.formatted_address ?? '').trim();
   if (!formattedAddress || !parts.street || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-  return { formattedAddress, ...parts, latitude, longitude };
+  return { formattedAddress, ...parts, latitude, longitude, searchTown };
 }
 
 async function geocodeWithGoogle(args: {
@@ -55,19 +78,21 @@ async function geocodeWithGoogle(args: {
   town: string;
   restaurant: any;
   apiKey: string;
+  omitNumber?: boolean;
 }): Promise<GeocodedDeliveryAddress[]> {
+  const area = restaurantArea(args.restaurant);
+  const locality = [args.town, area.province, area.postalCode].filter(Boolean).join(', ');
   const params = new URLSearchParams({
-    address: `${args.number} ${args.street}, ${args.town}, Italy`,
+    address: `${args.omitNumber ? '' : `${args.number} `}${args.street}, ${locality}, Italy`,
     components: 'country:IT',
     language: 'it',
     region: 'it',
     key: args.apiKey,
   });
-  const origin = args.restaurant?.address;
-  const latitude = Number(origin?.latitude);
-  const longitude = Number(origin?.longitude);
+  const latitude = area.latitude;
+  const longitude = area.longitude;
   if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
-    params.set('bounds', `${latitude - 0.75},${longitude - 0.75}|${latitude + 0.75},${longitude + 0.75}`);
+    params.set('bounds', `${latitude - 0.3},${longitude - 0.3}|${latitude + 0.3},${longitude + 0.3}`);
   }
 
   const response = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?${params}`, {
@@ -83,12 +108,12 @@ async function geocodeWithGoogle(args: {
       const types = Array.isArray(result?.types) ? result.types : [];
       return types.some((type: string) => ['street_address', 'premise', 'route'].includes(type));
     })
-    .map(normalizeGoogleResult)
+    .map((result: any) => normalizeGoogleResult(result, args.town))
     .filter((result: GeocodedDeliveryAddress | null): result is GeocodedDeliveryAddress => result != null)
     .slice(0, 5);
 }
 
-function normalizeNominatimResult(result: any): GeocodedDeliveryAddress | null {
+function normalizeNominatimResult(result: any, searchTown: string): GeocodedDeliveryAddress | null {
   const address = result?.address ?? {};
   const latitude = Number(result?.lat);
   const longitude = Number(result?.lon);
@@ -104,16 +129,24 @@ function normalizeNominatimResult(result: any): GeocodedDeliveryAddress | null {
     postalCode: firstString(address.postcode) || null,
     latitude,
     longitude,
+    searchTown,
   };
 }
 
-async function geocodeWithOpenStreetMap(args: { street: string; number: string; town: string }): Promise<GeocodedDeliveryAddress[]> {
+async function geocodeWithOpenStreetMap(args: {
+  street: string;
+  number: string;
+  town: string;
+  restaurant: any;
+  omitNumber?: boolean;
+}): Promise<GeocodedDeliveryAddress[]> {
   const waitMs = Math.max(0, 1000 - (Date.now() - lastNominatimRequestAt));
   if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
   lastNominatimRequestAt = Date.now();
 
+  const area = restaurantArea(args.restaurant);
   const params = new URLSearchParams({
-    street: `${args.number} ${args.street}`,
+    street: `${args.omitNumber ? '' : `${args.number} `}${args.street}`,
     city: args.town,
     country: 'Italy',
     countrycodes: 'it',
@@ -122,6 +155,12 @@ async function geocodeWithOpenStreetMap(args: { street: string; number: string; 
     limit: '5',
     'accept-language': 'it',
   });
+  if (Number.isFinite(area.latitude) && Number.isFinite(area.longitude)) {
+    // Nominatim's viewbox order is left,top,right,bottom. bounded=1 prevents
+    // same-named streets elsewhere in Italy from becoming suggestions.
+    params.set('viewbox', `${area.longitude - 0.3},${area.latitude + 0.3},${area.longitude + 0.3},${area.latitude - 0.3}`);
+    params.set('bounded', '1');
+  }
   const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, {
     headers: {
       'User-Agent': 'OrdevoDeliveryAddressValidation/1.0',
@@ -132,7 +171,7 @@ async function geocodeWithOpenStreetMap(args: { street: string; number: string; 
   if (!response.ok) throw new Error('Address validation service is unavailable.');
   const payload = await response.json() as any;
   return (Array.isArray(payload) ? payload : [])
-    .map(normalizeNominatimResult)
+    .map((result: any) => normalizeNominatimResult(result, args.town))
     .filter((result: GeocodedDeliveryAddress | null): result is GeocodedDeliveryAddress => result != null)
     .slice(0, 5);
 }
@@ -144,17 +183,47 @@ export async function geocodeDeliveryAddress(args: {
   restaurant: any;
 }): Promise<GeocodedDeliveryAddress[]> {
   const apiKey = String(process.env.GOOGLE_MAPS_API_KEY ?? process.env.GOOGLE_GEOCODING_API_KEY ?? '').trim();
-  const results = apiKey
-    ? await geocodeWithGoogle({ ...args, apiKey })
-    : await geocodeWithOpenStreetMap(args);
+  const area = restaurantArea(args.restaurant);
+  const towns = [args.town];
+  if (area.comune && normalize(area.comune) !== normalize(args.town)) towns.push(area.comune);
+
+  const results: GeocodedDeliveryAddress[] = [];
+  for (const town of towns) {
+    const lookup = apiKey
+      ? await geocodeWithGoogle({ ...args, town, apiKey })
+      : await geocodeWithOpenStreetMap({ ...args, town });
+    results.push(...lookup);
+    if (lookup.some((result) => result.number && normalize(result.number) === normalize(args.number))) break;
+  }
+
+  // Some providers map a road but not every civic number. Keep the road as a
+  // useful, GPS-bearing fallback instead of returning no alternatives.
+  if (!results.some((result) => normalize(result.street) === normalize(args.street))) {
+    const town = area.comune || args.town;
+    const lookup = apiKey
+      ? await geocodeWithGoogle({ ...args, town, apiKey, omitNumber: true })
+      : await geocodeWithOpenStreetMap({ ...args, town, omitNumber: true });
+    results.push(...lookup);
+  }
 
   const wantedStreet = normalize(args.street);
   const wantedNumber = normalize(args.number);
-  return results.sort((a, b) => {
+  const origin = Number.isFinite(area.latitude) && Number.isFinite(area.longitude)
+    ? { latitude: area.latitude, longitude: area.longitude }
+    : null;
+  const unique = [...new Map(results.map((result) => [
+    `${normalize(result.formattedAddress)}:${result.latitude.toFixed(5)}:${result.longitude.toFixed(5)}`,
+    result,
+  ])).values()];
+  return unique
+    .filter((result) => !origin || distanceKm(origin, result) <= 50)
+    .sort((a, b) => {
     const aStreet = normalize(a.street).includes(wantedStreet) || wantedStreet.includes(normalize(a.street));
     const bStreet = normalize(b.street).includes(wantedStreet) || wantedStreet.includes(normalize(b.street));
-    const aNumber = !a.number || normalize(a.number) === wantedNumber;
-    const bNumber = !b.number || normalize(b.number) === wantedNumber;
-    return Number(bStreet) + Number(bNumber) - Number(aStreet) - Number(aNumber);
-  });
+    const aNumber = a.number != null && normalize(a.number) === wantedNumber;
+    const bNumber = b.number != null && normalize(b.number) === wantedNumber;
+    const score = Number(bStreet) * 4 + Number(bNumber) * 2 - Number(aStreet) * 4 - Number(aNumber) * 2;
+    if (score) return score;
+    return origin ? distanceKm(origin, a) - distanceKm(origin, b) : 0;
+  }).slice(0, 5);
 }
