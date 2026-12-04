@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { ShoppingCart, UtensilsCrossed, History, Maximize2, Minimize2, Printer, X, Download, LockKeyhole } from 'lucide-react'
+import { ShoppingCart, UtensilsCrossed, History, Maximize2, Minimize2, Printer, X, Download, LockKeyhole, WalletCards } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAppStore } from '@/lib/store/useAppStore'
 import { useUIStore } from '@/lib/store/useUIStore'
@@ -19,6 +19,7 @@ import { toast } from 'sonner'
 import { POSPrintQueueModal, POSPrintQueueWorker, useUnresolvedPrintJobCount } from '@/components/pos/POSPrintQueueModal'
 import { POSRemoteCommandWorker } from '@/components/pos/POSRemoteCommandWorker'
 import { hasPOSPermission } from '@/lib/pos/permissions'
+import { POSExpenseCreateModal } from '@/components/pos/POSExpenseCreateModal'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -60,6 +61,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   const inputMode = usePOSPreferencesStore((s) => s.inputMode)
   const [printerOpen, setPrinterOpen] = useState(false)
   const [printQueueOpen, setPrintQueueOpen] = useState(false)
+  const [expenseOpen, setExpenseOpen] = useState(false)
   const unresolvedPrintJobs = useUnresolvedPrintJobCount()
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [appInstalled, setAppInstalled] = useState(() => isInstalledPwa())
@@ -182,6 +184,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
         <History className="h-4 w-4" />
         History
       </Button>}
+      {hasPOSPermission('expenses.create') && <Button variant="secondary" size="sm" onClick={() => setExpenseOpen(true)} aria-label="Record an expense"><WalletCards className="h-4 w-4"/>Expense</Button>}
       {hasPOSPermission('printer.configure') && <Button variant="secondary" size="sm" onClick={() => setPrinterOpen(true)} aria-label="Configure receipt printer">
         <Printer className="h-4 w-4" />
         Printer
@@ -262,6 +265,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
               <span className="rounded-full border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">
                 {POS_MODE_LABEL[posMode]}
               </span>
+              {hasPOSPermission('expenses.create') && <Button variant="secondary" size="sm" onClick={() => setExpenseOpen(true)}><WalletCards className="h-4 w-4"/>Expense</Button>}
               {!isStandalone && fullscreenButton}
             </>
           }
@@ -344,6 +348,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
         </div>
       )}
       {printQueueOpen && <POSPrintQueueModal onClose={() => setPrintQueueOpen(false)} />}
+      <POSExpenseCreateModal open={expenseOpen} onClose={() => setExpenseOpen(false)} />
     </div>
   )
 }

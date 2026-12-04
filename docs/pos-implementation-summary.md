@@ -166,7 +166,10 @@ history, analytics, revenue, expenses, receipt reprints, printer and print
 queue configuration, day lifecycle, cash drawer, menu, and slot settings.
 Expense access is split into three independent permissions: create, view, and
 edit/delete. A cashier may therefore record an expense without seeing previous
-expense records. Each POS also has a configurable recent-order visibility
+expense records. Expense creation is a dedicated terminal action outside the
+analytics screen. The backend records an immutable Strapi `createdAt` timestamp,
+and expense history shows that creation date and time. Amounts accept only
+positive numeric values with up to two decimal places. Each POS also has a configurable recent-order visibility
 limit (1–1000). Both the cloud response and the terminal's offline cache view
 are capped to that POS's newest configured number of orders, while the owner
 portal retains full restaurant history.

@@ -204,7 +204,7 @@ export interface EndOfDayReport {
   topCategories: { categoryId: string; name: string; qty: number; revenue: number }[]
 }
 
-export interface POSExpense { documentId: string; description: string; category?: string | null; amount: number; paidFrom: 'cash' | 'card' | 'other'; occurredAt: string; terminalId?: string | null; terminalName?: string | null }
+export interface POSExpense { documentId: string; description: string; category?: string | null; amount: number; paidFrom: 'cash' | 'card' | 'other'; occurredAt: string; createdAt?: string; terminalId?: string | null; terminalName?: string | null }
 export interface POSCashDrawer { session: null | { documentId: string; terminalId?: string | null; terminalName?: string | null; openingFloat: number; openedAt: string }; openingCash: number; cashSales: number; cardSales: number; cashExpenses: number; expectedCash: number }
 
 export interface BookingPreOrderItem {

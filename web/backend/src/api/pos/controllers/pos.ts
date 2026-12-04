@@ -73,6 +73,13 @@ function toMoneyNumber(value: unknown): number {
   return Number.isFinite(numberValue) ? Math.round(numberValue * 100) / 100 : 0;
 }
 
+function strictExpenseAmount(value: unknown): number | null {
+  const text = String(value ?? '').trim();
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(text)) return null;
+  const amount = Number(text.replace(',', '.'));
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
 function terminalIdentity(ctx: any) {
   const requestedId = String(ctx.request.body?.terminalId ?? ctx.query?.terminalId ?? '').trim();
   const requestedName = String(ctx.request.body?.terminalName ?? '').trim();
@@ -1167,9 +1174,10 @@ export default {
     const terminal = terminalIdentity(ctx);
     const { description, category, amount, paidFrom, occurredAt } = ctx.request.body ?? {};
     if (!String(description ?? '').trim()) return ctx.badRequest('Description is required');
-    if (!(Number(amount) > 0)) return ctx.badRequest('Amount must be greater than zero');
-    const row = await strapi.documents(POS_EXPENSE_UID).create({ data: { description: String(description).trim(), category: String(category ?? '').trim() || null, amount: Number(amount), paidFrom: ['cash', 'card', 'other'].includes(paidFrom) ? paidFrom : 'cash', occurredAt: occurredAt ?? new Date().toISOString(), terminalId: terminal.id, terminalName: terminal.name, restaurant: restaurant.documentId } });
-    writeAuditLog(strapi, restaurant.documentId, 'EXPENSE_CREATED', 'pos-expense', row.documentId, null, { description, amount, paidFrom }, terminal.id ?? undefined);
+    const numericAmount = strictExpenseAmount(amount);
+    if (numericAmount === null) return ctx.badRequest('Amount must be a positive number with no more than two decimal places');
+    const row = await strapi.documents(POS_EXPENSE_UID).create({ data: { description: String(description).trim(), category: String(category ?? '').trim() || null, amount: numericAmount, paidFrom: ['cash', 'card', 'other'].includes(paidFrom) ? paidFrom : 'cash', occurredAt: occurredAt ?? new Date().toISOString(), terminalId: terminal.id, terminalName: terminal.name, restaurant: restaurant.documentId } });
+    writeAuditLog(strapi, restaurant.documentId, 'EXPENSE_CREATED', 'pos-expense', row.documentId, null, { description, amount: numericAmount, paidFrom, createdAt: row.createdAt }, terminal.id ?? undefined);
     return ctx.send({ data: row });
   },
 
@@ -1178,8 +1186,8 @@ export default {
     const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
     const row = await strapi.documents(POS_EXPENSE_UID).findOne({ documentId: ctx.params.id, populate: { restaurant: { fields: ['documentId'] } } });
     if (!row) return ctx.notFound('Expense not found'); if (row.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
-    const body = ctx.request.body ?? {}; if (body.amount != null && !(Number(body.amount) > 0)) return ctx.badRequest('Amount must be greater than zero');
-    const updated = await strapi.documents(POS_EXPENSE_UID).update({ documentId: ctx.params.id, data: { ...(body.description != null ? { description: String(body.description).trim() } : {}), ...(body.category !== undefined ? { category: String(body.category ?? '').trim() || null } : {}), ...(body.amount != null ? { amount: Number(body.amount) } : {}), ...(body.paidFrom && ['cash', 'card', 'other'].includes(body.paidFrom) ? { paidFrom: body.paidFrom } : {}), ...(body.occurredAt ? { occurredAt: body.occurredAt } : {}) } as any });
+    const body = ctx.request.body ?? {}; const numericAmount = body.amount == null ? null : strictExpenseAmount(body.amount); if (body.amount != null && numericAmount === null) return ctx.badRequest('Amount must be a positive number with no more than two decimal places');
+    const updated = await strapi.documents(POS_EXPENSE_UID).update({ documentId: ctx.params.id, data: { ...(body.description != null ? { description: String(body.description).trim() } : {}), ...(body.category !== undefined ? { category: String(body.category ?? '').trim() || null } : {}), ...(numericAmount !== null ? { amount: numericAmount } : {}), ...(body.paidFrom && ['cash', 'card', 'other'].includes(body.paidFrom) ? { paidFrom: body.paidFrom } : {}), ...(body.occurredAt ? { occurredAt: body.occurredAt } : {}) } as any });
     writeAuditLog(strapi, restaurant.documentId, 'EXPENSE_UPDATED', 'pos-expense', row.documentId, row, updated); return ctx.send({ data: updated });
   },
 
