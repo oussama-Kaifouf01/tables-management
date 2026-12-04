@@ -14,6 +14,8 @@ export interface POSDevice {
   slotSettings?: { intervalMinutes: number; defaultCapacity: number; startTime: string; endTime: string; allowOverbooking?: boolean; capacityOverrides?: Record<string, number> } | null
   permissions: string[]
   cashierPermissions?: string[]
+  cashierAccessVersion?: number
+  visibleOrderLimit?: number
   staffAccess?: Array<{ id: string; name: string; role: string; enabled: boolean; hasCode: boolean; hasBadge: boolean }>
   lastSeenAt: string | null
   deletedAt?: string | null
@@ -59,7 +61,7 @@ export function useUpdatePOSSlotSettings() {
 export function useUpdatePOSAccess() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ documentId, permissions, staff }: { documentId: string; permissions: string[]; staff: Array<{ id: string; name: string; role: string; enabled: boolean; code?: string; badgeId?: string }> }) => strapiPost(`/api/pos-devices/${documentId}/access`, { permissions, staff }),
+    mutationFn: ({ documentId, permissions, visibleOrderLimit, staff }: { documentId: string; permissions: string[]; visibleOrderLimit: number; staff: Array<{ id: string; name: string; role: string; enabled: boolean; code?: string; badgeId?: string }> }) => strapiPost(`/api/pos-devices/${documentId}/access`, { permissions, visibleOrderLimit, staff }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
   })
 }

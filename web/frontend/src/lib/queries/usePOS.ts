@@ -44,6 +44,13 @@ function deviceSlotSettings(): { defaultCapacity?: number; allowOverbooking?: bo
   try { return JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')?.slotSettings ?? {} } catch { return {} }
 }
 
+function deviceVisibleOrderLimit(): number | null {
+  try {
+    const device = JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')
+    return device?.documentId ? Math.min(1000, Math.max(1, Number(device.visibleOrderLimit) || 50)) : null
+  } catch { return null }
+}
+
 // ── Tax class → rate helper ────────────────────────────────────────────────────
 export const TAX_CLASS_RATE: Record<string, number> = {
   standard: 0.2,
@@ -558,7 +565,9 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
 
   const data = useMemo(() => {
     if (all === undefined) return undefined
-    return all.slice().sort((a, b) => new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime())
+    const sorted = all.slice().sort((a, b) => new Date(b.openedAt).getTime() - new Date(a.openedAt).getTime())
+    const limit = deviceVisibleOrderLimit()
+    return limit ? sorted.slice(0, limit) : sorted
   }, [all, date])
 
   return {
@@ -621,8 +630,8 @@ export function useOpenPOSCashSession(terminalId?: string) {
   return useMutation({ mutationFn: (openingFloat: number) => strapiPost('/api/pos/cash-sessions/open', { openingFloat, ...(terminalId ? { terminalId } : {}) }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Cash drawer opened') }, onError: (error: Error) => toast.error(error.message) })
 }
 
-export function usePOSExpenses(date: string, terminalId?: string) {
-  return useQuery({ queryKey: ['pos-expenses', date, terminalId ?? 'self'], queryFn: () => strapiGet<POSExpense[]>('/api/pos/expenses', { date, ...(terminalId ? { terminalId } : {}) }) })
+export function usePOSExpenses(date: string, terminalId?: string, enabled = true) {
+  return useQuery({ queryKey: ['pos-expenses', date, terminalId ?? 'self'], queryFn: () => strapiGet<POSExpense[]>('/api/pos/expenses', { date, ...(terminalId ? { terminalId } : {}) }), enabled })
 }
 
 export function useCreatePOSExpense(terminalId?: string) {

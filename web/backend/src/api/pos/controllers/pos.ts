@@ -86,6 +86,9 @@ function terminalIdentity(ctx: any) {
 function requireCashierPermission(ctx: any, permission: string) {
   if (!ctx.state.posDevice) return true;
   const configured = ctx.state.posDevice.cashierPermissions;
+  // Devices configured before granular expense permissions used expenses.manage
+  // for all writes. Preserve that behavior until an admin saves access v2.
+  if (permission === 'expenses.create' && Number(ctx.state.posDevice.cashierAccessVersion ?? 1) < 2 && configured?.includes('expenses.manage')) return true;
   if (!Array.isArray(configured) || configured.includes(permission)) return true;
   ctx.forbidden(`This POS is not allowed to perform '${permission}'.`);
   return false;
@@ -316,7 +319,7 @@ async function assertCouponTargets(
 export default {
   async currentDevice(ctx: any) {
     if (!ctx.state.posDevice) return ctx.send({ data: null });
-    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix, posType: ctx.state.posDevice.posType, slotSettings: ctx.state.posDevice.slotSettings, cashierPermissions: ctx.state.posDevice.cashierPermissions, staffRequired: ctx.state.posDevice.staffRequired } });
+    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix, posType: ctx.state.posDevice.posType, slotSettings: ctx.state.posDevice.slotSettings, cashierPermissions: ctx.state.posDevice.cashierPermissions, cashierAccessVersion: ctx.state.posDevice.cashierAccessVersion, visibleOrderLimit: ctx.state.posDevice.visibleOrderLimit ?? 50, staffRequired: ctx.state.posDevice.staffRequired } });
   },
   async listDeviceCommands(ctx: any) {
     if (!ctx.state.posDevice) return ctx.forbidden();
@@ -461,7 +464,8 @@ export default {
     if (!restaurant) return;
 
     const page = Number(ctx.query?.pagination?.page ?? ctx.query?.page ?? 1);
-    const pageSize = Math.min(10000, Number(ctx.query?.pagination?.pageSize ?? ctx.query?.pageSize ?? 200));
+    const configuredLimit = ctx.state.posDevice ? Math.min(1000, Math.max(1, Number(ctx.state.posDevice.visibleOrderLimit) || 50)) : 10000;
+    const pageSize = Math.min(configuredLimit, Number(ctx.query?.pagination?.pageSize ?? ctx.query?.pageSize ?? 200));
 
     const filters: any = { restaurant: { documentId: { $eq: restaurant.documentId } } };
 
@@ -1158,7 +1162,7 @@ export default {
   },
 
   async createExpense(ctx: any) {
-    if (!requireCashierPermission(ctx, 'expenses.manage')) return;
+    if (!requireCashierPermission(ctx, 'expenses.create')) return;
     const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
     const terminal = terminalIdentity(ctx);
     const { description, category, amount, paidFrom, occurredAt } = ctx.request.body ?? {};

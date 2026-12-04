@@ -164,6 +164,12 @@ Each POS device has an independent `cashierPermissions` profile managed from
 editing, kitchen submission, payments, voids, refunds, paid-order editing,
 history, analytics, revenue, expenses, receipt reprints, printer and print
 queue configuration, day lifecycle, cash drawer, menu, and slot settings.
+Expense access is split into three independent permissions: create, view, and
+edit/delete. A cashier may therefore record an expense without seeing previous
+expense records. Each POS also has a configurable recent-order visibility
+limit (1–1000). Both the cloud response and the terminal's offline cache view
+are capped to that POS's newest configured number of orders, while the owner
+portal retains full restaurant history.
 Restricted controls are removed from the terminal UI. Sensitive write actions
 are also rejected by the backend for device tokens, so a cashier cannot bypass
 the interface by calling the API directly. Owner portal requests are not

@@ -12,7 +12,7 @@ const DEFAULT_PERMISSIONS = [
 const DEFAULT_CASHIER_PERMISSIONS = [
   'orders.create', 'orders.edit', 'orders.send_kitchen', 'orders.pay',
   'history.view', 'receipts.reprint', 'printer.configure', 'print_queue.manage',
-  'day.manage', 'drawer.manage', 'expenses.view', 'expenses.manage',
+  'day.manage', 'drawer.manage', 'expenses.view', 'expenses.create', 'expenses.manage',
   'analytics.view', 'revenue.view', 'orders.void', 'payments.refund',
 ];
 const VALID_CASHIER_PERMISSIONS = new Set([
@@ -170,7 +170,7 @@ export default {
     }
     const targets = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { documentId: { $eq: targetDocumentId }, user: { id: { $eq: userId } }, restaurant: { documentId: { $eq: restaurant.documentId } } },
-      fields: ['documentId', 'deviceName', 'posType', 'station', 'status', 'tokenVersion', 'sequencePrefix', 'slotSettings', 'cashierPermissions'],
+      fields: ['documentId', 'deviceName', 'posType', 'station', 'status', 'tokenVersion', 'sequencePrefix', 'slotSettings', 'cashierPermissions', 'cashierAccessVersion', 'visibleOrderLimit'],
       pagination: { pageSize: 1 },
     });
     const target = targets?.[0];
@@ -185,6 +185,8 @@ export default {
       sequencePrefix: target.sequencePrefix,
       slotSettings: target.slotSettings,
       cashierPermissions: target.cashierPermissions,
+      cashierAccessVersion: target.cashierAccessVersion,
+      visibleOrderLimit: target.visibleOrderLimit,
       permissions: DEFAULT_PERMISSIONS,
       status: 'active',
       tokenVersion: Number(target.tokenVersion ?? 0) + 1,
@@ -201,7 +203,7 @@ export default {
     enrollment.deviceDocumentId = device.documentId;
     sessions[enrollment.sessionId] = enrollment;
     await writeStore(sessions);
-    return ctx.send({ data: { approved: true, device: { documentId: device.documentId, deviceName: data.deviceName, posType: data.posType, slotSettings: data.slotSettings, cashierPermissions: data.cashierPermissions } } });
+    return ctx.send({ data: { approved: true, device: { documentId: device.documentId, deviceName: data.deviceName, posType: data.posType, slotSettings: data.slotSettings, cashierPermissions: data.cashierPermissions, cashierAccessVersion: data.cashierAccessVersion, visibleOrderLimit: data.visibleOrderLimit } } });
   },
 
   async enrollmentStatus(ctx: any) {
@@ -239,6 +241,8 @@ export default {
       sequencePrefix: device.sequencePrefix,
       slotSettings: device.slotSettings,
       cashierPermissions: Array.isArray(device.cashierPermissions) ? device.cashierPermissions : DEFAULT_CASHIER_PERMISSIONS,
+      cashierAccessVersion: device.cashierAccessVersion ?? 1,
+      visibleOrderLimit: device.visibleOrderLimit ?? 50,
     } } });
   },
 
@@ -248,7 +252,7 @@ export default {
     const restaurantId = String(ctx.query?.restaurantId ?? '').trim();
     const devices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { user: { id: { $eq: userId } }, ...(restaurantId ? { restaurant: { documentId: { $eq: restaurantId } } } : {}) },
-      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'cashierPermissions', 'staffAccess', 'slotSettings', 'lastSeenAt', 'deletedAt', 'statusBeforeDeletion', 'createdAt'],
+      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'cashierPermissions', 'cashierAccessVersion', 'visibleOrderLimit', 'staffAccess', 'slotSettings', 'lastSeenAt', 'deletedAt', 'statusBeforeDeletion', 'createdAt'],
       populate: { restaurant: { fields: ['documentId', 'name'] } },
       sort: ['createdAt:desc'],
       pagination: { pageSize: 100 },
@@ -276,6 +280,8 @@ export default {
         sequencePrefix: alphabeticPrefix(restaurantDevices.length),
         permissions: DEFAULT_PERMISSIONS,
         cashierPermissions: DEFAULT_CASHIER_PERMISSIONS,
+        cashierAccessVersion: 2,
+        visibleOrderLimit: 50,
         status: 'unlinked',
         tokenVersion: 0,
         restaurant: restaurant.documentId,
@@ -346,6 +352,7 @@ export default {
     const current: any = rows?.[0];
     if (!current) return ctx.notFound('POS system not found.');
     const permissions = [...new Set((Array.isArray(ctx.request.body?.permissions) ? ctx.request.body.permissions : []).map(String).filter((value: string) => VALID_CASHIER_PERMISSIONS.has(value)))];
+    const visibleOrderLimit = Math.min(1000, Math.max(1, Math.floor(Number(ctx.request.body?.visibleOrderLimit) || 50)));
     const previous = new Map((Array.isArray(current.staffAccess) ? current.staffAccess : []).map((entry: any) => [String(entry.id), entry]));
     const staffAccess = (Array.isArray(ctx.request.body?.staff) ? ctx.request.body.staff : []).slice(0, 100).map((entry: any) => {
       const id = String(entry.id ?? crypto.randomUUID());
@@ -356,8 +363,8 @@ export default {
         codeHash: code ? staffSecretHash(current.documentId, code) : saved.codeHash ?? null,
         badgeHash: badgeId ? staffSecretHash(current.documentId, badgeId) : saved.badgeHash ?? null };
     }).filter((entry: any) => entry.name);
-    const device: any = await strapi.documents('api::pos-device.pos-device' as any).update({ documentId: current.documentId, data: { cashierPermissions: permissions, staffAccess } as any });
-    return ctx.send({ data: { documentId: device.documentId, cashierPermissions: permissions, staffAccess: publicStaff(staffAccess) } });
+    const device: any = await strapi.documents('api::pos-device.pos-device' as any).update({ documentId: current.documentId, data: { cashierPermissions: permissions, cashierAccessVersion: 2, visibleOrderLimit, staffAccess } as any });
+    return ctx.send({ data: { documentId: device.documentId, cashierPermissions: permissions, cashierAccessVersion: 2, visibleOrderLimit, staffAccess: publicStaff(staffAccess) } });
   },
 
   async printExpenses(ctx: any) {

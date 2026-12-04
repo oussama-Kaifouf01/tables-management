@@ -47,7 +47,7 @@ The backend lives in `web/backend/` and is a Strapi 5 application.
 | `POST /api/pos-devices` | Create an unlinked POS, including optional slot settings |
 | `POST /api/pos-devices/:id/status` | Enable or disable a linked POS |
 | `POST /api/pos-devices/:id/slot-settings` | Update a slot-driven POS schedule and capacity |
-| `POST /api/pos-devices/:id/access` | Update cashier permissions and hashed staff credentials |
+| `POST /api/pos-devices/:id/access` | Update cashier permissions, recent-order visibility limit, and hashed staff credentials |
 | `POST /api/pos-devices/:id/commands/print-expenses` | Queue a durable expense-list print on a specific POS during an open business day |
 | `POST /api/pos-devices/:id/trash` | Soft-delete a POS while preserving its data |
 | `POST /api/pos-devices/:id/restore` | Restore a soft-deleted POS |
