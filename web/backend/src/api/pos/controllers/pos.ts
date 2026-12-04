@@ -1145,9 +1145,10 @@ export default {
     });
     const session = sessions?.[0] ?? null;
     if (!session) return ctx.send({ data: { session: null, openingCash: 0, cashSales: 0, cashExpenses: 0, expectedCash: 0, cardSales: 0 } });
+    const sessionOpenedAt = session.openedAt ?? session.createdAt;
     const [payments, expenses] = await Promise.all([
-      strapi.documents('api::pos-payment.pos-payment').findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, status: { $eq: 'completed' }, processedAt: { $gte: session.openedAt }, ...(session.terminalId ? { terminalId: { $eq: session.terminalId } } : {}) }, fields: ['amount', 'tenderType'], pagination: { pageSize: 10000 } }),
-      strapi.documents(POS_EXPENSE_UID).findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, occurredAt: { $gte: session.openedAt }, ...(session.terminalId ? { terminalId: { $eq: session.terminalId } } : {}) }, pagination: { pageSize: 10000 } }),
+      strapi.documents('api::pos-payment.pos-payment').findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, status: { $eq: 'completed' }, processedAt: { $gte: sessionOpenedAt }, ...(session.terminalId ? { terminalId: { $eq: session.terminalId } } : {}) }, fields: ['amount', 'tenderType'], pagination: { pageSize: 10000 } }),
+      strapi.documents(POS_EXPENSE_UID).findMany({ filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, occurredAt: { $gte: sessionOpenedAt }, ...(session.terminalId ? { terminalId: { $eq: session.terminalId } } : {}) }, pagination: { pageSize: 10000 } }),
     ]);
     const openingCash = toMoneyNumber(session.openingFloat);
     const cashSales = toMoneyNumber((payments ?? []).filter((p: any) => p.tenderType === 'cash').reduce((sum: number, p: any) => sum + Number(p.amount), 0));

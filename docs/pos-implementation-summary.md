@@ -199,6 +199,9 @@ not lose the command. Expense data is fetched through the authenticated POS
 API rather than broadcast over Socket.IO. The terminal acknowledges and
 removes the command only after a previously connected USB, serial, or network
 printer accepts it; automatic processing never opens a USB chooser.
+Legacy day sessions that are open but have no `openedAt` value use their
+immutable `createdAt` timestamp as the reporting boundary. When multiple legacy
+open sessions exist, expense printing selects the newest one.
 
 ## Extras and supplements
 
