@@ -125,6 +125,12 @@ orders on the left. **New order in this slot** creates a separate counter order
 in one action; selecting an existing active order reopens it. Multiple orders
 in one slot therefore remain independent tickets.
 
+The current slot is marked by a red **NOW** line and the board scrolls to it
+automatically. Elapsed slots remain selectable so their orders can be reviewed,
+but they are visibly locked and cannot accept new orders. The backend enforces
+the same rule while honoring an offline order's original `openedAt` time when it
+is synchronized after the slot has ended.
+
 Every slot-driven order, including a counter sale, stores `slotKey`,
 `slotStartAt`, `slotEndAt`, and `slotLabel`. Capacity is checked locally before
 offline creation and checked again by the backend during synchronization.

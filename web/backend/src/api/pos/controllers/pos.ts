@@ -534,6 +534,9 @@ export default {
     }
     if (ctx.state.posDevice?.posType === 'slot_driven') {
       if (!slotKey || !slotStartAt || !slotEndAt) return ctx.badRequest('Choose an available time slot before opening an order.');
+      const orderCreatedAt = requestedOpenedAt && Number.isFinite(new Date(requestedOpenedAt).getTime()) ? new Date(requestedOpenedAt).getTime() : Date.now();
+      const slotEndTime = new Date(slotEndAt).getTime();
+      if (!Number.isFinite(slotEndTime) || slotEndTime <= orderCreatedAt) return ctx.conflict('This time slot has passed and is read-only. Choose the current or a future slot.');
       const settings = ctx.state.posDevice.slotSettings ?? {};
       const capacity = Math.max(1, Number(settings.capacityOverrides?.[String(slotKey)] ?? settings.defaultCapacity ?? 10));
       const existingOrders = await strapi.documents('api::pos-order.pos-order').findMany({
