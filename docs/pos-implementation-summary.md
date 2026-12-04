@@ -185,9 +185,12 @@ the interface by calling the API directly. Owner portal requests are not
 restricted by the cashier profile.
 
 Managers can create waiter, cashier, and manager identities with numeric codes.
-When at least one identity is enabled, `terminal.html` requires a staff code
-for the browser session and attributes newly created orders with `staffId` and
-`staffName`. Codes and future badge identifiers are stored only as hashes.
+When at least one identity is enabled, the terminal remains anonymously usable
+for normal permitted actions and requests a staff code only when a new order is
+created. The verified identity is attributed to that one order as `staffId` and
+`staffName`, then discarded so a shared terminal can request the next order's
+waiter independently. The backend also rejects device-created orders without a
+valid enabled staff identity. Codes and future badge identifiers are stored only as hashes.
 Badge identifiers can already be administered, but NFC reader access is
 deliberately not implemented until supported hardware is selected.
 

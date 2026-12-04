@@ -27,6 +27,7 @@ import { db } from '@/lib/db/database'
 import { normalizeMenuItem, normalizeMenuItems } from '@/lib/utils/pos'
 import { toast } from 'sonner'
 import { startLocalOrderRecording, stopLocalOrderRecording } from '@/lib/pos/localVideoRecorder'
+import { requestPOSStaffForOrder } from '@/lib/pos/staffAuthorization'
 
 function enrolledTerminalIdentity(): { terminalId: string | null; terminalName: string | null } {
   try {
@@ -661,7 +662,7 @@ export function useCreatePOSOrder() {
       const orderNumberDate = daySession.date ?? openedAt.slice(0, 10)
       const localOrders = await db.posOrders.toArray()
       const terminal = enrolledTerminalIdentity()
-      const staff = (() => { try { return JSON.parse(sessionStorage.getItem('ordevo_pos_staff') ?? 'null') } catch { return null } })()
+      const staff = await requestPOSStaffForOrder()
       if (data.slotKey) {
         const settings = deviceSlotSettings()
         const capacity = Math.max(1, Number(settings.capacityOverrides?.[data.slotKey] ?? settings.defaultCapacity ?? 10))
@@ -711,7 +712,7 @@ export function useCreatePOSOrder() {
       return { data: tempOrder }
     },
     onSuccess: () => toast.success('Order opened'),
-    onError: (error: Error) => toast.error(error.message || 'Failed to open order'),
+    onError: (error: Error) => { if (error.name !== 'AbortError') toast.error(error.message || 'Failed to open order') },
   })
 }
 

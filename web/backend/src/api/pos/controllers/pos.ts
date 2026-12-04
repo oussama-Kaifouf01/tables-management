@@ -520,6 +520,10 @@ export default {
     // so already-persisted queues can recover after this deployment.
     const tableDocumentId = String(rawTableDocumentId ?? '').trim() || null;
     const bookingDocumentId = String(rawBookingDocumentId ?? '').trim() || null;
+    const configuredStaff = ctx.state.posDevice?.staffRequired
+      ? (Array.isArray(ctx.state.posDevice.staffAccess) ? ctx.state.posDevice.staffAccess : []).find((entry: any) => entry.enabled !== false && String(entry.id) === String(staffId ?? ''))
+      : null;
+    if (ctx.state.posDevice?.staffRequired && !configuredStaff) return ctx.badRequest('Enter a valid staff code before creating an order.');
     const terminal = terminalIdentity(ctx);
     const serviceMode = rawServiceMode ?? (tableDocumentId ? 'table' : 'counter');
     if (!['table', 'counter', 'takeaway'].includes(serviceMode)) {
@@ -605,8 +609,8 @@ export default {
         serviceMode,
         terminalId: terminal.id,
         terminalName: terminal.name,
-        staffId: staffId ? String(staffId) : null,
-        staffName: staffName ? String(staffName) : null,
+        staffId: configuredStaff ? String(configuredStaff.id) : (staffId ? String(staffId) : null),
+        staffName: configuredStaff ? String(configuredStaff.name) : (staffName ? String(staffName) : null),
         slotKey: slotKey ? String(slotKey) : null,
         slotStartAt: slotStartAt || null,
         slotEndAt: slotEndAt || null,
