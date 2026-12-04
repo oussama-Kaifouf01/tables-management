@@ -115,8 +115,8 @@ The terminal UI was revised for fast counter use and optimistic feedback:
 accept only a controlled number of orders during each time window.
 
 The manager configures each slot-driven POS independently when creating it in
-`/pos`: slot length, default orders per slot, first start time, and final end
-time. The stored configuration also supports overbooking and individual
+`/pos`, and can later reopen **Slot schedule** on that POS card: slot length,
+default orders per slot, first start time, and final end time. The stored configuration also supports overbooking and individual
 capacity overrides keyed by slot. Operating hours may cross midnight.
 
 On `terminal.html`, the visual slot board shows the time, capacity progress,

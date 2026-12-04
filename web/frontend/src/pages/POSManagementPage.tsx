@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity, BarChart3, History, KeyRound, Link2, MonitorSmartphone, Plus, Power, PowerOff, RotateCcw, Trash2, Unlink } from 'lucide-react'
+import { Activity, BarChart3, Clock3, History, KeyRound, Link2, MonitorSmartphone, Plus, Power, PowerOff, RotateCcw, Trash2, Unlink } from 'lucide-react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -7,13 +7,15 @@ import { POSReportsView } from '@/components/pos/POSReportsView'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
-import { useCreatePOSDevice, useLinkPOSDevice, usePOSDevices, useRestorePOSDevice, useRevokePOSDevice, useSetPOSDeviceStatus, useTrashPOSDevice } from '@/lib/queries/usePOSDevices'
+import { useCreatePOSDevice, useLinkPOSDevice, usePOSDevices, useRestorePOSDevice, useRevokePOSDevice, useSetPOSDeviceStatus, useTrashPOSDevice, useUpdatePOSSlotSettings } from '@/lib/queries/usePOSDevices'
 import { formatRelative } from '@/lib/utils/date'
 import { POSAccessEditor } from '@/components/pos/POSAccessEditor'
 import type { POSDevice } from '@/lib/queries/usePOSDevices'
 
 type PortalTab = 'systems' | 'reports'
 const typeLabel = (type: string) => type === 'standalone' ? 'Standalone counter' : type === 'integrated' ? 'With tables' : type === 'slot_driven' ? 'Slot driven' : 'Hybrid'
+type SlotSettings = NonNullable<POSDevice['slotSettings']>
+const defaultSlotSettings = (): SlotSettings => ({ intervalMinutes: 60, defaultCapacity: 10, startTime: '09:00', endTime: '23:00', allowOverbooking: false })
 
 export default function POSManagementPage() {
   const [searchParams] = useSearchParams()
@@ -21,11 +23,13 @@ export default function POSManagementPage() {
   const [tab, setTab] = useState<PortalTab>('systems')
   const [creating, setCreating] = useState(false)
   const [showTrash, setShowTrash] = useState(false)
-  const emptyDraft = () => ({ deviceName: '', posType: 'hybrid', station: 'front-counter', slotSettings: { intervalMinutes: 60, defaultCapacity: 10, startTime: '09:00', endTime: '23:00', allowOverbooking: false } })
+  const emptyDraft = () => ({ deviceName: '', posType: 'hybrid', station: 'front-counter', slotSettings: defaultSlotSettings() })
   const [draft, setDraft] = useState(emptyDraft)
   const [linkingId, setLinkingId] = useState('')
   const [pairingCode, setPairingCode] = useState(scannedCode)
   const [accessDevice, setAccessDevice] = useState<POSDevice | null>(null)
+  const [editingSlotsId, setEditingSlotsId] = useState('')
+  const [slotDraft, setSlotDraft] = useState<SlotSettings>(defaultSlotSettings)
   const devicesQuery = usePOSDevices()
   const createPOS = useCreatePOSDevice()
   const linkPOS = useLinkPOSDevice()
@@ -33,6 +37,7 @@ export default function POSManagementPage() {
   const setStatus = useSetPOSDeviceStatus()
   const trashPOS = useTrashPOSDevice()
   const restorePOS = useRestorePOSDevice()
+  const updateSlotSettings = useUpdatePOSSlotSettings()
   const allDevices = devicesQuery.data?.data ?? []
   const devices = allDevices.filter((device) => showTrash ? device.status === 'deleted' : device.status !== 'deleted')
   const trashCount = allDevices.filter((device) => device.status === 'deleted').length
@@ -54,6 +59,16 @@ export default function POSManagementPage() {
       onError: (error) => toast.error(error.message),
     })
   }
+
+  const editSlots = (device: POSDevice) => {
+    setEditingSlotsId(device.documentId)
+    setSlotDraft({ ...defaultSlotSettings(), ...(device.slotSettings ?? {}) })
+  }
+
+  const saveSlots = (device: POSDevice) => updateSlotSettings.mutate({ documentId: device.documentId, slotSettings: slotDraft }, {
+    onSuccess: () => { toast.success(`${device.deviceName} slot schedule updated`); setEditingSlotsId('') },
+    onError: (error) => toast.error(error.message),
+  })
 
   return (
     <div className="space-y-5">
@@ -79,11 +94,13 @@ export default function POSManagementPage() {
               ) : <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setTab('reports')}><History className="h-4 w-4" /> Activity</Button>
                 <Button variant="secondary" size="sm" onClick={() => setAccessDevice(device)}><KeyRound className="h-4 w-4" /> Cashier access</Button>
+                {device.posType === 'slot_driven' && <Button variant="secondary" size="sm" onClick={() => editSlots(device)}><Clock3 className="h-4 w-4" /> Slot schedule</Button>}
                 {device.status === 'unlinked' ? <Button size="sm" onClick={() => { setLinkingId(device.documentId); setPairingCode(scannedCode) }}><Link2 className="h-4 w-4" /> Link device</Button> : <><Button variant="secondary" size="sm" loading={setStatus.isPending && setStatus.variables?.documentId === device.documentId} onClick={() => setStatus.mutate({ documentId: device.documentId, status: device.status === 'active' ? 'disabled' : 'active' })}>{device.status === 'active' ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}{device.status === 'active' ? 'Disable' : 'Enable'}</Button><Button variant="secondary" size="sm" loading={unlinkPOS.isPending && unlinkPOS.variables === device.documentId} onClick={() => { if (window.confirm(`Unlink the physical device from ${device.deviceName}? Its POS history will be kept.`)) unlinkPOS.mutate(device.documentId) }}><Unlink className="h-4 w-4" /> Unlink</Button></>}
                 <Button variant="secondary" size="sm" loading={trashPOS.isPending && trashPOS.variables === device.documentId} onClick={() => { if (window.confirm(`Move ${device.deviceName} to trash? Its history and configuration will be preserved.`)) trashPOS.mutate(device.documentId, { onSuccess: () => toast.success(`${device.deviceName} moved to trash`), onError: (error) => toast.error(error.message) }) }}><Trash2 className="h-4 w-4" /> Delete</Button>
               </div>}
             </div>
             {!showTrash && linkingId === device.documentId && <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--color-border-subtle)] pt-4"><input autoFocus value={pairingCode} onChange={(e) => setPairingCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" placeholder="6-digit terminal code" className="min-w-60 rounded border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 font-mono tracking-[0.2em]" /><Button loading={linkPOS.isPending} onClick={() => link(device.documentId)}>Link</Button><Button variant="secondary" onClick={() => setLinkingId('')}>Cancel</Button><p className="w-full text-xs text-[var(--color-text-muted)]">Enter the one-time terminal code here, or scan the terminal QR to open this page with the code prefilled.</p></div>}
+            {!showTrash && editingSlotsId === device.documentId && <div className="mt-4 border-t border-[var(--color-border-subtle)] pt-4"><div className="grid gap-3 rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 sm:grid-cols-4"><label className="text-xs">Slot length<select value={slotDraft.intervalMinutes} onChange={(e) => setSlotDraft((value) => ({ ...value, intervalMinutes: Number(e.target.value) }))} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2"><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option><option value="90">90 min</option><option value="120">2 hours</option></select></label><label className="text-xs">Orders per slot<input type="number" min="1" max="999" value={slotDraft.defaultCapacity} onChange={(e) => setSlotDraft((value) => ({ ...value, defaultCapacity: Number(e.target.value) }))} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="text-xs">First slot<input type="time" value={slotDraft.startTime} onChange={(e) => setSlotDraft((value) => ({ ...value, startTime: e.target.value }))} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="text-xs">Last slot ends<input type="time" value={slotDraft.endTime} onChange={(e) => setSlotDraft((value) => ({ ...value, endTime: e.target.value }))} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label></div><div className="mt-3 flex gap-2"><Button loading={updateSlotSettings.isPending} disabled={!slotDraft.startTime || !slotDraft.endTime || slotDraft.defaultCapacity < 1} onClick={() => saveSlots(device)}>Save slot schedule</Button><Button variant="secondary" onClick={() => setEditingSlotsId('')}>Cancel</Button></div></div>}
           </div>
         ))}</div>}
       </CardContent></Card> : <div className="min-h-[65dvh]"><POSReportsView /></div>}
