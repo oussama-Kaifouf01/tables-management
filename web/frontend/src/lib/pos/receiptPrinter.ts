@@ -538,6 +538,21 @@ export async function printReceipt(options: PrintReceiptOptions): Promise<string
   return 'System print dialog'
 }
 
+export async function printPlainText(text: string, method: POSPrinterMethod): Promise<string> {
+  const bytes = escposBytes(text)
+  if (method === 'network') return sendNetworkBytes(bytes, 'pos-expense-report')
+  if (method === 'webusb') return (await sendWebUsbBytes(bytes, false)).label
+  if (method === 'webserial') {
+    const nav = navigator as any
+    const ports = typeof nav.serial?.getPorts === 'function' ? await nav.serial.getPorts() : []
+    if (!ports[0]) throw new Error('Serial printer is disconnected')
+    const port = ports[0]; await port.open({ baudRate: 9600 }); const writer = port.writable?.getWriter()
+    if (!writer) throw new Error('Serial printer is not writable')
+    await writer.write(bytes); writer.releaseLock(); await port.close(); return 'Serial printer'
+  }
+  throw new Error('Automatic remote printing requires a connected USB, serial, or network printer')
+}
+
 export async function printReceiptWithVerification(options: PrintReceiptOptions): Promise<{
   label: string
   verification: 'printer-status' | 'transport-only' | 'user-dialog'

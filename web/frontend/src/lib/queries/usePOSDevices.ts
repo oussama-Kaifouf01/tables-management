@@ -13,6 +13,8 @@ export interface POSDevice {
   sequencePrefix?: string | null
   slotSettings?: { intervalMinutes: number; defaultCapacity: number; startTime: string; endTime: string; allowOverbooking?: boolean; capacityOverrides?: Record<string, number> } | null
   permissions: string[]
+  cashierPermissions?: string[]
+  staffAccess?: Array<{ id: string; name: string; role: string; enabled: boolean; hasCode: boolean; hasBadge: boolean }>
   lastSeenAt: string | null
   deletedAt?: string | null
   statusBeforeDeletion?: string | null
@@ -52,6 +54,18 @@ export function useUpdatePOSSlotSettings() {
     mutationFn: ({ documentId, slotSettings }: { documentId: string; slotSettings: NonNullable<POSDevice['slotSettings']> }) => strapiPost(`/api/pos-devices/${documentId}/slot-settings`, slotSettings),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
   })
+}
+
+export function useUpdatePOSAccess() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ documentId, permissions, staff }: { documentId: string; permissions: string[]; staff: Array<{ id: string; name: string; role: string; enabled: boolean; code?: string; badgeId?: string }> }) => strapiPost(`/api/pos-devices/${documentId}/access`, { permissions, staff }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
+  })
+}
+
+export function useRemotePrintPOSExpenses() {
+  return useMutation({ mutationFn: (documentId: string) => strapiPost<{ commandId: string; queued: boolean; expenseCount: number }>(`/api/pos-devices/${documentId}/commands/print-expenses`, {}) })
 }
 
 export function useLinkPOSDevice() {

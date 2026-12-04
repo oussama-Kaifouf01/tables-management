@@ -1,6 +1,9 @@
 export default {
   routes: [
     { method: 'GET', path: '/pos/device/me', handler: 'pos.currentDevice', config: { policies: [] } },
+    { method: 'GET', path: '/pos/device/commands', handler: 'pos.listDeviceCommands', config: { policies: [] } },
+    { method: 'POST', path: '/pos/device/commands/:id/ack', handler: 'pos.acknowledgeDeviceCommand', config: { policies: [] } },
+    { method: 'POST', path: '/pos/staff/sign-in', handler: 'pos.signInStaff', config: { policies: [] } },
     { method: 'GET', path: '/pos/day-sessions', handler: 'pos.listDaySessions', config: { policies: [] } },
     // ── Booking → POS ────────────────────────────────────────────────────────
     {

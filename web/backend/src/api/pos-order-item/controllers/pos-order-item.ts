@@ -84,6 +84,7 @@ async function refreshClosedDaySummary(strapiInstance: any, order: any) {
 
 export default factories.createCoreController('api::pos-order-item.pos-order-item', ({ strapi }) => ({
   async create(ctx) {
+    if (ctx.state.posDevice && Array.isArray(ctx.state.posDevice.cashierPermissions) && !ctx.state.posDevice.cashierPermissions.includes('orders.edit')) return ctx.forbidden('This POS cannot edit orders.');
     const body = ctx.request.body as any;
     const data = body?.data ?? {};
     const orderDocumentId = relationDocumentId(data.order);
@@ -202,6 +203,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
   },
 
   async update(ctx) {
+    if (ctx.state.posDevice && Array.isArray(ctx.state.posDevice.cashierPermissions) && !ctx.state.posDevice.cashierPermissions.includes('orders.edit')) return ctx.forbidden('This POS cannot edit orders.');
     const existing = await (strapi as any).documents('api::pos-order-item.pos-order-item').findOne({
       documentId: ctx.params.documentId ?? ctx.params.id,
       populate: {
@@ -291,6 +293,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
   },
 
   async delete(ctx) {
+    if (ctx.state.posDevice && Array.isArray(ctx.state.posDevice.cashierPermissions) && !ctx.state.posDevice.cashierPermissions.includes('orders.edit')) return ctx.forbidden('This POS cannot edit orders.');
     const existing = await strapi.documents('api::pos-order-item.pos-order-item').findOne({
       documentId: ctx.params.documentId ?? ctx.params.id,
       populate: { order: { populate: { restaurant: { fields: ['documentId'] } } } },

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity, BarChart3, History, Link2, MonitorSmartphone, Plus, Power, PowerOff, RotateCcw, Trash2, Unlink } from 'lucide-react'
+import { Activity, BarChart3, History, KeyRound, Link2, MonitorSmartphone, Plus, Power, PowerOff, RotateCcw, Trash2, Unlink } from 'lucide-react'
 import { toast } from 'sonner'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card'
 import { useCreatePOSDevice, useLinkPOSDevice, usePOSDevices, useRestorePOSDevice, useRevokePOSDevice, useSetPOSDeviceStatus, useTrashPOSDevice } from '@/lib/queries/usePOSDevices'
 import { formatRelative } from '@/lib/utils/date'
+import { POSAccessEditor } from '@/components/pos/POSAccessEditor'
+import type { POSDevice } from '@/lib/queries/usePOSDevices'
 
 type PortalTab = 'systems' | 'reports'
 const typeLabel = (type: string) => type === 'standalone' ? 'Standalone counter' : type === 'integrated' ? 'With tables' : type === 'slot_driven' ? 'Slot driven' : 'Hybrid'
@@ -23,6 +25,7 @@ export default function POSManagementPage() {
   const [draft, setDraft] = useState(emptyDraft)
   const [linkingId, setLinkingId] = useState('')
   const [pairingCode, setPairingCode] = useState(scannedCode)
+  const [accessDevice, setAccessDevice] = useState<POSDevice | null>(null)
   const devicesQuery = usePOSDevices()
   const createPOS = useCreatePOSDevice()
   const linkPOS = useLinkPOSDevice()
@@ -75,6 +78,7 @@ export default function POSManagementPage() {
                 <Button size="sm" loading={restorePOS.isPending && restorePOS.variables === device.documentId} onClick={() => restorePOS.mutate(device.documentId, { onSuccess: () => toast.success(`${device.deviceName} restored`), onError: (error) => toast.error(error.message) })}><RotateCcw className="h-4 w-4" /> Restore</Button>
               ) : <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setTab('reports')}><History className="h-4 w-4" /> Activity</Button>
+                <Button variant="secondary" size="sm" onClick={() => setAccessDevice(device)}><KeyRound className="h-4 w-4" /> Cashier access</Button>
                 {device.status === 'unlinked' ? <Button size="sm" onClick={() => { setLinkingId(device.documentId); setPairingCode(scannedCode) }}><Link2 className="h-4 w-4" /> Link device</Button> : <><Button variant="secondary" size="sm" loading={setStatus.isPending && setStatus.variables?.documentId === device.documentId} onClick={() => setStatus.mutate({ documentId: device.documentId, status: device.status === 'active' ? 'disabled' : 'active' })}>{device.status === 'active' ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}{device.status === 'active' ? 'Disable' : 'Enable'}</Button><Button variant="secondary" size="sm" loading={unlinkPOS.isPending && unlinkPOS.variables === device.documentId} onClick={() => { if (window.confirm(`Unlink the physical device from ${device.deviceName}? Its POS history will be kept.`)) unlinkPOS.mutate(device.documentId) }}><Unlink className="h-4 w-4" /> Unlink</Button></>}
                 <Button variant="secondary" size="sm" loading={trashPOS.isPending && trashPOS.variables === device.documentId} onClick={() => { if (window.confirm(`Move ${device.deviceName} to trash? Its history and configuration will be preserved.`)) trashPOS.mutate(device.documentId, { onSuccess: () => toast.success(`${device.deviceName} moved to trash`), onError: (error) => toast.error(error.message) }) }}><Trash2 className="h-4 w-4" /> Delete</Button>
               </div>}
@@ -83,6 +87,7 @@ export default function POSManagementPage() {
           </div>
         ))}</div>}
       </CardContent></Card> : <div className="min-h-[65dvh]"><POSReportsView /></div>}
+      {accessDevice && <POSAccessEditor device={accessDevice} open onClose={() => setAccessDevice(null)} />}
     </div>
   )
 }

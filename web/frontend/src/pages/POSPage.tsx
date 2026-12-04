@@ -17,6 +17,8 @@ import { useMyRestaurant } from '@/lib/queries/useRestaurants'
 import { PrinterSetupCard } from './SettingsPage'
 import { toast } from 'sonner'
 import { POSPrintQueueModal, POSPrintQueueWorker, useUnresolvedPrintJobCount } from '@/components/pos/POSPrintQueueModal'
+import { POSRemoteCommandWorker } from '@/components/pos/POSRemoteCommandWorker'
+import { hasPOSPermission } from '@/lib/pos/permissions'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -68,7 +70,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   const isStandalone = posMode === 'standalone'
   const isSlotDriven = posMode === 'slot_driven'
   const terminalActive = posTab === 'tables' && (isStandalone || isSlotDriven || !!selectedTerminalId)
-  const tabs = TABS.map((tab) =>
+  const tabs = TABS.filter((tab) => tab.key !== 'menu' || hasPOSPermission('menu.manage')).filter((tab) => tab.key !== 'reports' || hasPOSPermission('history.view')).map((tab) =>
     tab.key === 'tables'
       ? { ...tab, label: isStandalone ? 'Terminal' : isSlotDriven ? 'Slots' : 'Tables' }
       : tab,
@@ -176,18 +178,18 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
           Install
         </Button>
       )}
-      <Button variant="secondary" size="sm" onClick={() => setPosTab('reports')} aria-label="Open today's order history">
+      {hasPOSPermission('history.view') && <Button variant="secondary" size="sm" onClick={() => setPosTab('reports')} aria-label="Open today's order history">
         <History className="h-4 w-4" />
         History
-      </Button>
-      <Button variant="secondary" size="sm" onClick={() => setPrinterOpen(true)} aria-label="Configure receipt printer">
+      </Button>}
+      {hasPOSPermission('printer.configure') && <Button variant="secondary" size="sm" onClick={() => setPrinterOpen(true)} aria-label="Configure receipt printer">
         <Printer className="h-4 w-4" />
         Printer
-      </Button>
-      <Button variant="secondary" size="sm" onClick={() => setPrintQueueOpen(true)} aria-label={`${unresolvedPrintJobs} unresolved print jobs`}>
+      </Button>}
+      {hasPOSPermission('print_queue.manage') && <Button variant="secondary" size="sm" onClick={() => setPrintQueueOpen(true)} aria-label={`${unresolvedPrintJobs} unresolved print jobs`}>
         <Printer className="h-4 w-4" />
         Queue{unresolvedPrintJobs > 0 ? ` (${unresolvedPrintJobs})` : ''}
-      </Button>
+      </Button>}
       {fullscreenButton}
     </>
   )
@@ -250,6 +252,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
       )}
     >
       <POSPrintQueueWorker />
+      <POSRemoteCommandWorker />
       {!posFullscreen && !terminalActive && (
         <PageHeader
           title="POS System"
@@ -321,6 +324,11 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
         {posTab === 'tables' && !daySessionQuery.isLoading && dayStatus !== 'open' && (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-[var(--color-bg-base)]/95 p-6">
             <div className="max-w-md text-center"><LockKeyhole className="mx-auto h-12 w-12 text-[var(--color-accent-amber)]" /><h2 className="mt-4 text-xl font-bold text-[var(--color-text-primary)]">POS day {dayStatus === 'closed' ? 'closed' : 'not started'}</h2><p className="mt-2 text-sm text-[var(--color-text-secondary)]">New orders are blocked. Start a new business day to reset numbering, or reopen the closed day to continue its sequence.</p><Button className="mt-5" onClick={() => setPosTab('reports')}>Open day controls</Button></div>
+          </div>
+        )}
+        {posTab === 'tables' && (!hasPOSPermission('orders.create') || !hasPOSPermission('orders.edit')) && (
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-[var(--color-bg-base)]/95 p-6">
+            <div className="max-w-md text-center"><LockKeyhole className="mx-auto h-12 w-12 text-[var(--color-accent-amber)]"/><h2 className="mt-4 text-xl font-bold">Order entry restricted</h2><p className="mt-2 text-sm text-[var(--color-text-secondary)]">This POS permission profile does not allow the current cashier to create and edit orders.</p></div>
           </div>
         )}
       </div>

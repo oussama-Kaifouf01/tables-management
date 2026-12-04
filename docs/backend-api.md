@@ -47,6 +47,8 @@ The backend lives in `web/backend/` and is a Strapi 5 application.
 | `POST /api/pos-devices` | Create an unlinked POS, including optional slot settings |
 | `POST /api/pos-devices/:id/status` | Enable or disable a linked POS |
 | `POST /api/pos-devices/:id/slot-settings` | Update a slot-driven POS schedule and capacity |
+| `POST /api/pos-devices/:id/access` | Update cashier permissions and hashed staff credentials |
+| `POST /api/pos-devices/:id/commands/print-expenses` | Queue a durable expense-list print on a specific POS during an open business day |
 | `POST /api/pos-devices/:id/trash` | Soft-delete a POS while preserving its data |
 | `POST /api/pos-devices/:id/restore` | Restore a soft-deleted POS |
 | `POST /api/pos-devices/:id/revoke` | Revoke a terminal and invalidate its device token |
@@ -68,6 +70,12 @@ POS-device administration actions must be registered in `POS_DEVICE_ACTIONS`
 in `src/index.ts` in the same commit as their routes. Permissions are
 reconciled during every backend startup. Endpoint testing should begin only
 after the corresponding Coolify deployment reports `finished`.
+
+Enrolled terminals use `GET /api/pos/device/commands` and
+`POST /api/pos/device/commands/:id/ack` to process durable remote work. Staff
+codes are verified with `POST /api/pos/staff/sign-in`. NFC/badge hashes are
+reserved in the data model, but no browser or native NFC reader integration is
+currently enabled.
 
 POS order-item writes use `clientRequestId` for idempotent creation and `baseRevision` for optimistic concurrency. A stale update returns HTTP `409` with the current server revision/state so the terminal can preserve the local operation for resolution rather than silently applying last-write-wins.
 

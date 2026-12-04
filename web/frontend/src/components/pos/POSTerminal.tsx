@@ -27,6 +27,7 @@ import { searchMenuItems } from '@/lib/pos/menuSearch'
 import type { MenuItem, MenuModifier, POSOrder, POSOrderItem, POSServiceMode } from '@/lib/types/pos'
 import { toast } from 'sonner'
 import { useNetworkStore } from '@/lib/store/useNetworkStore'
+import { hasPOSPermission } from '@/lib/pos/permissions'
 
 // ── Colour palette for product tiles (one colour per category) ────────────────
 
@@ -1148,7 +1149,7 @@ export function POSTerminal({
           {/* Action buttons */}
           {activeOrder && (
             <div className="shrink-0 flex flex-col gap-2 p-3 border-t border-[var(--color-border-subtle)] sm:flex-row">
-              <Button
+              {hasPOSPermission('orders.pay') ? <Button
                 className="w-full justify-center sm:flex-1"
                 disabled={orderItems.length === 0 || activeOrder.status === 'voided'}
                 onClick={() => {
@@ -1158,7 +1159,7 @@ export function POSTerminal({
               >
                 <CreditCard className="h-4 w-4" />
                 Submit · {money(grossTotal)}
-              </Button>
+              </Button> : <div className="w-full rounded-lg bg-[var(--color-bg-elevated)] p-3 text-center text-sm text-[var(--color-text-muted)]">Payment is restricted on this POS</div>}
             </div>
           )}
         </div>

@@ -9,6 +9,15 @@ const DEFAULT_PERMISSIONS = [
   'pos.menu.read',
   'pos.print',
 ];
+const DEFAULT_CASHIER_PERMISSIONS = [
+  'orders.create', 'orders.edit', 'orders.send_kitchen', 'orders.pay',
+  'history.view', 'receipts.reprint', 'printer.configure', 'print_queue.manage',
+  'day.manage', 'drawer.manage', 'expenses.view', 'expenses.manage',
+  'analytics.view', 'revenue.view', 'orders.void', 'payments.refund',
+];
+const VALID_CASHIER_PERMISSIONS = new Set([
+  ...DEFAULT_CASHIER_PERMISSIONS, 'paid_orders.edit', 'menu.manage', 'slots.manage',
+]);
 
 type Enrollment = {
   sessionId: string;
@@ -30,6 +39,17 @@ type EnrollmentStore = Record<string, Enrollment>;
 
 function sha256(value: string) {
   return crypto.createHash('sha256').update(value).digest('hex');
+}
+
+function staffSecretHash(deviceDocumentId: string, value: string) {
+  return sha256(`${deviceDocumentId}:${process.env.APP_KEYS ?? process.env.JWT_SECRET ?? 'ordevo'}:${value}`);
+}
+
+function publicStaff(entries: any) {
+  return (Array.isArray(entries) ? entries : []).map((entry: any) => ({
+    id: String(entry.id ?? ''), name: String(entry.name ?? ''), role: String(entry.role ?? 'waiter'),
+    enabled: entry.enabled !== false, hasCode: !!entry.codeHash, hasBadge: !!entry.badgeHash,
+  }));
 }
 
 function alphabeticPrefix(index: number) {
@@ -150,7 +170,7 @@ export default {
     }
     const targets = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { documentId: { $eq: targetDocumentId }, user: { id: { $eq: userId } }, restaurant: { documentId: { $eq: restaurant.documentId } } },
-      fields: ['documentId', 'deviceName', 'posType', 'station', 'status', 'tokenVersion', 'sequencePrefix', 'slotSettings'],
+      fields: ['documentId', 'deviceName', 'posType', 'station', 'status', 'tokenVersion', 'sequencePrefix', 'slotSettings', 'cashierPermissions'],
       pagination: { pageSize: 1 },
     });
     const target = targets?.[0];
@@ -164,6 +184,7 @@ export default {
       station: target.station || 'front-counter',
       sequencePrefix: target.sequencePrefix,
       slotSettings: target.slotSettings,
+      cashierPermissions: target.cashierPermissions,
       permissions: DEFAULT_PERMISSIONS,
       status: 'active',
       tokenVersion: Number(target.tokenVersion ?? 0) + 1,
@@ -180,7 +201,7 @@ export default {
     enrollment.deviceDocumentId = device.documentId;
     sessions[enrollment.sessionId] = enrollment;
     await writeStore(sessions);
-    return ctx.send({ data: { approved: true, device: { documentId: device.documentId, deviceName: data.deviceName, posType: data.posType, slotSettings: data.slotSettings } } });
+    return ctx.send({ data: { approved: true, device: { documentId: device.documentId, deviceName: data.deviceName, posType: data.posType, slotSettings: data.slotSettings, cashierPermissions: data.cashierPermissions } } });
   },
 
   async enrollmentStatus(ctx: any) {
@@ -217,6 +238,7 @@ export default {
       permissions: device.permissions,
       sequencePrefix: device.sequencePrefix,
       slotSettings: device.slotSettings,
+      cashierPermissions: Array.isArray(device.cashierPermissions) ? device.cashierPermissions : DEFAULT_CASHIER_PERMISSIONS,
     } } });
   },
 
@@ -226,12 +248,12 @@ export default {
     const restaurantId = String(ctx.query?.restaurantId ?? '').trim();
     const devices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { user: { id: { $eq: userId } }, ...(restaurantId ? { restaurant: { documentId: { $eq: restaurantId } } } : {}) },
-      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'slotSettings', 'lastSeenAt', 'deletedAt', 'statusBeforeDeletion', 'createdAt'],
+      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'cashierPermissions', 'staffAccess', 'slotSettings', 'lastSeenAt', 'deletedAt', 'statusBeforeDeletion', 'createdAt'],
       populate: { restaurant: { fields: ['documentId', 'name'] } },
       sort: ['createdAt:desc'],
       pagination: { pageSize: 100 },
     });
-    return ctx.send({ data: devices });
+    return ctx.send({ data: devices.map((device: any) => ({ ...device, staffAccess: publicStaff(device.staffAccess) })) });
   },
 
   async createDevice(ctx: any) {
@@ -253,6 +275,7 @@ export default {
         station: String(ctx.request.body?.station ?? '').trim() || 'front-counter',
         sequencePrefix: alphabeticPrefix(restaurantDevices.length),
         permissions: DEFAULT_PERMISSIONS,
+        cashierPermissions: DEFAULT_CASHIER_PERMISSIONS,
         status: 'unlinked',
         tokenVersion: 0,
         restaurant: restaurant.documentId,
@@ -311,6 +334,47 @@ export default {
       documentId: rows[0].documentId, data: { slotSettings } as any,
     });
     return ctx.send({ data: { documentId: device.documentId, slotSettings: device.slotSettings } });
+  },
+
+  async updateAccess(ctx: any) {
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized();
+    const rows = await strapi.documents('api::pos-device.pos-device' as any).findMany({
+      filters: { documentId: { $eq: ctx.params.id }, user: { id: { $eq: userId } } },
+      fields: ['documentId', 'staffAccess'], pagination: { pageSize: 1 },
+    });
+    const current: any = rows?.[0];
+    if (!current) return ctx.notFound('POS system not found.');
+    const permissions = [...new Set((Array.isArray(ctx.request.body?.permissions) ? ctx.request.body.permissions : []).map(String).filter((value: string) => VALID_CASHIER_PERMISSIONS.has(value)))];
+    const previous = new Map((Array.isArray(current.staffAccess) ? current.staffAccess : []).map((entry: any) => [String(entry.id), entry]));
+    const staffAccess = (Array.isArray(ctx.request.body?.staff) ? ctx.request.body.staff : []).slice(0, 100).map((entry: any) => {
+      const id = String(entry.id ?? crypto.randomUUID());
+      const saved: any = previous.get(id) ?? {};
+      const code = String(entry.code ?? '').replace(/\D/g, '');
+      const badgeId = String(entry.badgeId ?? '').trim();
+      return { id, name: String(entry.name ?? '').trim().slice(0, 100), role: String(entry.role ?? 'waiter').slice(0, 40), enabled: entry.enabled !== false,
+        codeHash: code ? staffSecretHash(current.documentId, code) : saved.codeHash ?? null,
+        badgeHash: badgeId ? staffSecretHash(current.documentId, badgeId) : saved.badgeHash ?? null };
+    }).filter((entry: any) => entry.name);
+    const device: any = await strapi.documents('api::pos-device.pos-device' as any).update({ documentId: current.documentId, data: { cashierPermissions: permissions, staffAccess } as any });
+    return ctx.send({ data: { documentId: device.documentId, cashierPermissions: permissions, staffAccess: publicStaff(staffAccess) } });
+  },
+
+  async printExpenses(ctx: any) {
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized();
+    const rows = await strapi.documents('api::pos-device.pos-device' as any).findMany({ filters: { documentId: { $eq: ctx.params.id }, user: { id: { $eq: userId } } }, fields: ['documentId', 'deviceName', 'status', 'pendingCommands'], populate: { restaurant: { fields: ['documentId', 'name', 'currency'] } }, pagination: { pageSize: 1 } });
+    const device: any = rows?.[0];
+    if (!device || device.status !== 'active') return ctx.badRequest('The target POS is not active.');
+    const sessions: any[] = await strapi.documents('api::pos-day-session.pos-day-session').findMany({ filters: { restaurant: { documentId: { $eq: device.restaurant.documentId } }, status: { $eq: 'open' } }, sort: ['openedAt:desc'], pagination: { pageSize: 1 } } as any);
+    const session = sessions?.[0];
+    if (!session) return ctx.conflict('The POS day must be open before printing expenses.');
+    const expenses: any[] = await strapi.documents('api::pos-expense.pos-expense' as any).findMany({ filters: { restaurant: { documentId: { $eq: device.restaurant.documentId } }, terminalId: { $eq: device.documentId }, occurredAt: { $gte: session.openedAt } }, sort: ['occurredAt:asc'], pagination: { pageSize: 1000 } });
+    const command = { id: crypto.randomUUID(), type: 'print_expenses', createdAt: new Date().toISOString(), payload: { restaurantName: device.restaurant.name, currency: device.restaurant.currency, terminalName: device.deviceName, businessDate: session.date, openedAt: session.openedAt, expenses: expenses.map((expense: any) => ({ description: expense.description, category: expense.category, amount: Number(expense.amount), paidFrom: expense.paidFrom, occurredAt: expense.occurredAt })) } };
+    const pending = [...(Array.isArray(device.pendingCommands) ? device.pendingCommands : []), command].slice(-50);
+    await strapi.documents('api::pos-device.pos-device' as any).update({ documentId: device.documentId, data: { pendingCommands: pending } as any });
+    (strapi as any).io?.emit('pos:deviceCommand', { deviceDocumentId: device.documentId, commandId: command.id });
+    return ctx.send({ data: { commandId: command.id, queued: true, expenseCount: expenses.length } });
   },
 
   async trashDevice(ctx: any) {

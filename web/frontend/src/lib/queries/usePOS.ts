@@ -652,6 +652,7 @@ export function useCreatePOSOrder() {
       const orderNumberDate = daySession.date ?? openedAt.slice(0, 10)
       const localOrders = await db.posOrders.toArray()
       const terminal = enrolledTerminalIdentity()
+      const staff = (() => { try { return JSON.parse(sessionStorage.getItem('ordevo_pos_staff') ?? 'null') } catch { return null } })()
       if (data.slotKey) {
         const settings = deviceSlotSettings()
         const capacity = Math.max(1, Number(settings.capacityOverrides?.[data.slotKey] ?? settings.defaultCapacity ?? 10))
@@ -674,6 +675,8 @@ export function useCreatePOSOrder() {
         daySessionId: daySession.documentId,
         terminalId: terminal.terminalId,
         terminalName: terminal.terminalName,
+        staffId: staff?.id ?? null,
+        staffName: staff?.name ?? null,
         slotKey: data.slotKey ?? null,
         slotStartAt: data.slotStartAt ?? null,
         slotEndAt: data.slotEndAt ?? null,
@@ -839,6 +842,8 @@ export function useProcessPayment() {
               openedAt: latest.openedAt,
               daySessionId: latest.daySessionId,
               clientRequestId: data.orderDocumentId,
+              staffId: latest.staffId,
+              staffName: latest.staffName,
               slotKey: latest.slotKey,
               slotStartAt: latest.slotStartAt,
               slotEndAt: latest.slotEndAt,

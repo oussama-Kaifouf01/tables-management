@@ -8,6 +8,7 @@ import i18next, { applyRTL } from './lib/i18n'
 import { useAppStore } from './lib/store/useAppStore'
 import { useThemeStore } from './lib/store/useThemeStore'
 import { useSyncEngine } from './hooks/useSyncEngine'
+import { POSStaffGate } from './components/pos/POSStaffGate'
 
 function TerminalSyncEngine() {
   useSyncEngine()
@@ -79,7 +80,7 @@ export default function TerminalApp() {
             path="*"
             element={
               <TerminalAccess>
-                <POSPage shell="standalone" />
+                <POSStaffGate><POSPage shell="standalone" /></POSStaffGate>
               </TerminalAccess>
             }
           />

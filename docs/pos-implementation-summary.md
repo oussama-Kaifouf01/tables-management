@@ -157,6 +157,34 @@ endpoint, confirm that its Coolify deployment has status `finished`; an older
 backend does not contain the new route even if the frontend already displays
 the feature.
 
+## Cashier permissions, staff access, and remote commands
+
+Each POS device has an independent `cashierPermissions` profile managed from
+**POS management → Cashier access**. The profile controls order creation and
+editing, kitchen submission, payments, voids, refunds, paid-order editing,
+history, analytics, revenue, expenses, receipt reprints, printer and print
+queue configuration, day lifecycle, cash drawer, menu, and slot settings.
+Restricted controls are removed from the terminal UI. Sensitive write actions
+are also rejected by the backend for device tokens, so a cashier cannot bypass
+the interface by calling the API directly. Owner portal requests are not
+restricted by the cashier profile.
+
+Managers can create waiter, cashier, and manager identities with numeric codes.
+When at least one identity is enabled, `terminal.html` requires a staff code
+for the browser session and attributes newly created orders with `staffId` and
+`staffName`. Codes and future badge identifiers are stored only as hashes.
+Badge identifiers can already be administered, but NFC reader access is
+deliberately not implemented until supported hardware is selected.
+
+An owner can remotely request **Print expenses** for a specific active POS.
+The backend accepts the request only while a business day is open, snapshots
+that POS's expenses since the day was started, stores a durable device command,
+and emits a target notification. The terminal also polls, so socket loss does
+not lose the command. Expense data is fetched through the authenticated POS
+API rather than broadcast over Socket.IO. The terminal acknowledges and
+removes the command only after a previously connected USB, serial, or network
+printer accepts it; automatic processing never opens a USB chooser.
+
 ## Extras and supplements
 
 Supplement behavior was adapted to the POS without copying the admin-order application UI.

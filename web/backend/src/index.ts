@@ -96,10 +96,13 @@ const ASSISTANT_ACTIONS = [
 ];
 
 const RECEIVER_LOGIN_ACTIONS = ['create'];
-const POS_DEVICE_ACTIONS = ['approveEnrollment', 'listDevices', 'createDevice', 'revokeDevice', 'updateDeviceStatus', 'updateSlotSettings', 'trashDevice', 'restoreDevice'];
+const POS_DEVICE_ACTIONS = ['approveEnrollment', 'listDevices', 'createDevice', 'revokeDevice', 'updateDeviceStatus', 'updateSlotSettings', 'updateAccess', 'printExpenses', 'trashDevice', 'restoreDevice'];
 
 const POS_ACTIONS = [
   'currentDevice',
+  'listDeviceCommands',
+  'acknowledgeDeviceCommand',
+  'signInStaff',
   'scanMenu',
   'bulkImportMenu',
   'getMenuOrder',

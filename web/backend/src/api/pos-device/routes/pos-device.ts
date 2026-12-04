@@ -14,6 +14,18 @@ export default {
     },
     {
       method: 'POST',
+      path: '/pos-devices/:id/access',
+      handler: 'pos-device.updateAccess',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
+      path: '/pos-devices/:id/commands/print-expenses',
+      handler: 'pos-device.printExpenses',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
       path: '/pos-devices/:id/trash',
       handler: 'pos-device.trashDevice',
       config: { policies: [] },

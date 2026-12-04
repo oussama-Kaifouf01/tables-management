@@ -9,6 +9,7 @@ const DIETARY_TAG_UID = 'api::dietary-tag.dietary-tag' as any;
 const COUPON_UID = 'api::coupon.coupon' as any;
 const POS_EXPENSE_UID = 'api::pos-expense.pos-expense' as any;
 const imouTokenCache = new Map<string, { token: string; expiresAt: number }>();
+const staffSignInAttempts = new Map<string, { count: number; resetAt: number }>();
 
 function imouHost(dataCenter: unknown) {
   const dc = String(dataCenter ?? '').trim().toLowerCase();
@@ -80,6 +81,14 @@ function terminalIdentity(ctx: any) {
     name: String(ctx.state.posDevice?.deviceName ?? requestedName).trim() || null,
     prefix: String(ctx.state.posDevice?.sequencePrefix ?? ctx.request.body?.sequencePrefix ?? '').trim() || null,
   };
+}
+
+function requireCashierPermission(ctx: any, permission: string) {
+  if (!ctx.state.posDevice) return true;
+  const configured = ctx.state.posDevice.cashierPermissions;
+  if (!Array.isArray(configured) || configured.includes(permission)) return true;
+  ctx.forbidden(`This POS is not allowed to perform '${permission}'.`);
+  return false;
 }
 
 async function assertPosEnabled(ctx: any, strapiInstance: any) {
@@ -307,7 +316,41 @@ async function assertCouponTargets(
 export default {
   async currentDevice(ctx: any) {
     if (!ctx.state.posDevice) return ctx.send({ data: null });
-    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix, posType: ctx.state.posDevice.posType, slotSettings: ctx.state.posDevice.slotSettings } });
+    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix, posType: ctx.state.posDevice.posType, slotSettings: ctx.state.posDevice.slotSettings, cashierPermissions: ctx.state.posDevice.cashierPermissions, staffRequired: ctx.state.posDevice.staffRequired } });
+  },
+  async listDeviceCommands(ctx: any) {
+    if (!ctx.state.posDevice) return ctx.forbidden();
+    const device: any = await strapi.documents('api::pos-device.pos-device' as any).findOne({ documentId: ctx.state.posDevice.documentId, fields: ['pendingCommands'] });
+    return ctx.send({ data: Array.isArray(device?.pendingCommands) ? device.pendingCommands : [] });
+  },
+  async acknowledgeDeviceCommand(ctx: any) {
+    if (!ctx.state.posDevice) return ctx.forbidden();
+    const device: any = await strapi.documents('api::pos-device.pos-device' as any).findOne({ documentId: ctx.state.posDevice.documentId, fields: ['pendingCommands'] });
+    const pending = (Array.isArray(device?.pendingCommands) ? device.pendingCommands : []).filter((entry: any) => String(entry.id) !== String(ctx.params.id));
+    await strapi.documents('api::pos-device.pos-device' as any).update({ documentId: ctx.state.posDevice.documentId, data: { pendingCommands: pending } as any });
+    return ctx.send({ data: { acknowledged: true } });
+  },
+  async signInStaff(ctx: any) {
+    if (!ctx.state.posDevice) return ctx.forbidden();
+    const attemptKey = `${ctx.state.posDevice.documentId}:${ctx.request.ip ?? 'device'}`;
+    const now = Date.now();
+    const attempts = staffSignInAttempts.get(attemptKey);
+    if (attempts && attempts.resetAt > now && attempts.count >= 8) return ctx.tooManyRequests('Too many incorrect codes. Wait one minute and try again.');
+    if (!attempts || attempts.resetAt <= now) staffSignInAttempts.set(attemptKey, { count: 0, resetAt: now + 60_000 });
+    const value = String(ctx.request.body?.code ?? ctx.request.body?.badgeId ?? '').trim();
+    if (!value) return ctx.badRequest('Enter a staff code.');
+    const device: any = await strapi.documents('api::pos-device.pos-device' as any).findOne({ documentId: ctx.state.posDevice.documentId, fields: ['staffAccess'] });
+    const digest = crypto.createHash('sha256').update(`${device.documentId}:${process.env.APP_KEYS ?? process.env.JWT_SECRET ?? 'ordevo'}:${value}`).digest('hex');
+    const mode = ctx.request.body?.badgeId ? 'badgeHash' : 'codeHash';
+    const staff = (Array.isArray(device.staffAccess) ? device.staffAccess : []).find((entry: any) => entry.enabled !== false && entry[mode] === digest);
+    if (!staff) {
+      const current = staffSignInAttempts.get(attemptKey)!;
+      current.count += 1;
+      staffSignInAttempts.set(attemptKey, current);
+      return ctx.unauthorized('Invalid or disabled staff credential.');
+    }
+    staffSignInAttempts.delete(attemptKey);
+    return ctx.send({ data: { id: staff.id, name: staff.name, role: staff.role ?? 'waiter' } });
   },
   // GET /pos/menu-order
   async getMenuOrder(ctx: any) {
@@ -455,10 +498,11 @@ export default {
 
   // POST /pos/orders
   async createOrder(ctx: any) {
+    if (!requireCashierPermission(ctx, 'orders.create')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
-    const { tableDocumentId: rawTableDocumentId, bookingDocumentId: rawBookingDocumentId, covers, notes, serviceMode: rawServiceMode, clientRequestId, daySessionId: requestedDaySessionId, openedAt: requestedOpenedAt, slotKey, slotStartAt, slotEndAt, slotLabel } = ctx.request.body ?? {};
+    const { tableDocumentId: rawTableDocumentId, bookingDocumentId: rawBookingDocumentId, covers, notes, serviceMode: rawServiceMode, clientRequestId, daySessionId: requestedDaySessionId, openedAt: requestedOpenedAt, slotKey, slotStartAt, slotEndAt, slotLabel, staffId, staffName } = ctx.request.body ?? {};
     // Offline counter orders historically queued an empty string for the table
     // relation. Strapi treats it as a relation target and rejects the whole
     // order with "Invalid relations". Normalize both optional relations here
@@ -550,6 +594,8 @@ export default {
         serviceMode,
         terminalId: terminal.id,
         terminalName: terminal.name,
+        staffId: staffId ? String(staffId) : null,
+        staffName: staffName ? String(staffName) : null,
         slotKey: slotKey ? String(slotKey) : null,
         slotStartAt: slotStartAt || null,
         slotEndAt: slotEndAt || null,
@@ -658,6 +704,7 @@ export default {
 
   // POST /pos/orders/:id/send-to-kitchen
   async sendToKitchen(ctx: any) {
+    if (!requireCashierPermission(ctx, 'orders.send_kitchen')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
@@ -749,6 +796,7 @@ export default {
 
   // POST /pos/orders/:id/void
   async voidOrder(ctx: any) {
+    if (!requireCashierPermission(ctx, 'orders.void')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
@@ -790,6 +838,7 @@ export default {
 
   // POST /pos/payments
   async processPayment(ctx: any) {
+    if (!requireCashierPermission(ctx, 'orders.pay')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
@@ -897,6 +946,7 @@ export default {
 
   // POST /pos/payments/:id/refund
   async refundPayment(ctx: any) {
+    if (!requireCashierPermission(ctx, 'payments.refund')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
@@ -945,6 +995,7 @@ export default {
 
   // POST /pos/cash-sessions/open
   async openCashSession(ctx: any) {
+    if (!requireCashierPermission(ctx, 'drawer.manage')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
     const terminal = terminalIdentity(ctx);
@@ -988,6 +1039,7 @@ export default {
 
   // POST /pos/cash-sessions/close
   async closeCashSession(ctx: any) {
+    if (!requireCashierPermission(ctx, 'drawer.manage')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
     const terminal = terminalIdentity(ctx);
@@ -1094,6 +1146,7 @@ export default {
   },
 
   async listExpenses(ctx: any) {
+    if (!requireCashierPermission(ctx, 'expenses.view')) return;
     const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
     const terminal = terminalIdentity(ctx);
     const date = String(ctx.query.date ?? new Date().toISOString().slice(0, 10));
@@ -1105,6 +1158,7 @@ export default {
   },
 
   async createExpense(ctx: any) {
+    if (!requireCashierPermission(ctx, 'expenses.manage')) return;
     const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
     const terminal = terminalIdentity(ctx);
     const { description, category, amount, paidFrom, occurredAt } = ctx.request.body ?? {};
@@ -1116,6 +1170,7 @@ export default {
   },
 
   async updateExpense(ctx: any) {
+    if (!requireCashierPermission(ctx, 'expenses.manage')) return;
     const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
     const row = await strapi.documents(POS_EXPENSE_UID).findOne({ documentId: ctx.params.id, populate: { restaurant: { fields: ['documentId'] } } });
     if (!row) return ctx.notFound('Expense not found'); if (row.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
@@ -1125,6 +1180,7 @@ export default {
   },
 
   async deleteExpense(ctx: any) {
+    if (!requireCashierPermission(ctx, 'expenses.manage')) return;
     const restaurant = await assertPosEnabled(ctx, strapi); if (!restaurant) return;
     const row = await strapi.documents(POS_EXPENSE_UID).findOne({ documentId: ctx.params.id, populate: { restaurant: { fields: ['documentId'] } } });
     if (!row) return ctx.notFound('Expense not found'); if (row.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
@@ -1439,6 +1495,7 @@ export default {
 
   // GET /pos/reports/end-of-day
   async endOfDayReport(ctx: any) {
+    if (!requireCashierPermission(ctx, 'analytics.view')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
@@ -1539,6 +1596,7 @@ export default {
   },
 
   async startDaySession(ctx: any) {
+    if (!requireCashierPermission(ctx, 'day.manage')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
     const latest = await latestDaySession(strapi, restaurant.documentId);
@@ -1554,6 +1612,7 @@ export default {
 
   // POST /pos/day-sessions/:date/close
   async closeDaySession(ctx: any) {
+    if (!requireCashierPermission(ctx, 'day.manage')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 
@@ -1570,6 +1629,7 @@ export default {
 
   // POST /pos/day-sessions/:date/reopen
   async reopenDaySession(ctx: any) {
+    if (!requireCashierPermission(ctx, 'day.manage')) return;
     const restaurant = await assertPosEnabled(ctx, strapi);
     if (!restaurant) return;
 

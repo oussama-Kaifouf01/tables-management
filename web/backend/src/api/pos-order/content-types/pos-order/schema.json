@@ -28,6 +28,8 @@
     "daySessionId": { "type": "string" },
     "terminalId": { "type": "string" },
     "terminalName": { "type": "string" },
+    "staffId": { "type": "string" },
+    "staffName": { "type": "string" },
     "slotKey": { "type": "string" },
     "slotStartAt": { "type": "datetime" },
     "slotEndAt": { "type": "datetime" },
