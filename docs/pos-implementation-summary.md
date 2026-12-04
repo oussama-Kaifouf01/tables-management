@@ -169,7 +169,9 @@ edit/delete. A cashier may therefore record an expense without seeing previous
 expense records. Expense creation is a dedicated terminal action outside the
 analytics screen. The backend records an immutable Strapi `createdAt` timestamp,
 and expense history shows that creation date and time. Amounts accept only
-positive numeric values with up to two decimal places. Each POS also has a configurable recent-order visibility
+positive numeric values with up to two decimal places. Admins configure a
+separate preset expense-category list for each POS; the terminal presents it as
+a dropdown and always includes an **Other** choice for a custom category. Each POS also has a configurable recent-order visibility
 limit (1–1000). Both the cloud response and the terminal's offline cache view
 are capped to that POS's newest configured number of orders, while the owner
 portal retains full restaurant history.

@@ -326,7 +326,7 @@ async function assertCouponTargets(
 export default {
   async currentDevice(ctx: any) {
     if (!ctx.state.posDevice) return ctx.send({ data: null });
-    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix, posType: ctx.state.posDevice.posType, slotSettings: ctx.state.posDevice.slotSettings, cashierPermissions: ctx.state.posDevice.cashierPermissions, cashierAccessVersion: ctx.state.posDevice.cashierAccessVersion, visibleOrderLimit: ctx.state.posDevice.visibleOrderLimit ?? 50, trackCovers: ctx.state.posDevice.trackCovers !== false, staffRequired: ctx.state.posDevice.staffRequired } });
+    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix, posType: ctx.state.posDevice.posType, slotSettings: ctx.state.posDevice.slotSettings, cashierPermissions: ctx.state.posDevice.cashierPermissions, cashierAccessVersion: ctx.state.posDevice.cashierAccessVersion, visibleOrderLimit: ctx.state.posDevice.visibleOrderLimit ?? 50, trackCovers: ctx.state.posDevice.trackCovers !== false, expenseCategories: ctx.state.posDevice.expenseCategories, staffRequired: ctx.state.posDevice.staffRequired } });
   },
   async listDeviceCommands(ctx: any) {
     if (!ctx.state.posDevice) return ctx.forbidden();
@@ -1176,7 +1176,7 @@ export default {
     if (!String(description ?? '').trim()) return ctx.badRequest('Description is required');
     const numericAmount = strictExpenseAmount(amount);
     if (numericAmount === null) return ctx.badRequest('Amount must be a positive number with no more than two decimal places');
-    const row = await strapi.documents(POS_EXPENSE_UID).create({ data: { description: String(description).trim(), category: String(category ?? '').trim() || null, amount: numericAmount, paidFrom: ['cash', 'card', 'other'].includes(paidFrom) ? paidFrom : 'cash', occurredAt: occurredAt ?? new Date().toISOString(), terminalId: terminal.id, terminalName: terminal.name, restaurant: restaurant.documentId } });
+    const row = await strapi.documents(POS_EXPENSE_UID).create({ data: { description: String(description).trim(), category: String(category ?? '').trim().slice(0, 60) || null, amount: numericAmount, paidFrom: ['cash', 'card', 'other'].includes(paidFrom) ? paidFrom : 'cash', occurredAt: occurredAt ?? new Date().toISOString(), terminalId: terminal.id, terminalName: terminal.name, restaurant: restaurant.documentId } });
     writeAuditLog(strapi, restaurant.documentId, 'EXPENSE_CREATED', 'pos-expense', row.documentId, null, { description, amount: numericAmount, paidFrom, createdAt: row.createdAt }, terminal.id ?? undefined);
     return ctx.send({ data: row });
   },
