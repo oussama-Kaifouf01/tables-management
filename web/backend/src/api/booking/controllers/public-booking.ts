@@ -2790,15 +2790,16 @@ export default {
         const resultStreet = normalizedKey(result.street);
         return resultStreet.includes(normalizedStreet) || normalizedStreet.includes(resultStreet);
       };
-      const match = results.find((result) => {
-        const numberMatches = result.number != null && normalizedKey(result.number) === normalizedNumber;
-        return streetMatches(result) && numberMatches && matchesAllowedArea(result);
-      }) ?? results.find((result) => (
-        result.number == null
-        && streetMatches(result)
-        && normalizedKey(result.searchTown) === normalizedKey(restaurant.address?.city)
-        && matchesAllowedArea(result)
-      )) ?? null;
+      const eligible = results.filter((result) => streetMatches(result) && matchesAllowedArea(result));
+      const requestedTownMatches = (result: (typeof results)[number]) => normalizedKey(result.town) === normalizedKey(town);
+      const numberMatches = (result: (typeof results)[number]) => (
+        result.number != null && normalizedKey(result.number) === normalizedNumber
+      );
+      const match = eligible.find((result) => requestedTownMatches(result) && numberMatches(result))
+        ?? eligible.find(requestedTownMatches)
+        ?? eligible.find(numberMatches)
+        ?? eligible[0]
+        ?? null;
 
       if (!match) {
         ctx.body = {
@@ -2814,6 +2815,8 @@ export default {
             zoneName: null,
             deliveryFee: null,
             minimumOrder: null,
+            precision: null,
+            townMismatch: null,
             alternatives: results.map((result) => result.formattedAddress),
           },
         };
@@ -2838,6 +2841,8 @@ export default {
           street: match.street,
           number: match.number ?? number,
           town: zone?.town ?? match.town,
+          precision: match.number == null ? 'street' : 'address',
+          townMismatch: normalizedKey(match.town) !== normalizedKey(town),
           lat: match.latitude,
           lng: match.longitude,
           inDeliveryZone: (zones.length === 0 || zone != null) && quote?.inDeliveryZone !== false,

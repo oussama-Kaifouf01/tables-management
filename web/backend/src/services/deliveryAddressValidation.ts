@@ -189,25 +189,27 @@ export async function geocodeDeliveryAddress(args: {
 
   const results: GeocodedDeliveryAddress[] = [];
   for (const town of towns) {
-    const lookup = apiKey
+    let lookup = apiKey
       ? await geocodeWithGoogle({ ...args, town, apiKey })
       : await geocodeWithOpenStreetMap({ ...args, town });
     results.push(...lookup);
-    if (lookup.some((result) => result.number && normalize(result.number) === normalize(args.number))) break;
-  }
+    const hasWantedStreet = () => lookup.some((result) => normalize(result.street) === normalize(args.street));
 
-  // Some providers map a road but not every civic number. Keep the road as a
-  // useful, GPS-bearing fallback instead of returning no alternatives.
-  if (!results.some((result) => normalize(result.street) === normalize(args.street))) {
-    const town = area.comune || args.town;
-    const lookup = apiKey
-      ? await geocodeWithGoogle({ ...args, town, apiKey, omitNumber: true })
-      : await geocodeWithOpenStreetMap({ ...args, town, omitNumber: true });
-    results.push(...lookup);
+    // Many local roads have no civic-number data. Retry the same requested
+    // town at street precision before falling back to the restaurant comune.
+    if (!hasWantedStreet()) {
+      const streetLookup = apiKey
+        ? await geocodeWithGoogle({ ...args, town, apiKey, omitNumber: true })
+        : await geocodeWithOpenStreetMap({ ...args, town, omitNumber: true });
+      lookup = [...lookup, ...streetLookup];
+      results.push(...streetLookup);
+    }
+    if (hasWantedStreet()) break;
   }
 
   const wantedStreet = normalize(args.street);
   const wantedNumber = normalize(args.number);
+  const wantedTown = normalize(args.town);
   const origin = Number.isFinite(area.latitude) && Number.isFinite(area.longitude)
     ? { latitude: area.latitude, longitude: area.longitude }
     : null;
@@ -222,7 +224,12 @@ export async function geocodeDeliveryAddress(args: {
     const bStreet = normalize(b.street).includes(wantedStreet) || wantedStreet.includes(normalize(b.street));
     const aNumber = a.number != null && normalize(a.number) === wantedNumber;
     const bNumber = b.number != null && normalize(b.number) === wantedNumber;
-    const score = Number(bStreet) * 4 + Number(bNumber) * 2 - Number(aStreet) * 4 - Number(aNumber) * 2;
+    const aTown = normalize(a.town) === wantedTown;
+    const bTown = normalize(b.town) === wantedTown;
+    // Locality outranks civic-number precision: never silently replace a
+    // requested Pomezia address with the same street and number in Ardea.
+    const score = Number(bStreet) * 8 + Number(bTown) * 4 + Number(bNumber) * 2
+      - Number(aStreet) * 8 - Number(aTown) * 4 - Number(aNumber) * 2;
     if (score) return score;
     return origin ? distanceKm(origin, a) - distanceKm(origin, b) : 0;
   }).slice(0, 5);
