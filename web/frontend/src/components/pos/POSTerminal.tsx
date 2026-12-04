@@ -596,7 +596,13 @@ export function POSTerminal({
   const [extrasMode, setExtrasMode] = useState(false)
   const [weightEditorItem, setWeightEditorItem] = useState<POSOrderItem | null>(null)
   const [weightDraft, setWeightDraft] = useState('')
-  const coversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
+  const localCoversEnabled = usePOSPreferencesStore((s) => s.coversEnabled)
+  const coversEnabled = useMemo(() => {
+    try {
+      const device = JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')
+      return device?.documentId ? device.trackCovers !== false : localCoversEnabled
+    } catch { return localCoversEnabled }
+  }, [localCoversEnabled])
   const isOnline = useNetworkStore((s) => s.isOnline)
   const restaurantId = useAppStore((s) => s.restaurantId)
   const restaurantPreferences = usePOSPreferencesStore((s) => s.restaurantPreferences)

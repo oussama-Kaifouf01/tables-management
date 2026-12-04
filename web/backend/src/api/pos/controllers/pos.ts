@@ -319,7 +319,7 @@ async function assertCouponTargets(
 export default {
   async currentDevice(ctx: any) {
     if (!ctx.state.posDevice) return ctx.send({ data: null });
-    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix, posType: ctx.state.posDevice.posType, slotSettings: ctx.state.posDevice.slotSettings, cashierPermissions: ctx.state.posDevice.cashierPermissions, cashierAccessVersion: ctx.state.posDevice.cashierAccessVersion, visibleOrderLimit: ctx.state.posDevice.visibleOrderLimit ?? 50, staffRequired: ctx.state.posDevice.staffRequired } });
+    return ctx.send({ data: { documentId: ctx.state.posDevice.documentId, deviceName: ctx.state.posDevice.deviceName, sequencePrefix: ctx.state.posDevice.sequencePrefix, posType: ctx.state.posDevice.posType, slotSettings: ctx.state.posDevice.slotSettings, cashierPermissions: ctx.state.posDevice.cashierPermissions, cashierAccessVersion: ctx.state.posDevice.cashierAccessVersion, visibleOrderLimit: ctx.state.posDevice.visibleOrderLimit ?? 50, trackCovers: ctx.state.posDevice.trackCovers !== false, staffRequired: ctx.state.posDevice.staffRequired } });
   },
   async listDeviceCommands(ctx: any) {
     if (!ctx.state.posDevice) return ctx.forbidden();
@@ -590,7 +590,7 @@ export default {
       data: {
         bookosId,
         status: 'open',
-        covers: covers ? Number(covers) : null,
+        covers: ctx.state.posDevice?.trackCovers === false ? null : (covers ? Number(covers) : null),
         notes: notes ?? null,
         openedAt,
         ...sequence,

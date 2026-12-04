@@ -170,6 +170,10 @@ expense records. Each POS also has a configurable recent-order visibility
 limit (1–1000). Both the cloud response and the terminal's offline cache view
 are capped to that POS's newest configured number of orders, while the owner
 portal retains full restaurant history.
+Cover tracking is also configurable per POS. When disabled, that terminal
+hides the guest counter and creates orders without a cover count; the backend
+also ignores any cover value submitted by the device. Existing and newly
+created POS systems default to tracking covers.
 Restricted controls are removed from the terminal UI. Sensitive write actions
 are also rejected by the backend for device tokens, so a cashier cannot bypass
 the interface by calling the API directly. Owner portal requests are not

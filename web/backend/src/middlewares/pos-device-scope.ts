@@ -39,7 +39,7 @@ export default (_config: unknown, { strapi }: { strapi: any }) => async (ctx: an
 
   const device = await strapi.documents('api::pos-device.pos-device').findOne({
     documentId: payload.posDeviceId,
-    fields: ['documentId', 'deviceName', 'sequencePrefix', 'posType', 'slotSettings', 'cashierPermissions', 'cashierAccessVersion', 'visibleOrderLimit', 'staffAccess', 'status', 'tokenVersion'],
+    fields: ['documentId', 'deviceName', 'sequencePrefix', 'posType', 'slotSettings', 'cashierPermissions', 'cashierAccessVersion', 'visibleOrderLimit', 'trackCovers', 'staffAccess', 'status', 'tokenVersion'],
     populate: { restaurant: { fields: ['documentId'] } },
   });
   if (!device || device.status !== 'active' || Number(device.tokenVersion) !== Number(payload.tokenVersion)) {
@@ -62,6 +62,6 @@ export default (_config: unknown, { strapi }: { strapi: any }) => async (ctx: an
     device.sequencePrefix = prefix;
     await strapi.documents('api::pos-device.pos-device').update({ documentId: device.documentId, data: { sequencePrefix: prefix } });
   }
-  ctx.state.posDevice = { documentId: device.documentId, deviceName: device.deviceName, sequencePrefix: device.sequencePrefix, posType: device.posType, slotSettings: device.slotSettings, cashierPermissions: device.cashierPermissions, cashierAccessVersion: device.cashierAccessVersion, visibleOrderLimit: device.visibleOrderLimit, staffRequired: Array.isArray(device.staffAccess) && device.staffAccess.some((entry: any) => entry.enabled !== false), restaurantId: payload.restaurantId };
+  ctx.state.posDevice = { documentId: device.documentId, deviceName: device.deviceName, sequencePrefix: device.sequencePrefix, posType: device.posType, slotSettings: device.slotSettings, cashierPermissions: device.cashierPermissions, cashierAccessVersion: device.cashierAccessVersion, visibleOrderLimit: device.visibleOrderLimit, trackCovers: device.trackCovers !== false, staffRequired: Array.isArray(device.staffAccess) && device.staffAccess.some((entry: any) => entry.enabled !== false), restaurantId: payload.restaurantId };
   await next();
 };

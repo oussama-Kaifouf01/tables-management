@@ -29,6 +29,7 @@
     "cashierPermissions": { "type": "json" },
     "cashierAccessVersion": { "type": "integer", "default": 1 },
     "visibleOrderLimit": { "type": "integer", "min": 1, "max": 1000, "default": 50 },
+    "trackCovers": { "type": "boolean", "default": true },
     "staffAccess": { "type": "json", "private": true },
     "pendingCommands": { "type": "json", "private": true },
     "slotSettings": { "type": "json" },
