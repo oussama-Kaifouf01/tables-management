@@ -156,7 +156,7 @@ function HistoryTab() {
       {isLoading ? <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} variant="rectangular" height={64} />)}</div> : sorted.length === 0 ? (
         <div className="flex flex-1 items-center justify-center gap-2 text-sm text-[var(--color-text-muted)]"><AlertCircle className="h-4 w-4" />No orders for this date.</div>
       ) : (
-        <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(300px,0.8fr)_minmax(420px,1.2fr)]">
+        <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(300px,0.8fr)_minmax(420px,1.2fr)] lg:overflow-hidden">
           <div className="min-h-0 overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
             {sorted.map((order) => <HistoryOrderRow key={order.documentId} order={order} selected={selected?.documentId === order.documentId} money={money} onClick={() => setSelectedId(order.documentId)} />)}
           </div>
@@ -458,8 +458,8 @@ export function POSReportsView() {
   const [tab, setTab] = useState<ReportTab>('history')
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-1">
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      <div className="flex shrink-0 items-center gap-1">
         {(['history', ...(hasPOSPermission('analytics.view') ? ['analytics'] : [])] as ReportTab[]).map((t) => (
           <button
             key={t}
@@ -476,7 +476,9 @@ export function POSReportsView() {
         ))}
       </div>
 
-      {tab === 'history' ? <HistoryTab /> : <AnalyticsTab />}
+      <div className="min-h-0 flex-1">
+        {tab === 'history' ? <HistoryTab /> : <div className="h-full overflow-y-auto pr-1"><AnalyticsTab /></div>}
+      </div>
     </div>
   )
 }
