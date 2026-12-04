@@ -72,7 +72,7 @@ export default function LoginPage({ redirectTo = '/dashboard', allowRegistration
   }
 
   return (
-    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[var(--color-bg-base)]">
+    <div className="relative flex min-h-dvh items-start justify-center overflow-x-hidden overflow-y-auto bg-[var(--color-bg-base)] py-4 sm:items-center sm:py-8">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(232,168,56,0.08),transparent_70%)]" />
 
       <motion.div
