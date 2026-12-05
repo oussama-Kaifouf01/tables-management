@@ -2728,8 +2728,11 @@ export default {
     const street = String(body.street ?? '').trim();
     const number = String(body.number ?? '').trim();
     const town = String(body.town ?? '').trim();
-    if (!slug || !street || !number || !town) {
-      return ctx.badRequest('restaurantSlug, street, number, and town are required.');
+    const isAltroRequest = normalizedKey(slug) === 'altrocheimpasto';
+    if (!slug || !street || !number || (!town && !isAltroRequest)) {
+      return ctx.badRequest(isAltroRequest
+        ? 'restaurantSlug, street, and number are required.'
+        : 'restaurantSlug, street, number, and town are required.');
     }
 
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
@@ -2777,6 +2780,27 @@ export default {
       const listedStreet = altroStreetMatch?.status === 'unique' ? altroStreetMatch.match : null;
       if (altroStreetMatch?.status === 'none') {
         strapiInstance.log?.warn?.(`[delivery-address] Altro street list miss: ${street}, ${town}`);
+      }
+      if (altroStreetMatch?.status === 'ambiguous') {
+        ctx.body = {
+          data: {
+            found: false,
+            formattedAddress: null,
+            street: null,
+            number: null,
+            town: null,
+            lat: null,
+            lng: null,
+            inDeliveryZone: false,
+            zoneName: null,
+            deliveryFee: null,
+            minimumOrder: null,
+            precision: null,
+            townMismatch: null,
+            alternatives: altroStreetMatch.alternatives.map(formatAltroStreetAlternative),
+          },
+        };
+        return;
       }
       const lookupStreet = listedStreet?.street ?? street;
       const lookupTown = listedStreet?.comune ?? town;
@@ -2859,9 +2883,6 @@ export default {
             precision: null,
             townMismatch: null,
             alternatives: [
-              ...(altroStreetMatch?.status === 'ambiguous'
-                ? altroStreetMatch.alternatives.map(formatAltroStreetAlternative)
-                : []),
               ...results.map((result) => result.formattedAddress),
             ].filter((value, index, values) => values.indexOf(value) === index),
           },

@@ -2,7 +2,6 @@ import streets from '../data/altrocheimpastoDeliveryStreets.json';
 
 export interface AltroStreetEntry {
   street: string;
-  areaNearest: string;
   comune: string;
   latitude: number;
   longitude: number;
@@ -18,10 +17,19 @@ function normalize(value: unknown) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .replace(/^\s*(?:via|viale|vicolo)\b/, 'strada')
     .replace(/\b(?:del|dello|della|dei|degli|delle)\b/g, 'd')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
+
+const LOCALITY_TO_COMUNE: Record<string, string> = {
+  'campo jemini': 'pomezia',
+  'tor san lorenzo': 'ardea',
+  'tor san lorenzo lido': 'ardea',
+  'valle carnieria': 'ardea',
+  fossignano: 'aprilia',
+};
 
 function editDistance(a: string, b: string) {
   const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
@@ -43,20 +51,20 @@ function editDistance(a: string, b: string) {
 
 const entries = (streets as any[]).map((row) => ({
   street: String(row.street),
-  areaNearest: String(row.area_nearest),
   comune: String(row.comune),
   latitude: Number(row.lat),
   longitude: Number(row.lon),
-  names: [row.street, ...String(row.alt_names ?? '').split(';').filter(Boolean)].map(normalize),
+  names: [row.street, ...String(row.other_names ?? '').split(';').filter(Boolean)].map(normalize),
 }));
 
 export function matchAltroCheImpastoStreet(street: string, town: string): AltroStreetMatch {
   const wantedStreet = normalize(street);
-  const wantedTown = normalize(town);
-  if (!wantedStreet || !wantedTown) return { status: 'none', alternatives: [] };
+  const normalizedTown = normalize(town);
+  const wantedTown = LOCALITY_TO_COMUNE[normalizedTown] ?? normalizedTown;
+  if (!wantedStreet) return { status: 'none', alternatives: [] };
 
   const candidates = entries
-    .filter((entry) => [entry.comune, entry.areaNearest].some((value) => normalize(value) === wantedTown))
+    .filter((entry) => !wantedTown || normalize(entry.comune) === wantedTown)
     .map((entry) => ({
       entry,
       distance: Math.min(...entry.names.map((name) => editDistance(wantedStreet, name))),

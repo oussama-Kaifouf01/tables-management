@@ -148,7 +148,7 @@ test('Altro street list matches articles, comune, and small spelling differences
   const begonie = matchAltroCheImpastoStreet('Via delle Begonie', 'Campo Jemini')
   assert.equal(begonie.status, 'unique')
   if (begonie.status === 'unique') {
-    assert.equal(begonie.match.street, 'Via dei Begonie')
+    assert.equal(begonie.match.street, 'Via delle Begonie')
     assert.equal(begonie.match.comune, 'Pomezia')
   }
 
@@ -157,10 +157,13 @@ test('Altro street list matches articles, comune, and small spelling differences
   const typo = matchAltroCheImpastoStreet('Via degli Albicoci', 'Ardea')
   assert.equal(typo.status, 'unique')
 
-  const duplicateInAprilia = matchAltroCheImpastoStreet('Via dei Lillà', 'Aprilia')
+  const duplicateInAprilia = matchAltroCheImpastoStreet('Via dei Rutuli', 'Aprilia')
   assert.equal(duplicateInAprilia.status, 'unique')
   if (duplicateInAprilia.status === 'unique') assert.equal(duplicateInAprilia.match.comune, 'Aprilia')
-  const ambiguousComune = matchAltroCheImpastoStreet('Via dei Lillà', 'Valle Carniera')
+  const crater = matchAltroCheImpastoStreet('Via del Cratere Ipparco', 'Ardea')
+  assert.equal(crater.status, 'unique')
+  if (crater.status === 'unique') assert.equal(crater.match.street, 'Vicolo del Cratere Ipparco')
+  const ambiguousComune = matchAltroCheImpastoStreet('Via dei Rutuli', '')
   assert.equal(ambiguousComune.status, 'ambiguous')
   if (ambiguousComune.status === 'ambiguous') assert.equal(ambiguousComune.alternatives.length, 2)
   assert.equal(matchAltroCheImpastoStreet('Via totalmente inesistente', 'Ardea').status, 'none')
