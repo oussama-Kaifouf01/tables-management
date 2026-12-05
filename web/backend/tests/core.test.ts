@@ -12,6 +12,7 @@ import { getEffectiveAsapAvailability, isAsapScheduleOpenNow } from '../src/util
 import { getMonthlyBookingCounts, PLAN_LIMITS } from '../src/utils/planLimits'
 import { buildReadyTimeSmsMessage, resolveReadyTimeSmsSender } from '../src/services/twilioSmsDiagnostics'
 import { findDeliveryZone, getDeliveryZones } from '../src/utils/deliveryZones'
+import { getDeliveryDistanceMinimumOrder } from '../src/utils/deliveryDistanceMinimums'
 import { buildAgentTemplatePayload } from '../src/services/sheAnswersTemplate'
 import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from '../src/services/sheAnswersTools'
 import {
@@ -129,6 +130,17 @@ test('L\'Amalfitana delivery zones use the supplied fees and accept the unclear 
   assert.equal(findDeliveryZone(zones, { town: 'Carriano del Colle' })?.town, 'Capriano del Colle')
   assert.equal(findDeliveryZone(zones, { town: 'Formaci' })?.town, 'Fornaci')
   assert.equal(findDeliveryZone(zones, { town: 'VILLAGGIO SERENO' })?.deliveryFee, 3)
+})
+
+test('Altro Che Impasto minimum order follows delivery-distance boundaries', () => {
+  const restaurant = { slug: 'altrocheimpasto' }
+  const cases: Array<[number, number | null]> = [
+    [0, 12], [3, 12], [3.01, 18], [3.5, 18], [3.51, 20], [5, 20],
+    [5.01, 30], [5.5, 30], [5.51, 50], [7, 50], [7.01, 70], [10, 70], [10.01, null],
+  ]
+  for (const [distanceKm, expected] of cases) {
+    assert.equal(getDeliveryDistanceMinimumOrder(restaurant, distanceKm), expected, `${distanceKm} km`)
+  }
 })
 
 test('Italian alphanumeric sender IDs are selected only for Italian recipients', () => {

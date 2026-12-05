@@ -22,6 +22,7 @@ import { processStripeWebhookEvent } from '../../../services/stripeWebhook';
 import { publishOrderCreated } from '../../customer-order/content-types/customer-order/lifecycles';
 import { geocodeDeliveryAddress } from '../../../services/deliveryAddressValidation';
 import { findDeliveryZone, getDeliveryZones, normalizeDeliveryZoneText } from '../../../utils/deliveryZones';
+import { getDeliveryDistanceMinimumOrder } from '../../../utils/deliveryDistanceMinimums';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
 type Coordinates = { latitude: number; longitude: number };
 
@@ -896,6 +897,7 @@ async function calculateDeliveryCharge(
   const route = await getRouteDistanceKm(origin, destination);
   const distanceKm = roundDistance(route.distanceKm);
   const inDeliveryZone = maxDistanceKm <= 0 || distanceKm <= maxDistanceKm;
+  const distanceMinimumOrder = getDeliveryDistanceMinimumOrder(restaurant, distanceKm);
   const rawFee = Math.max(minimumFee, distanceKm * rate);
   const deliveryFee = restaurant?.roundDeliveryFeeToNearestEuro === true
     ? Math.round(rawFee)
@@ -912,7 +914,8 @@ async function calculateDeliveryCharge(
     deliveryChargePerKm: rate,
     deliveryFlatFee: 0,
     method: route.method,
-    ...(zone ? { zoneName: zone.town, minimumOrder: zone.minimumOrder } : {}),
+    minimumOrder: zone?.minimumOrder ?? distanceMinimumOrder,
+    ...(zone ? { zoneName: zone.town } : {}),
   };
 }
 
@@ -2582,6 +2585,7 @@ export default {
           'deliveryFlatFee',
           'deliveryMinimumFee',
           'deliveryMaxDistanceKm',
+          'deliveryDistanceMinimumOrders',
           'roundDeliveryFeeToNearestEuro',
           'deliveryZones',
           'onlinePaymentsEnabled',
@@ -2688,7 +2692,7 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryMinimumFee', 'deliveryMaxDistanceKm', 'roundDeliveryFeeToNearestEuro', 'deliveryZones'],
+        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryMinimumFee', 'deliveryMaxDistanceKm', 'deliveryDistanceMinimumOrders', 'roundDeliveryFeeToNearestEuro', 'deliveryZones'],
         populate: { address: true },
       });
     const restaurant = restaurants?.[0];
@@ -2729,7 +2733,7 @@ export default {
 
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
       filters: { slug: { $eq: slug } },
-      fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryMinimumFee', 'deliveryMaxDistanceKm', 'roundDeliveryFeeToNearestEuro', 'deliveryZones'],
+      fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryMinimumFee', 'deliveryMaxDistanceKm', 'deliveryDistanceMinimumOrders', 'roundDeliveryFeeToNearestEuro', 'deliveryZones'],
       populate: { address: true },
       pagination: { pageSize: 1 },
     });
@@ -2851,7 +2855,7 @@ export default {
           distanceKm: quote?.distanceKm ?? null,
           distanceMethod: quote?.method ?? null,
           maxDistanceKm: quote?.maxDistanceKm ?? null,
-          minimumOrder: zone?.minimumOrder ?? null,
+          minimumOrder: quote?.minimumOrder ?? null,
           alternatives: results
             .filter((result) => result !== match)
             .map((result) => result.formattedAddress),
@@ -3077,6 +3081,7 @@ export default {
         'deliveryFlatFee',
         'deliveryMinimumFee',
         'deliveryMaxDistanceKm',
+        'deliveryDistanceMinimumOrders',
         'roundDeliveryFeeToNearestEuro',
         'deliveryZones',
         'currency',

@@ -274,7 +274,7 @@ async function fixImpasto48DeliveryPricing(strapi: Core.Strapi) {
 
 async function configureAltroCheImpastoDelivery(strapi: Core.Strapi) {
   const pluginStore = strapi.store({ type: 'plugin', name: 'users-permissions' });
-  const markerKey = 'altro_che_impasto_delivery_limits_v1';
+  const markerKey = 'altro_che_impasto_delivery_limits_v2';
   if (await pluginStore.get({ key: markerKey })) return;
 
   const restaurants = await (strapi as any).documents('api::restaurant.restaurant').findMany({
@@ -291,10 +291,18 @@ async function configureAltroCheImpastoDelivery(strapi: Core.Strapi) {
       deliveryMinimumFee: 4,
       deliveryMaxDistanceKm: 10,
       roundDeliveryFeeToNearestEuro: true,
+      deliveryDistanceMinimumOrders: [
+        { maxKm: 3, minimumOrder: 12 },
+        { maxKm: 3.5, minimumOrder: 18 },
+        { maxKm: 5, minimumOrder: 20 },
+        { maxKm: 5.5, minimumOrder: 30 },
+        { maxKm: 7, minimumOrder: 50 },
+        { maxKm: 10, minimumOrder: 70 },
+      ],
     },
   });
   await pluginStore.set({ key: markerKey, value: true });
-  strapi.log.info('Altro Che Impasto delivery limits configured: €4 minimum, 10 km maximum, whole-euro rounding.');
+  strapi.log.info('Altro Che Impasto delivery limits and distance-based minimum orders configured.');
 }
 
 async function migrateLegacyBookingOrders(strapi: Core.Strapi) {
