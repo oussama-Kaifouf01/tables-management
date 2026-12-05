@@ -82,6 +82,22 @@ async function refreshClosedDaySummary(strapiInstance: any, order: any) {
   await strapiInstance.documents('api::pos-day-session.pos-day-session').update({ documentId: session.documentId, data: { salesSummary: buildEndOfDayReport(orders ?? [], session.date) } as any });
 }
 
+function configuredCapacityWeight(settings: any, menuItemDocumentId: string, variantDocumentId?: string | null) {
+  return Math.max(0, Number((variantDocumentId && settings?.variantWeights?.[variantDocumentId]) ?? settings?.itemWeights?.[menuItemDocumentId] ?? settings?.defaultItemWeight ?? 0) || 0);
+}
+
+async function weightedSlotUsage(strapiInstance: any, order: any, settings: any) {
+  if (!order?.slotKey || !order?.terminalId) return 0;
+  const orders = await strapiInstance.documents('api::pos-order.pos-order').findMany({
+    filters: { terminalId: { $eq: order.terminalId }, slotKey: { $eq: order.slotKey }, status: { $notIn: ['voided'] } },
+    populate: { orderItems: { populate: { menuItem: { fields: ['documentId'] }, variant: { fields: ['documentId'] } } } },
+    pagination: { pageSize: 1000 },
+  });
+  return (orders ?? []).reduce((total: number, slotOrder: any) => total + (slotOrder.orderItems ?? [])
+    .filter((item: any) => item.status !== 'voided')
+    .reduce((sum: number, item: any) => sum + configuredCapacityWeight(settings, item.menuItem?.documentId, item.variant?.documentId) * Math.max(1, Number(item.quantity) || 1), 0), 0);
+}
+
 export default factories.createCoreController('api::pos-order-item.pos-order-item', ({ strapi }) => ({
   async create(ctx) {
     if (ctx.state.posDevice && Array.isArray(ctx.state.posDevice.cashierPermissions) && !ctx.state.posDevice.cashierPermissions.includes('orders.edit')) return ctx.forbidden('This POS cannot edit orders.');
@@ -107,7 +123,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     if (!orderDocumentId) return ctx.badRequest('order is required');
     if (!menuItemDocumentId) return ctx.badRequest('menuItem is required');
 
-    const order = await strapi.documents('api::pos-order.pos-order').findOne({
+    const order: any = await strapi.documents('api::pos-order.pos-order').findOne({
       documentId: orderDocumentId,
       populate: { restaurant: { fields: ['documentId', 'timezoneId'] } },
     });
@@ -143,6 +159,15 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       variant = (menuItem.variants ?? []).find((entry: any) => entry.documentId === variantDocumentId);
       if (!variant) return ctx.badRequest('Variant does not belong to this menu item');
       if (variant.isAvailable === false) return ctx.badRequest(`${variant.name} is unavailable`);
+    }
+
+    const requestedQuantity = menuItem.soldByWeight === true ? 1 : Math.max(1, Number(data.quantity ?? 1) || 1);
+    const slotSettings = ctx.state.posDevice?.slotSettings ?? {};
+    if (order.slotKey && ctx.state.posDevice?.posType === 'slot_driven' && slotSettings.capacityMode === 'weighted_items' && slotSettings.allowOverbooking !== true) {
+      const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[order.slotKey] ?? slotSettings.defaultCapacity) || 0);
+      const used = await weightedSlotUsage(strapi, order, slotSettings);
+      const added = configuredCapacityWeight(slotSettings, menuItemDocumentId, variantDocumentId) * requestedQuantity;
+      if (used + added > capacity + 0.0001) return ctx.conflict(`This slot only has ${Math.max(0, capacity - used)} ${String(slotSettings.capacityUnitLabel || 'units')} left.`);
     }
 
     let resolvedOptions: any[] | null = null;
@@ -188,7 +213,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
         order: orderDocumentId,
         menuItem: menuItemDocumentId,
         variant: variantDocumentId ?? null,
-        quantity: menuItem.soldByWeight === true ? 1 : Math.max(1, Number(data.quantity ?? 1) || 1),
+        quantity: requestedQuantity,
         weightGrams: weightGrams ?? null,
         weightIsEstimate: menuItem.soldByWeight === true ? data.weightIsEstimate !== false : false,
         unitPrice,
@@ -275,6 +300,14 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       return ctx.badRequest(`${existing.menuItem?.name ?? 'This item'} is sold by item, so weight must not be provided`)
     }
     if (data.quantity !== undefined || data.weightGrams !== undefined) {
+      const slotSettings = ctx.state.posDevice?.slotSettings ?? {};
+      const nextQuantity = Math.max(1, Number(data.quantity ?? existing.quantity) || 1);
+      if (existing.order?.slotKey && ctx.state.posDevice?.posType === 'slot_driven' && slotSettings.capacityMode === 'weighted_items' && slotSettings.allowOverbooking !== true && nextQuantity > Number(existing.quantity)) {
+        const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[existing.order.slotKey] ?? slotSettings.defaultCapacity) || 0);
+        const used = await weightedSlotUsage(strapi, existing.order, slotSettings);
+        const added = configuredCapacityWeight(slotSettings, existing.menuItem?.documentId, existing.variant?.documentId) * (nextQuantity - Number(existing.quantity));
+        if (used + added > capacity + 0.0001) return ctx.conflict(`This slot only has ${Math.max(0, capacity - used)} ${String(slotSettings.capacityUnitLabel || 'units')} left.`);
+      }
       ctx.request.body = {
         ...body,
         data: {

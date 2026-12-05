@@ -94,7 +94,7 @@ function normalizePOSDeviceType(value: unknown): string {
 function normalizeSlotSettings(value: any) {
   const source = value && typeof value === 'object' ? value : {};
   const intervalMinutes = [5, 10, 15, 20, 30, 45, 60, 90, 120].includes(Number(source.intervalMinutes)) ? Number(source.intervalMinutes) : 60;
-  const defaultCapacity = Math.min(999, Math.max(1, Math.floor(Number(source.defaultCapacity) || 10)));
+  const defaultCapacity = Math.min(9999, Math.max(0.01, Number(source.defaultCapacity) || 10));
   const time = (candidate: unknown, fallback: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(candidate ?? '')) ? String(candidate) : fallback;
   return {
     intervalMinutes,
@@ -102,6 +102,11 @@ function normalizeSlotSettings(value: any) {
     startTime: time(source.startTime, '09:00'),
     endTime: time(source.endTime, '23:00'),
     allowOverbooking: source.allowOverbooking === true,
+    capacityMode: source.capacityMode === 'weighted_items' ? 'weighted_items' : 'orders',
+    capacityUnitLabel: String(source.capacityUnitLabel ?? 'units').trim().slice(0, 30) || 'units',
+    defaultItemWeight: Math.max(0, Math.min(9999, Number(source.defaultItemWeight) || 0)),
+    itemWeights: Object.fromEntries(Object.entries(source.itemWeights && typeof source.itemWeights === 'object' ? source.itemWeights : {}).map(([key, weight]) => [key, Math.max(0, Math.min(9999, Number(weight) || 0))])),
+    variantWeights: Object.fromEntries(Object.entries(source.variantWeights && typeof source.variantWeights === 'object' ? source.variantWeights : {}).map(([key, weight]) => [key, Math.max(0, Math.min(9999, Number(weight) || 0))])),
     ...(source.capacityOverrides && typeof source.capacityOverrides === 'object' ? { capacityOverrides: source.capacityOverrides } : {}),
   };
 }

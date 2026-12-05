@@ -28,6 +28,7 @@ import { normalizeMenuItem, normalizeMenuItems } from '@/lib/utils/pos'
 import { toast } from 'sonner'
 import { startLocalOrderRecording, stopLocalOrderRecording } from '@/lib/pos/localVideoRecorder'
 import { requestPOSStaffForOrder } from '@/lib/pos/staffAuthorization'
+import { slotItemWeight, slotOrderWeight, type SlotCapacitySettings } from '@/lib/pos/slotCapacity'
 
 function enrolledTerminalIdentity(): { terminalId: string | null; terminalName: string | null } {
   try {
@@ -41,7 +42,7 @@ function enrolledTerminalIdentity(): { terminalId: string | null; terminalName: 
   }
 }
 
-function deviceSlotSettings(): { defaultCapacity?: number; allowOverbooking?: boolean; capacityOverrides?: Record<string, number> } {
+function deviceSlotSettings(): SlotCapacitySettings & { defaultCapacity?: number; allowOverbooking?: boolean; capacityOverrides?: Record<string, number> } {
   try { return JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')?.slotSettings ?? {} } catch { return {} }
 }
 
@@ -991,6 +992,14 @@ export function useAddOrderItem() {
       await db.transaction('rw', db.posOrders, async () => {
         const latestOrder = await db.posOrders.get(orderDocumentId)
         if (!latestOrder) throw new Error('Order not found')
+        const slotSettings = deviceSlotSettings()
+        if (latestOrder.slotKey && slotSettings.capacityMode === 'weighted_items' && !slotSettings.allowOverbooking) {
+          const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[latestOrder.slotKey] ?? slotSettings.defaultCapacity) || 0)
+          const slotOrders = (await db.posOrders.toArray()).filter((candidate) => candidate.slotKey === latestOrder.slotKey && candidate.status !== 'voided')
+          const used = slotOrders.reduce((sum, candidate) => sum + slotOrderWeight(candidate, slotSettings), 0)
+          const added = slotItemWeight(tempItem, slotSettings) * tempItem.quantity
+          if (used + added > capacity + 0.0001) throw new Error(`This slot only has ${Math.max(0, capacity - used)} capacity left`)
+        }
         await db.posOrders.update(orderDocumentId, {
           orderItems: [...(latestOrder.orderItems ?? []), tempItem],
           localDraftDirty: true,
@@ -998,7 +1007,7 @@ export function useAddOrderItem() {
       })
       return { data: tempItem }
     },
-    onError: () => toast.error('Failed to add item'),
+    onError: (error: Error) => toast.error(error.message || 'Failed to add item'),
   })
 }
 
@@ -1033,12 +1042,21 @@ export function useUpdateOrderItemQty() {
       const allOrders = recentOrders.length > 0 ? recentOrders : await db.posOrders.toArray()
       const parentOrder = allOrders.find((o) => o.orderItems?.some((i) => i.documentId === documentId))
       if (!parentOrder) return
+      const currentItem = parentOrder.orderItems.find((item) => item.documentId === documentId)
+      const slotSettings = deviceSlotSettings()
+      if (currentItem && parentOrder.slotKey && slotSettings.capacityMode === 'weighted_items' && !slotSettings.allowOverbooking && quantity > currentItem.quantity) {
+        const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[parentOrder.slotKey] ?? slotSettings.defaultCapacity) || 0)
+        const slotOrders = allOrders.filter((candidate) => candidate.slotKey === parentOrder.slotKey && candidate.status !== 'voided')
+        const used = slotOrders.reduce((sum, candidate) => sum + slotOrderWeight(candidate, slotSettings), 0)
+        const added = slotItemWeight(currentItem, slotSettings) * (quantity - currentItem.quantity)
+        if (used + added > capacity + 0.0001) throw new Error(`This slot only has ${Math.max(0, capacity - used)} capacity left`)
+      }
       await db.posOrders.update(parentOrder.documentId, {
         orderItems: parentOrder.orderItems.map((i) => i.documentId === documentId ? { ...i, quantity } : i),
         localDraftDirty: true,
       })
     },
-    onError: () => toast.error('Failed to update quantity'),
+    onError: (error: Error) => toast.error(error.message || 'Failed to update quantity'),
   })
 }
 

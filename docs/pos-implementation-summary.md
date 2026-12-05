@@ -147,6 +147,14 @@ Slot configuration belongs to the POS device through `slotSettings`, not to
 the restaurant globally. Different POS systems may therefore use different
 intervals, operating hours, and capacities.
 
+Capacity can count either whole orders or weighted menu items. In weighted
+mode the manager names the unit (for example pizzas, trays, or oven spaces),
+sets a default weight, and overrides individual products and variants. Decimal
+weights are supported, so Baby can consume `0.5`, Regular `1`, and Large `2`.
+Zero-weight products do not consume the slot. The terminal shows fractional
+usage and prevents additions beyond capacity; the backend repeats the check
+during online creation and offline synchronization.
+
 Relevant areas:
 
 - `web/frontend/src/components/pos/POSSlotView.tsx`

@@ -539,11 +539,13 @@ export default {
       if (!Number.isFinite(slotEndTime) || slotEndTime <= orderCreatedAt) return ctx.conflict('This time slot has passed and is read-only. Choose the current or a future slot.');
       const settings = ctx.state.posDevice.slotSettings ?? {};
       const capacity = Math.max(1, Number(settings.capacityOverrides?.[String(slotKey)] ?? settings.defaultCapacity ?? 10));
-      const existingOrders = await strapi.documents('api::pos-order.pos-order').findMany({
-        filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, terminalId: { $eq: ctx.state.posDevice.documentId }, slotKey: { $eq: String(slotKey) }, status: { $notIn: ['voided'] } },
-        fields: ['documentId'], pagination: { pageSize: capacity + 1 },
-      });
-      if (existingOrders.length >= capacity && settings.allowOverbooking !== true) return ctx.conflict('This time slot is full. Choose another slot.');
+      if (settings.capacityMode !== 'weighted_items') {
+        const existingOrders = await strapi.documents('api::pos-order.pos-order').findMany({
+          filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, terminalId: { $eq: ctx.state.posDevice.documentId }, slotKey: { $eq: String(slotKey) }, status: { $notIn: ['voided'] } },
+          fields: ['documentId'], pagination: { pageSize: capacity + 1 },
+        });
+        if (existingOrders.length >= capacity && settings.allowOverbooking !== true) return ctx.conflict('This time slot is full. Choose another slot.');
+      }
     }
 
     if (clientRequestId) {

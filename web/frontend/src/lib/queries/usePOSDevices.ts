@@ -11,7 +11,7 @@ export interface POSDevice {
   status: 'unlinked' | 'active' | 'disabled' | 'revoked' | 'deleted'
   station: string | null
   sequencePrefix?: string | null
-  slotSettings?: { intervalMinutes: number; defaultCapacity: number; startTime: string; endTime: string; allowOverbooking?: boolean; capacityOverrides?: Record<string, number> } | null
+  slotSettings?: { intervalMinutes: number; defaultCapacity: number; startTime: string; endTime: string; allowOverbooking?: boolean; capacityOverrides?: Record<string, number>; capacityMode?: 'orders' | 'weighted_items'; capacityUnitLabel?: string; defaultItemWeight?: number; itemWeights?: Record<string, number>; variantWeights?: Record<string, number> } | null
   permissions: string[]
   cashierPermissions?: string[]
   cashierAccessVersion?: number
