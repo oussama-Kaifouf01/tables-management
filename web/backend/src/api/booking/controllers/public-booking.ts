@@ -21,7 +21,7 @@ import {
 import { processStripeWebhookEvent } from '../../../services/stripeWebhook';
 import { publishOrderCreated } from '../../customer-order/content-types/customer-order/lifecycles';
 import { geocodeDeliveryAddress } from '../../../services/deliveryAddressValidation';
-import { formatAltroStreetAlternative, matchAltroCheImpastoStreet } from '../../../services/altroCheImpastoStreetMatcher';
+import { formatDeliveryStreetAlternative, matchDeliveryStreetRegistry } from '../../../services/deliveryStreetRegistry';
 import { findDeliveryZone, getDeliveryZones, normalizeDeliveryZoneText } from '../../../utils/deliveryZones';
 import { getDeliveryDistanceMinimumOrder } from '../../../utils/deliveryDistanceMinimums';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
@@ -2774,14 +2774,12 @@ export default {
         return;
       }
 
-      const altroStreetMatch = normalizedKey(restaurant.slug) === 'altrocheimpasto'
-        ? matchAltroCheImpastoStreet(street, town)
-        : null;
-      const listedStreet = altroStreetMatch?.status === 'unique' ? altroStreetMatch.match : null;
-      if (altroStreetMatch?.status === 'none') {
-        strapiInstance.log?.warn?.(`[delivery-address] Altro street list miss: ${street}, ${town}`);
+      const registryMatch = await matchDeliveryStreetRegistry(strapiInstance, street, town);
+      const listedStreet = registryMatch.status === 'unique' ? registryMatch.match : null;
+      if (registryMatch.status === 'none') {
+        strapiInstance.log?.warn?.(`[delivery-address] shared street registry miss for ${restaurant.slug}: ${street}, ${town}`);
       }
-      if (altroStreetMatch?.status === 'ambiguous') {
+      if (registryMatch.status === 'ambiguous') {
         ctx.body = {
           data: {
             found: false,
@@ -2797,7 +2795,7 @@ export default {
             minimumOrder: null,
             precision: null,
             townMismatch: null,
-            alternatives: altroStreetMatch.alternatives.map(formatAltroStreetAlternative),
+            alternatives: registryMatch.alternatives.map(formatDeliveryStreetAlternative),
           },
         };
         return;

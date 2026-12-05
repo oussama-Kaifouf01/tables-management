@@ -6,6 +6,7 @@ import { WebSocket as WsClient, WebSocketServer } from 'ws';
 import * as el from './services/elevenlabs';
 import { recordSunmiDiagnosticEvent } from './services/sunmiDiagnostics';
 import { isNtfyConfigured, notifyRestaurantTopicReady } from './services/ntfy';
+import { seedDeliveryStreetRegistry } from './services/deliveryStreetSeed';
 
 const CONTENT_TYPES = [
   'restaurant',
@@ -191,6 +192,7 @@ export default {
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await configurePermissions(strapi);
+    await seedDeliveryStreetRegistry(strapi);
     await fixImpasto48DeliveryPricing(strapi);
     await configureAltroCheImpastoDelivery(strapi);
     await backfillExistingRestaurantNtfyTopics(strapi);

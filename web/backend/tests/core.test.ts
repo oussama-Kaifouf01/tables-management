@@ -13,7 +13,8 @@ import { getMonthlyBookingCounts, PLAN_LIMITS } from '../src/utils/planLimits'
 import { buildReadyTimeSmsMessage, resolveReadyTimeSmsSender } from '../src/services/twilioSmsDiagnostics'
 import { findDeliveryZone, getDeliveryZones } from '../src/utils/deliveryZones'
 import { getDeliveryDistanceMinimumOrder } from '../src/utils/deliveryDistanceMinimums'
-import { matchAltroCheImpastoStreet } from '../src/services/altroCheImpastoStreetMatcher'
+import { matchDeliveryStreetEntries, type DeliveryStreetEntry } from '../src/services/deliveryStreetRegistry'
+import deliveryStreetSeed from '../src/data/altrocheimpastoDeliveryStreets.json'
 import { buildAgentTemplatePayload } from '../src/services/sheAnswersTemplate'
 import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from '../src/services/sheAnswersTools'
 import {
@@ -145,28 +146,36 @@ test('Altro Che Impasto minimum order follows delivery-distance boundaries', () 
 })
 
 test('Altro street list matches articles, comune, and small spelling differences safely', () => {
-  const begonie = matchAltroCheImpastoStreet('Via delle Begonie', 'Campo Jemini')
+  const entries: DeliveryStreetEntry[] = (deliveryStreetSeed as any[]).map((row) => ({
+    street: row.street,
+    comune: row.comune,
+    latitude: row.lat,
+    longitude: row.lon,
+    otherNames: String(row.other_names ?? '').split(';').filter(Boolean),
+  }))
+  const match = (street: string, town: string) => matchDeliveryStreetEntries(entries, street, town)
+  const begonie = match('Via delle Begonie', 'Campo Jemini')
   assert.equal(begonie.status, 'unique')
   if (begonie.status === 'unique') {
     assert.equal(begonie.match.street, 'Via delle Begonie')
     assert.equal(begonie.match.comune, 'Pomezia')
   }
 
-  const albicocchi = matchAltroCheImpastoStreet('Via degli Albicocchi', 'Ardea')
+  const albicocchi = match('Via degli Albicocchi', 'Ardea')
   assert.equal(albicocchi.status, 'unique')
-  const typo = matchAltroCheImpastoStreet('Via degli Albicoci', 'Ardea')
+  const typo = match('Via degli Albicoci', 'Ardea')
   assert.equal(typo.status, 'unique')
 
-  const duplicateInAprilia = matchAltroCheImpastoStreet('Via dei Rutuli', 'Aprilia')
+  const duplicateInAprilia = match('Via dei Rutuli', 'Aprilia')
   assert.equal(duplicateInAprilia.status, 'unique')
   if (duplicateInAprilia.status === 'unique') assert.equal(duplicateInAprilia.match.comune, 'Aprilia')
-  const crater = matchAltroCheImpastoStreet('Via del Cratere Ipparco', 'Ardea')
+  const crater = match('Via del Cratere Ipparco', 'Ardea')
   assert.equal(crater.status, 'unique')
   if (crater.status === 'unique') assert.equal(crater.match.street, 'Vicolo del Cratere Ipparco')
-  const ambiguousComune = matchAltroCheImpastoStreet('Via dei Rutuli', '')
+  const ambiguousComune = match('Via dei Rutuli', '')
   assert.equal(ambiguousComune.status, 'ambiguous')
   if (ambiguousComune.status === 'ambiguous') assert.equal(ambiguousComune.alternatives.length, 2)
-  assert.equal(matchAltroCheImpastoStreet('Via totalmente inesistente', 'Ardea').status, 'none')
+  assert.equal(match('Via totalmente inesistente', 'Ardea').status, 'none')
 })
 
 test('Italian alphanumeric sender IDs are selected only for Italian recipients', () => {

@@ -1,0 +1,27 @@
+{
+  "kind": "collectionType",
+  "collectionName": "delivery_streets",
+  "info": {
+    "singularName": "delivery-street",
+    "pluralName": "delivery-streets",
+    "displayName": "Delivery Street",
+    "description": "Shared official street registry used for delivery address validation"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {},
+  "attributes": {
+    "lookupKey": { "type": "string", "required": true, "unique": true },
+    "street": { "type": "string", "required": true },
+    "normalizedStreet": { "type": "string", "required": true },
+    "comune": { "type": "string", "required": true },
+    "normalizedComune": { "type": "string", "required": true },
+    "latitude": { "type": "decimal", "required": true },
+    "longitude": { "type": "decimal", "required": true },
+    "otherNames": { "type": "json" },
+    "source": { "type": "string" },
+    "houseNumbersInZone": { "type": "integer", "min": 0 },
+    "dataset": { "type": "string", "required": true }
+  }
+}
