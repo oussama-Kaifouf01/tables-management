@@ -21,6 +21,7 @@ import {
 import { processStripeWebhookEvent } from '../../../services/stripeWebhook';
 import { publishOrderCreated } from '../../customer-order/content-types/customer-order/lifecycles';
 import { geocodeDeliveryAddress } from '../../../services/deliveryAddressValidation';
+import { formatAltroStreetAlternative, matchAltroCheImpastoStreet } from '../../../services/altroCheImpastoStreetMatcher';
 import { findDeliveryZone, getDeliveryZones, normalizeDeliveryZoneText } from '../../../utils/deliveryZones';
 import { getDeliveryDistanceMinimumOrder } from '../../../utils/deliveryDistanceMinimums';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
@@ -2770,10 +2771,44 @@ export default {
         return;
       }
 
-      const results = await geocodeDeliveryAddress({ street, number, town, restaurant });
+      const altroStreetMatch = normalizedKey(restaurant.slug) === 'altrocheimpasto'
+        ? matchAltroCheImpastoStreet(street, town)
+        : null;
+      const listedStreet = altroStreetMatch?.status === 'unique' ? altroStreetMatch.match : null;
+      if (altroStreetMatch?.status === 'none') {
+        strapiInstance.log?.warn?.(`[delivery-address] Altro street list miss: ${street}, ${town}`);
+      }
+      const lookupStreet = listedStreet?.street ?? street;
+      const lookupTown = listedStreet?.comune ?? town;
+      let results;
+      try {
+        results = await geocodeDeliveryAddress({ street: lookupStreet, number, town: lookupTown, restaurant });
+      } catch (error) {
+        if (!listedStreet) throw error;
+        results = [];
+        strapiInstance.log?.warn?.(`[delivery-address] geocoder failed; using Altro street coordinates for ${listedStreet.street}, ${listedStreet.comune}`);
+      }
+      if (listedStreet) {
+        const hasListedStreet = results.some((result) => (
+          normalizedKey(result.street) === normalizedKey(listedStreet.street)
+          && normalizedKey(result.town) === normalizedKey(listedStreet.comune)
+        ));
+        if (!hasListedStreet) {
+          results.unshift({
+            formattedAddress: `${listedStreet.street}, ${listedStreet.comune}`,
+            street: listedStreet.street,
+            number: null,
+            town: listedStreet.comune,
+            postalCode: null,
+            latitude: listedStreet.latitude,
+            longitude: listedStreet.longitude,
+            searchTown: listedStreet.comune,
+          });
+        }
+      }
       const zones = getDeliveryZones(restaurant);
       const requestedZone = findDeliveryZone(zones, { town });
-      const normalizedStreet = normalizedKey(street);
+      const normalizedStreet = normalizedKey(lookupStreet);
       const normalizedNumber = normalizedKey(number);
       const matchesAllowedArea = (result: (typeof results)[number]) => {
         if (zones.length === 0) return true;
@@ -2795,7 +2830,9 @@ export default {
         return resultStreet.includes(normalizedStreet) || normalizedStreet.includes(resultStreet);
       };
       const eligible = results.filter((result) => streetMatches(result) && matchesAllowedArea(result));
-      const requestedTownMatches = (result: (typeof results)[number]) => normalizedKey(result.town) === normalizedKey(town);
+      const requestedTownMatches = (result: (typeof results)[number]) => (
+        normalizedKey(result.town) === normalizedKey(listedStreet?.comune ?? town)
+      );
       const numberMatches = (result: (typeof results)[number]) => (
         result.number != null && normalizedKey(result.number) === normalizedNumber
       );
@@ -2821,7 +2858,12 @@ export default {
             minimumOrder: null,
             precision: null,
             townMismatch: null,
-            alternatives: results.map((result) => result.formattedAddress),
+            alternatives: [
+              ...(altroStreetMatch?.status === 'ambiguous'
+                ? altroStreetMatch.alternatives.map(formatAltroStreetAlternative)
+                : []),
+              ...results.map((result) => result.formattedAddress),
+            ].filter((value, index, values) => values.indexOf(value) === index),
           },
         };
         return;
@@ -2846,7 +2888,7 @@ export default {
           number: match.number ?? number,
           town: zone?.town ?? match.town,
           precision: match.number == null ? 'street' : 'address',
-          townMismatch: normalizedKey(match.town) !== normalizedKey(town),
+          townMismatch: normalizedKey(match.town) !== normalizedKey(listedStreet?.comune ?? town),
           lat: match.latitude,
           lng: match.longitude,
           inDeliveryZone: (zones.length === 0 || zone != null) && quote?.inDeliveryZone !== false,

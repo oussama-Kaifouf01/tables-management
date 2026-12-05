@@ -1,0 +1,7662 @@
+[
+  {
+    "street": "Via Furio Camillo",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610274,
+    "lon": 12.54649,
+    "straight_km_from_pizzeria": 0,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Lazio",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610084,
+    "lon": 12.546501,
+    "straight_km_from_pizzeria": 0.02,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Silla",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609926,
+    "lon": 12.546609,
+    "straight_km_from_pizzeria": 0.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ippolito Nievo",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610184,
+    "lon": 12.545985,
+    "straight_km_from_pizzeria": 0.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Croce",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.61073,
+    "lon": 12.5466,
+    "straight_km_from_pizzeria": 0.05,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Mura",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610711,
+    "lon": 12.546185,
+    "straight_km_from_pizzeria": 0.05,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via I Maggio",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609893,
+    "lon": 12.546062,
+    "straight_km_from_pizzeria": 0.06,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza Guglielmo Marconi",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610409,
+    "lon": 12.547173,
+    "straight_km_from_pizzeria": 0.06,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Vicolo Rosolino Pilo",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610724,
+    "lon": 12.546109,
+    "straight_km_from_pizzeria": 0.06,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Coriolano",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610837,
+    "lon": 12.546804,
+    "straight_km_from_pizzeria": 0.07,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Eurialo",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610747,
+    "lon": 12.545936,
+    "straight_km_from_pizzeria": 0.07,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza del Belvedere",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610151,
+    "lon": 12.545666,
+    "straight_km_from_pizzeria": 0.07,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza Guglielmo Pepe",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609513,
+    "lon": 12.546457,
+    "straight_km_from_pizzeria": 0.08,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Santa Marina",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609472,
+    "lon": 12.54617,
+    "straight_km_from_pizzeria": 0.09,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Giuseppe Cesare Abba",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609973,
+    "lon": 12.545523,
+    "straight_km_from_pizzeria": 0.09,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza del Popolo",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609512,
+    "lon": 12.545849,
+    "straight_km_from_pizzeria": 0.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Guido Banti",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609912,
+    "lon": 12.545359,
+    "straight_km_from_pizzeria": 0.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Rocco Caratelli",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609287,
+    "lon": 12.546053,
+    "straight_km_from_pizzeria": 0.12,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Turno",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609831,
+    "lon": 12.54521,
+    "straight_km_from_pizzeria": 0.12,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Etruschi",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610757,
+    "lon": 12.547962,
+    "straight_km_from_pizzeria": 0.13,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza Don Aldo Zamponi",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609594,
+    "lon": 12.545208,
+    "straight_km_from_pizzeria": 0.13,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Oreste Castellani",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609146,
+    "lon": 12.545851,
+    "straight_km_from_pizzeria": 0.14,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Lavinia",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609012,
+    "lon": 12.545781,
+    "straight_km_from_pizzeria": 0.15,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Nino Bixio",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609069,
+    "lon": 12.545252,
+    "straight_km_from_pizzeria": 0.17,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ripa",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609589,
+    "lon": 12.544704,
+    "straight_km_from_pizzeria": 0.17,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Giuseppe Garibaldi",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609124,
+    "lon": 12.544976,
+    "straight_km_from_pizzeria": 0.18,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Rutuli",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609134,
+    "lon": 12.54471,
+    "straight_km_from_pizzeria": 0.19,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Catilina",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.608916,
+    "lon": 12.545006,
+    "straight_km_from_pizzeria": 0.19,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cesare Balbo",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610596,
+    "lon": 12.54886,
+    "straight_km_from_pizzeria": 0.2,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Castello",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.608623,
+    "lon": 12.544793,
+    "straight_km_from_pizzeria": 0.23,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Medici",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.612184,
+    "lon": 12.548177,
+    "straight_km_from_pizzeria": 0.25,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Sbarra",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.607828,
+    "lon": 12.546498,
+    "straight_km_from_pizzeria": 0.27,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Francesco Crispi",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610112,
+    "lon": 12.549984,
+    "straight_km_from_pizzeria": 0.29,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Carlo Poerio",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.609475,
+    "lon": 12.549964,
+    "straight_km_from_pizzeria": 0.3,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Scavi",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.611362,
+    "lon": 12.55014,
+    "straight_km_from_pizzeria": 0.33,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Argos",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.608332,
+    "lon": 12.543374,
+    "straight_km_from_pizzeria": 0.34,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Giuseppe La Masa",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.612264,
+    "lon": 12.549641,
+    "straight_km_from_pizzeria": 0.34,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Parco della Vittoria",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.607904,
+    "lon": 12.543552,
+    "straight_km_from_pizzeria": 0.36,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bettino Ricasoli",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610172,
+    "lon": 12.550927,
+    "straight_km_from_pizzeria": 0.37,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Carlo Cattaneo",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.608939,
+    "lon": 12.550625,
+    "straight_km_from_pizzeria": 0.37,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza Giuseppe Mazzini",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.612162,
+    "lon": 12.550282,
+    "straight_km_from_pizzeria": 0.38,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Giardino",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.606853,
+    "lon": 12.544868,
+    "straight_km_from_pizzeria": 0.4,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Michele Amari",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610575,
+    "lon": 12.551251,
+    "straight_km_from_pizzeria": 0.4,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Alfonso Lamarmora",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610472,
+    "lon": 12.551497,
+    "straight_km_from_pizzeria": 0.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Tempio",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.612426,
+    "lon": 12.550636,
+    "straight_km_from_pizzeria": 0.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Salvie",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.611779,
+    "lon": 12.541298,
+    "straight_km_from_pizzeria": 0.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Cittadinanze",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.610828,
+    "lon": 12.551979,
+    "straight_km_from_pizzeria": 0.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Camilla",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.607398,
+    "lon": 12.542146,
+    "straight_km_from_pizzeria": 0.48,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Malve",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.611249,
+    "lon": 12.540771,
+    "straight_km_from_pizzeria": 0.49,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Virgilio",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.606883,
+    "lon": 12.542291,
+    "straight_km_from_pizzeria": 0.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Banditella di Sopra",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.612569,
+    "lon": 12.539492,
+    "straight_km_from_pizzeria": 0.64,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tanagro",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.604188,
+    "lon": 12.547645,
+    "straight_km_from_pizzeria": 0.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tanagro",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.604411,
+    "lon": 12.549749,
+    "straight_km_from_pizzeria": 0.71,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Laurentina",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.612469,
+    "lon": 12.538239,
+    "straight_km_from_pizzeria": 0.73,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Genziane",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.606736,
+    "lon": 12.539131,
+    "straight_km_from_pizzeria": 0.73,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Vicolo del Cratere Cardano",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.604827,
+    "lon": 12.540344,
+    "straight_km_from_pizzeria": 0.79,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Miosotis",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.607822,
+    "lon": 12.537405,
+    "straight_km_from_pizzeria": 0.8,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo delle Città Gemellate",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.612715,
+    "lon": 12.537499,
+    "straight_km_from_pizzeria": 0.8,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazzale Vittorio Cortelletti",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.617406,
+    "lon": 12.544235,
+    "straight_km_from_pizzeria": 0.81,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via di Sant'Antonio",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.607852,
+    "lon": 12.536605,
+    "straight_km_from_pizzeria": 0.86,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Mirabilis",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.607651,
+    "lon": 12.536672,
+    "straight_km_from_pizzeria": 0.87,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Scuole",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.613633,
+    "lon": 12.536641,
+    "straight_km_from_pizzeria": 0.9,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Ranuncoli",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.607608,
+    "lon": 12.53617,
+    "straight_km_from_pizzeria": 0.91,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Damiano",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.618083,
+    "lon": 12.543151,
+    "straight_km_from_pizzeria": 0.91,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Florio",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.618074,
+    "lon": 12.542164,
+    "straight_km_from_pizzeria": 0.94,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza Franco Califano",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.614228,
+    "lon": 12.536428,
+    "straight_km_from_pizzeria": 0.95,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Narcisi",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.607558,
+    "lon": 12.535539,
+    "straight_km_from_pizzeria": 0.96,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Chiana",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.601597,
+    "lon": 12.546711,
+    "straight_km_from_pizzeria": 0.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Fossignano",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.602011,
+    "lon": 12.54271,
+    "straight_km_from_pizzeria": 0.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Valeriane",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.607537,
+    "lon": 12.535206,
+    "straight_km_from_pizzeria": 0.99,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Oleandri",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.60751,
+    "lon": 12.53462,
+    "straight_km_from_pizzeria": 1.03,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Mare della Serenità",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.604045,
+    "lon": 12.536924,
+    "straight_km_from_pizzeria": 1.05,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Pettirossi",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.601129,
+    "lon": 12.549968,
+    "straight_km_from_pizzeria": 1.06,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Muschi",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.61681,
+    "lon": 12.537046,
+    "straight_km_from_pizzeria": 1.07,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Fuchsie",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.607476,
+    "lon": 12.533964,
+    "straight_km_from_pizzeria": 1.09,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Taormina",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.611478,
+    "lon": 12.533153,
+    "straight_km_from_pizzeria": 1.12,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Licheni",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.617284,
+    "lon": 12.536873,
+    "straight_km_from_pizzeria": 1.12,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mare degli Umori",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.60359,
+    "lon": 12.536243,
+    "straight_km_from_pizzeria": 1.13,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Convolvoli",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.607478,
+    "lon": 12.533302,
+    "straight_km_from_pizzeria": 1.14,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mare del Nettare",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.603707,
+    "lon": 12.535774,
+    "straight_km_from_pizzeria": 1.15,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Roma",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.61418,
+    "lon": 12.533559,
+    "straight_km_from_pizzeria": 1.16,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mare delle Nubi",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.604013,
+    "lon": 12.534933,
+    "straight_km_from_pizzeria": 1.19,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Folaghe",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.600821,
+    "lon": 12.539304,
+    "straight_km_from_pizzeria": 1.21,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Amatrice",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.616052,
+    "lon": 12.534022,
+    "straight_km_from_pizzeria": 1.22,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Frassineto",
+    "area_nearest": "",
+    "comune": "Ardea",
+    "lat": 41.621199,
+    "lon": 12.545624,
+    "straight_km_from_pizzeria": 1.22,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Gazze",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.599913,
+    "lon": 12.54126,
+    "straight_km_from_pizzeria": 1.23,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ovile della Banditella",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.621057,
+    "lon": 12.543152,
+    "straight_km_from_pizzeria": 1.23,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Storni",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.599689,
+    "lon": 12.541916,
+    "straight_km_from_pizzeria": 1.24,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Rieti",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.614039,
+    "lon": 12.532414,
+    "straight_km_from_pizzeria": 1.24,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Ortensie",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.60732,
+    "lon": 12.532042,
+    "straight_km_from_pizzeria": 1.25,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Canarini",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.599056,
+    "lon": 12.5448,
+    "straight_km_from_pizzeria": 1.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Circonvallazione Mare Orientale",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.602609,
+    "lon": 12.535409,
+    "straight_km_from_pizzeria": 1.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Baia della Rugiada",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.602421,
+    "lon": 12.535631,
+    "straight_km_from_pizzeria": 1.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Merano",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.613101,
+    "lon": 12.531576,
+    "straight_km_from_pizzeria": 1.28,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Imola",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.61686,
+    "lon": 12.53379,
+    "straight_km_from_pizzeria": 1.28,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Colombi",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.598654,
+    "lon": 12.546354,
+    "straight_km_from_pizzeria": 1.29,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Peonie",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.606696,
+    "lon": 12.531761,
+    "straight_km_from_pizzeria": 1.29,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Viareggio",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.613215,
+    "lon": 12.531268,
+    "straight_km_from_pizzeria": 1.31,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Viburni",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.606986,
+    "lon": 12.531223,
+    "straight_km_from_pizzeria": 1.32,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Roma",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.612727,
+    "lon": 12.530744,
+    "straight_km_from_pizzeria": 1.34,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Voghera",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.613021,
+    "lon": 12.5308,
+    "straight_km_from_pizzeria": 1.34,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via di Valle Carniera",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.598463,
+    "lon": 12.542345,
+    "straight_km_from_pizzeria": 1.36,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Rondini",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.598067,
+    "lon": 12.547528,
+    "straight_km_from_pizzeria": 1.36,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Anemoni",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.604904,
+    "lon": 12.531783,
+    "straight_km_from_pizzeria": 1.36,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Codirosso",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.599556,
+    "lon": 12.537987,
+    "straight_km_from_pizzeria": 1.39,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Sansevierie",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.606497,
+    "lon": 12.53057,
+    "straight_km_from_pizzeria": 1.39,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Capinere",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.597597,
+    "lon": 12.543415,
+    "straight_km_from_pizzeria": 1.43,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Strada provinciale 95/b Laurentina",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.600275,
+    "lon": 12.535543,
+    "straight_km_from_pizzeria": 1.44,
+    "zone": "inside",
+    "alt_names": "Via Severiana;Via Laurentina"
+  },
+  {
+    "street": "Via Nazareno Strampelli",
+    "area_nearest": "",
+    "comune": "Ardea",
+    "lat": 41.623244,
+    "lon": 12.545302,
+    "straight_km_from_pizzeria": 1.45,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Passeri",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.597241,
+    "lon": 12.543949,
+    "straight_km_from_pizzeria": 1.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Capri",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.613098,
+    "lon": 12.529315,
+    "straight_km_from_pizzeria": 1.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Artemisie",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.603224,
+    "lon": 12.531221,
+    "straight_km_from_pizzeria": 1.49,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Ghiandaie",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.596798,
+    "lon": 12.544829,
+    "straight_km_from_pizzeria": 1.5,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sesia",
+    "area_nearest": "Madonnina",
+    "comune": "Aprilia",
+    "lat": 41.619304,
+    "lon": 12.560084,
+    "straight_km_from_pizzeria": 1.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Petunie",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.605255,
+    "lon": 12.529639,
+    "straight_km_from_pizzeria": 1.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Volta",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.601087,
+    "lon": 12.533153,
+    "straight_km_from_pizzeria": 1.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Solferino",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.61298,
+    "lon": 12.52817,
+    "straight_km_from_pizzeria": 1.55,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale della Banditella",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.600021,
+    "lon": 12.533718,
+    "straight_km_from_pizzeria": 1.56,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Gelsomini",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.603172,
+    "lon": 12.530338,
+    "straight_km_from_pizzeria": 1.56,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Riccione",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.609324,
+    "lon": 12.527813,
+    "straight_km_from_pizzeria": 1.56,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via L'Aquila",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.612553,
+    "lon": 12.527962,
+    "straight_km_from_pizzeria": 1.56,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Peri",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.621975,
+    "lon": 12.536149,
+    "straight_km_from_pizzeria": 1.56,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Susini",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.622328,
+    "lon": 12.53681,
+    "straight_km_from_pizzeria": 1.56,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Oglio",
+    "area_nearest": "Madonnina",
+    "comune": "Aprilia",
+    "lat": 41.619838,
+    "lon": 12.560563,
+    "straight_km_from_pizzeria": 1.58,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Filodendri",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.604111,
+    "lon": 12.529176,
+    "straight_km_from_pizzeria": 1.59,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Meli",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.622521,
+    "lon": 12.536714,
+    "straight_km_from_pizzeria": 1.59,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Prato",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.609982,
+    "lon": 12.527306,
+    "straight_km_from_pizzeria": 1.6,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale della Banditella",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.600136,
+    "lon": 12.532762,
+    "straight_km_from_pizzeria": 1.6,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Copernico",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.600977,
+    "lon": 12.531583,
+    "straight_km_from_pizzeria": 1.61,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via San Marino",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.611791,
+    "lon": 12.52708,
+    "straight_km_from_pizzeria": 1.62,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Orchidee",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.618509,
+    "lon": 12.530298,
+    "straight_km_from_pizzeria": 1.63,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Poinsezie",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.603891,
+    "lon": 12.528578,
+    "straight_km_from_pizzeria": 1.65,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Cotogni",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.623008,
+    "lon": 12.536343,
+    "straight_km_from_pizzeria": 1.65,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Noce",
+    "area_nearest": "",
+    "comune": "Aprilia",
+    "lat": 41.614998,
+    "lon": 12.565426,
+    "straight_km_from_pizzeria": 1.66,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Piccolomini",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.600686,
+    "lon": 12.531114,
+    "straight_km_from_pizzeria": 1.66,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Pernici",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.595278,
+    "lon": 12.548511,
+    "straight_km_from_pizzeria": 1.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ampollino",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.598233,
+    "lon": 12.558784,
+    "straight_km_from_pizzeria": 1.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ponza",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.608126,
+    "lon": 12.526446,
+    "straight_km_from_pizzeria": 1.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Peschi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.623635,
+    "lon": 12.537059,
+    "straight_km_from_pizzeria": 1.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Piombino",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.611782,
+    "lon": 12.526222,
+    "straight_km_from_pizzeria": 1.69,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Trebbia",
+    "area_nearest": "Madonnina",
+    "comune": "Aprilia",
+    "lat": 41.619678,
+    "lon": 12.562553,
+    "straight_km_from_pizzeria": 1.7,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Cigni",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.594916,
+    "lon": 12.544722,
+    "straight_km_from_pizzeria": 1.71,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Legnano",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.610781,
+    "lon": 12.525945,
+    "straight_km_from_pizzeria": 1.71,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Passifiore",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.602845,
+    "lon": 12.528274,
+    "straight_km_from_pizzeria": 1.73,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via San Giorgio",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.625781,
+    "lon": 12.547702,
+    "straight_km_from_pizzeria": 1.73,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Vite",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.62436,
+    "lon": 12.537495,
+    "straight_km_from_pizzeria": 1.74,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo di Sant'Antonio",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.605956,
+    "lon": 12.526213,
+    "straight_km_from_pizzeria": 1.75,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Lillà",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.597807,
+    "lon": 12.533546,
+    "straight_km_from_pizzeria": 1.76,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Lillà",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.597807,
+    "lon": 12.533546,
+    "straight_km_from_pizzeria": 1.76,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Gubbio",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.608172,
+    "lon": 12.525222,
+    "straight_km_from_pizzeria": 1.78,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Strelizie",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.603593,
+    "lon": 12.527014,
+    "straight_km_from_pizzeria": 1.78,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Loti",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.625175,
+    "lon": 12.538787,
+    "straight_km_from_pizzeria": 1.78,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sassuolo",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.616109,
+    "lon": 12.526392,
+    "straight_km_from_pizzeria": 1.79,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Albicocchi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.625104,
+    "lon": 12.538083,
+    "straight_km_from_pizzeria": 1.79,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Dese",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.594637,
+    "lon": 12.551882,
+    "straight_km_from_pizzeria": 1.8,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Sparvieri",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.593978,
+    "lon": 12.547725,
+    "straight_km_from_pizzeria": 1.81,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sarca",
+    "area_nearest": "Madonnina",
+    "comune": "Aprilia",
+    "lat": 41.618566,
+    "lon": 12.565197,
+    "straight_km_from_pizzeria": 1.81,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tivoli",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.611007,
+    "lon": 12.52476,
+    "straight_km_from_pizzeria": 1.81,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Rimini",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.616245,
+    "lon": 12.526111,
+    "straight_km_from_pizzeria": 1.82,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Lese",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.598181,
+    "lon": 12.561682,
+    "straight_km_from_pizzeria": 1.84,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Monte dei Frassi",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.625711,
+    "lon": 12.554294,
+    "straight_km_from_pizzeria": 1.84,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Radiofaro",
+    "area_nearest": "Valle Carniera",
+    "comune": "Aprilia",
+    "lat": 41.597125,
+    "lon": 12.532543,
+    "straight_km_from_pizzeria": 1.87,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Garda",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.607638,
+    "lon": 12.524292,
+    "straight_km_from_pizzeria": 1.87,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Salsomaggiore",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.615733,
+    "lon": 12.525247,
+    "straight_km_from_pizzeria": 1.87,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Carrubi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.625979,
+    "lon": 12.538602,
+    "straight_km_from_pizzeria": 1.87,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Nibbio",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.593547,
+    "lon": 12.549422,
+    "straight_km_from_pizzeria": 1.88,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Valle dei Frassi",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.626826,
+    "lon": 12.550924,
+    "straight_km_from_pizzeria": 1.88,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cattolica",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.617735,
+    "lon": 12.526069,
+    "straight_km_from_pizzeria": 1.89,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pavia",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.605382,
+    "lon": 12.524587,
+    "straight_km_from_pizzeria": 1.9,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Gardenie",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.593217,
+    "lon": 12.543409,
+    "straight_km_from_pizzeria": 1.91,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Gaeta",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.60892,
+    "lon": 12.523615,
+    "straight_km_from_pizzeria": 1.91,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Strada Provinciale Ardea - Fontana di Papa",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.618094,
+    "lon": 12.567061,
+    "straight_km_from_pizzeria": 1.92,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bormida",
+    "area_nearest": "Madonnina",
+    "comune": "Aprilia",
+    "lat": 41.619955,
+    "lon": 12.565755,
+    "straight_km_from_pizzeria": 1.93,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Fagiani",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.593052,
+    "lon": 12.550561,
+    "straight_km_from_pizzeria": 1.94,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Formia",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.61133,
+    "lon": 12.523211,
+    "straight_km_from_pizzeria": 1.94,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Racconigi",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.612498,
+    "lon": 12.523288,
+    "straight_km_from_pizzeria": 1.94,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Druse",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.596454,
+    "lon": 12.532321,
+    "straight_km_from_pizzeria": 1.94,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Strada provinciale 95/b Laurentina",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.594785,
+    "lon": 12.535115,
+    "straight_km_from_pizzeria": 1.96,
+    "zone": "inside",
+    "alt_names": "Via Severiana;Via delle Pinete;Via Laurentina"
+  },
+  {
+    "street": "Via del Cratere Ipparco",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.59788,
+    "lon": 12.529415,
+    "straight_km_from_pizzeria": 1.98,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pinerolo",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.614245,
+    "lon": 12.523242,
+    "straight_km_from_pizzeria": 1.98,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tronto",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.592807,
+    "lon": 12.551704,
+    "straight_km_from_pizzeria": 1.99,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Senofane",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.601422,
+    "lon": 12.525723,
+    "straight_km_from_pizzeria": 1.99,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Cavallette",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.621847,
+    "lon": 12.528057,
+    "straight_km_from_pizzeria": 2,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Boite",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.593165,
+    "lon": 12.55496,
+    "straight_km_from_pizzeria": 2.03,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Fossignano",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.598414,
+    "lon": 12.565184,
+    "straight_km_from_pizzeria": 2.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Plutarco",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.597478,
+    "lon": 12.528966,
+    "straight_km_from_pizzeria": 2.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Grimaldi",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.601145,
+    "lon": 12.525162,
+    "straight_km_from_pizzeria": 2.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via San Pastore",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.628589,
+    "lon": 12.549642,
+    "straight_km_from_pizzeria": 2.05,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Senatore Cappelli",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.628621,
+    "lon": 12.548694,
+    "straight_km_from_pizzeria": 2.05,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Chivasso",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.608517,
+    "lon": 12.521771,
+    "straight_km_from_pizzeria": 2.06,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Dorifore",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.623908,
+    "lon": 12.529565,
+    "straight_km_from_pizzeria": 2.07,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Pitagora",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.600764,
+    "lon": 12.524964,
+    "straight_km_from_pizzeria": 2.08,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Atlante",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.597187,
+    "lon": 12.528323,
+    "straight_km_from_pizzeria": 2.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Tortore",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.591704,
+    "lon": 12.551589,
+    "straight_km_from_pizzeria": 2.11,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Circonvallazione Mare Australe",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.597926,
+    "lon": 12.527262,
+    "straight_km_from_pizzeria": 2.11,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mare Spumeggiante",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.597636,
+    "lon": 12.527402,
+    "straight_km_from_pizzeria": 2.12,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Basento",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.594637,
+    "lon": 12.561347,
+    "straight_km_from_pizzeria": 2.13,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Funo",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.629322,
+    "lon": 12.548562,
+    "straight_km_from_pizzeria": 2.13,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dell'Acqua Solfa",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.594285,
+    "lon": 12.561106,
+    "straight_km_from_pizzeria": 2.15,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mare dei Vapori",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.599314,
+    "lon": 12.525133,
+    "straight_km_from_pizzeria": 2.15,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Aristarco",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.596728,
+    "lon": 12.527898,
+    "straight_km_from_pizzeria": 2.16,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mare Noto",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.598758,
+    "lon": 12.525529,
+    "straight_km_from_pizzeria": 2.16,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Falene",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.625706,
+    "lon": 12.530643,
+    "straight_km_from_pizzeria": 2.16,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Lodi",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.602317,
+    "lon": 12.522571,
+    "straight_km_from_pizzeria": 2.18,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Nuova Florida",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.613532,
+    "lon": 12.520471,
+    "straight_km_from_pizzeria": 2.19,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Due Poderi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.621131,
+    "lon": 12.524377,
+    "straight_km_from_pizzeria": 2.2,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Breve",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.602778,
+    "lon": 12.521861,
+    "straight_km_from_pizzeria": 2.21,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Erodoto",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.59616,
+    "lon": 12.527689,
+    "straight_km_from_pizzeria": 2.22,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Serpentara",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.590157,
+    "lon": 12.545166,
+    "straight_km_from_pizzeria": 2.24,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Monza",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.605677,
+    "lon": 12.52021,
+    "straight_km_from_pizzeria": 2.24,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sele",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.604031,
+    "lon": 12.572384,
+    "straight_km_from_pizzeria": 2.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cerere",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.59367,
+    "lon": 12.530714,
+    "straight_km_from_pizzeria": 2.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Monreale",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.61483,
+    "lon": 12.520024,
+    "straight_km_from_pizzeria": 2.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Coccinelle",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.624284,
+    "lon": 12.526819,
+    "straight_km_from_pizzeria": 2.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Quartaccio",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.590966,
+    "lon": 12.537577,
+    "straight_km_from_pizzeria": 2.27,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Saturnie",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.625723,
+    "lon": 12.528663,
+    "straight_km_from_pizzeria": 2.27,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Teofilo",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.599916,
+    "lon": 12.522825,
+    "straight_km_from_pizzeria": 2.28,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Novara",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.607302,
+    "lon": 12.51918,
+    "straight_km_from_pizzeria": 2.29,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Miseno",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.616387,
+    "lon": 12.520079,
+    "straight_km_from_pizzeria": 2.3,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Grilli",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.62389,
+    "lon": 12.525701,
+    "straight_km_from_pizzeria": 2.3,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via di Casalazzara",
+    "area_nearest": "Madonnina",
+    "comune": "Aprilia",
+    "lat": 41.616569,
+    "lon": 12.573004,
+    "straight_km_from_pizzeria": 2.31,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Radiofaro",
+    "area_nearest": "Fossignano",
+    "comune": "Ardea",
+    "lat": 41.590058,
+    "lon": 12.540158,
+    "straight_km_from_pizzeria": 2.31,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Chiusi",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.608932,
+    "lon": 12.518622,
+    "straight_km_from_pizzeria": 2.32,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Cirillo",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.600062,
+    "lon": 12.521974,
+    "straight_km_from_pizzeria": 2.33,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Sesie",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.626393,
+    "lon": 12.528402,
+    "straight_km_from_pizzeria": 2.34,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Baia dei Flutti",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.596003,
+    "lon": 12.525451,
+    "straight_km_from_pizzeria": 2.36,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Enopide",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.595152,
+    "lon": 12.52636,
+    "straight_km_from_pizzeria": 2.37,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Piacenza",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.606726,
+    "lon": 12.518416,
+    "straight_km_from_pizzeria": 2.37,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mare del Margine",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.596619,
+    "lon": 12.524513,
+    "straight_km_from_pizzeria": 2.38,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Bruchi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.623238,
+    "lon": 12.523749,
+    "straight_km_from_pizzeria": 2.38,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Serpentara",
+    "area_nearest": "Fossignano",
+    "comune": "Ardea",
+    "lat": 41.588756,
+    "lon": 12.546231,
+    "straight_km_from_pizzeria": 2.39,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bracciano",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.611595,
+    "lon": 12.517844,
+    "straight_km_from_pizzeria": 2.39,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ronciglione",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.613476,
+    "lon": 12.518052,
+    "straight_km_from_pizzeria": 2.39,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Nuoro",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.603826,
+    "lon": 12.518808,
+    "straight_km_from_pizzeria": 2.41,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Bombici",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.627062,
+    "lon": 12.528156,
+    "straight_km_from_pizzeria": 2.41,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Orte",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.617306,
+    "lon": 12.518881,
+    "straight_km_from_pizzeria": 2.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Industrie",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.631273,
+    "lon": 12.539041,
+    "straight_km_from_pizzeria": 2.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Tolomeo",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.594939,
+    "lon": 12.525736,
+    "straight_km_from_pizzeria": 2.43,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Olbia",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.618695,
+    "lon": 12.519554,
+    "straight_km_from_pizzeria": 2.43,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tresa",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.589436,
+    "lon": 12.55557,
+    "straight_km_from_pizzeria": 2.44,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pisa",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.611289,
+    "lon": 12.51706,
+    "straight_km_from_pizzeria": 2.45,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pistoia",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.612744,
+    "lon": 12.517174,
+    "straight_km_from_pizzeria": 2.45,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Nottue",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.627163,
+    "lon": 12.52745,
+    "straight_km_from_pizzeria": 2.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Macaoni",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.627884,
+    "lon": 12.528481,
+    "straight_km_from_pizzeria": 2.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sinni",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.593444,
+    "lon": 12.566009,
+    "straight_km_from_pizzeria": 2.48,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Orbetello",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.618935,
+    "lon": 12.518933,
+    "straight_km_from_pizzeria": 2.49,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Orvieto",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.617832,
+    "lon": 12.518007,
+    "straight_km_from_pizzeria": 2.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Verona",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.615097,
+    "lon": 12.516875,
+    "straight_km_from_pizzeria": 2.52,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Fosso della Mola",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.62838,
+    "lon": 12.564795,
+    "straight_km_from_pizzeria": 2.52,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Olmi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.632385,
+    "lon": 12.53953,
+    "straight_km_from_pizzeria": 2.53,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Pupe",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.628872,
+    "lon": 12.528689,
+    "straight_km_from_pizzeria": 2.54,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Assisi",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.611955,
+    "lon": 12.515843,
+    "straight_km_from_pizzeria": 2.55,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Avisio",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.58873,
+    "lon": 12.557429,
+    "straight_km_from_pizzeria": 2.56,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cavone",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.592726,
+    "lon": 12.566415,
+    "straight_km_from_pizzeria": 2.56,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Arona",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.61235,
+    "lon": 12.515798,
+    "straight_km_from_pizzeria": 2.56,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Rio Torto",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.623002,
+    "lon": 12.520764,
+    "straight_km_from_pizzeria": 2.56,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Platone",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.594859,
+    "lon": 12.523345,
+    "straight_km_from_pizzeria": 2.58,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Crisalidi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.628586,
+    "lon": 12.527335,
+    "straight_km_from_pizzeria": 2.58,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Urbino",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.602322,
+    "lon": 12.517202,
+    "straight_km_from_pizzeria": 2.59,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Modena",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.607697,
+    "lon": 12.515457,
+    "straight_km_from_pizzeria": 2.6,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Archimede",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.595021,
+    "lon": 12.522672,
+    "straight_km_from_pizzeria": 2.61,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Monte del Lupo",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.597504,
+    "lon": 12.520075,
+    "straight_km_from_pizzeria": 2.62,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Monte Cesavero",
+    "area_nearest": "Fossignano",
+    "comune": "Ardea",
+    "lat": 41.587511,
+    "lon": 12.537939,
+    "straight_km_from_pizzeria": 2.63,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Zenone",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.594484,
+    "lon": 12.522964,
+    "straight_km_from_pizzeria": 2.63,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bolsena",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.616576,
+    "lon": 12.515986,
+    "straight_km_from_pizzeria": 2.63,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pesaro",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.602075,
+    "lon": 12.516503,
+    "straight_km_from_pizzeria": 2.65,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo della Castagnola",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.633087,
+    "lon": 12.536951,
+    "straight_km_from_pizzeria": 2.66,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Caterina",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.599194,
+    "lon": 12.51803,
+    "straight_km_from_pizzeria": 2.67,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Tonchi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.629534,
+    "lon": 12.526977,
+    "straight_km_from_pizzeria": 2.69,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Livenza",
+    "area_nearest": "Fossignano",
+    "comune": "Aprilia",
+    "lat": 41.588935,
+    "lon": 12.562031,
+    "straight_km_from_pizzeria": 2.7,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Cavolaie",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.628629,
+    "lon": 12.525217,
+    "straight_km_from_pizzeria": 2.7,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Perugia",
+    "area_nearest": "Ardea",
+    "comune": "Ardea",
+    "lat": 41.600936,
+    "lon": 12.516062,
+    "straight_km_from_pizzeria": 2.73,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Apidi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.630058,
+    "lon": 12.526626,
+    "straight_km_from_pizzeria": 2.75,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Frassino",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.631272,
+    "lon": 12.563908,
+    "straight_km_from_pizzeria": 2.75,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ovile della Castagnetta",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.630972,
+    "lon": 12.528152,
+    "straight_km_from_pizzeria": 2.76,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cratere Ercole",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.593471,
+    "lon": 12.521705,
+    "straight_km_from_pizzeria": 2.78,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Vercelli",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.612902,
+    "lon": 12.51324,
+    "straight_km_from_pizzeria": 2.78,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Bottino",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.588979,
+    "lon": 12.52878,
+    "straight_km_from_pizzeria": 2.79,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Napoli",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.609138,
+    "lon": 12.512908,
+    "straight_km_from_pizzeria": 2.79,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Potenza",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.609319,
+    "lon": 12.512994,
+    "straight_km_from_pizzeria": 2.79,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Equiseti",
+    "area_nearest": "Fossignano",
+    "comune": "Ardea",
+    "lat": 41.585454,
+    "lon": 12.552497,
+    "straight_km_from_pizzeria": 2.8,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Castagnetta",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.630205,
+    "lon": 12.525974,
+    "straight_km_from_pizzeria": 2.8,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Abano",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.615295,
+    "lon": 12.513361,
+    "straight_km_from_pizzeria": 2.81,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sondrio",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.613827,
+    "lon": 12.51289,
+    "straight_km_from_pizzeria": 2.82,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Viterbo",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.612925,
+    "lon": 12.512812,
+    "straight_km_from_pizzeria": 2.82,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Vanesse",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.630059,
+    "lon": 12.525282,
+    "straight_km_from_pizzeria": 2.82,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Secchia",
+    "area_nearest": "Madonnina",
+    "comune": "Aprilia",
+    "lat": 41.622722,
+    "lon": 12.576269,
+    "straight_km_from_pizzeria": 2.84,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Varese",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.612822,
+    "lon": 12.512113,
+    "straight_km_from_pizzeria": 2.87,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Verbene",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.589829,
+    "lon": 12.525246,
+    "straight_km_from_pizzeria": 2.88,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Vicenza",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.614777,
+    "lon": 12.512374,
+    "straight_km_from_pizzeria": 2.88,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ravenna",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.608389,
+    "lon": 12.511775,
+    "straight_km_from_pizzeria": 2.89,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pian di Frasso",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.630731,
+    "lon": 12.567866,
+    "straight_km_from_pizzeria": 2.89,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ardeatina",
+    "area_nearest": "Casalazzara",
+    "comune": "Ardea",
+    "lat": 41.615089,
+    "lon": 12.580755,
+    "straight_km_from_pizzeria": 2.9,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Palermo",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.600251,
+    "lon": 12.514178,
+    "straight_km_from_pizzeria": 2.91,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Pervinche",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.590067,
+    "lon": 12.524023,
+    "straight_km_from_pizzeria": 2.92,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pescara",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.604398,
+    "lon": 12.51223,
+    "straight_km_from_pizzeria": 2.92,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Girasoli",
+    "area_nearest": "Valle Carniera",
+    "comune": "Ardea",
+    "lat": 41.585984,
+    "lon": 12.532382,
+    "straight_km_from_pizzeria": 2.94,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ragusa",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.607009,
+    "lon": 12.511413,
+    "straight_km_from_pizzeria": 2.94,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Ricini",
+    "area_nearest": "Fossignano",
+    "comune": "Ardea",
+    "lat": 41.584215,
+    "lon": 12.539587,
+    "straight_km_from_pizzeria": 2.95,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pian di Frasso",
+    "area_nearest": "Madonnina",
+    "comune": "Aprilia",
+    "lat": 41.629777,
+    "lon": 12.570847,
+    "straight_km_from_pizzeria": 2.97,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pratica di Mare",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.600842,
+    "lon": 12.51305,
+    "straight_km_from_pizzeria": 2.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Quadrifoglio",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.587739,
+    "lon": 12.527401,
+    "straight_km_from_pizzeria": 2.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Livorno",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.609315,
+    "lon": 12.51075,
+    "straight_km_from_pizzeria": 2.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Zannone",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.616558,
+    "lon": 12.511826,
+    "straight_km_from_pizzeria": 2.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Fiordalisi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.621588,
+    "lon": 12.514111,
+    "straight_km_from_pizzeria": 2.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Strada statale 148 Pontina",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.635153,
+    "lon": 12.559413,
+    "straight_km_from_pizzeria": 2.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Savona",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.613696,
+    "lon": 12.510945,
+    "straight_km_from_pizzeria": 2.98,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Rovigo",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.611789,
+    "lon": 12.51057,
+    "straight_km_from_pizzeria": 2.99,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pompei",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.602032,
+    "lon": 12.512093,
+    "straight_km_from_pizzeria": 3,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Fiordalisi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.625493,
+    "lon": 12.516739,
+    "straight_km_from_pizzeria": 3,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Colli Marini",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.586377,
+    "lon": 12.529192,
+    "straight_km_from_pizzeria": 3.02,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Siena",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.613403,
+    "lon": 12.510424,
+    "straight_km_from_pizzeria": 3.02,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Salerno",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.611255,
+    "lon": 12.509944,
+    "straight_km_from_pizzeria": 3.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Reggio Calabria",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.609173,
+    "lon": 12.509977,
+    "straight_km_from_pizzeria": 3.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bondone",
+    "area_nearest": "Madonnina",
+    "comune": "Aprilia",
+    "lat": 41.629904,
+    "lon": 12.572197,
+    "straight_km_from_pizzeria": 3.05,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Monti di Santa Lucia",
+    "area_nearest": "Fossignano",
+    "comune": "Ardea",
+    "lat": 41.584565,
+    "lon": 12.533727,
+    "straight_km_from_pizzeria": 3.05,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sorrento",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.613044,
+    "lon": 12.509886,
+    "straight_km_from_pizzeria": 3.06,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Felci",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.589697,
+    "lon": 12.521885,
+    "straight_km_from_pizzeria": 3.07,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Padova",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.599463,
+    "lon": 12.512364,
+    "straight_km_from_pizzeria": 3.08,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Miramare",
+    "area_nearest": "Fossignano",
+    "comune": "Ardea",
+    "lat": 41.583424,
+    "lon": 12.536566,
+    "straight_km_from_pizzeria": 3.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Massa Carrara",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.606271,
+    "lon": 12.509641,
+    "straight_km_from_pizzeria": 3.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Casali di Pian di Frasso",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.633847,
+    "lon": 12.566642,
+    "straight_km_from_pizzeria": 3.11,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dell'Acquedotto",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.636493,
+    "lon": 12.533103,
+    "straight_km_from_pizzeria": 3.12,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Parietarie",
+    "area_nearest": "Fossignano",
+    "comune": "Ardea",
+    "lat": 41.582277,
+    "lon": 12.551617,
+    "straight_km_from_pizzeria": 3.14,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Parma",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.599888,
+    "lon": 12.511424,
+    "straight_km_from_pizzeria": 3.14,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Burano",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.616024,
+    "lon": 12.509239,
+    "straight_km_from_pizzeria": 3.16,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Alghero",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.613912,
+    "lon": 12.508748,
+    "straight_km_from_pizzeria": 3.16,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Ortensie",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.62676,
+    "lon": 12.515356,
+    "straight_km_from_pizzeria": 3.17,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Siracusa",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.610914,
+    "lon": 12.508306,
+    "straight_km_from_pizzeria": 3.18,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mantova",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.606809,
+    "lon": 12.508482,
+    "straight_km_from_pizzeria": 3.18,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Narcisi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.62601,
+    "lon": 12.514563,
+    "straight_km_from_pizzeria": 3.18,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Isernia",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.611927,
+    "lon": 12.507985,
+    "straight_km_from_pizzeria": 3.21,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via La Spezia",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.612932,
+    "lon": 12.508092,
+    "straight_km_from_pizzeria": 3.21,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Salò",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.613782,
+    "lon": 12.508016,
+    "straight_km_from_pizzeria": 3.22,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Orchidee",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.629139,
+    "lon": 12.517059,
+    "straight_km_from_pizzeria": 3.22,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Reggio Emilia",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.609542,
+    "lon": 12.507506,
+    "straight_km_from_pizzeria": 3.24,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Lecce",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.6063,
+    "lon": 12.507808,
+    "straight_km_from_pizzeria": 3.25,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sant'Anna",
+    "area_nearest": "Madonnina",
+    "comune": "Ardea",
+    "lat": 41.639388,
+    "lon": 12.542731,
+    "straight_km_from_pizzeria": 3.25,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Gigli",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.626607,
+    "lon": 12.514049,
+    "straight_km_from_pizzeria": 3.25,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Venezia",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.61608,
+    "lon": 12.508027,
+    "straight_km_from_pizzeria": 3.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Trieste",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.61482,
+    "lon": 12.507724,
+    "straight_km_from_pizzeria": 3.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Azalee",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.624827,
+    "lon": 12.512388,
+    "straight_km_from_pizzeria": 3.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Primule",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.585398,
+    "lon": 12.525332,
+    "straight_km_from_pizzeria": 3.28,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Matera",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.604971,
+    "lon": 12.507669,
+    "straight_km_from_pizzeria": 3.28,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pontina Vecchia",
+    "area_nearest": "Casalazzara",
+    "comune": "Aprilia",
+    "lat": 41.626592,
+    "lon": 12.57948,
+    "straight_km_from_pizzeria": 3.29,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Fidenza",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.610362,
+    "lon": 12.506877,
+    "straight_km_from_pizzeria": 3.29,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Murano",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.616407,
+    "lon": 12.507672,
+    "straight_km_from_pizzeria": 3.3,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Monte Pennino",
+    "area_nearest": "Casalazzara",
+    "comune": "Aprilia",
+    "lat": 41.620048,
+    "lon": 12.58414,
+    "straight_km_from_pizzeria": 3.31,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Gorizia",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.606995,
+    "lon": 12.506948,
+    "straight_km_from_pizzeria": 3.31,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Imperia",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.607872,
+    "lon": 12.506815,
+    "straight_km_from_pizzeria": 3.31,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Oderno",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.583726,
+    "lon": 12.528196,
+    "straight_km_from_pizzeria": 3.32,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bassano del Grappa",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.614947,
+    "lon": 12.507027,
+    "straight_km_from_pizzeria": 3.32,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Asteracee",
+    "area_nearest": "Campo Jemini",
+    "comune": "Ardea",
+    "lat": 41.638764,
+    "lon": 12.53453,
+    "straight_km_from_pizzeria": 3.32,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Vicolo Andalo",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.615026,
+    "lon": 12.5068,
+    "straight_km_from_pizzeria": 3.34,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Bellis",
+    "area_nearest": "",
+    "comune": "Ardea",
+    "lat": 41.639504,
+    "lon": 12.537491,
+    "straight_km_from_pizzeria": 3.34,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Lucca",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.605423,
+    "lon": 12.506666,
+    "straight_km_from_pizzeria": 3.35,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Milano",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.603713,
+    "lon": 12.50713,
+    "straight_km_from_pizzeria": 3.35,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Latina",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.606515,
+    "lon": 12.506417,
+    "straight_km_from_pizzeria": 3.36,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Begonie",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.626359,
+    "lon": 12.511964,
+    "straight_km_from_pizzeria": 3.38,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Papaveri",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.630896,
+    "lon": 12.51657,
+    "straight_km_from_pizzeria": 3.38,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Camomille",
+    "area_nearest": "",
+    "comune": "Ardea",
+    "lat": 41.640252,
+    "lon": 12.537872,
+    "straight_km_from_pizzeria": 3.41,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dell'Erica",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.582894,
+    "lon": 12.527645,
+    "straight_km_from_pizzeria": 3.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Treviso",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.613319,
+    "lon": 12.505511,
+    "straight_km_from_pizzeria": 3.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Dalie",
+    "area_nearest": "Viceré",
+    "comune": "Ardea",
+    "lat": 41.63984,
+    "lon": 12.535072,
+    "straight_km_from_pizzeria": 3.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Rose",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.626973,
+    "lon": 12.511897,
+    "straight_km_from_pizzeria": 3.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Gelsomini",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.628451,
+    "lon": 12.513234,
+    "straight_km_from_pizzeria": 3.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Melisse",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.584308,
+    "lon": 12.52415,
+    "straight_km_from_pizzeria": 3.43,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Viole",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.627694,
+    "lon": 12.512382,
+    "straight_km_from_pizzeria": 3.43,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Gerani",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.625648,
+    "lon": 12.510711,
+    "straight_km_from_pizzeria": 3.43,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sassari",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.610887,
+    "lon": 12.505155,
+    "straight_km_from_pizzeria": 3.44,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Taranto",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.608409,
+    "lon": 12.505239,
+    "straight_km_from_pizzeria": 3.44,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cesena",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.609024,
+    "lon": 12.505105,
+    "straight_km_from_pizzeria": 3.44,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Frosinone",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.605952,
+    "lon": 12.505378,
+    "straight_km_from_pizzeria": 3.45,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Limose",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.584037,
+    "lon": 12.524074,
+    "straight_km_from_pizzeria": 3.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Colle Paradiso",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.635931,
+    "lon": 12.522648,
+    "straight_km_from_pizzeria": 3.47,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Mimose",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.626552,
+    "lon": 12.510681,
+    "straight_km_from_pizzeria": 3.48,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Campanule",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.62899,
+    "lon": 12.512916,
+    "straight_km_from_pizzeria": 3.48,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Cave",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.579737,
+    "lon": 12.535714,
+    "straight_km_from_pizzeria": 3.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Grosseto",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.60815,
+    "lon": 12.504337,
+    "straight_km_from_pizzeria": 3.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Zinnie",
+    "area_nearest": "Viceré",
+    "comune": "Ardea",
+    "lat": 41.640475,
+    "lon": 12.533443,
+    "straight_km_from_pizzeria": 3.53,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Pini",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.637767,
+    "lon": 12.525012,
+    "straight_km_from_pizzeria": 3.54,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Margherite",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.628648,
+    "lon": 12.511577,
+    "straight_km_from_pizzeria": 3.55,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Abeti",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.638057,
+    "lon": 12.52535,
+    "straight_km_from_pizzeria": 3.55,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Valli di Santa Lucia",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.57867,
+    "lon": 12.538662,
+    "straight_km_from_pizzeria": 3.57,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Torino",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.611688,
+    "lon": 12.503639,
+    "straight_km_from_pizzeria": 3.57,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Oleandri",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.638573,
+    "lon": 12.525771,
+    "straight_km_from_pizzeria": 3.59,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Trapani",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.612818,
+    "lon": 12.503213,
+    "straight_km_from_pizzeria": 3.61,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Castagni",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.637602,
+    "lon": 12.522557,
+    "straight_km_from_pizzeria": 3.63,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Temi",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.612683,
+    "lon": 12.502605,
+    "straight_km_from_pizzeria": 3.66,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Pordenone",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.614314,
+    "lon": 12.502704,
+    "straight_km_from_pizzeria": 3.67,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Dalie",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.628121,
+    "lon": 12.508771,
+    "straight_km_from_pizzeria": 3.71,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Acque Alte",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.582885,
+    "lon": 12.52077,
+    "straight_km_from_pizzeria": 3.72,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Timo",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.579989,
+    "lon": 12.527175,
+    "straight_km_from_pizzeria": 3.73,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Tulipani",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.628582,
+    "lon": 12.508715,
+    "straight_km_from_pizzeria": 3.74,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Mirti",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.578668,
+    "lon": 12.530712,
+    "straight_km_from_pizzeria": 3.75,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Teramo",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.612628,
+    "lon": 12.50127,
+    "straight_km_from_pizzeria": 3.77,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Primule",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.630446,
+    "lon": 12.509963,
+    "straight_km_from_pizzeria": 3.77,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Ginepro",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.638671,
+    "lon": 12.521602,
+    "straight_km_from_pizzeria": 3.77,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Livenza",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.576221,
+    "lon": 12.545837,
+    "straight_km_from_pizzeria": 3.79,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tarcento",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.591551,
+    "lon": 12.508305,
+    "straight_km_from_pizzeria": 3.8,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Olmi",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.639077,
+    "lon": 12.521643,
+    "straight_km_from_pizzeria": 3.81,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Trento",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.61341,
+    "lon": 12.500792,
+    "straight_km_from_pizzeria": 3.82,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Campo Jemini",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.627662,
+    "lon": 12.506841,
+    "straight_km_from_pizzeria": 3.82,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Crisantemi",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.628055,
+    "lon": 12.507209,
+    "straight_km_from_pizzeria": 3.82,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Udine",
+    "area_nearest": "Nuova Florida",
+    "comune": "Ardea",
+    "lat": 41.615093,
+    "lon": 12.500795,
+    "straight_km_from_pizzeria": 3.84,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Rosmarini",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.578635,
+    "lon": 12.52766,
+    "straight_km_from_pizzeria": 3.85,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Codigoro",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.59101,
+    "lon": 12.507853,
+    "straight_km_from_pizzeria": 3.86,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Glicini",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.630057,
+    "lon": 12.508362,
+    "straight_km_from_pizzeria": 3.86,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Platani",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.641125,
+    "lon": 12.524588,
+    "straight_km_from_pizzeria": 3.88,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bergamo",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.587795,
+    "lon": 12.510656,
+    "straight_km_from_pizzeria": 3.89,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Calle",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.632216,
+    "lon": 12.510062,
+    "straight_km_from_pizzeria": 3.89,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Relitto",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.58413,
+    "lon": 12.514717,
+    "straight_km_from_pizzeria": 3.93,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Lippie",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.583062,
+    "lon": 12.516199,
+    "straight_km_from_pizzeria": 3.94,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Brenta",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.574819,
+    "lon": 12.545622,
+    "straight_km_from_pizzeria": 3.94,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Orti",
+    "area_nearest": "Campo Jemini",
+    "comune": "Pomezia",
+    "lat": 41.633975,
+    "lon": 12.511228,
+    "straight_km_from_pizzeria": 3.94,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Salici",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.640914,
+    "lon": 12.522506,
+    "straight_km_from_pizzeria": 3.95,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Ginestre",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.640494,
+    "lon": 12.521518,
+    "straight_km_from_pizzeria": 3.95,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Poderale",
+    "area_nearest": "Viceré",
+    "comune": "Ardea",
+    "lat": 41.64515,
+    "lon": 12.536842,
+    "straight_km_from_pizzeria": 3.96,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Astura",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.574644,
+    "lon": 12.550142,
+    "straight_km_from_pizzeria": 3.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Dora Riparia",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.574637,
+    "lon": 12.551551,
+    "straight_km_from_pizzeria": 3.98,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Maggiorana",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.581429,
+    "lon": 12.517679,
+    "straight_km_from_pizzeria": 4,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dell'Idrovora",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.595111,
+    "lon": 12.502603,
+    "straight_km_from_pizzeria": 4.02,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Trebbia",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.574422,
+    "lon": 12.540257,
+    "straight_km_from_pizzeria": 4.02,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Nure",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.5744,
+    "lon": 12.540876,
+    "straight_km_from_pizzeria": 4.02,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Marmore",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.574063,
+    "lon": 12.545205,
+    "straight_km_from_pizzeria": 4.03,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo degli Sport",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.574386,
+    "lon": 12.55408,
+    "straight_km_from_pizzeria": 4.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mar dei Sargassi",
+    "area_nearest": "Torvaianica Alta",
+    "comune": "Pomezia",
+    "lat": 41.631503,
+    "lon": 12.506544,
+    "straight_km_from_pizzeria": 4.07,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Dora Baltea",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.57361,
+    "lon": 12.546088,
+    "straight_km_from_pizzeria": 4.08,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Adige",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.57352,
+    "lon": 12.546906,
+    "straight_km_from_pizzeria": 4.09,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Monselice",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.591604,
+    "lon": 12.503904,
+    "straight_km_from_pizzeria": 4.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Chioggia",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.591199,
+    "lon": 12.50426,
+    "straight_km_from_pizzeria": 4.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Adria",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.590779,
+    "lon": 12.504647,
+    "straight_km_from_pizzeria": 4.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Asolo",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.590263,
+    "lon": 12.505096,
+    "straight_km_from_pizzeria": 4.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Grado",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.592015,
+    "lon": 12.503556,
+    "straight_km_from_pizzeria": 4.11,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cervignano",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.592867,
+    "lon": 12.502817,
+    "straight_km_from_pizzeria": 4.11,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Maniago",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.589626,
+    "lon": 12.505565,
+    "straight_km_from_pizzeria": 4.11,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Palmanova",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.589034,
+    "lon": 12.506087,
+    "straight_km_from_pizzeria": 4.11,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cavarzere",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.588009,
+    "lon": 12.507102,
+    "straight_km_from_pizzeria": 4.11,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Monfalcone",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.593268,
+    "lon": 12.502483,
+    "straight_km_from_pizzeria": 4.12,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Santa Monica",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.573156,
+    "lon": 12.543681,
+    "straight_km_from_pizzeria": 4.13,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Salzare",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.579834,
+    "lon": 12.517892,
+    "straight_km_from_pizzeria": 4.14,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Metauro",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.572927,
+    "lon": 12.549304,
+    "straight_km_from_pizzeria": 4.16,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Moletta",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.574353,
+    "lon": 12.53203,
+    "straight_km_from_pizzeria": 4.17,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tanaro",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.57294,
+    "lon": 12.540627,
+    "straight_km_from_pizzeria": 4.18,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Adda",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.572852,
+    "lon": 12.53921,
+    "straight_km_from_pizzeria": 4.2,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Isonzo",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.57252,
+    "lon": 12.547304,
+    "straight_km_from_pizzeria": 4.2,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Taro",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.572558,
+    "lon": 12.544947,
+    "straight_km_from_pizzeria": 4.2,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mestre",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.59184,
+    "lon": 12.501957,
+    "straight_km_from_pizzeria": 4.23,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Borragine",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.577405,
+    "lon": 12.520929,
+    "straight_km_from_pizzeria": 4.23,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Severiana",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.574506,
+    "lon": 12.529005,
+    "straight_km_from_pizzeria": 4.23,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Comacchio",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.591432,
+    "lon": 12.502223,
+    "straight_km_from_pizzeria": 4.24,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Canale",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.573525,
+    "lon": 12.53299,
+    "straight_km_from_pizzeria": 4.24,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tronto",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.572191,
+    "lon": 12.550911,
+    "straight_km_from_pizzeria": 4.25,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mare di Tasman",
+    "area_nearest": "Torvaianica Alta",
+    "comune": "Pomezia",
+    "lat": 41.627705,
+    "lon": 12.501046,
+    "straight_km_from_pizzeria": 4.25,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Lychnis",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.576164,
+    "lon": 12.523242,
+    "straight_km_from_pizzeria": 4.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Acque Basse",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.579207,
+    "lon": 12.516032,
+    "straight_km_from_pizzeria": 4.28,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Mente",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.575444,
+    "lon": 12.524446,
+    "straight_km_from_pizzeria": 4.28,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Treviglio",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.583505,
+    "lon": 12.509431,
+    "straight_km_from_pizzeria": 4.28,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Grano",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.644132,
+    "lon": 12.521887,
+    "straight_km_from_pizzeria": 4.28,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Gaggie",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.647117,
+    "lon": 12.530862,
+    "straight_km_from_pizzeria": 4.3,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Toce",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.571988,
+    "lon": 12.538181,
+    "straight_km_from_pizzeria": 4.31,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Frassini",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.644865,
+    "lon": 12.522931,
+    "straight_km_from_pizzeria": 4.32,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale del Gattopardo",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.573552,
+    "lon": 12.529287,
+    "straight_km_from_pizzeria": 4.33,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Serio",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.571374,
+    "lon": 12.545119,
+    "straight_km_from_pizzeria": 4.33,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Ontani",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.645286,
+    "lon": 12.523644,
+    "straight_km_from_pizzeria": 4.33,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Calicanti",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.64758,
+    "lon": 12.5314,
+    "straight_km_from_pizzeria": 4.33,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Origani",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.57477,
+    "lon": 12.524077,
+    "straight_km_from_pizzeria": 4.37,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo dei Cervi",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.573287,
+    "lon": 12.528589,
+    "straight_km_from_pizzeria": 4.37,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale della Nuova California",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.571241,
+    "lon": 12.539935,
+    "straight_km_from_pizzeria": 4.37,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Alatri",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.578454,
+    "lon": 12.51553,
+    "straight_km_from_pizzeria": 4.38,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dell'Orsetto",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.573431,
+    "lon": 12.527704,
+    "straight_km_from_pizzeria": 4.38,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Scrivia",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.571599,
+    "lon": 12.536563,
+    "straight_km_from_pizzeria": 4.38,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Foglia",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.570861,
+    "lon": 12.547436,
+    "straight_km_from_pizzeria": 4.38,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ombrone",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.570853,
+    "lon": 12.548123,
+    "straight_km_from_pizzeria": 4.39,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Pantelleria",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.584414,
+    "lon": 12.506511,
+    "straight_km_from_pizzeria": 4.4,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Fiastra",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.571969,
+    "lon": 12.532673,
+    "straight_km_from_pizzeria": 4.41,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Eucalipti",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.647036,
+    "lon": 12.526645,
+    "straight_km_from_pizzeria": 4.41,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Tigli",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.645847,
+    "lon": 12.522956,
+    "straight_km_from_pizzeria": 4.41,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cincillà",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.572485,
+    "lon": 12.529817,
+    "straight_km_from_pizzeria": 4.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sicilia",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.583152,
+    "lon": 12.507693,
+    "straight_km_from_pizzeria": 4.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Lipari",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.583234,
+    "lon": 12.50756,
+    "straight_km_from_pizzeria": 4.42,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Amaseno",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.577394,
+    "lon": 12.516191,
+    "straight_km_from_pizzeria": 4.44,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ischia",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.582363,
+    "lon": 12.508327,
+    "straight_km_from_pizzeria": 4.44,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Reno",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.570382,
+    "lon": 12.544817,
+    "straight_km_from_pizzeria": 4.44,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Forlì",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.602331,
+    "lon": 12.494015,
+    "straight_km_from_pizzeria": 4.45,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Oglio",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.570195,
+    "lon": 12.54361,
+    "straight_km_from_pizzeria": 4.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Arpino",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.57688,
+    "lon": 12.516673,
+    "straight_km_from_pizzeria": 4.47,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Idrobate",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.573352,
+    "lon": 12.525302,
+    "straight_km_from_pizzeria": 4.47,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sele",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.570902,
+    "lon": 12.557453,
+    "straight_km_from_pizzeria": 4.47,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Procellaria",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.572868,
+    "lon": 12.526265,
+    "straight_km_from_pizzeria": 4.49,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Piave",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.570078,
+    "lon": 12.540974,
+    "straight_km_from_pizzeria": 4.49,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Gardenie",
+    "area_nearest": "Santa Procula",
+    "comune": "Pomezia",
+    "lat": 41.649299,
+    "lon": 12.532496,
+    "straight_km_from_pizzeria": 4.49,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Arnara",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.575935,
+    "lon": 12.517921,
+    "straight_km_from_pizzeria": 4.5,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Orba",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.56993,
+    "lon": 12.542931,
+    "straight_km_from_pizzeria": 4.5,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Lecci",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.645416,
+    "lon": 12.519676,
+    "straight_km_from_pizzeria": 4.5,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Koala",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.571767,
+    "lon": 12.529362,
+    "straight_km_from_pizzeria": 4.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Ontani",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.574407,
+    "lon": 12.521088,
+    "straight_km_from_pizzeria": 4.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sardegna",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.583278,
+    "lon": 12.506017,
+    "straight_km_from_pizzeria": 4.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Aceri",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.646333,
+    "lon": 12.521623,
+    "straight_km_from_pizzeria": 4.51,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Acuto",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.57558,
+    "lon": 12.518273,
+    "straight_km_from_pizzeria": 4.52,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Giovanni Falcone e Paolo Borsellino",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.57102,
+    "lon": 12.532522,
+    "straight_km_from_pizzeria": 4.52,
+    "zone": "inside",
+    "alt_names": "Largo Nuova California"
+  },
+  {
+    "street": "Via Trigno",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.570079,
+    "lon": 12.554591,
+    "straight_km_from_pizzeria": 4.52,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Anagni",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.575231,
+    "lon": 12.518592,
+    "straight_km_from_pizzeria": 4.53,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Arrone",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.570253,
+    "lon": 12.556543,
+    "straight_km_from_pizzeria": 4.53,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ventotene",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.581177,
+    "lon": 12.50811,
+    "straight_km_from_pizzeria": 4.54,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Albegna",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569829,
+    "lon": 12.554359,
+    "straight_km_from_pizzeria": 4.54,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Arce",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.574913,
+    "lon": 12.51897,
+    "straight_km_from_pizzeria": 4.55,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Parco",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569988,
+    "lon": 12.536448,
+    "straight_km_from_pizzeria": 4.56,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cecina",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569587,
+    "lon": 12.553686,
+    "straight_km_from_pizzeria": 4.56,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ofanto",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569638,
+    "lon": 12.554742,
+    "straight_km_from_pizzeria": 4.57,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Fino",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569543,
+    "lon": 12.554147,
+    "straight_km_from_pizzeria": 4.57,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Betulle",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.647438,
+    "lon": 12.522941,
+    "straight_km_from_pizzeria": 4.57,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Lambro",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569855,
+    "lon": 12.535749,
+    "straight_km_from_pizzeria": 4.58,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bradano",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569603,
+    "lon": 12.555206,
+    "straight_km_from_pizzeria": 4.58,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Arezzo",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.577269,
+    "lon": 12.51336,
+    "straight_km_from_pizzeria": 4.59,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ascoli Piceno",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.576152,
+    "lon": 12.515493,
+    "straight_km_from_pizzeria": 4.59,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Castori",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.57241,
+    "lon": 12.524513,
+    "straight_km_from_pizzeria": 4.59,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Misa",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569167,
+    "lon": 12.553779,
+    "straight_km_from_pizzeria": 4.61,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Selva Piana",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.638854,
+    "lon": 12.506353,
+    "straight_km_from_pizzeria": 4.61,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale San Lorenzo",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569789,
+    "lon": 12.533997,
+    "straight_km_from_pizzeria": 4.62,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ancona",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.577359,
+    "lon": 12.512655,
+    "straight_km_from_pizzeria": 4.62,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Vicolo del Tarabuso",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.571755,
+    "lon": 12.525536,
+    "straight_km_from_pizzeria": 4.62,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Nera",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.56882,
+    "lon": 12.550204,
+    "straight_km_from_pizzeria": 4.62,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Lontra",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.570864,
+    "lon": 12.528642,
+    "straight_km_from_pizzeria": 4.63,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Po",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.5688,
+    "lon": 12.542003,
+    "straight_km_from_pizzeria": 4.63,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Velino",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568702,
+    "lon": 12.549361,
+    "straight_km_from_pizzeria": 4.63,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ronco",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569112,
+    "lon": 12.554856,
+    "straight_km_from_pizzeria": 4.63,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Como",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.586836,
+    "lon": 12.500378,
+    "straight_km_from_pizzeria": 4.64,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Lune",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.578779,
+    "lon": 12.509836,
+    "straight_km_from_pizzeria": 4.64,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Alassio",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.575672,
+    "lon": 12.515197,
+    "straight_km_from_pizzeria": 4.64,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Aso",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568724,
+    "lon": 12.540059,
+    "straight_km_from_pizzeria": 4.65,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Brindisi",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.584767,
+    "lon": 12.502064,
+    "straight_km_from_pizzeria": 4.66,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Brescia",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.583803,
+    "lon": 12.503099,
+    "straight_km_from_pizzeria": 4.66,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cagliari",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.585699,
+    "lon": 12.501062,
+    "straight_km_from_pizzeria": 4.66,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Asteroidi",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.578843,
+    "lon": 12.509394,
+    "straight_km_from_pizzeria": 4.66,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Castagnetta",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.649251,
+    "lon": 12.525922,
+    "straight_km_from_pizzeria": 4.66,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Lungomare degli Ardeatini",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.590946,
+    "lon": 12.496619,
+    "straight_km_from_pizzeria": 4.67,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Marte",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.577962,
+    "lon": 12.510634,
+    "straight_km_from_pizzeria": 4.67,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Alessandria",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.576017,
+    "lon": 12.514025,
+    "straight_km_from_pizzeria": 4.67,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Motacilla",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.571502,
+    "lon": 12.524886,
+    "straight_km_from_pizzeria": 4.67,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tirino",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568813,
+    "lon": 12.537767,
+    "straight_km_from_pizzeria": 4.67,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Tavo",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568663,
+    "lon": 12.553948,
+    "straight_km_from_pizzeria": 4.67,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Favorita",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.569194,
+    "lon": 12.557976,
+    "straight_km_from_pizzeria": 4.67,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bolzano",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.591861,
+    "lon": 12.49588,
+    "straight_km_from_pizzeria": 4.68,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Comete",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.578828,
+    "lon": 12.509016,
+    "straight_km_from_pizzeria": 4.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Nettuno",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.578103,
+    "lon": 12.510114,
+    "straight_km_from_pizzeria": 4.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza del Sole",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.578351,
+    "lon": 12.509894,
+    "straight_km_from_pizzeria": 4.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Venere",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.577477,
+    "lon": 12.511232,
+    "straight_km_from_pizzeria": 4.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Manfredonia",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.580234,
+    "lon": 12.507,
+    "straight_km_from_pizzeria": 4.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Teverone",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568391,
+    "lon": 12.552439,
+    "straight_km_from_pizzeria": 4.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bisenzio",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568617,
+    "lon": 12.554687,
+    "straight_km_from_pizzeria": 4.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tenna",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568668,
+    "lon": 12.555132,
+    "straight_km_from_pizzeria": 4.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Aniene",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568231,
+    "lon": 12.548912,
+    "straight_km_from_pizzeria": 4.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Campobasso",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.587581,
+    "lon": 12.499013,
+    "straight_km_from_pizzeria": 4.69,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Tevere",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.56808,
+    "lon": 12.548284,
+    "straight_km_from_pizzeria": 4.69,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Caserta",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.588525,
+    "lon": 12.497999,
+    "straight_km_from_pizzeria": 4.7,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Chieti",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.592675,
+    "lon": 12.495069,
+    "straight_km_from_pizzeria": 4.7,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mercurio",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.577357,
+    "lon": 12.510958,
+    "straight_km_from_pizzeria": 4.7,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Giove",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.577632,
+    "lon": 12.510503,
+    "straight_km_from_pizzeria": 4.7,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bari",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.580536,
+    "lon": 12.506368,
+    "straight_km_from_pizzeria": 4.7,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Asti",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.58076,
+    "lon": 12.506002,
+    "straight_km_from_pizzeria": 4.7,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Arno",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568316,
+    "lon": 12.553157,
+    "straight_km_from_pizzeria": 4.7,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Brembo",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568348,
+    "lon": 12.539582,
+    "straight_km_from_pizzeria": 4.7,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Lavagna",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568069,
+    "lon": 12.544457,
+    "straight_km_from_pizzeria": 4.7,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Fano",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.593308,
+    "lon": 12.494776,
+    "straight_km_from_pizzeria": 4.7,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Sulmona",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.592564,
+    "lon": 12.495031,
+    "straight_km_from_pizzeria": 4.71,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Avezzano",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.59235,
+    "lon": 12.495151,
+    "straight_km_from_pizzeria": 4.71,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ortona",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.592664,
+    "lon": 12.494926,
+    "straight_km_from_pizzeria": 4.71,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Caltanissetta",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.586455,
+    "lon": 12.4997,
+    "straight_km_from_pizzeria": 4.71,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Saturno",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.578488,
+    "lon": 12.509098,
+    "straight_km_from_pizzeria": 4.71,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Agrigento",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.574903,
+    "lon": 12.515295,
+    "straight_km_from_pizzeria": 4.71,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Catania",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.58925,
+    "lon": 12.497235,
+    "straight_km_from_pizzeria": 4.72,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Recanati",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.591067,
+    "lon": 12.495899,
+    "straight_km_from_pizzeria": 4.72,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Sialia",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.571219,
+    "lon": 12.524105,
+    "straight_km_from_pizzeria": 4.72,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Belluno",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.580918,
+    "lon": 12.505532,
+    "straight_km_from_pizzeria": 4.72,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Urano",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.577496,
+    "lon": 12.510188,
+    "straight_km_from_pizzeria": 4.73,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Aosta",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.574723,
+    "lon": 12.515288,
+    "straight_km_from_pizzeria": 4.73,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Salto",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568474,
+    "lon": 12.535963,
+    "straight_km_from_pizzeria": 4.73,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Esino",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.568197,
+    "lon": 12.555221,
+    "straight_km_from_pizzeria": 4.73,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Catanzaro",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.590409,
+    "lon": 12.49602,
+    "straight_km_from_pizzeria": 4.74,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Plutone",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.577104,
+    "lon": 12.510655,
+    "straight_km_from_pizzeria": 4.74,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Benevento",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.581354,
+    "lon": 12.504695,
+    "straight_km_from_pizzeria": 4.74,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sesia",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.567691,
+    "lon": 12.543939,
+    "straight_km_from_pizzeria": 4.74,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Terra",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.576775,
+    "lon": 12.511118,
+    "straight_km_from_pizzeria": 4.75,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Nibbio",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.56883,
+    "lon": 12.532517,
+    "straight_km_from_pizzeria": 4.75,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bologna",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.593955,
+    "lon": 12.493544,
+    "straight_km_from_pizzeria": 4.76,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Avellino",
+    "area_nearest": "La Marina",
+    "comune": "Ardea",
+    "lat": 41.580027,
+    "lon": 12.506041,
+    "straight_km_from_pizzeria": 4.76,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Lungomare Planetario",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.577518,
+    "lon": 12.509713,
+    "straight_km_from_pizzeria": 4.76,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ticino",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.567619,
+    "lon": 12.54106,
+    "straight_km_from_pizzeria": 4.76,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cremona",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.592695,
+    "lon": 12.494175,
+    "straight_km_from_pizzeria": 4.77,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mincio",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.567682,
+    "lon": 12.539591,
+    "straight_km_from_pizzeria": 4.77,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale dei Tassi",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.571073,
+    "lon": 12.522981,
+    "straight_km_from_pizzeria": 4.78,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Liri",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.567335,
+    "lon": 12.54864,
+    "straight_km_from_pizzeria": 4.78,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Vasto",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.593003,
+    "lon": 12.493785,
+    "straight_km_from_pizzeria": 4.78,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Villaggio Galatea",
+    "area_nearest": "Sabbie d'Oro",
+    "comune": "Ardea",
+    "lat": 41.576042,
+    "lon": 12.511435,
+    "straight_km_from_pizzeria": 4.79,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bormida",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.567321,
+    "lon": 12.54208,
+    "straight_km_from_pizzeria": 4.79,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Stura",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.567341,
+    "lon": 12.54116,
+    "straight_km_from_pizzeria": 4.79,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Senigallia",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.593351,
+    "lon": 12.493516,
+    "straight_km_from_pizzeria": 4.79,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Amalfi",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.573556,
+    "lon": 12.516225,
+    "straight_km_from_pizzeria": 4.8,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Cinciarella",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.570448,
+    "lon": 12.524118,
+    "straight_km_from_pizzeria": 4.8,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Posada",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.567203,
+    "lon": 12.55014,
+    "straight_km_from_pizzeria": 4.8,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Selva Verde",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.639486,
+    "lon": 12.503979,
+    "straight_km_from_pizzeria": 4.8,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Canarini",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.570017,
+    "lon": 12.525442,
+    "straight_km_from_pizzeria": 4.81,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Enna",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.59554,
+    "lon": 12.492065,
+    "straight_km_from_pizzeria": 4.81,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo delle Volpi",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.571029,
+    "lon": 12.521997,
+    "straight_km_from_pizzeria": 4.82,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Pettirosso",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.569021,
+    "lon": 12.528733,
+    "straight_km_from_pizzeria": 4.82,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Ermellini",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.569458,
+    "lon": 12.527138,
+    "straight_km_from_pizzeria": 4.82,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mucone",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566955,
+    "lon": 12.549807,
+    "straight_km_from_pizzeria": 4.82,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Ginepri",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.572028,
+    "lon": 12.518847,
+    "straight_km_from_pizzeria": 4.83,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo Vittime delle Foibe",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.567696,
+    "lon": 12.535032,
+    "straight_km_from_pizzeria": 4.83,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cosenza",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.590044,
+    "lon": 12.495015,
+    "straight_km_from_pizzeria": 4.84,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Flumendosa",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566786,
+    "lon": 12.546027,
+    "straight_km_from_pizzeria": 4.84,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Lepri",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.570827,
+    "lon": 12.521741,
+    "straight_km_from_pizzeria": 4.85,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Anapo",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566679,
+    "lon": 12.546431,
+    "straight_km_from_pizzeria": 4.85,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Liscoi",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566741,
+    "lon": 12.550817,
+    "straight_km_from_pizzeria": 4.85,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cuneo",
+    "area_nearest": "Centro Regina",
+    "comune": "Ardea",
+    "lat": 41.593876,
+    "lon": 12.492384,
+    "straight_km_from_pizzeria": 4.85,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Pinguino",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.567608,
+    "lon": 12.533273,
+    "straight_km_from_pizzeria": 4.87,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mogoro",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566518,
+    "lon": 12.548174,
+    "straight_km_from_pizzeria": 4.87,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo della Moletta",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.57056,
+    "lon": 12.521553,
+    "straight_km_from_pizzeria": 4.88,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sile",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566709,
+    "lon": 12.539673,
+    "straight_km_from_pizzeria": 4.88,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Fosso",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.570579,
+    "lon": 12.521125,
+    "straight_km_from_pizzeria": 4.89,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Tagliamento",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.56627,
+    "lon": 12.54789,
+    "straight_km_from_pizzeria": 4.89,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Coghinas",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566316,
+    "lon": 12.547648,
+    "straight_km_from_pizzeria": 4.89,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Alcantara",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566223,
+    "lon": 12.546925,
+    "straight_km_from_pizzeria": 4.9,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Gru",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.569713,
+    "lon": 12.523093,
+    "straight_km_from_pizzeria": 4.91,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Mannu",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566177,
+    "lon": 12.548133,
+    "straight_km_from_pizzeria": 4.91,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Savuto",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566244,
+    "lon": 12.550491,
+    "straight_km_from_pizzeria": 4.91,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Starne",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.572771,
+    "lon": 12.514826,
+    "straight_km_from_pizzeria": 4.93,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Garigliano",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566081,
+    "lon": 12.551946,
+    "straight_km_from_pizzeria": 4.93,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Aironi",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.572009,
+    "lon": 12.515667,
+    "straight_km_from_pizzeria": 4.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Fringuello",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.568397,
+    "lon": 12.525559,
+    "straight_km_from_pizzeria": 4.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Falco",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566485,
+    "lon": 12.534766,
+    "straight_km_from_pizzeria": 4.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Eucalipti",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.565621,
+    "lon": 12.546718,
+    "straight_km_from_pizzeria": 4.97,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Capinere",
+    "area_nearest": "Lido di Lollia",
+    "comune": "Ardea",
+    "lat": 41.567732,
+    "lon": 12.527611,
+    "straight_km_from_pizzeria": 4.98,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Oliena",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.565516,
+    "lon": 12.548466,
+    "straight_km_from_pizzeria": 4.98,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Acacie",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.651041,
+    "lon": 12.521817,
+    "straight_km_from_pizzeria": 4.98,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Fagiani",
+    "area_nearest": "Porto Rutulo",
+    "comune": "Ardea",
+    "lat": 41.571321,
+    "lon": 12.516581,
+    "straight_km_from_pizzeria": 4.99,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Tirso",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.5654,
+    "lon": 12.54698,
+    "straight_km_from_pizzeria": 4.99,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Boschetto",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.640818,
+    "lon": 12.502558,
+    "straight_km_from_pizzeria": 4.99,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Serchio",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.565346,
+    "lon": 12.543881,
+    "straight_km_from_pizzeria": 5,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Isalle",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.565365,
+    "lon": 12.548103,
+    "straight_km_from_pizzeria": 5,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Visoni",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.568443,
+    "lon": 12.524054,
+    "straight_km_from_pizzeria": 5.01,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Macao",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566111,
+    "lon": 12.534862,
+    "straight_km_from_pizzeria": 5.01,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Pernici",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.566184,
+    "lon": 12.534228,
+    "straight_km_from_pizzeria": 5.01,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dello Scricciolo",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.56767,
+    "lon": 12.526416,
+    "straight_km_from_pizzeria": 5.02,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cedrino",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.565133,
+    "lon": 12.546622,
+    "straight_km_from_pizzeria": 5.02,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Donatello",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.645571,
+    "lon": 12.508771,
+    "straight_km_from_pizzeria": 5.02,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Andrea Pisano",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.644502,
+    "lon": 12.507146,
+    "straight_km_from_pizzeria": 5.02,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Colombe",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.570574,
+    "lon": 12.517533,
+    "straight_km_from_pizzeria": 5.03,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Anitre",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.570076,
+    "lon": 12.518581,
+    "straight_km_from_pizzeria": 5.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo dei Delfini",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.57008,
+    "lon": 12.518562,
+    "straight_km_from_pizzeria": 5.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Meduse",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.565423,
+    "lon": 12.53779,
+    "straight_km_from_pizzeria": 5.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sacco",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.56525,
+    "lon": 12.552925,
+    "straight_km_from_pizzeria": 5.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Sangro",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.565073,
+    "lon": 12.553092,
+    "straight_km_from_pizzeria": 5.06,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Bouganville",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.564908,
+    "lon": 12.551267,
+    "straight_km_from_pizzeria": 5.06,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Murene",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.565116,
+    "lon": 12.537642,
+    "straight_km_from_pizzeria": 5.07,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Aquile",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.569271,
+    "lon": 12.519308,
+    "straight_km_from_pizzeria": 5.09,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza dei Cigni",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.569154,
+    "lon": 12.519523,
+    "straight_km_from_pizzeria": 5.09,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Agri",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.564911,
+    "lon": 12.555458,
+    "straight_km_from_pizzeria": 5.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Bulweria",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.56792,
+    "lon": 12.52269,
+    "straight_km_from_pizzeria": 5.11,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Folaghe",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.568586,
+    "lon": 12.520249,
+    "straight_km_from_pizzeria": 5.12,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza Piccola Capri",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.567778,
+    "lon": 12.522355,
+    "straight_km_from_pizzeria": 5.13,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Marro",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.564351,
+    "lon": 12.552847,
+    "straight_km_from_pizzeria": 5.13,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Volturno",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.564258,
+    "lon": 12.553247,
+    "straight_km_from_pizzeria": 5.15,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Basento",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.564397,
+    "lon": 12.556,
+    "straight_km_from_pizzeria": 5.16,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Condor",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.567776,
+    "lon": 12.52129,
+    "straight_km_from_pizzeria": 5.17,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Prunella",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.567485,
+    "lon": 12.521781,
+    "straight_km_from_pizzeria": 5.18,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Chienti",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.563958,
+    "lon": 12.552706,
+    "straight_km_from_pizzeria": 5.18,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Sparvieri",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.565388,
+    "lon": 12.529242,
+    "straight_km_from_pizzeria": 5.19,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Berte",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.565242,
+    "lon": 12.530098,
+    "straight_km_from_pizzeria": 5.19,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Martin Pescatore",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.566859,
+    "lon": 12.523728,
+    "straight_km_from_pizzeria": 5.19,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Rotonda",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.564281,
+    "lon": 12.535985,
+    "straight_km_from_pizzeria": 5.19,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Pavone",
+    "area_nearest": "Lido di Lollia",
+    "comune": "Ardea",
+    "lat": 41.566106,
+    "lon": 12.525769,
+    "straight_km_from_pizzeria": 5.2,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Crati",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.564038,
+    "lon": 12.555799,
+    "straight_km_from_pizzeria": 5.2,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Nespoli",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.563491,
+    "lon": 12.546506,
+    "straight_km_from_pizzeria": 5.2,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Quaglie",
+    "area_nearest": "Lido di Lollia",
+    "comune": "Ardea",
+    "lat": 41.565593,
+    "lon": 12.527133,
+    "straight_km_from_pizzeria": 5.22,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Cardellini",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.566951,
+    "lon": 12.522275,
+    "straight_km_from_pizzeria": 5.22,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Delfini",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.566368,
+    "lon": 12.523452,
+    "straight_km_from_pizzeria": 5.24,
+    "zone": "inside",
+    "alt_names": "Via dei Gabbiani"
+  },
+  {
+    "street": "Via Neto",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.563673,
+    "lon": 12.555803,
+    "straight_km_from_pizzeria": 5.24,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dell'Alcedo",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.567421,
+    "lon": 12.520018,
+    "straight_km_from_pizzeria": 5.25,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Cicogne",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.564852,
+    "lon": 12.528725,
+    "straight_km_from_pizzeria": 5.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Fenicotteri",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.563303,
+    "lon": 12.53864,
+    "straight_km_from_pizzeria": 5.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Cavaliere d'Italia",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.563238,
+    "lon": 12.539329,
+    "straight_km_from_pizzeria": 5.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Pioppi",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.653137,
+    "lon": 12.519827,
+    "straight_km_from_pizzeria": 5.26,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Largo dei Cacciatori",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.566165,
+    "lon": 12.523264,
+    "straight_km_from_pizzeria": 5.27,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Tortore",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.566008,
+    "lon": 12.523287,
+    "straight_km_from_pizzeria": 5.29,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Campo di Carne",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.563603,
+    "lon": 12.559027,
+    "straight_km_from_pizzeria": 5.29,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Mirto",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.654685,
+    "lon": 12.523729,
+    "straight_km_from_pizzeria": 5.29,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Dumetella",
+    "area_nearest": "Piccola Capri",
+    "comune": "Ardea",
+    "lat": 41.566643,
+    "lon": 12.520873,
+    "straight_km_from_pizzeria": 5.3,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Pivieri",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.564574,
+    "lon": 12.528009,
+    "straight_km_from_pizzeria": 5.31,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Germani",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.562767,
+    "lon": 12.539531,
+    "straight_km_from_pizzeria": 5.31,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Moriglione",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.562589,
+    "lon": 12.540556,
+    "straight_km_from_pizzeria": 5.33,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Pavoncella",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.562481,
+    "lon": 12.540543,
+    "straight_km_from_pizzeria": 5.34,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Belvedere",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.563183,
+    "lon": 12.559329,
+    "straight_km_from_pizzeria": 5.34,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degli Usignoli",
+    "area_nearest": "Lido di Lollia",
+    "comune": "Ardea",
+    "lat": 41.565144,
+    "lon": 12.524193,
+    "straight_km_from_pizzeria": 5.35,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dell'Alzavola",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.562315,
+    "lon": 12.54027,
+    "straight_km_from_pizzeria": 5.36,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Ligustri",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.561854,
+    "lon": 12.545844,
+    "straight_km_from_pizzeria": 5.38,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Canapiglia",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.561923,
+    "lon": 12.540562,
+    "straight_km_from_pizzeria": 5.4,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Crocetta",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.648245,
+    "lon": 12.505948,
+    "straight_km_from_pizzeria": 5.4,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Passeri",
+    "area_nearest": "Lido di Lollia",
+    "comune": "Ardea",
+    "lat": 41.564396,
+    "lon": 12.524994,
+    "straight_km_from_pizzeria": 5.41,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Carpa",
+    "area_nearest": "Villaggio Vela Bianca",
+    "comune": "Ardea",
+    "lat": 41.562516,
+    "lon": 12.534161,
+    "straight_km_from_pizzeria": 5.41,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Gazza Marina",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.561602,
+    "lon": 12.540774,
+    "straight_km_from_pizzeria": 5.43,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Marino",
+    "area_nearest": "Villaggio Vela Bianca",
+    "comune": "Ardea",
+    "lat": 41.562314,
+    "lon": 12.533408,
+    "straight_km_from_pizzeria": 5.44,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Rondini",
+    "area_nearest": "Lido di Lollia",
+    "comune": "Ardea",
+    "lat": 41.563902,
+    "lon": 12.525235,
+    "straight_km_from_pizzeria": 5.45,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Lungomare Tor San Lorenzo",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.562508,
+    "lon": 12.531333,
+    "straight_km_from_pizzeria": 5.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Stelle Marine",
+    "area_nearest": "Lido dei Coralli",
+    "comune": "Ardea",
+    "lat": 41.563648,
+    "lon": 12.525747,
+    "straight_km_from_pizzeria": 5.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Cedri",
+    "area_nearest": "Tor San Lorenzo",
+    "comune": "Ardea",
+    "lat": 41.561148,
+    "lon": 12.547008,
+    "straight_km_from_pizzeria": 5.46,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Querce",
+    "area_nearest": "Tre Cannelle",
+    "comune": "Pomezia",
+    "lat": 41.656044,
+    "lon": 12.522019,
+    "straight_km_from_pizzeria": 5.48,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza dell'Alzavola",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.561119,
+    "lon": 12.540307,
+    "straight_km_from_pizzeria": 5.49,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Cavalli Marini",
+    "area_nearest": "Lido dei Coralli",
+    "comune": "Ardea",
+    "lat": 41.563348,
+    "lon": 12.524883,
+    "straight_km_from_pizzeria": 5.52,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Coralli",
+    "area_nearest": "Lido dei Coralli",
+    "comune": "Ardea",
+    "lat": 41.562869,
+    "lon": 12.526502,
+    "straight_km_from_pizzeria": 5.53,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Nautilo",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.562452,
+    "lon": 12.528311,
+    "straight_km_from_pizzeria": 5.53,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Ostriche",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.562527,
+    "lon": 12.527319,
+    "straight_km_from_pizzeria": 5.54,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Perle",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.562169,
+    "lon": 12.527331,
+    "straight_km_from_pizzeria": 5.58,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Casali di San Lorenzo",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.56016,
+    "lon": 12.550466,
+    "straight_km_from_pizzeria": 5.58,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Luccio",
+    "area_nearest": "Villaggio Vela Bianca",
+    "comune": "Ardea",
+    "lat": 41.561217,
+    "lon": 12.531639,
+    "straight_km_from_pizzeria": 5.59,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Giovanni Gronchi",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.650116,
+    "lon": 12.505453,
+    "straight_km_from_pizzeria": 5.59,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Foche",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.561892,
+    "lon": 12.527818,
+    "straight_km_from_pizzeria": 5.6,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Generale Luigi Pelloux",
+    "area_nearest": "Viceré",
+    "comune": "Pomezia",
+    "lat": 41.650136,
+    "lon": 12.505059,
+    "straight_km_from_pizzeria": 5.61,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Bacino",
+    "area_nearest": "Villaggio Vela Bianca",
+    "comune": "Ardea",
+    "lat": 41.561027,
+    "lon": 12.531064,
+    "straight_km_from_pizzeria": 5.62,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Lungomare Maga Circe",
+    "area_nearest": "Lido dei Coralli",
+    "comune": "Ardea",
+    "lat": 41.562065,
+    "lon": 12.525378,
+    "straight_km_from_pizzeria": 5.64,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dell'Ippocampo",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.561554,
+    "lon": 12.527813,
+    "straight_km_from_pizzeria": 5.64,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Conchiglie",
+    "area_nearest": "Villaggio Vela Bianca",
+    "comune": "Ardea",
+    "lat": 41.561283,
+    "lon": 12.528672,
+    "straight_km_from_pizzeria": 5.65,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Noccioli",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.560131,
+    "lon": 12.557335,
+    "straight_km_from_pizzeria": 5.65,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via del Narvalo",
+    "area_nearest": "Villaggio Vela Bianca",
+    "comune": "Ardea",
+    "lat": 41.561191,
+    "lon": 12.527851,
+    "straight_km_from_pizzeria": 5.67,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Idre",
+    "area_nearest": "Marina Piccola",
+    "comune": "Ardea",
+    "lat": 41.561446,
+    "lon": 12.526462,
+    "straight_km_from_pizzeria": 5.68,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Monte Cervino",
+    "area_nearest": "Tre Cannelle",
+    "comune": "Pomezia",
+    "lat": 41.659137,
+    "lon": 12.526513,
+    "straight_km_from_pizzeria": 5.68,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Gorgonie",
+    "area_nearest": "Villaggio Vela Bianca",
+    "comune": "Ardea",
+    "lat": 41.560869,
+    "lon": 12.528553,
+    "straight_km_from_pizzeria": 5.69,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Roveri",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.55908,
+    "lon": 12.544815,
+    "straight_km_from_pizzeria": 5.69,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Biffi",
+    "area_nearest": "Villaggio Vela Bianca",
+    "comune": "Ardea",
+    "lat": 41.560393,
+    "lon": 12.528885,
+    "straight_km_from_pizzeria": 5.74,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Robinie",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.558077,
+    "lon": 12.550359,
+    "straight_km_from_pizzeria": 5.81,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via della Quadriga",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.556063,
+    "lon": 12.542993,
+    "straight_km_from_pizzeria": 6.04,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via degl'Ippocastani",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.555953,
+    "lon": 12.550469,
+    "straight_km_from_pizzeria": 6.05,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via dei Cerri",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.555831,
+    "lon": 12.546819,
+    "straight_km_from_pizzeria": 6.05,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Bighe",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.556279,
+    "lon": 12.536739,
+    "straight_km_from_pizzeria": 6.06,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Telemaco",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.55579,
+    "lon": 12.538368,
+    "straight_km_from_pizzeria": 6.1,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Omero",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.555335,
+    "lon": 12.538349,
+    "straight_km_from_pizzeria": 6.15,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Achille",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.555392,
+    "lon": 12.537612,
+    "straight_km_from_pizzeria": 6.15,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Tre Cannelle",
+    "area_nearest": "Tre Cannelle",
+    "comune": "Pomezia",
+    "lat": 41.662545,
+    "lon": 12.522333,
+    "straight_km_from_pizzeria": 6.15,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Penelope",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.555083,
+    "lon": 12.539313,
+    "straight_km_from_pizzeria": 6.17,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ettore",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.554759,
+    "lon": 12.545045,
+    "straight_km_from_pizzeria": 6.17,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ilio",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.554826,
+    "lon": 12.544957,
+    "straight_km_from_pizzeria": 6.17,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Patroclo",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.554787,
+    "lon": 12.540117,
+    "straight_km_from_pizzeria": 6.19,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Anchise",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.555011,
+    "lon": 12.536944,
+    "straight_km_from_pizzeria": 6.2,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Aurelio Peccei",
+    "area_nearest": "Pomezia",
+    "comune": "Pomezia",
+    "lat": 41.660849,
+    "lon": 12.515169,
+    "straight_km_from_pizzeria": 6.2,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Diomede",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.554419,
+    "lon": 12.541493,
+    "straight_km_from_pizzeria": 6.22,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Teseo",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.554141,
+    "lon": 12.545496,
+    "straight_km_from_pizzeria": 6.24,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Nestore",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.554524,
+    "lon": 12.536084,
+    "straight_km_from_pizzeria": 6.26,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Cassandra",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.553982,
+    "lon": 12.539821,
+    "straight_km_from_pizzeria": 6.28,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Piazza Antonio Cederna",
+    "area_nearest": "Pomezia",
+    "comune": "Pomezia",
+    "lat": 41.661135,
+    "lon": 12.513754,
+    "straight_km_from_pizzeria": 6.28,
+    "zone": "edge_500m",
+    "alt_names": "Piazza Itapolis"
+  },
+  {
+    "street": "Via Perù",
+    "area_nearest": "Tre Cannelle",
+    "comune": "Pomezia",
+    "lat": 41.664069,
+    "lon": 12.523657,
+    "straight_km_from_pizzeria": 6.28,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Bolivia",
+    "area_nearest": "Tre Cannelle",
+    "comune": "Pomezia",
+    "lat": 41.663573,
+    "lon": 12.521479,
+    "straight_km_from_pizzeria": 6.28,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ecuba",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.554035,
+    "lon": 12.535201,
+    "straight_km_from_pizzeria": 6.32,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via delle Pinete",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.553439,
+    "lon": 12.547518,
+    "straight_km_from_pizzeria": 6.32,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Lungomare dei Troiani",
+    "area_nearest": "Lido di Tirrenella",
+    "comune": "Ardea",
+    "lat": 41.55351,
+    "lon": 12.534271,
+    "straight_km_from_pizzeria": 6.39,
+    "zone": "inside",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Aiace",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.552847,
+    "lon": 12.543316,
+    "straight_km_from_pizzeria": 6.39,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Menelao",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.552441,
+    "lon": 12.543804,
+    "straight_km_from_pizzeria": 6.43,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Viale Enea",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.552245,
+    "lon": 12.544683,
+    "straight_km_from_pizzeria": 6.45,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Ulisse",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.552221,
+    "lon": 12.540748,
+    "straight_km_from_pizzeria": 6.47,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Agamennone",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.552044,
+    "lon": 12.54574,
+    "straight_km_from_pizzeria": 6.48,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Febo",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.551533,
+    "lon": 12.54464,
+    "straight_km_from_pizzeria": 6.53,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Elena",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.551381,
+    "lon": 12.544255,
+    "straight_km_from_pizzeria": 6.55,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Arianna",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.551389,
+    "lon": 12.540954,
+    "straight_km_from_pizzeria": 6.56,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Priamo",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.55064,
+    "lon": 12.542787,
+    "straight_km_from_pizzeria": 6.64,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Via Didone",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.550482,
+    "lon": 12.539236,
+    "straight_km_from_pizzeria": 6.68,
+    "zone": "edge_500m",
+    "alt_names": ""
+  },
+  {
+    "street": "Lungomare dei Greci",
+    "area_nearest": "Tor San Lorenzo Lido",
+    "comune": "Ardea",
+    "lat": 41.549496,
+    "lon": 12.538817,
+    "straight_km_from_pizzeria": 6.79,
+    "zone": "edge_500m",
+    "alt_names": ""
+  }
+]

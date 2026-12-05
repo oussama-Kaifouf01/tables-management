@@ -13,6 +13,7 @@ import { getMonthlyBookingCounts, PLAN_LIMITS } from '../src/utils/planLimits'
 import { buildReadyTimeSmsMessage, resolveReadyTimeSmsSender } from '../src/services/twilioSmsDiagnostics'
 import { findDeliveryZone, getDeliveryZones } from '../src/utils/deliveryZones'
 import { getDeliveryDistanceMinimumOrder } from '../src/utils/deliveryDistanceMinimums'
+import { matchAltroCheImpastoStreet } from '../src/services/altroCheImpastoStreetMatcher'
 import { buildAgentTemplatePayload } from '../src/services/sheAnswersTemplate'
 import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from '../src/services/sheAnswersTools'
 import {
@@ -141,6 +142,28 @@ test('Altro Che Impasto minimum order follows delivery-distance boundaries', () 
   for (const [distanceKm, expected] of cases) {
     assert.equal(getDeliveryDistanceMinimumOrder(restaurant, distanceKm), expected, `${distanceKm} km`)
   }
+})
+
+test('Altro street list matches articles, comune, and small spelling differences safely', () => {
+  const begonie = matchAltroCheImpastoStreet('Via delle Begonie', 'Campo Jemini')
+  assert.equal(begonie.status, 'unique')
+  if (begonie.status === 'unique') {
+    assert.equal(begonie.match.street, 'Via dei Begonie')
+    assert.equal(begonie.match.comune, 'Pomezia')
+  }
+
+  const albicocchi = matchAltroCheImpastoStreet('Via degli Albicocchi', 'Ardea')
+  assert.equal(albicocchi.status, 'unique')
+  const typo = matchAltroCheImpastoStreet('Via degli Albicoci', 'Ardea')
+  assert.equal(typo.status, 'unique')
+
+  const duplicateInAprilia = matchAltroCheImpastoStreet('Via dei Lillà', 'Aprilia')
+  assert.equal(duplicateInAprilia.status, 'unique')
+  if (duplicateInAprilia.status === 'unique') assert.equal(duplicateInAprilia.match.comune, 'Aprilia')
+  const ambiguousComune = matchAltroCheImpastoStreet('Via dei Lillà', 'Valle Carniera')
+  assert.equal(ambiguousComune.status, 'ambiguous')
+  if (ambiguousComune.status === 'ambiguous') assert.equal(ambiguousComune.alternatives.length, 2)
+  assert.equal(matchAltroCheImpastoStreet('Via totalmente inesistente', 'Ardea').status, 'none')
 })
 
 test('Italian alphanumeric sender IDs are selected only for Italian recipients', () => {
