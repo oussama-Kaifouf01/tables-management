@@ -4,7 +4,10 @@ import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import { useCreatePOSOrder, usePOSOrders } from '@/lib/queries/usePOS'
 import type { POSOrder } from '@/lib/types/pos'
+import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import { POSTerminal } from './POSTerminal'
+import { OrderHistoryDetail } from './POSReportsView'
+import { POSCheckoutModal } from './POSCheckoutModal'
 
 type SlotSettings = {
   intervalMinutes?: number
@@ -55,11 +58,15 @@ export function POSSlotView({ headerActions }: { headerActions?: ReactNode }) {
   })
   const [selling, setSelling] = useState(false)
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null)
+  const [checkoutId, setCheckoutId] = useState<string | null>(null)
+  const currency = usePOSCurrency()
+  const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const createOrder = useCreatePOSOrder()
   const currentSlot = slots.find((slot) => new Date(slot.startAt).getTime() <= now && new Date(slot.endAt).getTime() > now)
   const selected = slots.find((slot) => slot.key === selectedKey) ?? slots[0]
   const ordersBySlot = useMemo(() => new Map(slots.map((slot) => [slot.key, orders.filter((order) => order.slotKey === slot.key && order.status !== 'voided')])), [orders, slots])
   const selectedOrders = selected ? ordersBySlot.get(selected.key) ?? [] : []
+  const selectedOrder = selectedOrders.find((order) => order.documentId === selectedOrderId) ?? null
   const remaining = selected ? Math.max(0, selected.capacity - selectedOrders.length) : 0
   const selectedIsPast = selected ? new Date(selected.endAt).getTime() <= now : false
   useEffect(() => {
@@ -91,16 +98,17 @@ export function POSSlotView({ headerActions }: { headerActions?: ReactNode }) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--color-text-muted)]">Orders in this slot</p>
-        {selectedOrders.length === 0 ? <div className="rounded-xl border border-dashed border-[var(--color-border-subtle)] p-6 text-center"><ShoppingBag className="mx-auto h-7 w-7 text-[var(--color-text-muted)]"/><p className="mt-2 text-sm text-[var(--color-text-muted)]">No orders yet</p></div> : selectedOrders.map((order, index) => <button type="button" key={order.documentId} onClick={() => { setSelectedOrderId(order.documentId); setSelling(true) }} className="mb-2 flex w-full items-center justify-between rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-left hover:border-amber-400"><div><b>#{order.orderLabel ?? order.orderNumber ?? index + 1}</b><p className="text-xs capitalize text-[var(--color-text-muted)]">{order.serviceMode} · {order.status.replace('_', ' ')}</p></div><span className="text-xs">{order.orderItems?.reduce((sum, item) => sum + item.quantity, 0) ?? 0} items</span></button>)}
+        {selectedOrders.length === 0 ? <div className="rounded-xl border border-dashed border-[var(--color-border-subtle)] p-6 text-center"><ShoppingBag className="mx-auto h-7 w-7 text-[var(--color-text-muted)]"/><p className="mt-2 text-sm text-[var(--color-text-muted)]">No orders yet</p></div> : selectedOrders.map((order, index) => { const total = (order.orderItems ?? []).filter((item) => item.status !== 'voided').reduce((sum, item) => sum + item.unitPrice * item.quantity, 0); const paid = (order.payments ?? []).filter((payment) => payment.status === 'completed').reduce((sum, payment) => sum + Number(payment.amount), 0); const state = order.status === 'open' ? 'Open' : paid + 0.009 >= total ? 'Paid' : 'Not paid'; return <button type="button" key={order.documentId} onClick={() => { setSelectedOrderId(order.documentId); setSelling(order.status === 'open') }} className={cn('mb-2 w-full rounded-xl border bg-[var(--color-bg-elevated)] p-3 text-left hover:border-amber-400', selectedOrderId === order.documentId ? 'border-amber-400' : 'border-[var(--color-border-subtle)]')}><div className="flex items-start justify-between gap-2"><div><b>#{order.orderLabel ?? order.orderNumber ?? index + 1}</b><p className="text-xs text-[var(--color-text-muted)]">{(order.orderItems ?? []).filter((item) => item.status !== 'voided').map((item) => `${item.quantity}× ${item.menuItem?.name ?? 'Item'}`).join(' · ') || 'No items yet'}</p></div><span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black uppercase', state === 'Paid' ? 'bg-blue-500/15 text-blue-400' : state === 'Not paid' ? 'bg-red-500/15 text-red-400' : 'bg-green-500/15 text-green-400')}>{state}</span></div></button> })}
       </div>
     </aside>
     <main className="min-w-0 flex-1">
-      {selling ? <POSTerminal tableName={`${selected.label} slot`} serviceMode="counter" showBack onBack={() => setSelling(false)} headerActions={headerActions} slot={selected} orderDocumentId={selectedOrderId} /> : <div className="flex h-full min-h-0 flex-col">
+      {selling ? <POSTerminal tableName={`${selected.label} slot`} serviceMode="counter" showBack onBack={() => { setSelling(false); setSelectedOrderId(null) }} headerActions={headerActions} slot={selected} orderDocumentId={selectedOrderId} /> : selectedOrder && selectedOrder.status !== 'open' ? <div className="h-full min-h-0 p-4"><OrderHistoryDetail order={selectedOrder} money={money} onPay={() => setCheckoutId(selectedOrder.documentId)} onBack={() => setSelectedOrderId(null)} /></div> : <div className="flex h-full min-h-0 flex-col">
         <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] p-4"><div><h2 className="flex items-center gap-2 text-xl font-black"><CalendarClock className="h-6 w-6 text-amber-400"/> Today’s order slots</h2><p className="text-sm text-[var(--color-text-muted)]">Pick a time, then open an order. Capacity updates instantly.</p></div><div className="flex gap-2">{headerActions}</div></div>
         <div ref={slotGridRef} className="grid min-h-0 flex-1 auto-rows-[120px] grid-cols-2 gap-3 overflow-y-auto p-4 lg:grid-cols-3 xl:grid-cols-4">{slots.map((slot) => { const used = ordersBySlot.get(slot.key)?.length ?? 0; const left = Math.max(0, slot.capacity - used); const active = slot.key === selected.key; const past = new Date(slot.endAt).getTime() <= now; const isCurrent = slot.key === currentSlot?.key; return <button type="button" key={slot.key} data-slot-key={slot.key} onClick={() => { setSelectedKey(slot.key); setSelectedOrderId(null); setSelling(false) }} className={cn('relative rounded-2xl border p-4 text-left transition-all', active ? 'border-amber-400 bg-amber-400/10 ring-2 ring-amber-400/20' : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] hover:-translate-y-0.5 hover:border-amber-400/60', left === 0 && 'opacity-70', past && 'opacity-60')}>
           {isCurrent && <><span className="absolute -left-1 bottom-[-6px] top-[-6px] w-1 rounded-full bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.9)]"/><span className="absolute -top-2 left-3 rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-black text-white">NOW</span></>}
           <div className="flex items-start justify-between"><span className="flex items-center gap-2 text-xl font-black">{past ? <LockKeyhole className="h-5 w-5 text-red-400"/> : <Clock3 className="h-5 w-5"/>}{slot.label}</span><span className={cn('rounded-full px-2.5 py-1 text-xs font-black', past ? 'bg-red-500/15 text-red-400' : left ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400')}>{past ? 'Locked' : `${left}/${slot.capacity} left`}</span></div><div className="absolute inset-x-4 bottom-4 h-2 overflow-hidden rounded-full bg-black/20"><div className={cn('h-full rounded-full', left ? 'bg-amber-400' : 'bg-red-500')} style={{ width: `${Math.min(100, (used / slot.capacity) * 100)}%` }}/></div></button> })}</div>
       </div>}
     </main>
+    {checkoutId && <POSCheckoutModal open onClose={() => setCheckoutId(null)} orderDocumentId={checkoutId} />}
   </div>
 }

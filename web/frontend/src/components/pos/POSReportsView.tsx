@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
-import { TrendingUp, DollarSign, Receipt, AlertCircle, Lock, LockOpen, Printer, Ban, RotateCcw, Clock3, ChefHat, ChevronRight, Minus, Plus, Video, WalletCards, PlusCircle, Trash2, Pencil, RefreshCw } from 'lucide-react'
+import { TrendingUp, DollarSign, Receipt, AlertCircle, Lock, LockOpen, Printer, Ban, RotateCcw, Clock3, ChefHat, ChevronLeft, ChevronRight, Minus, Plus, Video, WalletCards, PlusCircle, Trash2, Pencil, RefreshCw } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { Button } from '@/components/ui/Button'
@@ -201,7 +201,7 @@ const EVENT_LABELS: Record<string, string> = {
   ITEM_ADDED: 'Item added', ITEM_MODIFIED: 'Item modified', ITEM_CANCELLED: 'Item cancelled',
 }
 
-function OrderHistoryDetail({ order, money, onPay }: { order: POSOrder; money: (n: number) => string; onPay: () => void }) {
+export function OrderHistoryDetail({ order, money, onPay, onBack }: { order: POSOrder; money: (n: number) => string; onPay: () => void; onBack?: () => void }) {
   const { data: timelineResp, isLoading: timelineLoading, isError: timelineError } = usePOSOrderTimeline(order.documentId)
   const auditTimeline = ((timelineResp as any)?.data ?? []) as any[]
   const timeline = useMemo(() => {
@@ -273,6 +273,7 @@ function OrderHistoryDetail({ order, money, onPay }: { order: POSOrder; money: (
 
   return <div className="min-h-0 overflow-y-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
     <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3">
+      {onBack && <Button variant="secondary" size="sm" onClick={onBack}><ChevronLeft className="h-4 w-4" /> Slots</Button>}
       <div className="mr-auto"><p className="font-bold text-[var(--color-text-primary)]">Order {order.orderLabel ? `#${order.orderLabel}` : order.documentId.slice(-8)}</p><p className="text-xs text-[var(--color-text-muted)]">Opened {format(new Date(order.openedAt), 'HH:mm:ss')} · {order.table?.name ?? 'Counter sale'}</p></div>
       {balance > 0 && order.status !== 'voided' && <Button size="sm" onClick={onPay}>Pay {money(balance)}</Button>}
       {hasPOSPermission('receipts.reprint') && <Button variant="secondary" size="sm" onClick={reprint}><Printer className="h-4 w-4" /> Reprint</Button>}

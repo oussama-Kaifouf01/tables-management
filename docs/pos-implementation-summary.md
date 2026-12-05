@@ -125,6 +125,11 @@ orders on the left. **New order in this slot** creates a separate counter order
 in one action; selecting an existing active order reopens it. Multiple orders
 in one slot therefore remain independent tickets.
 
+Orders listed beside the selected slot show their item summary and an explicit
+**Open**, **Not paid**, or **Paid** state. Selecting an open draft returns to the
+selling controls; selecting a submitted order reuses the standard history
+detail and lifecycle timeline instead of showing the menu editor.
+
 The current slot is marked by a red **NOW** line and the board scrolls to it
 automatically. Elapsed slots remain selectable so their orders can be reviewed,
 but they are visibly locked and cannot accept new orders. The backend enforces
