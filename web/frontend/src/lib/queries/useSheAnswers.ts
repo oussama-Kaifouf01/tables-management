@@ -28,6 +28,7 @@ export interface SheAnswersConversation {
   call_duration_secs: number
   status: string
   call_successful: string
+  callerIdentityVersion?: number
   phoneNumber?: string | null
   linkedBooking?: LinkedBooking
   linkedOrder?: LinkedOrder

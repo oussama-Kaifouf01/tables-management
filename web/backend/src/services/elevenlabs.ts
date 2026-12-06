@@ -8,12 +8,12 @@ function getHeaders() {
   };
 }
 
-async function elRequest(method: string, path: string, body?: unknown): Promise<any> {
+async function elRequest(method: string, path: string, body?: unknown, timeoutMs = 30_000): Promise<any> {
   const res = await fetch(`${BASE_URL}${path}`, {
     method,
     headers: getHeaders(),
     body: body !== undefined ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     const text = await res.text();
@@ -42,6 +42,7 @@ export interface ElevenLabsServerTool {
     description: string;
     required: boolean;
     constantValue?: string;
+    dynamicVariable?: string;
   }>;
 }
 
@@ -100,7 +101,9 @@ function serverToolToWebhookToolConfig(tool: ElevenLabsServerTool): ElevenLabsWe
   const properties = Object.fromEntries(
     params.map((param) => [param.name, param.constantValue !== undefined
       ? { type: param.type, constant_value: param.constantValue }
-      : { type: param.type, description: param.description }]),
+      : param.dynamicVariable
+        ? { type: param.type, dynamic_variable: param.dynamicVariable }
+        : { type: param.type, description: param.description }]),
   );
   const required = params.filter((param) => param.required).map((param) => param.name);
 
@@ -348,8 +351,9 @@ export async function listConversations(
 
 export async function getConversationTranscript(
   conversationId: string,
+  timeoutMs = 30_000,
 ): Promise<ElevenLabsConversationDetail> {
-  return elRequest('GET', `/convai/conversations/${conversationId}`);
+  return elRequest('GET', `/convai/conversations/${conversationId}`, undefined, timeoutMs);
 }
 
 // ----------------------------------------------------------------

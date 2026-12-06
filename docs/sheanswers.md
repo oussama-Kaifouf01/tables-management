@@ -82,3 +82,20 @@ When scheduled orders fail, first check:
 3. `create_order` request `time` format.
 4. `preOrderItems` type and contents.
 
+
+## Caller identity rollout (December 2026)
+
+New phone orders/reservations store `metadata.sheAnswersCall` separately from `guest.phone`:
+`conversationId`, provider-derived `callerId`, the submitted `contactPhone`, verification `status`, and `version: 1`.
+The original contact remains available for callbacks, delivery and SMS. Caller identity is obtained from ElevenLabs conversation details after checking the owning agent; a number spoken to the agent never becomes caller ID. Missing/private caller IDs display as unavailable. Provider failures do not block orders; they leave the identity pending, and history independently fetches the caller metadata.
+
+The first backend startup saves a persistent activation timestamp in Strapi's core store. Only conversations starting after that timestamp use caller-only history and exact conversation ID links. No historical records are rewritten. Older history retains its existing display logic.
+
+Rollout order:
+
+1. Deploy backend and frontend.
+2. With `STRAPI_API_TOKEN` and `ELEVENLABS_SECRET_KEY` in the environment, run `node web/backend/scripts/bind-sheanswers-conversation-id.mjs` to inspect the tool-only migration.
+3. Run the same command with `--apply`. It only patches existing create-order/create-booking tool request schemas to bind `conversationId` to ElevenLabs' `system__conversation_id`; it never writes agent configuration. It verifies agent configuration fingerprints afterward. Custom tool instructions remain unchanged. Unsupported inline tools are reported before any writes.
+4. Make a new test call, give a contact number different from the caller number, and verify Call History shows caller ID while Orders displays both numbers.
+
+Do not use agent sync or provisioning to perform this rollout: those broader operations can replace custom prompts. The fix intentionally does not alter restaurant prompts or conversational instructions. `SHEANSWERS_API_URL` can override the production API destination for staging migrations.

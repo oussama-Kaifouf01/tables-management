@@ -61,8 +61,25 @@ jobs:
           tags: ghcr.io/oussama-kaifouf01/tables-management-frontend:latest
           build-args: |
             VITE_API_URL=http://isk0okwgw0o888440cssskwg.31.97.56.24.sslip.io/api
-      - name: Trigger Coolify deploy
+      - name: Deploy and wait for Coolify
+        timeout-minutes: 15
+        env:
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
         run: |
-          curl --fail --silent --show-error -X POST \
-            -H "Authorization: Bearer ${{ secrets.COOLIFY_TOKEN }}" \
-            "http://31.97.56.24:8000/api/v1/deploy?uuid=isw4oocg4sow0ogcks8o8cwc&force=true"
+          curl --fail --silent --show-error --max-time 30 -X POST \
+            -H "Authorization: Bearer $COOLIFY_TOKEN" \
+            "http://31.97.56.24:8000/api/v1/deploy?uuid=isw4oocg4sow0ogcks8o8cwc&force=true" > /tmp/coolify-deployment.json
+          deployment_uuid=$(jq -er '.deployments[0].deployment_uuid' /tmp/coolify-deployment.json)
+          for attempt in $(seq 1 60); do
+            status=$(curl --fail --silent --show-error --max-time 15 \
+              -H "Authorization: Bearer $COOLIFY_TOKEN" \
+              "http://31.97.56.24:8000/api/v1/deployments/$deployment_uuid" | jq -er '.status')
+            echo "Coolify deployment $deployment_uuid: $status"
+            case "$status" in
+              finished) exit 0 ;;
+              failed|cancelled*) exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Coolify deployment did not finish within the verification window."
+          exit 1

@@ -199,3 +199,30 @@ test('users without platform access stay in the restaurant workspace', async ({ 
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Platform admin workspace' })).toHaveCount(0)
 })
+
+test('Call History keeps caller ID separate from contact numbers and withheld callers', async ({ page }) => {
+  await stubAuthenticatedApp(page)
+  await page.route('**/api/restaurants/me**', (route) => route.fulfill({ json: { data: [{ documentId: 'rest-qa', name: 'QA Restaurant', slug: 'qa', onboardingCompleted: true, featureSheAnswers: true, elevenlabsAgentId: 'agent-qa' }] } }))
+  const start = Math.floor(Date.now() / 1000)
+  await page.route('**/api/she-answers/conversations?**', (route) => route.fulfill({ json: { data: { conversations: [
+    { conversation_id: 'conv-one', start_time_unix_secs: start, call_duration_secs: 60, call_successful: 'success', callerIdentityVersion: 1, phoneNumber: '+391111111111', linkedOrder: { documentId: 'order-one', guestName: 'Test guest', guestPhone: '+392222222222' } },
+    { conversation_id: 'conv-two', start_time_unix_secs: start - 60, call_duration_secs: 60, call_successful: 'success', callerIdentityVersion: 1, phoneNumber: null, linkedOrder: { documentId: 'order-two', guestName: 'Test guest', guestPhone: '+393333333333' } },
+  ] } } }))
+  await page.goto('/she-answers')
+  await page.getByRole('button', { name: 'Conversations', exact: true }).click()
+  await expect(page.getByText('+391111111111', { exact: true })).toBeVisible()
+  await expect(page.getByText('Unavailable', { exact: true })).toBeVisible()
+  await expect(page.getByText('+392222222222', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('+393333333333', { exact: true })).toHaveCount(0)
+})
+
+test('Orders shows caller ID and an alternative customer contact separately', async ({ page }) => {
+  await stubAuthenticatedApp(page)
+  const now = new Date()
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  await page.route('**/api/customer-orders**', (route) => route.fulfill({ json: { data: [{ documentId: 'order-identity', date, time: '12:00', dateTime: now.toISOString(), status: 'request', source: 'she_answers', fulfillmentMethod: 'pickup', guest: { name: 'Identity Test', phone: '+392222222222' }, metadata: { sheAnswersCall: { version: 1, conversationId: 'conv-identity', callerId: '+391111111111', contactPhone: '+392222222222', status: 'verified' } }, preOrderItems: [] }] } }))
+  await page.route('**/api/she-answers/conversations?**', (route) => route.fulfill({ json: { data: { conversations: [] } } }))
+  await page.goto('/orders')
+  await expect(page.getByText('Caller ID: +391111111111', { exact: true })).toBeVisible()
+  await expect(page.getByText('Contact: +392222222222', { exact: true })).toBeVisible()
+})

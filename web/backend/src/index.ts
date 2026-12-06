@@ -1,3 +1,4 @@
+import { callerIdentityActivatedAt } from './services/sheAnswersCallerIdentity';
 import type { Core } from '@strapi/strapi';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { createMcpServer } from './mcp/server';
@@ -191,6 +192,7 @@ export default {
   register(/* { strapi }: { strapi: Core.Strapi } */) {},
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
+    await callerIdentityActivatedAt(strapi);
     await configurePermissions(strapi);
     await seedDeliveryStreetRegistry(strapi);
     await fixImpasto48DeliveryPricing(strapi);

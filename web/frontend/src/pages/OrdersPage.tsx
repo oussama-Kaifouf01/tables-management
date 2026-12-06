@@ -146,6 +146,7 @@ function itemCount(items: BookingPreOrderItem[]) {
 function metadataConversationId(metadata: CustomerOrder['metadata']) {
   if (!metadata) return null
   const candidates = [
+    (metadata.sheAnswersCall as { conversationId?: string } | undefined)?.conversationId,
     metadata.conversationId,
     metadata.conversation_id,
     metadata.elevenlabsConversationId,
@@ -280,12 +281,14 @@ function OrderRow({
   items,
   currency,
   conversationId,
+  callerId,
   onOpenConversation,
 }: {
   order: CustomerOrder
   items: BookingPreOrderItem[]
   currency: string
   conversationId: string | null
+  callerId: string | null
   onOpenConversation: (order: CustomerOrder, conversationId: string) => void
 }) {
   const total = orderTotal(order, items)
@@ -346,10 +349,16 @@ function OrderRow({
               {order.fulfillmentMethod === 'delivery' ? <Truck className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
               {order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'}
             </span>
+            {!!order.metadata?.sheAnswersCall && (
+              <span className="inline-flex items-center gap-1.5 text-sm font-bold">
+                <Phone className="h-4 w-4" />
+                Caller ID: {callerId ?? 'Unavailable'}
+              </span>
+            )}
             {order.guest?.phone && (
               <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-accent-amber)]/40 bg-[var(--color-accent-amber-dim)] px-2.5 py-1 text-sm font-bold text-[var(--color-text-primary)]">
                 <Phone className="h-4 w-4 text-[var(--color-accent-amber)]" />
-                {order.guest.phone}
+                {order.metadata?.sheAnswersCall ? 'Contact: ' : ''}{order.guest.phone}
               </span>
             )}
           </div>
@@ -655,6 +664,8 @@ export default function OrdersPage() {
                 items={items}
                 currency={currency}
                 conversationId={conversationId}
+                callerId={conversations.find((call) => call.conversation_id === conversationId && call.callerIdentityVersion === 1)?.phoneNumber
+                  ?? (order.metadata?.sheAnswersCall as { callerId?: string } | undefined)?.callerId ?? null}
                 onOpenConversation={(nextOrder, nextConversationId) =>
                   setOpenConversation({ order: nextOrder, conversationId: nextConversationId })
                 }

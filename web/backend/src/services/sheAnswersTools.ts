@@ -164,6 +164,9 @@ export function buildSheAnswersServerTools(
   }
 
   for (const tool of tools) {
+    if (tool.name === 'create_order' || tool.name === 'create_booking') {
+      tool.parameters!.push({ name: 'conversationId', type: 'string', description: '', required: false, dynamicVariable: 'system__conversation_id' });
+    }
     for (const param of tool.parameters ?? []) {
       if (param.name === 'slug' || param.name === 'restaurantSlug') param.constantValue = restaurantSlug;
     }
@@ -177,7 +180,9 @@ export function toElevenLabsWebhookTools(tools: ElevenLabsServerTool[]) {
     const properties = Object.fromEntries(
       params.map((param) => [param.name, param.constantValue !== undefined
         ? { type: param.type, constant_value: param.constantValue }
-        : { type: param.type, description: param.description }]),
+        : param.dynamicVariable
+          ? { type: param.type, dynamic_variable: param.dynamicVariable }
+          : { type: param.type, description: param.description }]),
     );
     const required = params.filter((param) => param.required).map((param) => param.name);
     return {

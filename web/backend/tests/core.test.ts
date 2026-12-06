@@ -412,3 +412,61 @@ test('scheduled delivery SMS preserves 19:00 despite a legacy 35-minute estimate
   assert.match(buildReadyTimeSmsMessage({ ...order, asap: true })!, /tra 35 minuti/)
   assert.match(buildReadyTimeSmsMessage({ ...order, asap: undefined, metadata: { asap: false } })!, /alle 19:00/)
 })
+
+import { callerIdFromDetails, captureCallerIdentity, callerIdentityActivatedAt, matchesConversation } from '../src/services/sheAnswersCallerIdentity'
+
+test('caller ID uses provider metadata, never spoken contacts or destination numbers', () => {
+  assert.equal(callerIdFromDetails({ phoneNumber: '+390000000000', metadata: { phone_call: { external_number: '+391111111111', direction: 'inbound' } } }), '+391111111111')
+  assert.equal(callerIdFromDetails({ metadata: { phone_call: { external_number: '+391111111111', direction: 'outbound' } } }), null)
+  assert.equal(callerIdFromDetails({ metadata: { phone_call: { external_number: '+391111111111' } }, conversation_initiation_client_data: { dynamic_variables: { system__caller_id: 'anonymous' } } }), null)
+  assert.equal(callerIdFromDetails({ guestPhone: '+392222222222' }), null)
+})
+
+test('order identity preserves a different contact number and rejects another restaurant call', async () => {
+  const detail: any = { conversation_id: 'conv_test123456', agent_id: 'agent_one', metadata: { phone_call: { external_number: '+391111111111', direction: 'inbound' } } }
+  const identity = await captureCallerIdentity('agent_one', detail.conversation_id, '+392222222222', async () => detail)
+  assert.equal(identity.callerId, '+391111111111')
+  assert.equal(identity.contactPhone, '+392222222222')
+  assert.equal(identity.conversationId, detail.conversation_id)
+  const rejected = await captureCallerIdentity('agent_two', detail.conversation_id, '+392222222222', async () => detail)
+  assert.equal(rejected.callerId, null)
+  assert.equal(rejected.conversationId, null)
+  const unavailable = await captureCallerIdentity('agent_one', detail.conversation_id, '+392222222222', async () => { throw new Error('provider unavailable') })
+  assert.equal(unavailable.status, 'pending')
+  assert.equal(unavailable.callerId, null)
+  assert.equal(unavailable.contactPhone, '+392222222222')
+})
+
+test('new overlapping calls link by exact conversation ID; historical matching stays unchanged', () => {
+  const activatedAt = Date.parse('2026-12-05T12:00:00Z')
+  const conversation = { conversation_id: 'conv_correct', start_time_unix_secs: activatedAt / 1000 + 60, call_duration_secs: 120 }
+  const createdAt = new Date(activatedAt + 120000).toISOString()
+  assert.equal(matchesConversation({ createdAt, metadata: { sheAnswersCall: { conversationId: 'conv_other' } } }, conversation, activatedAt), false)
+  assert.equal(matchesConversation({ createdAt, metadata: { sheAnswersCall: { conversationId: 'conv_correct' } } }, conversation, activatedAt), true)
+  assert.equal(matchesConversation({ createdAt }, conversation, activatedAt), false)
+  assert.equal(matchesConversation({ createdAt }, conversation, activatedAt + 3600000), true)
+})
+
+test('activation date survives restarts and tool conversation IDs bypass the language model', async () => {
+  let saved: string | undefined
+  let writes = 0
+  const strapi = { store: () => ({ get: async () => saved, set: async ({ value }: any) => { saved = value; writes++ } }) }
+  assert.equal(await callerIdentityActivatedAt(strapi), await callerIdentityActivatedAt(strapi))
+  assert.equal(writes, 1)
+  const tools = toElevenLabsWebhookTools(buildSheAnswersServerTools('https://example.com', 'test', { allowOrders: true, allowBookings: true }))
+  for (const name of ['create_order', 'create_booking']) {
+    const tool = tools.find((tool) => tool.name === name)!
+    assert.deepEqual(tool.api_schema.request_body_schema!.properties.conversationId, { type: 'string', dynamic_variable: 'system__conversation_id' })
+  }
+})
+
+import { bindConversationId } from '../scripts/bind-sheanswers-conversation-id.mjs'
+
+test('tool-only rollout preserves custom instructions and every unrelated tool setting', () => {
+  const original = { type: 'webhook', name: 'create_order', description: 'Restaurant custom instructions', response_timeout_secs: 20, api_schema: { url: 'https://api.sheanswers.com/api/public/orders', method: 'POST', request_headers: { 'X-Custom': 'keep' }, request_body_schema: { type: 'object', required: ['guestPhone'], properties: { guestPhone: { type: 'string', description: 'Custom contact rule' } } } } }
+  const patched = bindConversationId(original, 'https://api.sheanswers.com')
+  assert.equal(patched.api_schema.request_body_schema.properties.conversationId.dynamic_variable, 'system__conversation_id')
+  delete patched.api_schema.request_body_schema.properties.conversationId
+  assert.deepEqual(patched, original)
+  assert.equal(bindConversationId(original, 'https://other.example'), null)
+})

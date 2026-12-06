@@ -1,3 +1,4 @@
+import { captureCallerIdentity } from '../../../services/sheAnswersCallerIdentity';
 import { PLAN_LIMITS, getMonthlyBookingCounts, type Plan } from '../../../utils/planLimits';
 import { getEffectiveAsapAvailability } from '../../../utils/asapAvailability';
 import { notifyOrderEvent, notifyOrderFailed } from '../../../services/ntfy';
@@ -3128,6 +3129,7 @@ export default {
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
       filters: { slug: { $eq: restaurantSlug } },
       fields: [
+        'elevenlabsAgentId',
         'documentId',
         'name',
         'slug',
@@ -3386,7 +3388,11 @@ export default {
     // Build bookosId
     const bookosId = `public-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
+    const sheAnswersCall = source === 'she_answers'
+      ? await captureCallerIdentity(restaurant.elevenlabsAgentId, body.conversationId, guestPhone)
+      : null;
     const metadata = {
+      ...(sheAnswersCall ? { sheAnswersCall } : {}),
       ...(customAnswers ? { customAnswers } : {}),
       bookingKind,
       originChannel: source,

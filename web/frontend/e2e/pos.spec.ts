@@ -79,6 +79,9 @@ async function stubApi(page: Page, posMode: 'integrated' | 'standalone' | 'hybri
   await page.route('**/api/menu-categories**', (route) => route.fulfill({ json: { data: qaCategories } }))
   await page.route('**/api/menu-items**', (route) => route.fulfill({ json: { data: qaItems } }))
   await page.route('**/api/table-combinations**', (route) => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/pos/day-sessions/**', (route) =>
+    route.fulfill({ json: { data: { documentId: 'day-qa', date: new Date().toISOString().slice(0, 10), status: 'open', openedAt: new Date().toISOString(), closedAt: null } } }),
+  )
   await page.route('**/api/pos/orders**', (route) => {
     if (route.request().method() === 'GET') return route.fulfill({ json: { data: [] } })
     return route.fulfill({ status: 503, json: { error: { message: 'offline test' } } })
@@ -90,7 +93,7 @@ async function seedApp(
   posMode: 'integrated' | 'standalone' | 'hybrid' = 'hybrid',
   coversEnabled = true,
   orderTypePrefs: Record<string, unknown> | null = null,
-  destination = '/pos',
+  destination = '/terminal.html',
 ) {
   await page.goto('/vite.svg', { waitUntil: 'domcontentloaded' })
   await page.evaluate(({ mode, covers, restaurantPrefs }) => {
@@ -161,7 +164,7 @@ test('POS-only bundle opens without the portal navigation', async ({ page }) => 
   await expect(page.getByRole('link', { name: /bookings/i })).toHaveCount(0)
 })
 
-test('counter sale keeps checkout available while sync is pending', async ({ page }) => {
+test('counter sale keeps checkout available for an unsynced local draft', async ({ page }) => {
   await stubApi(page, 'hybrid')
   await seedApp(page, 'hybrid')
 
@@ -171,9 +174,12 @@ test('counter sale keeps checkout available while sync is pending', async ({ pag
   await expect(page.getByText('Counter Sale', { exact: true })).toBeVisible()
   await page.locator('button', { hasText: 'Burger' }).click()
 
-  await expect(page.getByText('Sync pending')).toBeVisible()
+  await expect.poll(() => page.evaluate(async () => {
+    const { db } = await import('/src/lib/db/database.ts')
+    const order = (await db.posOrders.toArray())[0]
+    return { dirty: order?.localDraftDirty, queued: await db.syncQueue.count() }
+  })).toEqual({ dirty: true, queued: 0 })
   await expect(page.locator('[role="button"][aria-pressed="true"]', { hasText: 'Burger' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Kitchen/i })).toBeDisabled()
   await expect(page.getByRole('button', { name: /Submit/i })).toBeEnabled()
 })
 
@@ -221,7 +227,8 @@ test('standalone POS opens directly as a counter terminal without tables', async
   await stubApi(page, 'standalone')
   await seedApp(page, 'standalone')
 
-  await expect(page.getByRole('button', { name: /terminal/i })).toBeVisible()
+  await expect(page.getByTestId('pos-workspace')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Terminal$/ })).toHaveCount(0)
   await expect(page.getByText('Counter Sale', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /counter sale/i })).toHaveCount(0)
   await expect(page.getByText('Walk In 1')).toHaveCount(0)
@@ -233,6 +240,7 @@ test('POS highlights the newly added line instead of the first line', async ({ p
   await seedApp(page, 'standalone')
 
   await page.locator('button', { hasText: 'Burger' }).click()
+  await page.getByRole('button', { name: 'Drinks', exact: true }).click()
   await page.locator('button', { hasText: 'Water' }).click()
 
   await expect(page.locator('[role="button"][aria-pressed="true"]', { hasText: 'Water' })).toBeVisible()
@@ -269,7 +277,7 @@ test('POS categories render as colored controls without a horizontal scroller', 
 
   const rail = page.getByTestId('pos-category-rail')
   await expect(rail).toBeVisible()
-  await expect(page.getByRole('button', { name: /^All$/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Food$/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: /^Food$/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Drinks$/ })).toBeVisible()
 
@@ -313,13 +321,11 @@ test('POS focuses clicked order items and edits quantity and notes', async ({ pa
 
   await expect(page.getByLabel('Visual keyboard')).toHaveCount(0)
   await page.getByLabel('Increase item quantity').click()
-  await expect(page.getByRole('button', { name: /^2.*Burger/ })).toBeVisible()
+  await expect(page.locator('[data-pos-order-row]', { hasText: 'Burger' })).toContainText('2×')
   await page.getByRole('button', { name: 'Edit note for Burger', exact: true }).click()
-  await expect(page.getByRole('textbox', { name: 'Item note' })).toBeVisible()
+  await expect(page.getByPlaceholder('Add kitchen note...')).toBeVisible()
 
   const keyboard = page.getByLabel('Visual keyboard')
-  await expect(keyboard).toHaveCount(0)
-  await page.getByRole('button', { name: /show keyboard/i }).click()
   await expect(keyboard).toBeVisible()
 
   await keyboard.getByRole('button', { name: 'Shift', exact: true }).click()
@@ -328,7 +334,10 @@ test('POS focuses clicked order items and edits quantity and notes', async ({ pa
   await keyboard.getByRole('button', { name: 'Space', exact: true }).click()
   await keyboard.getByRole('button', { name: 'O', exact: true }).click()
   await keyboard.getByRole('button', { name: 'N', exact: true }).click()
-  await page.getByRole('button', { name: /save note/i }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: /Submit/i }).click()
+  await page.getByRole('button', { name: 'Pay', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Checkout' })).toHaveCount(0)
 
   const editedItem = await page.evaluate(async () => {
     const { db } = await import('/src/lib/db/database.ts')

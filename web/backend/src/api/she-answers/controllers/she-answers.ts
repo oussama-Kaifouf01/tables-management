@@ -1,3 +1,4 @@
+import { callerIdentityActivatedAt, callerIdFromDetails, enrichCallerIdentities, isFutureConversation, matchesConversation } from '../../../services/sheAnswersCallerIdentity';
 import { provisionRestaurantAgent } from '../../../services/sheAnswersProvision';
 import fs from 'fs';
 import path from 'path';
@@ -882,11 +883,12 @@ export default {
       return ctx.badRequest('SheAnswers is not provisioned for this restaurant.');
     }
 
+    const activatedAt = await callerIdentityActivatedAt(strapiInstance);
     const { cursor, pageSize, orderDate } = ctx.query as { cursor?: string; pageSize?: string; orderDate?: string };
-    const parsedPageSize = pageSize ? parseInt(pageSize, 10) : 20;
+    const parsedPageSize = Math.max(1, Math.min(100, Number.parseInt(pageSize ?? '20', 10) || 20));
     const shouldSearchOrderDate = typeof orderDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(orderDate);
 
-    // Fetch she_answers bookings and orders for this restaurant for time-window linking.
+    // Match new calls by stored conversation ID; retain legacy time-window links before activation.
     const since = new Date();
     since.setDate(since.getDate() - 90);
     const sheBookings = await strapiInstance
@@ -899,7 +901,7 @@ export default {
             ? { date: { $eq: orderDate } }
             : { createdAt: { $gte: since.toISOString() } }),
         },
-        fields: ['documentId', 'createdAt', 'date', 'time', 'people'],
+        fields: ['documentId', 'createdAt', 'date', 'time', 'people', 'metadata'],
         populate: { guest: true },
         pagination: { pageSize: shouldSearchOrderDate ? 500 : 200 },
       });
@@ -913,7 +915,7 @@ export default {
             ? { date: { $eq: orderDate } }
             : { createdAt: { $gte: since.toISOString() } }),
         },
-        fields: ['documentId', 'createdAt', 'date', 'time', 'fulfillmentMethod'],
+        fields: ['documentId', 'createdAt', 'date', 'time', 'fulfillmentMethod', 'metadata'],
         populate: { guest: true },
         pagination: { pageSize: shouldSearchOrderDate ? 500 : 200 },
       });
@@ -947,12 +949,9 @@ export default {
 
       const linkedOrderIds = new Set(
         collectedConversations.flatMap((convo: any) => {
-          const startMs = convo.start_time_unix_secs * 1000 - 30_000;
-          const endMs = (convo.start_time_unix_secs + (convo.call_duration_secs ?? 0)) * 1000 + 300_000;
           return (sheOrders ?? [])
             .filter((order: any) => {
-              const createdMs = new Date(order.createdAt).getTime();
-              return createdMs >= startMs && createdMs <= endMs;
+              return matchesConversation(order, convo, activatedAt);
             })
             .map((order: any) => order.documentId);
         }),
@@ -968,17 +967,18 @@ export default {
       if (Number.isFinite(oldestStartMs) && stopBeforeMs > 0 && oldestStartMs < stopBeforeMs) break;
     }
 
-    const conversationsWithPhone = collectedConversations.map((convo: any) => ({
-      ...convo,
-      phoneNumber: extractConversationPhoneNumber(convo),
-    }));
+    const visibleConversations = shouldSearchOrderDate
+      ? collectedConversations.filter((convo: any) => (sheOrders ?? []).some((order: any) => matchesConversation(order, convo, activatedAt)))
+      : collectedConversations;
+    const conversationsWithPhone = await enrichCallerIdentities(
+      visibleConversations.map((convo: any) => ({ ...convo, phoneNumber: extractConversationPhoneNumber(convo) })),
+      restaurant.elevenlabsAgentId,
+      activatedAt,
+    );
 
     const enriched = conversationsWithPhone.map((convo: any) => {
-      const startMs = convo.start_time_unix_secs * 1000 - 30_000;   // 30s before call (clock drift)
-      const endMs = (convo.start_time_unix_secs + (convo.call_duration_secs ?? 0)) * 1000 + 300_000; // 5min after
       const matched = (sheBookings ?? []).find((b: any) => {
-        const createdMs = new Date(b.createdAt).getTime();
-        return createdMs >= startMs && createdMs <= endMs;
+        return matchesConversation(b, convo, activatedAt);
       });
       if (!matched) return convo;
       const linkedBooking = {
@@ -991,15 +991,12 @@ export default {
       };
       return {
         ...convo,
-        phoneNumber: convo.phoneNumber ?? linkedBooking.guestPhone,
+        phoneNumber: convo.callerIdentityVersion === 1 ? convo.phoneNumber : convo.phoneNumber ?? linkedBooking.guestPhone,
         linkedBooking,
       };
     }).map((convo: any) => {
-      const startMs = convo.start_time_unix_secs * 1000 - 30_000;
-      const endMs = (convo.start_time_unix_secs + (convo.call_duration_secs ?? 0)) * 1000 + 300_000;
       const matched = (sheOrders ?? []).find((o: any) => {
-        const createdMs = new Date(o.createdAt).getTime();
-        return createdMs >= startMs && createdMs <= endMs;
+        return matchesConversation(o, convo, activatedAt);
       });
       if (!matched) return convo;
       return {
@@ -1012,7 +1009,7 @@ export default {
           time: matched.time,
           fulfillmentMethod: matched.fulfillmentMethod,
         },
-        phoneNumber: convo.phoneNumber ?? matched.guest?.phone ?? null,
+        phoneNumber: convo.callerIdentityVersion === 1 ? convo.phoneNumber : convo.phoneNumber ?? matched.guest?.phone ?? null,
       };
     });
 
@@ -1051,9 +1048,12 @@ export default {
       raw.analysis?.call_successful ??
       'unknown';
 
+    const activatedAt = await callerIdentityActivatedAt(strapiInstance);
+    const useCallerIdentity = isFutureConversation(raw, activatedAt);
     // Normalize to a flat shape the frontend expects
     const detail = {
       ...raw,
+      ...(useCallerIdentity ? { callerIdentityVersion: 1, phoneNumber: callerIdFromDetails(raw) } : {}),
       start_time_unix_secs: startTimeSecs,
       call_duration_secs: durationSecs,
       call_successful: callSuccessful,
@@ -1076,11 +1076,13 @@ export default {
               $lte: new Date(endMs).toISOString(),
             },
           },
-          fields: ['documentId', 'createdAt', 'date', 'time', 'people'],
+          fields: ['documentId', 'createdAt', 'date', 'time', 'people', 'metadata'],
           populate: { guest: true },
-          pagination: { pageSize: 5 },
+          pagination: { pageSize: useCallerIdentity ? 200 : 5 },
         });
-      const matched = (sheBookings ?? [])[0];
+      const matched = useCallerIdentity
+        ? (sheBookings ?? []).find((record: any) => matchesConversation(record, detail, activatedAt))
+        : (sheBookings ?? [])[0];
       if (matched) {
         linkedBooking = {
           documentId: matched.documentId,
@@ -1101,11 +1103,13 @@ export default {
               $lte: new Date(endMs).toISOString(),
             },
           },
-          fields: ['documentId', 'createdAt', 'date', 'time', 'fulfillmentMethod'],
+          fields: ['documentId', 'createdAt', 'date', 'time', 'fulfillmentMethod', 'metadata'],
           populate: { guest: true },
-          pagination: { pageSize: 5 },
+          pagination: { pageSize: useCallerIdentity ? 200 : 5 },
         });
-      const matchedOrder = (sheOrders ?? [])[0];
+      const matchedOrder = useCallerIdentity
+        ? (sheOrders ?? []).find((record: any) => matchesConversation(record, detail, activatedAt))
+        : (sheOrders ?? [])[0];
       if (matchedOrder) {
         linkedOrder = {
           documentId: matchedOrder.documentId,

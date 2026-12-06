@@ -1435,6 +1435,7 @@ function formatTimeOnly(unixSecs: number): string {
 }
 
 function conversationPhoneNumber(convo: SheAnswersConversation): string | null {
+  if (convo.callerIdentityVersion === 1) return convo.phoneNumber ?? null
   return convo.phoneNumber ?? convo.linkedBooking?.guestPhone ?? convo.linkedOrder?.guestPhone ?? null
 }
 
@@ -1536,7 +1537,7 @@ function ConversationsList({
                       {/* Column header */}
                       <div className="grid grid-cols-[70px_minmax(120px,1fr)_80px_80px_1fr] gap-3 px-4 py-1.5">
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Time</span>
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Phone</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{convos.every((convo) => convo.callerIdentityVersion === 1) ? 'Caller ID' : 'Phone'}</span>
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Duration</span>
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Status</span>
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Booking</span>
@@ -1561,7 +1562,7 @@ function ConversationsList({
                                   <span className="truncate">{phoneNumber}</span>
                                 </span>
                               ) : (
-                                <span className="text-[var(--color-text-muted)]">-</span>
+                                <span className="text-[var(--color-text-muted)]">{convo.callerIdentityVersion === 1 ? 'Unavailable' : '-'}</span>
                               )}
                             </span>
                             <span className="text-sm text-[var(--color-text-muted)] flex items-center gap-1">
