@@ -2788,7 +2788,7 @@ export default {
       if (registryMatch.status === 'none') {
         strapiInstance.log?.warn?.(`[delivery-address] shared street registry miss for ${restaurant.slug}: ${street}, ${town}`);
       }
-      if (registryMatch.status === 'ambiguous') {
+      if (registryMatch.status === 'ambiguous' || registryMatch.status === 'town_mismatch') {
         ctx.body = {
           data: {
             found: false,

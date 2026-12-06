@@ -9,6 +9,7 @@ export interface DeliveryStreetEntry {
 export type DeliveryStreetMatch =
   | { status: 'unique'; match: DeliveryStreetEntry; alternatives: DeliveryStreetEntry[] }
   | { status: 'ambiguous'; alternatives: DeliveryStreetEntry[] }
+  | { status: 'town_mismatch'; alternatives: DeliveryStreetEntry[] }
   | { status: 'none'; alternatives: [] };
 
 export function normalizeDeliveryStreet(value: unknown) {
@@ -28,7 +29,18 @@ const LOCALITY_TO_COMUNE: Record<string, string> = {
   'tor san lorenzo lido': 'ardea',
   'valle carnieria': 'ardea',
   fossignano: 'aprilia',
+  'nuova florida': 'ardea',
+  'marina di ardea': 'ardea',
+  'lido di ardea': 'ardea',
+  'lido dei pini': 'ardea',
+  'nuova california': 'ardea',
+  castagnetta: 'ardea',
+  banditella: 'ardea',
+  'rio verde': 'ardea',
+  'colle romito': 'ardea',
 };
+
+const OFFICIAL_COMUNI = new Set(['ardea', 'pomezia', 'aprilia']);
 
 export function normalizeDeliveryComune(value: unknown) {
   const normalized = normalizeDeliveryStreet(value);
@@ -59,26 +71,54 @@ export function matchDeliveryStreetEntries(
   town: string,
 ): DeliveryStreetMatch {
   const wantedStreet = normalizeDeliveryStreet(street);
+  const spokenTown = normalizeDeliveryStreet(town);
   const wantedTown = normalizeDeliveryComune(town);
+  const officialTown = OFFICIAL_COMUNI.has(spokenTown);
   if (!wantedStreet) return { status: 'none', alternatives: [] };
 
   const candidates = entries
-    .filter((entry) => !wantedTown || normalizeDeliveryComune(entry.comune) === wantedTown)
     .map((entry) => {
-      const names = [entry.street, ...(entry.otherNames ?? [])].map(normalizeDeliveryStreet);
-      return { entry, distance: Math.min(...names.map((name) => editDistance(wantedStreet, name))) };
+      const canonicalDistance = editDistance(wantedStreet, normalizeDeliveryStreet(entry.street));
+      const aliasDistances = (entry.otherNames ?? [])
+        .map(normalizeDeliveryStreet)
+        .map((name) => editDistance(wantedStreet, name));
+      return {
+        entry,
+        canonicalDistance,
+        distance: Math.min(canonicalDistance, ...aliasDistances),
+      };
     })
     .filter(({ distance }) => distance <= Math.max(1, Math.ceil(wantedStreet.length * 0.12)))
     .sort((a, b) => a.distance - b.distance || a.entry.street.localeCompare(b.entry.street, 'it'));
 
-  const deduplicated = [...new Map(candidates.map(({ entry, distance }) => [
+  const deduplicated = [...new Map(candidates.map(({ entry, distance, canonicalDistance }) => [
     `${normalizeDeliveryStreet(entry.street)}|${normalizeDeliveryComune(entry.comune)}`,
-    { entry, distance },
+    { entry, distance, canonicalDistance },
   ])).values()];
   if (deduplicated.length === 0) return { status: 'none', alternatives: [] };
 
+  // An exact official name must never lose to a merely similar street (Monza
+  // vs Ponza, Tirino vs Ticino/Torino). Prefer it over exact aliases too.
+  const canonicalExact = deduplicated.filter(({ canonicalDistance }) => canonicalDistance === 0);
+  const exact = canonicalExact.length > 0
+    ? canonicalExact
+    : deduplicated.filter(({ distance }) => distance === 0);
   const bestDistance = deduplicated[0].distance;
-  const close = deduplicated.filter(({ distance }) => distance <= bestDistance + 1).slice(0, 5);
+  const close = (exact.length > 0
+    ? exact
+    : deduplicated.filter(({ distance }) => distance <= bestDistance + 1)).slice(0, 5);
+
+  const inSpokenComune = close.filter(({ entry }) => normalizeDeliveryComune(entry.comune) === wantedTown);
+  if (officialTown && inSpokenComune.length === 0) {
+    return { status: 'town_mismatch', alternatives: close.map(({ entry }) => entry) };
+  }
+  if (inSpokenComune.length === 1) {
+    return {
+      status: 'unique',
+      match: inSpokenComune[0].entry,
+      alternatives: close.filter(({ entry }) => entry !== inSpokenComune[0].entry).map(({ entry }) => entry),
+    };
+  }
   if (close.length > 1) return { status: 'ambiguous', alternatives: close.map(({ entry }) => entry) };
   return {
     status: 'unique',
@@ -92,9 +132,7 @@ export async function matchDeliveryStreetRegistry(
   street: string,
   town: string,
 ): Promise<DeliveryStreetMatch> {
-  const normalizedComune = normalizeDeliveryComune(town);
   const rows = await strapiInstance.documents('api::delivery-street.delivery-street').findMany({
-    ...(normalizedComune ? { filters: { normalizedComune: { $eq: normalizedComune } } } : {}),
     fields: ['street', 'comune', 'latitude', 'longitude', 'otherNames'],
     pagination: { pageSize: 5000 },
   });

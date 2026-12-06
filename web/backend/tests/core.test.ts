@@ -188,6 +188,24 @@ test('Altro street list matches articles, comune, and small spelling differences
   const ambiguousComune = match('Via dei Rutuli', '')
   assert.equal(ambiguousComune.status, 'ambiguous')
   if (ambiguousComune.status === 'ambiguous') assert.equal(ambiguousComune.alternatives.length, 2)
+  const monza = match('Via Monza', 'Ardea')
+  assert.equal(monza.status, 'unique')
+  if (monza.status === 'unique') assert.equal(monza.match.street, 'Via Monza')
+  const tirino = match('Via Tirino', 'Ardea')
+  assert.equal(tirino.status, 'unique')
+  if (tirino.status === 'unique') assert.equal(tirino.match.street, 'Via Tirino')
+  const laurentina = match('Via Laurentina', 'Ardea')
+  assert.equal(laurentina.status, 'unique')
+  if (laurentina.status === 'unique') assert.equal(laurentina.match.street, 'Via Laurentina')
+
+  const wrongComune = match('Via delle Begonie', 'Ardea')
+  assert.equal(wrongComune.status, 'town_mismatch')
+  if (wrongComune.status === 'town_mismatch') {
+    assert.deepEqual(wrongComune.alternatives.map((entry) => `${entry.street}, ${entry.comune}`), ['Via delle Begonie, Pomezia'])
+  }
+  const areaName = match('Via delle Begonie', 'Nuova Florida')
+  assert.equal(areaName.status, 'unique')
+  if (areaName.status === 'unique') assert.equal(areaName.match.comune, 'Pomezia')
   assert.equal(match('Via totalmente inesistente', 'Ardea').status, 'none')
 })
 
