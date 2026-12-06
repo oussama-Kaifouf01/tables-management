@@ -8,6 +8,8 @@ export function bindConversationId(config, apiOrigin) {
   const url = new URL(config.api_schema.url);
   if (url.origin !== apiOrigin || !['/api/public/orders', '/api/public/reservations'].includes(url.pathname)) return null;
   if (config.api_schema.method !== 'POST' || !config.api_schema.request_body_schema?.properties) return null;
+  const existing = config.api_schema.request_body_schema.properties.conversationId;
+  if (existing?.dynamic_variable === 'system__conversation_id') return null;
   const next = structuredClone(config);
   next.api_schema.request_body_schema.properties.conversationId = { type: 'string', dynamic_variable: 'system__conversation_id' };
   return next;
