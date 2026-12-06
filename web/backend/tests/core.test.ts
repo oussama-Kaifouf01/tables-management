@@ -13,6 +13,7 @@ import { getMonthlyBookingCounts, PLAN_LIMITS } from '../src/utils/planLimits'
 import { buildReadyTimeSmsMessage, resolveReadyTimeSmsSender } from '../src/services/twilioSmsDiagnostics'
 import { findDeliveryZone, getDeliveryZones } from '../src/utils/deliveryZones'
 import { getDeliveryDistanceMinimumOrder } from '../src/utils/deliveryDistanceMinimums'
+import { calculateDistanceDeliveryFee } from '../src/utils/deliveryFee'
 import { matchDeliveryStreetEntries, type DeliveryStreetEntry } from '../src/services/deliveryStreetRegistry'
 import deliveryStreetSeed from '../src/data/altrocheimpastoDeliveryStreets.json'
 import { buildAgentTemplatePayload } from '../src/services/sheAnswersTemplate'
@@ -143,6 +144,18 @@ test('Altro Che Impasto minimum order follows delivery-distance boundaries', () 
   for (const [distanceKm, expected] of cases) {
     assert.equal(getDeliveryDistanceMinimumOrder(restaurant, distanceKm), expected, `${distanceKm} km`)
   }
+})
+
+test('started delivery kilometres are charged in full with the minimum fee', () => {
+  const fee = (distanceKm: number) => calculateDistanceDeliveryFee({
+    distanceKm, ratePerKm: 1, minimumFee: 4, roundingMode: 'ceil_distance',
+  })
+  assert.equal(fee(0.1), 4)
+  assert.equal(fee(4), 4)
+  assert.equal(fee(4.01), 5)
+  assert.equal(fee(5.2), 6)
+  assert.equal(fee(5.37), 6)
+  assert.equal(fee(6), 6)
 })
 
 test('Altro street list matches articles, comune, and small spelling differences safely', () => {

@@ -1,7 +1,7 @@
 import anncsuAltroStreets from '../data/altrocheimpastoDeliveryStreets.json';
 import { normalizeDeliveryComune, normalizeDeliveryStreet } from './deliveryStreetRegistry';
 
-const DATASET = 'anncsu-altro-area-v2-2026-12';
+const DATASET = 'anncsu-altro-area-v3-precise-coordinates-2026-12';
 
 export async function seedDeliveryStreetRegistry(strapiInstance: any) {
   const store = strapiInstance.store({ type: 'plugin', name: 'users-permissions' });
@@ -9,10 +9,10 @@ export async function seedDeliveryStreetRegistry(strapiInstance: any) {
   if (await store.get({ key: markerKey })) return;
 
   const existing = await strapiInstance.documents('api::delivery-street.delivery-street').findMany({
-    fields: ['lookupKey'],
+    fields: ['documentId', 'lookupKey'],
     pagination: { pageSize: 5000 },
   });
-  const existingKeys = new Set((existing ?? []).map((row: any) => String(row.lookupKey)));
+  const existingByKey = new Map((existing ?? []).map((row: any) => [String(row.lookupKey), row]));
   const uniqueRows = new Map<string, any>();
   for (const row of anncsuAltroStreets as any[]) {
     const normalizedStreet = normalizeDeliveryStreet(row.street);
@@ -33,13 +33,16 @@ export async function seedDeliveryStreetRegistry(strapiInstance: any) {
     });
   }
 
-  const pending = [...uniqueRows.values()].filter((row) => !existingKeys.has(row.lookupKey));
+  const pending = [...uniqueRows.values()];
   const concurrency = 20;
   for (let index = 0; index < pending.length; index += concurrency) {
-    await Promise.all(pending.slice(index, index + concurrency).map((data) => (
-      strapiInstance.documents('api::delivery-street.delivery-street').create({ data })
-    )));
+    await Promise.all(pending.slice(index, index + concurrency).map((data) => {
+      const current = existingByKey.get(data.lookupKey) as any;
+      return current
+        ? strapiInstance.documents('api::delivery-street.delivery-street').update({ documentId: current.documentId, data })
+        : strapiInstance.documents('api::delivery-street.delivery-street').create({ data });
+    }));
   }
   await store.set({ key: markerKey, value: true });
-  strapiInstance.log.info(`[delivery-street] seeded ${pending.length} shared ANNCSU street records (${uniqueRows.size} available).`);
+  strapiInstance.log.info(`[delivery-street] refreshed ${pending.length} shared ANNCSU street records with precise coordinates.`);
 }

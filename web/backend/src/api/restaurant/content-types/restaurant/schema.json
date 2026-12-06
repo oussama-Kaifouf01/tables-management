@@ -189,6 +189,11 @@
       "type": "boolean",
       "default": false
     },
+    "deliveryFeeRoundingMode": {
+      "type": "enumeration",
+      "enum": ["none", "nearest", "ceil_distance"],
+      "default": "none"
+    },
     "deliveryZones": {
       "type": "json"
     },

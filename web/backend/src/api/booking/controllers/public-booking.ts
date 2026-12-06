@@ -25,6 +25,7 @@ import { geocodeDeliveryAddress } from '../../../services/deliveryAddressValidat
 import { formatDeliveryStreetAlternative, matchDeliveryStreetRegistry } from '../../../services/deliveryStreetRegistry';
 import { findDeliveryZone, getDeliveryZones, normalizeDeliveryZoneText } from '../../../utils/deliveryZones';
 import { getDeliveryDistanceMinimumOrder } from '../../../utils/deliveryDistanceMinimums';
+import { calculateDistanceDeliveryFee, type DeliveryFeeRoundingMode } from '../../../utils/deliveryFee';
 type OpeningHourSchedule = 'booking' | 'order' | 'delivery';
 type Coordinates = { latitude: number; longitude: number };
 
@@ -900,10 +901,15 @@ async function calculateDeliveryCharge(
   const distanceKm = roundDistance(route.distanceKm);
   const inDeliveryZone = maxDistanceKm <= 0 || distanceKm <= maxDistanceKm;
   const distanceMinimumOrder = getDeliveryDistanceMinimumOrder(restaurant, distanceKm);
-  const rawFee = Math.max(minimumFee, distanceKm * rate);
-  const deliveryFee = restaurant?.roundDeliveryFeeToNearestEuro === true
-    ? Math.round(rawFee)
-    : roundMoney(rawFee);
+  const roundingMode: DeliveryFeeRoundingMode = restaurant?.deliveryFeeRoundingMode === 'ceil_distance'
+    ? 'ceil_distance'
+    : restaurant?.roundDeliveryFeeToNearestEuro === true ? 'nearest' : 'none';
+  const deliveryFee = calculateDistanceDeliveryFee({
+    distanceKm,
+    ratePerKm: rate,
+    minimumFee,
+    roundingMode,
+  });
   return {
     enabled: true,
     originConfigured: true,
@@ -2589,6 +2595,7 @@ export default {
           'deliveryMaxDistanceKm',
           'deliveryDistanceMinimumOrders',
           'roundDeliveryFeeToNearestEuro',
+          'deliveryFeeRoundingMode',
           'deliveryZones',
           'onlinePaymentsEnabled',
           'onlinePaymentsOptional',
@@ -2649,6 +2656,7 @@ export default {
         deliveryMinimumFee: Number(restaurant.deliveryMinimumFee ?? 0),
         deliveryMaxDistanceKm: Number(restaurant.deliveryMaxDistanceKm ?? 0),
         roundDeliveryFeeToNearestEuro: restaurant.roundDeliveryFeeToNearestEuro === true,
+        deliveryFeeRoundingMode: restaurant.deliveryFeeRoundingMode ?? 'none',
         deliveryZones: getDeliveryZones(restaurant).map((zone) => ({
           ...zone,
           deliveryFee: zone.deliveryFee ?? (Number(restaurant.deliveryFlatFee ?? 0) > 0
@@ -2694,7 +2702,7 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryMinimumFee', 'deliveryMaxDistanceKm', 'deliveryDistanceMinimumOrders', 'roundDeliveryFeeToNearestEuro', 'deliveryZones'],
+        fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryMinimumFee', 'deliveryMaxDistanceKm', 'deliveryDistanceMinimumOrders', 'roundDeliveryFeeToNearestEuro', 'deliveryFeeRoundingMode', 'deliveryZones'],
         populate: { address: true },
       });
     const restaurant = restaurants?.[0];
@@ -2738,7 +2746,7 @@ export default {
 
     const restaurants = await strapiInstance.documents('api::restaurant.restaurant').findMany({
       filters: { slug: { $eq: slug } },
-      fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryMinimumFee', 'deliveryMaxDistanceKm', 'deliveryDistanceMinimumOrders', 'roundDeliveryFeeToNearestEuro', 'deliveryZones'],
+      fields: ['documentId', 'name', 'slug', 'currency', 'deliveryChargePerKm', 'deliveryFlatFee', 'deliveryMinimumFee', 'deliveryMaxDistanceKm', 'deliveryDistanceMinimumOrders', 'roundDeliveryFeeToNearestEuro', 'deliveryFeeRoundingMode', 'deliveryZones'],
       populate: { address: true },
       pagination: { pageSize: 1 },
     });
@@ -3146,6 +3154,7 @@ export default {
         'deliveryMaxDistanceKm',
         'deliveryDistanceMinimumOrders',
         'roundDeliveryFeeToNearestEuro',
+        'deliveryFeeRoundingMode',
         'deliveryZones',
         'currency',
         'onlinePaymentsEnabled',
