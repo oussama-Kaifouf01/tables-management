@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useRef, useState } from 'react'
 import { importLibrary, setOptions } from '@googlemaps/js-api-loader'
 import { MapPin, Search } from 'lucide-react'
@@ -52,7 +53,7 @@ const READABLE_MAP_STYLES: google.maps.MapTypeStyle[] = [
 
 function loadGoogleMaps() {
   if (!apiKey) {
-    return Promise.reject(new Error('Missing NEXT_PUBLIC_GOOGLE_MAPS_API_KEY.'))
+    return Promise.reject(new Error(translateUi("Missing NEXT_PUBLIC_GOOGLE_MAPS_API_KEY.")))
   }
 
   if (!googleMapsPromise) {
@@ -97,6 +98,8 @@ export function GoogleLocationPicker({
   className = '',
   mapClassName = 'h-80',
 }: GoogleLocationPickerProps) {
+  useUiLanguage()
+
   const mapElementRef = useRef<HTMLDivElement | null>(null)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const mapRef = useRef<google.maps.Map | null>(null)
@@ -253,7 +256,7 @@ export function GoogleLocationPicker({
       .catch((error) => {
         if (cancelled) return
         latestOnSettlingChange.current?.(false)
-        setLoadError(error instanceof Error ? error.message : 'Could not load Google Maps.')
+        setLoadError(error instanceof Error ? error.message : translateUi("Could not load Google Maps."))
         setLoading(false)
       })
 
@@ -293,7 +296,7 @@ export function GoogleLocationPicker({
             <div className="mb-2 max-w-[260px] rounded-2xl bg-white/95 px-3 py-2 text-center text-xs font-semibold leading-snug text-gray-900 shadow-lg ring-1 ring-black/10">
               <span className="line-clamp-2">{locationLabel}</span>
               <span className="mt-1 block text-[11px] font-medium text-gray-500">
-                {settling ? 'Updating location' : 'This address will be submitted'}
+                {settling ? translateUi("Updating location") : translateUi("This address will be submitted")}
               </span>
             </div>
             <div className="relative">
@@ -303,12 +306,10 @@ export function GoogleLocationPicker({
           </div>
         </div>
         <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm ring-1 ring-black/5">
-          Move the map to adjust
-        </div>
+          {translateUi("Move the map to adjust")}</div>
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center bg-white/80 text-sm text-gray-600">
-            Loading map...
-          </div>
+            {translateUi("Loading map...")}</div>
         ) : null}
         {loadError ? (
           <div className="absolute inset-0 flex items-center justify-center bg-white p-4 text-center text-sm text-red-600">
@@ -318,8 +319,7 @@ export function GoogleLocationPicker({
       </div>
 
       <p className="mt-2 text-xs text-gray-500">
-        Search for a place, then move the map until the pin is exactly on the delivery location.
-      </p>
+        {translateUi("Search for a place, then move the map until the pin is exactly on the delivery location.")}</p>
     </div>
   )
 }

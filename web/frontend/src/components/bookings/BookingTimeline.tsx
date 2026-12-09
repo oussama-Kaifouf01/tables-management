@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import { ChevronDown, Clock, Users } from 'lucide-react'
 import type { Booking } from '@/lib/types/booking'
@@ -57,6 +58,8 @@ interface DragPreview {
 }
 
 export function BookingTimeline({ bookings, areas, openingHours, date, onBookingClick, onCreateBooking, clearPreviewSignal }: BookingTimelineProps) {
+  useUiLanguage()
+
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set())
 
   const toggle = (areaId: number) =>
@@ -202,12 +205,10 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
             className="flex items-center px-3 border-b border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] text-xs font-medium text-[var(--color-text-muted)]"
             style={{ height: HEADER_H }}
           >
-            Reservations
-          </div>
+            {translateUi("Reservations")}</div>
           {sortedBookings.length === 0 ? (
             <div className="flex h-28 items-center px-3 border-r border-[var(--color-border-subtle)] text-xs text-[var(--color-text-muted)]">
-              No reservations for this view.
-            </div>
+              {translateUi("No reservations for this view.")}</div>
           ) : (
             sortedBookings.map((booking, i) => (
               <button
@@ -217,7 +218,7 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
                 style={{ height: ROW_H }}
               >
                 <span className="text-xs font-medium text-[var(--color-text-primary)] truncate">
-                  {booking.guest?.name ?? 'Walk-in'}
+                  {booking.guest?.name ?? translateUi("Walk-in")}
                 </span>
                 <span className="flex items-center gap-2 text-[10px] text-[var(--color-text-muted)]">
                   <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{booking.time}</span>
@@ -279,9 +280,9 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
                       onClick={() => onBookingClick(booking.documentId)}
                       className={`absolute top-1 h-8 rounded-[var(--radius-sm)] px-2 text-[10px] font-medium truncate ${cfg.color} ${cfg.textColor} hover:opacity-80 transition-opacity cursor-pointer`}
                       style={{ left: `${Math.max(leftPct, 0)}%`, width: `${Math.max(widthPct, 8)}%` }}
-                      title={`${booking.guest?.name ?? 'Walk-in'} (${booking.people}p)`}
+                      title={translateUi("{{value0}} ({{value1}}p)", { value0: booking.guest?.name ?? translateUi("Walk-in"), value1: booking.people })}
                     >
-                      {booking.time} · {booking.guest?.name ?? 'Walk-in'}
+                      {booking.time} · {booking.guest?.name ?? translateUi("Walk-in")}
                     </button>
                   </div>
                 )
@@ -317,8 +318,7 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
           className="flex items-center px-3 border-b border-r border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] text-xs font-medium text-[var(--color-text-muted)]"
           style={{ height: HEADER_H }}
         >
-          Table
-        </div>
+          {translateUi("Table")}</div>
 
         {/* Area groups */}
         {areasWithTables.map((area) => {
@@ -348,7 +348,7 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
                   style={{ height: ROW_H }}
                 >
                   <div className="text-xs font-medium text-[var(--color-text-primary)] truncate">{table.name}</div>
-                  <div className="text-[10px] text-[var(--color-text-muted)]">{table.seatsMin}–{table.seatsMax} seats</div>
+                  <div className="text-[10px] text-[var(--color-text-muted)]">{table.seatsMin}–{table.seatsMax} {" "}{translateUi("seats")}</div>
                 </div>
               ))}
             </div>
@@ -396,8 +396,8 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
                   className="flex items-center px-3 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[10px] text-[var(--color-text-muted)]"
                   style={{ height: AREA_H }}
                 >
-                  {tables.length} {tables.length === 1 ? 'table' : 'tables'}
-                  {areaBookingCount > 0 && ` · ${areaBookingCount} booking${areaBookingCount !== 1 ? 's' : ''}`}
+                  {tables.length} {tables.length === 1 ? translateUi("table") : translateUi("tables")}
+                  {areaBookingCount > 0 && translateUi(" · {{value0}} booking{{value1}}", { value0: areaBookingCount, value1: areaBookingCount !== 1 ? 's' : '' })}
                 </div>
 
                 {/* Table booking rows */}
@@ -458,9 +458,9 @@ export function BookingTimeline({ bookings, areas, openingHours, date, onBooking
                             onClick={() => onBookingClick(b.documentId)}
                             className={`absolute top-1 h-8 rounded-[var(--radius-sm)] px-1.5 text-[10px] font-medium truncate ${cfg.color} ${cfg.textColor} hover:opacity-80 transition-opacity cursor-pointer`}
                             style={{ left: `${leftPct}%`, width: `${Math.max(widthPct, 2)}%` }}
-                            title={`${b.guest?.name ?? 'Walk-in'} (${b.people}p)`}
+                            title={translateUi("{{value0}} ({{value1}}p)", { value0: b.guest?.name ?? translateUi("Walk-in"), value1: b.people })}
                           >
-                            {b.guest?.name?.split(' ')[0] ?? 'Walk-in'}
+                            {b.guest?.name?.split(' ')[0] ?? translateUi("Walk-in")}
                           </button>
                         )
                       })}

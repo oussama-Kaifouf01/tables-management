@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -20,6 +21,8 @@ interface DatePickerProps {
 }
 
 export function DatePicker({ value, onChange, label, error, placeholder = 'Select date', isDateDisabled }: DatePickerProps) {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ top: 0, left: 0, width: 0 })
@@ -103,7 +106,7 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
             <button
               type="button"
               onClick={() => setViewDate((d) => subMonths(d, 1))}
-              aria-label="Previous month"
+              aria-label={translateUi("Previous month")}
               className="p-1.5 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -114,7 +117,7 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
             <button
               type="button"
               onClick={() => setViewDate((d) => addMonths(d, 1))}
-              aria-label="Next month"
+              aria-label={translateUi("Next month")}
               className="p-1.5 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
             >
               <ChevronRight className="h-4 w-4" />
@@ -147,7 +150,7 @@ export function DatePicker({ value, onChange, label, error, placeholder = 'Selec
                   type="button"
                   onClick={() => handleSelect(day)}
                   disabled={disabled}
-                  title={disabled ? 'Closed' : undefined}
+                  title={disabled ? translateUi("Closed") : undefined}
                   className={`mx-auto flex h-9 w-9 items-center justify-center rounded-full text-xs transition-colors ${
                     disabled
                       ? 'text-[var(--color-text-muted)]/30 cursor-not-allowed line-through'

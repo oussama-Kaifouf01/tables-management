@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useRef, useState } from 'react'
 import { importLibrary, setOptions } from '@googlemaps/js-api-loader'
 import { MapPin } from 'lucide-react'
@@ -26,7 +27,7 @@ let optionsConfigured = false
 
 function loadGoogleMaps() {
   if (!apiKey) {
-    return Promise.reject(new Error('Missing VITE_GOOGLE_MAPS_API_KEY.'))
+    return Promise.reject(new Error(translateUi("Missing VITE_GOOGLE_MAPS_API_KEY.")))
   }
 
   if (!googleMapsPromise) {
@@ -66,6 +67,8 @@ export function GoogleLocationPicker({
   className = '',
   mapClassName = 'h-80',
 }: GoogleLocationPickerProps) {
+  useUiLanguage()
+
   const mapElementRef = useRef<HTMLDivElement | null>(null)
   const autocompleteElementRef = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<google.maps.Map | null>(null)
@@ -199,7 +202,7 @@ export function GoogleLocationPicker({
       })
       .catch((error) => {
         if (cancelled) return
-        setLoadError(error instanceof Error ? error.message : 'Could not load Google Maps.')
+        setLoadError(error instanceof Error ? error.message : translateUi("Could not load Google Maps."))
         setLoading(false)
       })
 
@@ -230,8 +233,7 @@ export function GoogleLocationPicker({
         <div ref={mapElementRef} className="h-full w-full" />
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center bg-white/80 text-sm text-gray-600">
-            Loading map...
-          </div>
+            {translateUi("Loading map...")}</div>
         ) : null}
         {loadError ? (
           <div className="absolute inset-0 flex items-center justify-center bg-white p-4 text-center text-sm text-red-600">
@@ -241,8 +243,7 @@ export function GoogleLocationPicker({
       </div>
 
       <p className="mt-2 text-xs text-gray-500">
-        Search for a place, click the map, or drag the pin to set the exact GPS location.
-      </p>
+        {translateUi("Search for a place, click the map, or drag the pin to set the exact GPS location.")}</p>
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useMutation } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { strapiGet, strapiPost, strapiPut, strapiDelete } from '@/lib/strapi'
@@ -28,8 +29,8 @@ export function useCreateArea() {
       if (area?.documentId) await db.areas.put(area)
       return resp
     },
-    onSuccess: () => toast.success('Area created'),
-    onError: () => toast.error('Failed to create area'),
+    onSuccess: () => toast.success(translateUi("Area created")),
+    onError: () => toast.error(translateUi("Failed to create area")),
   })
 }
 
@@ -41,8 +42,8 @@ export function useUpdateArea() {
       if (area?.documentId) await db.areas.put(area)
       return resp
     },
-    onSuccess: () => toast.success('Area updated'),
-    onError: () => toast.error('Failed to update area'),
+    onSuccess: () => toast.success(translateUi("Area updated")),
+    onError: () => toast.error(translateUi("Failed to update area")),
   })
 }
 
@@ -59,7 +60,7 @@ export function useDeleteArea() {
       })
       const count = (check as any)?.meta?.pagination?.total ?? (check as any)?.data?.length ?? 0
       if (count > 0) {
-        throw new Error(`This area has tables with ${count} upcoming booking(s) and cannot be deleted.`)
+        throw new Error(translateUi("This area has tables with {{value0}} upcoming booking(s) and cannot be deleted.", { value0: count }))
       }
       const result = await strapiDelete(`/api/areas/${documentId}`)
       await db.areas.delete(documentId)
@@ -69,7 +70,7 @@ export function useDeleteArea() {
       ).delete()
       return result
     },
-    onSuccess: () => toast.success('Area deleted'),
-    onError: (err: Error) => toast.error(err.message || 'Failed to delete area'),
+    onSuccess: () => toast.success(translateUi("Area deleted")),
+    onError: (err: Error) => toast.error(err.message || translateUi("Failed to delete area")),
   })
 }

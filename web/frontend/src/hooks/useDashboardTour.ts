@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useEffect } from 'react'
 import { driver } from 'driver.js'
 import 'driver.js/dist/driver.css'
@@ -19,8 +20,8 @@ export function useDashboardTour(ready: boolean) {
         {
           element: '#timeline-container',
           popover: {
-            title: "Today's Timeline",
-            description: 'Every table is listed here with bookings placed as blocks across the day.',
+            get title() { return translateUi("Today's Timeline") },
+            get description() { return translateUi("Every table is listed here with bookings placed as blocks across the day.") },
             side: 'bottom',
             align: 'start',
           },
@@ -28,8 +29,8 @@ export function useDashboardTour(ready: boolean) {
         {
           element: '#timeline-header',
           popover: {
-            title: '↔ Drag to scroll',
-            description: 'Grab the time bar and slide left or right to navigate through the day.',
+            get title() { return translateUi("↔ Drag to scroll") },
+            get description() { return translateUi("Grab the time bar and slide left or right to navigate through the day.") },
             side: 'bottom',
             align: 'center',
           },
@@ -51,8 +52,8 @@ export function useDashboardTour(ready: boolean) {
         {
           element: '#actions-widget',
           popover: {
-            title: 'Action Items',
-            description: 'Pending requests and arriving guests appear here. Approve, decline, or mark them — items stay until you act.',
+            get title() { return translateUi("Action Items") },
+            get description() { return translateUi("Pending requests and arriving guests appear here. Approve, decline, or mark them — items stay until you act.") },
             side: 'left',
             align: 'start',
           },

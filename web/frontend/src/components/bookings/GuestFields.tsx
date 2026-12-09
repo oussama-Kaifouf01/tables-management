@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState } from 'react'
 import { UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -14,6 +15,8 @@ interface GuestFieldsProps {
 }
 
 export function GuestFields({ register, setValue, errors }: GuestFieldsProps) {
+  useUiLanguage()
+
   const { t } = useTranslation()
 
   // Local query state — updated on every keystroke, drives the search
@@ -122,6 +125,8 @@ interface SuggestionListProps {
 }
 
 function SuggestionList({ suggestions, addNewLabel, onSelect, onAddNew }: SuggestionListProps) {
+  useUiLanguage()
+
   return (
     <div className="mt-1 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] shadow-lg overflow-hidden">
       {suggestions.slice(0, 6).map((g, i) => (
@@ -153,8 +158,7 @@ function SuggestionList({ suggestions, addNewLabel, onSelect, onAddNew }: Sugges
           <UserPlus className="h-3.5 w-3.5 text-blue-400" />
         </div>
         <p className="text-sm text-[var(--color-text-muted)]">
-          Add <span className="font-medium text-[var(--color-text-primary)]">"{addNewLabel}"</span> as a new customer
-        </p>
+          {translateUi("Add")}{" "}<span className="font-medium text-[var(--color-text-primary)]">"{addNewLabel}"</span> {" "}{translateUi("as a new customer")}</p>
       </button>
     </div>
   )

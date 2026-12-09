@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 ﻿import { useEffect, useMemo, useState } from 'react'
 import { Plus, Pencil, List, ScanLine, FileJson, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -39,6 +40,8 @@ function CategoryFormContent({
   onClose: () => void
   category?: MenuCategory | null
 }) {
+  useUiLanguage()
+
   const [name, setName] = useState(category?.name ?? '')
   const [description, setDescription] = useState(category?.description ?? '')
   const [imageUrl, setImageUrl] = useState(category?.imageUrl ?? '')
@@ -72,31 +75,31 @@ function CategoryFormContent({
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       <POSVisualKeyboardField
-        label="Name"
+        label={translateUi("Name")}
         value={name}
         onChange={setName}
       />
       <POSVisualKeyboardField
-        label="Description"
+        label={translateUi("Description")}
         value={description}
         onChange={setDescription}
         multiline
       />
       <MenuImageField
-        label="Category image"
+        label={translateUi("Category image")}
         value={imageUrl}
         onChange={setImageUrl}
         imageClassName="h-32"
       />
       <div className="flex justify-end gap-2 pt-1">
-        <Button type="button" variant="secondary" size="sm" onClick={onClose}>Cancel</Button>
+        <Button type="button" variant="secondary" size="sm" onClick={onClose}>{translateUi("Cancel")}</Button>
         <Button
           type="submit"
           size="sm"
           loading={createCategory.isPending || updateCategory.isPending}
           disabled={!name.trim()}
         >
-          {isEdit ? 'Save' : 'Create'}
+          {isEdit ? translateUi("Save") : translateUi("Create")}
         </Button>
       </div>
     </form>
@@ -112,10 +115,12 @@ function CategoryFormModal({
   onClose: () => void
   category?: MenuCategory | null
 }) {
+  useUiLanguage()
+
   const isEdit = !!category
 
   return (
-    <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Category' : 'New Category'} size="sm">
+    <Modal open={open} onClose={onClose} title={isEdit ? translateUi("Edit Category") : translateUi("New Category")} size="sm">
       <CategoryFormContent
         key={category?.documentId ?? 'new'}
         onClose={onClose}
@@ -146,36 +151,37 @@ function DeleteCategoryModal({
   onTargetCategoryDocumentIdChange: (documentId: string) => void
   onConfirm: (targetCategoryDocumentId: string | null) => void
 }) {
+  useUiLanguage()
+
   const availableTargets = useMemo(
     () => categories.filter((cat) => cat.documentId !== category?.documentId),
     [categories, category?.documentId],
   )
 
   return (
-    <Modal open={open} onClose={onClose} title="Delete Category" size="sm">
+    <Modal open={open} onClose={onClose} title={translateUi("Delete Category")} size="sm">
       <div className="space-y-4">
         <div className="space-y-1">
           <p className="text-sm text-[var(--color-text-primary)]">
-            Delete "{category?.name}"?
+            {translateUi("Delete \"")}{category?.name}"?
           </p>
           <p className="text-xs text-[var(--color-text-muted)]">
             {itemCount > 0
-              ? `${itemCount} item${itemCount === 1 ? '' : 's'} currently use this category. Choose where they should go.`
-              : 'No items use this category.'}
+              ? translateUi("{{value0}} item{{value1}} currently use this category. Choose where they should go.", { value0: itemCount, value1: itemCount === 1 ? '' : 's' })
+              : translateUi("No items use this category.")}
           </p>
         </div>
 
         {itemCount > 0 && (
           <label className="block space-y-1">
             <span className="text-xs font-medium uppercase tracking-wide text-[var(--color-text-muted)]">
-              Move items to
-            </span>
+              {translateUi("Move items to")}</span>
             <select
               value={targetCategoryDocumentId}
               onChange={(event) => onTargetCategoryDocumentIdChange(event.target.value)}
               className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 text-sm text-[var(--color-text-primary)] outline-none transition-colors focus:border-[var(--color-accent-amber)]"
             >
-              <option value="">Uncategorized</option>
+              <option value="">{translateUi("Uncategorized")}</option>
               {availableTargets.map((cat) => (
                 <option key={cat.documentId} value={cat.documentId}>
                   {cat.name}
@@ -187,8 +193,7 @@ function DeleteCategoryModal({
 
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={loading}>
-            Cancel
-          </Button>
+            {translateUi("Cancel")}</Button>
           <Button
             type="button"
             size="sm"
@@ -196,8 +201,7 @@ function DeleteCategoryModal({
             onClick={() => onConfirm(itemCount > 0 ? targetCategoryDocumentId || null : null)}
             className="bg-[var(--color-accent-red)] text-white hover:bg-[var(--color-accent-red)]/90"
           >
-            Delete
-          </Button>
+            {translateUi("Delete")}</Button>
         </div>
       </div>
     </Modal>
@@ -205,6 +209,8 @@ function DeleteCategoryModal({
 }
 
 function DietaryTagsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  useUiLanguage()
+
   const { data: tagsResp, isLoading } = useDietaryTags()
   const tags: DietaryTag[] = (tagsResp as any)?.data ?? []
   const ensureDefaults = useEnsureDefaultDietaryTags()
@@ -247,29 +253,28 @@ function DietaryTagsModal({ open, onClose }: { open: boolean; onClose: () => voi
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Dietary & allergies" size="lg">
+    <Modal open={open} onClose={onClose} title={translateUi("Dietary & allergies")} size="lg">
       <div className="space-y-4">
         <p className="text-sm text-[var(--color-text-muted)]">
-          Create reusable allergy or dietary tags, then assign them to menu items from the item editor.
-        </p>
+          {translateUi("Create reusable allergy or dietary tags, then assign them to menu items from the item editor.")}</p>
 
         <form onSubmit={submit} className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 md:grid-cols-[1fr_160px_96px_auto]">
           <POSVisualKeyboardField
-            label="Name"
+            label={translateUi("Name")}
             value={name}
             onChange={setName}
-            placeholder="e.g. Egg"
+            placeholder={translateUi("e.g. Egg")}
             inputClassName="h-9 text-sm"
           />
           <POSVisualKeyboardField
-            label="Icon"
+            label={translateUi("Icon")}
             value={icon}
             onChange={setIcon}
-            placeholder="e.g. Egg"
+            placeholder={translateUi("e.g. Egg")}
             inputClassName="h-9 text-sm"
           />
           <label className="space-y-1 text-xs font-medium text-[var(--color-text-muted)]">
-            <span>Color</span>
+            <span>{translateUi("Color")}</span>
             <input
               type="color"
               value={color}
@@ -280,8 +285,7 @@ function DietaryTagsModal({ open, onClose }: { open: boolean; onClose: () => voi
           <div className="flex items-end">
             <Button type="submit" size="sm" loading={createTag.isPending} disabled={!name.trim()}>
               <Plus className="h-4 w-4" />
-              Add
-            </Button>
+              {translateUi("Add")}</Button>
           </div>
         </form>
 
@@ -294,10 +298,9 @@ function DietaryTagsModal({ open, onClose }: { open: boolean; onClose: () => voi
             </div>
           ) : tags.length === 0 ? (
             <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-default)] p-5 text-center">
-              <p className="text-sm text-[var(--color-text-muted)]">No dietary tags yet.</p>
+              <p className="text-sm text-[var(--color-text-muted)]">{translateUi("No dietary tags yet.")}</p>
               <Button type="button" size="sm" className="mt-3" onClick={() => ensureDefaults.mutate(tags)}>
-                Create defaults
-              </Button>
+                {translateUi("Create defaults")}</Button>
             </div>
           ) : (
             tags.map((tag) => (
@@ -320,7 +323,7 @@ function DietaryTagsModal({ open, onClose }: { open: boolean; onClose: () => voi
                   value={tag.color || '#B7791F'}
                   onChange={(event) => updateTag.mutate({ documentId: tag.documentId, color: event.target.value })}
                   className="h-8 w-full rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-transparent"
-                  aria-label={`${tag.name} color`}
+                  aria-label={translateUi("{{value0}} color", { value0: tag.name })}
                 />
                 <div className="flex items-center justify-between gap-2">
                   <span
@@ -331,7 +334,7 @@ function DietaryTagsModal({ open, onClose }: { open: boolean; onClose: () => voi
                   </span>
                   <button
                     type="button"
-                    aria-label={`Delete ${tag.name}`}
+                    aria-label={translateUi("Delete {{value0}}", { value0: tag.name })}
                     onClick={() => {
                       if (confirm(`Delete dietary tag "${tag.name}"?`)) deleteTag.mutate(tag.documentId)
                     }}
@@ -358,6 +361,8 @@ const STATION_COLOR: Record<string, string> = {
 }
 
 export function POSMenuView() {
+  useUiLanguage()
+
   const selectedCategoryId = useUIStore((s) => s.posMenuSelectedCategoryId)
   const setSelectedCategoryId = useUIStore((s) => s.setPosMenuSelectedCategoryId)
   const currency = usePOSCurrency()
@@ -430,8 +435,7 @@ export function POSMenuView() {
       <div className="w-56 shrink-0 border-r border-[var(--color-border-subtle)] flex flex-col">
         <div className="flex items-center justify-between px-3 py-3 border-b border-[var(--color-border-subtle)]">
           <span className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">
-            Categories
-          </span>
+            {translateUi("Categories")}</span>
           <button
             onClick={() => {
               setEditingCategory(null)
@@ -466,8 +470,7 @@ export function POSMenuView() {
                 ].join(' ')}
               >
                 <List className="h-3.5 w-3.5 shrink-0" />
-                All Items
-                <span className="ml-auto text-xs text-[var(--color-text-muted)]">{allItems.length}</span>
+                {translateUi("All Items")}<span className="ml-auto text-xs text-[var(--color-text-muted)]">{allItems.length}</span>
               </button>
 
               {categories.map((cat: MenuCategory) => {
@@ -501,8 +504,8 @@ export function POSMenuView() {
                   </button>
                   <button
                     type="button"
-                    aria-label={`Edit category ${cat.name}`}
-                    title="Edit category"
+                    aria-label={translateUi("Edit category {{value0}}", { value0: cat.name })}
+                    title={translateUi("Edit category")}
                     onClick={(e) => {
                       e.stopPropagation()
                       setEditingCategory(cat)
@@ -514,8 +517,8 @@ export function POSMenuView() {
                   </button>
                   <button
                     type="button"
-                    aria-label={`Delete category ${cat.name}`}
-                    title="Delete category"
+                    aria-label={translateUi("Delete category {{value0}}", { value0: cat.name })}
+                    title={translateUi("Delete category")}
                     onClick={(e) => {
                       e.stopPropagation()
                       setDeleteTargetCategoryDocumentId('')
@@ -538,35 +541,31 @@ export function POSMenuView() {
         <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border-subtle)]">
           <h3 className="text-sm font-medium text-[var(--color-text-primary)]">
             {selectedCategoryId
-              ? categories.find((c) => c.documentId === selectedCategoryId)?.name ?? 'Items'
-              : 'All Items'}
+              ? categories.find((c) => c.documentId === selectedCategoryId)?.name ?? translateUi("Items")
+              : translateUi("All Items")}
           </h3>
           <div className="flex items-center gap-2">
             <div>
               <POSVisualKeyboardField
                 value={searchQuery}
                 onChange={setSearchQuery}
-                placeholder="Search items or categories..."
+                placeholder={translateUi("Search items or categories...")}
                 className="w-56"
                 inputClassName="h-8 text-xs rounded-[var(--radius-md)]"
               />
             </div>
             <Button size="sm" variant="secondary" onClick={() => setShowJsonImport(true)}>
               <FileJson className="h-4 w-4 mr-1" />
-              Import from JSON
-            </Button>
+              {translateUi("Import from JSON")}</Button>
             <Button size="sm" variant="secondary" onClick={() => setShowDietaryTags(true)}>
               <List className="h-4 w-4 mr-1" />
-              Dietary & allergies
-            </Button>
+              {translateUi("Dietary & allergies")}</Button>
             <Button size="sm" variant="secondary" onClick={() => setShowPhotoImport(true)}>
               <ScanLine className="h-4 w-4 mr-1" />
-              Import from photos
-            </Button>
+              {translateUi("Import from photos")}</Button>
             <Button size="sm" onClick={openCreate}>
               <Plus className="h-4 w-4" />
-              Add Item
-            </Button>
+              {translateUi("Add Item")}</Button>
           </div>
         </div>
 
@@ -581,22 +580,20 @@ export function POSMenuView() {
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <p className="text-sm text-[var(--color-text-muted)]">
                 {selectedCategoryId && !isSearching
-                  ? 'No items in this category. Add your first item.'
-                  : 'No menu items yet. Add your first item.'}
+                  ? translateUi("No items in this category. Add your first item.")
+                  : translateUi("No menu items yet. Add your first item.")}
               </p>
               <Button size="sm" variant="secondary" className="mt-3" onClick={openCreate}>
                 <Plus className="h-4 w-4" />
-                Add Item
-              </Button>
+                {translateUi("Add Item")}</Button>
             </div>
           ) : filteredItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <p className="text-sm text-[var(--color-text-muted)]">
-                No items match "{searchQuery.trim()}".
+                {translateUi("No items match \"")}{searchQuery.trim()}".
               </p>
               <Button size="sm" variant="secondary" className="mt-3" onClick={() => setSearchQuery('')}>
-                Clear search
-              </Button>
+                {translateUi("Clear search")}</Button>
             </div>
           ) : (
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
@@ -628,8 +625,8 @@ export function POSMenuView() {
                     <button
                       type="button"
                       onClick={() => openEdit(item)}
-                      aria-label={`Edit ${item.name}`}
-                      title="Edit item"
+                      aria-label={translateUi("Edit {{value0}}", { value0: item.name })}
+                      title={translateUi("Edit item")}
                       className="shrink-0 h-6 w-6 flex items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
                     >
                       <Pencil className="h-3.5 w-3.5" />
@@ -645,14 +642,14 @@ export function POSMenuView() {
                         <span className="text-xs text-[var(--color-text-muted)] line-through">
                           {money(item.activePromotion.regularPrice)}
                         </span>
-                        <Badge variant="amber">{item.activePromotion.label || 'Promo'}</Badge>
+                        <Badge variant="amber">{item.activePromotion.label || translateUi("Promo")}</Badge>
                       </>
                     )}
                     {item.category && (
                       <Badge>{item.category.name}</Badge>
                     )}
                     {item.orderRole === 'child_only' && (
-                      <Badge variant="amber">Extra only</Badge>
+                      <Badge variant="amber">{translateUi("Extra only")}</Badge>
                     )}
                     {(item.dietaryTags ?? []).map((tag) => (
                       <span
@@ -673,7 +670,7 @@ export function POSMenuView() {
                       <div
                         role="switch"
                         aria-checked={item.isAvailable}
-                        aria-label={`${item.name} availability`}
+                        aria-label={translateUi("{{value0}} availability", { value0: item.name })}
                         onClick={() => setAvailability.mutate({ documentId: item.documentId, isAvailable: !item.isAvailable })}
                         className={[
                           'relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer',
@@ -688,18 +685,18 @@ export function POSMenuView() {
                         />
                       </div>
                       <span className="text-xs text-[var(--color-text-muted)]">
-                        {item.isAvailable ? 'Available' : 'Unavailable'}
+                        {item.isAvailable ? translateUi("Available") : translateUi("Unavailable")}
                       </span>
                     </label>
                     {item.variants.length > 0 && (
                       <span className="text-xs text-[var(--color-text-muted)]">
-                        {item.variants.length} variant{item.variants.length !== 1 ? 's' : ''}
+                        {item.variants.length} {" "}{translateUi("variant")}{item.variants.length !== 1 ? 's' : ''}
                       </span>
                     )}
                     <button
                       type="button"
-                      aria-label={`Delete ${item.name}`}
-                      title="Delete item"
+                      aria-label={translateUi("Delete {{value0}}", { value0: item.name })}
+                      title={translateUi("Delete item")}
                       onClick={() => {
                         if (confirm(`Delete item "${item.name}"?`)) deleteItem.mutate(item.documentId)
                       }}

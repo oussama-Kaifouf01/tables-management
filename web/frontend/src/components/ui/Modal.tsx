@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -63,6 +64,8 @@ const focusableSelector = [
 ].join(',')
 
 export function Modal({ open, onClose, title, children, className, size = 'md' }: ModalProps) {
+  useUiLanguage()
+
   const generatedId = useId()
   const titleId = `modal-title-${generatedId}`
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -131,7 +134,7 @@ export function Modal({ open, onClose, title, children, className, size = 'md' }
             role="dialog"
             aria-modal="true"
             aria-labelledby={title ? titleId : undefined}
-            aria-label={title ? undefined : 'Dialog'}
+            aria-label={title ? undefined : translateUi("Dialog")}
             tabIndex={-1}
             onKeyDown={handleDialogKeyDown}
             className={cn(
@@ -148,7 +151,7 @@ export function Modal({ open, onClose, title, children, className, size = 'md' }
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Close dialog"
+                  aria-label={translateUi("Close dialog")}
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-amber)]/50"
                 >
                   <X className="h-5 w-5" />

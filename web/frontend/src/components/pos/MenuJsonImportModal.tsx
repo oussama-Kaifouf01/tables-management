@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useMemo, useState } from 'react'
 import { Copy, Check, AlertCircle } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
@@ -272,6 +273,8 @@ interface Props {
 }
 
 export function MenuJsonImportModal({ open, onClose }: Props) {
+  useUiLanguage()
+
   const [text, setText] = useState('')
   const [copied, setCopied] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
@@ -329,37 +332,31 @@ export function MenuJsonImportModal({ open, onClose }: Props) {
       })
       setText('')
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Import failed.')
+      setImportError(err instanceof Error ? err.message : translateUi("Import failed."))
     }
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="Import menu from JSON" size="lg">
+    <Modal open={open} onClose={handleClose} title={translateUi("Import menu from JSON")} size="lg">
       <div className="space-y-4">
         {/* Step 1 — copy prompt */}
         <section className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-4">
           <div className="flex items-start justify-between gap-3 mb-2">
             <div>
               <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
-                Step 1 — Generate JSON with ChatGPT
-              </h3>
+                {translateUi("Step 1 — Generate JSON with ChatGPT")}</h3>
               <p className="text-xs text-[var(--color-text-secondary)] mt-1">
-                Copy this prompt, paste it into ChatGPT (or any LLM), then append your menu where it says
-                {' '}<code className="text-[var(--color-text-primary)]">&lt;&lt;&lt;PASTE_YOUR_MENU_HERE&gt;&gt;&gt;</code>.
-                The model will return a JSON block ready for step 2.
-              </p>
+                {translateUi("Copy this prompt, paste it into ChatGPT (or any LLM), then append your menu where it says")}{' '}<code className="text-[var(--color-text-primary)]">{translateUi("<<<PASTE_YOUR_MENU_HERE>>>")}</code>{translateUi(". The model will return a JSON block ready for step 2.")}</p>
             </div>
             <Button size="sm" variant="secondary" onClick={handleCopyPrompt}>
               {copied ? (
                 <>
                   <Check className="h-4 w-4 mr-1" />
-                  Copied
-                </>
+                  {translateUi("Copied")}</>
               ) : (
                 <>
                   <Copy className="h-4 w-4 mr-1" />
-                  Copy prompt
-                </>
+                  {translateUi("Copy prompt")}</>
               )}
             </Button>
           </div>
@@ -372,12 +369,10 @@ export function MenuJsonImportModal({ open, onClose }: Props) {
         <section>
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
-              Step 2 — Paste the JSON ChatGPT returned
-            </h3>
+              {translateUi("Step 2 — Paste the JSON ChatGPT returned")}</h3>
             {parsed.ok && parsed.preview && (
               <span className="text-xs text-[var(--color-text-muted)]">
-                {parsed.preview.categoryCount} categories · {parsed.preview.itemCount} items
-              </span>
+                {parsed.preview.categoryCount} {" "}{translateUi("categories ·")}{" "}{parsed.preview.itemCount} {" "}{translateUi("items")}</span>
             )}
           </div>
           <textarea
@@ -405,17 +400,16 @@ export function MenuJsonImportModal({ open, onClose }: Props) {
 
         {importedCount && (
           <div className="rounded-[var(--radius-md)] bg-green-500/10 border border-green-500/20 p-3 text-xs text-green-400">
-            Imported {importedCount.cats} new {importedCount.cats === 1 ? 'category' : 'categories'}, {importedCount.items}{' '}
-            {importedCount.items === 1 ? 'item' : 'items'}, {importedCount.variants}{' '}
-            {importedCount.variants === 1 ? 'variant' : 'variants'}, and {importedCount.modifiers}{' '}
-            {importedCount.modifiers === 1 ? 'modifier/option' : 'modifiers/options'}. Existing entries were skipped.
-          </div>
+            {translateUi("Imported")}{" "}{importedCount.cats} {" "}{translateUi("new")}{" "}{importedCount.cats === 1 ? translateUi("category") : translateUi("categories")}, {importedCount.items}{' '}
+            {importedCount.items === 1 ? translateUi("item") : translateUi("items")}, {importedCount.variants}{' '}
+            {importedCount.variants === 1 ? translateUi("variant") : translateUi("variants")}{translateUi(", and")}{" "}{importedCount.modifiers}{' '}
+            {importedCount.modifiers === 1 ? translateUi("modifier/option") : translateUi("modifiers/options")}{translateUi(". Existing entries were skipped.")}</div>
         )}
 
         {/* Actions */}
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="secondary" size="sm" onClick={handleClose}>
-            {importedCount ? 'Done' : 'Cancel'}
+            {importedCount ? translateUi("Done") : translateUi("Cancel")}
           </Button>
           <Button
             type="button"
@@ -424,8 +418,7 @@ export function MenuJsonImportModal({ open, onClose }: Props) {
             loading={importMutation.isPending}
             onClick={handleImport}
           >
-            Import
-          </Button>
+            {translateUi("Import")}</Button>
         </div>
       </div>
     </Modal>

@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useMemo, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useSearchParams } from 'react-router-dom'
@@ -51,6 +52,8 @@ function timeLabel(value: string | null | undefined): string {
 }
 
 function DeviceOutline({ online, model }: { online: boolean; model: string }) {
+  useUiLanguage()
+
   return (
     <div
       className={cn(
@@ -79,6 +82,8 @@ function DeviceOutline({ online, model }: { online: boolean; model: string }) {
 }
 
 function DeviceTile({ device }: { device: ReceiverDevice }) {
+  useUiLanguage()
+
   const online = device.connection.online
   const platform = device.connection.platform ?? device.platform ?? 'unknown'
   const version = device.connection.appVersion ?? device.appVersion ?? 'unknown'
@@ -100,7 +105,7 @@ function DeviceTile({ device }: { device: ReceiverDevice }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-base font-semibold text-[var(--color-text-primary)]">
-              {device.deviceName || 'Unnamed receiver'}
+              {device.deviceName || translateUi("Unnamed receiver")}
             </p>
             <p className="mt-1 font-mono text-xs text-[var(--color-text-muted)]">{shortId(device.deviceId)}</p>
           </div>
@@ -112,21 +117,21 @@ function DeviceTile({ device }: { device: ReceiverDevice }) {
 
         <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">Restaurant</p>
-            <p className="mt-1 truncate text-sm text-[var(--color-text-secondary)]">{device.restaurant?.name ?? 'Unknown'}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">{translateUi("Restaurant")}</p>
+            <p className="mt-1 truncate text-sm text-[var(--color-text-secondary)]">{device.restaurant?.name ?? translateUi("Unknown")}</p>
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">Version</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">{translateUi("Version")}</p>
             <p className="mt-1 truncate text-sm text-[var(--color-text-secondary)]">{platform} app {version}</p>
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">Last seen</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">{translateUi("Last seen")}</p>
             <p className="mt-1 truncate text-sm text-[var(--color-text-secondary)]">{timeLabel(device.lastSeenAt)}</p>
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">Connection</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">{translateUi("Connection")}</p>
             <p className="mt-1 truncate text-sm text-[var(--color-text-secondary)]">
-              {online ? `Live since ${timeLabel(device.connection.connectedAt)}` : 'Waiting for socket'}
+              {online ? translateUi("Live since {{value0}}", { value0: timeLabel(device.connection.connectedAt) }) : translateUi("Waiting for socket")}
             </p>
           </div>
         </div>
@@ -136,6 +141,8 @@ function DeviceTile({ device }: { device: ReceiverDevice }) {
 }
 
 export default function OrdevoNetworkPage() {
+  useUiLanguage()
+
   const [qr, setQr] = useState<ReceiverLoginQr | null>(null)
   const [loading, setLoading] = useState(true)
   const [secondsLeft, setSecondsLeft] = useState(0)
@@ -165,7 +172,7 @@ export default function OrdevoNetworkPage() {
       setQr(res.data)
       setSecondsLeft(secondsUntil(res.data.expiresAt))
     } catch (error: any) {
-      toast.error(error?.message ?? 'Failed to create receiver login QR')
+      toast.error(error?.message ?? translateUi("Failed to create receiver login QR"))
       setQr(null)
       setSecondsLeft(0)
     } finally {
@@ -192,25 +199,25 @@ export default function OrdevoNetworkPage() {
   async function copyPayload() {
     if (!qr?.qrPayload) return
     await navigator.clipboard.writeText(qr.qrPayload)
-    toast.success('Pairing payload copied')
+    toast.success(translateUi("Pairing payload copied"))
   }
 
   async function approvePOS() {
     const code = posCode.replace(/\D/g, '')
-    if (code.length !== 6) return toast.error('Enter the six-digit code shown on the POS.')
-    if (!selectedPOSId) return toast.error('Choose an existing unlinked POS system.')
+    if (code.length !== 6) return toast.error(translateUi("Enter the six-digit code shown on the POS."))
+    if (!selectedPOSId) return toast.error(translateUi("Choose an existing unlinked POS system."))
     setApprovingPOS(true)
     try {
       const response = await strapiPost<{ approved: boolean; device: { deviceName: string } }>('/api/pos-device-enrollment/approve', {
         code,
         posDeviceDocumentId: selectedPOSId,
       })
-      toast.success(`${response.data.device.deviceName} paired successfully`)
+      toast.success(translateUi("{{value0}} paired successfully", { value0: response.data.device.deviceName }))
       setPosCode('')
       setSelectedPOSId('')
       await posDevicesQuery.refetch()
     } catch (error: any) {
-      toast.error(error?.message ?? 'Could not pair POS terminal')
+      toast.error(error?.message ?? translateUi("Could not pair POS terminal"))
     } finally {
       setApprovingPOS(false)
     }
@@ -220,17 +227,15 @@ export default function OrdevoNetworkPage() {
     <div className="space-y-6">
       <PageHeader
         title="Ordevo Network"
-        description="Link POS terminals and receiver devices to this restaurant. POS controls and analytics are available in POS management."
+        description={translateUi("Link POS terminals and receiver devices to this restaurant. POS controls and analytics are available in POS management.")}
         actions={
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => void devicesQuery.refetch()} loading={devicesQuery.isFetching}>
               <Activity className="h-4 w-4" />
-              Sync
-            </Button>
+              {translateUi("Sync")}</Button>
             <Button variant="secondary" onClick={() => void loadQr()} loading={loading}>
               <RefreshCw className="h-4 w-4" />
-              New QR
-            </Button>
+              {translateUi("New QR")}</Button>
           </div>
         }
       />
@@ -240,9 +245,8 @@ export default function OrdevoNetworkPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <QrCode className="h-5 w-5 text-[var(--color-accent-amber)]" />
-              Receiver login QR
-            </CardTitle>
-            <CardDescription>Scan from the receiver app to pair a device.</CardDescription>
+              {translateUi("Receiver login QR")}</CardTitle>
+            <CardDescription>{translateUi("Scan from the receiver app to pair a device.")}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="flex flex-col items-center gap-4">
@@ -251,7 +255,7 @@ export default function OrdevoNetworkPage() {
                   <QRCodeSVG value={qr.qrPayload} size={256} level="M" includeMargin />
                 ) : (
                   <div className="flex h-64 w-64 items-center justify-center text-center text-sm font-medium text-slate-500">
-                    {loading ? 'Creating QR...' : 'Refresh to create a new QR'}
+                    {loading ? translateUi("Creating QR...") : translateUi("Refresh to create a new QR")}
                   </div>
                 )}
               </div>
@@ -264,12 +268,10 @@ export default function OrdevoNetworkPage() {
               <div className="grid w-full grid-cols-2 gap-2">
                 <Button variant="secondary" onClick={copyPayload} disabled={!qr?.qrPayload}>
                   <Copy className="h-4 w-4" />
-                  Copy
-                </Button>
+                  {translateUi("Copy")}</Button>
                 <Button onClick={() => void loadQr()} loading={loading}>
                   <RefreshCw className="h-4 w-4" />
-                  Refresh
-                </Button>
+                  {translateUi("Refresh")}</Button>
               </div>
             </div>
           </CardContent>
@@ -277,8 +279,8 @@ export default function OrdevoNetworkPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Network status</CardTitle>
-            <CardDescription>{summary.online} online of {summary.total} paired devices.</CardDescription>
+            <CardTitle>{translateUi("Network status")}</CardTitle>
+            <CardDescription>{summary.online} {" "}{translateUi("online of")}{" "}{summary.total} {" "}{translateUi("paired devices.")}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-5 xl:grid-cols-[180px_1fr]">
@@ -295,12 +297,12 @@ export default function OrdevoNetworkPage() {
                 <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-4">
                   <Radio className="mb-3 h-5 w-5 text-[var(--color-accent-green)]" />
                   <p className="text-2xl font-semibold text-[var(--color-text-primary)]">{summary.online}</p>
-                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Connected now</p>
+                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{translateUi("Connected now")}</p>
                 </div>
                 <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-4">
                   <Smartphone className="mb-3 h-5 w-5 text-[var(--color-accent-amber)]" />
                   <p className="text-2xl font-semibold text-[var(--color-text-primary)]">{summary.total}</p>
-                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Paired devices</p>
+                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{translateUi("Paired devices")}</p>
                 </div>
                 <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-4">
                   <Clock3 className="mb-3 h-5 w-5 text-[var(--color-accent-blue)]" />
@@ -315,11 +317,11 @@ export default function OrdevoNetworkPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-[var(--color-accent-green)]" /> Link a POS device</CardTitle>
-          <CardDescription>Choose a POS already created in POS management, then enter the code or scan the QR shown on its terminal.html screen.</CardDescription>
+          <CardTitle className="flex items-center gap-2"><Check className="h-5 w-5 text-[var(--color-accent-green)]" /> {" "}{translateUi("Link a POS device")}</CardTitle>
+          <CardDescription>{translateUi("Choose a POS already created in POS management, then enter the code or scan the QR shown on its terminal.html screen.")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <select value={selectedPOSId} onChange={(event) => setSelectedPOSId(event.target.value)} className="h-11 w-full max-w-md rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4"><option value="">Choose an unlinked POS…</option>{unlinkedPOSSystems.map((device) => <option key={device.documentId} value={device.documentId}>{device.deviceName} · {device.posType}</option>)}</select>
+          <select value={selectedPOSId} onChange={(event) => setSelectedPOSId(event.target.value)} className="h-11 w-full max-w-md rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4"><option value="">{translateUi("Choose an unlinked POS…")}</option>{unlinkedPOSSystems.map((device) => <option key={device.documentId} value={device.documentId}>{device.deviceName} · {device.posType}</option>)}</select>
           <div className="flex max-w-md gap-2">
             <input
               value={posCode}
@@ -327,33 +329,30 @@ export default function OrdevoNetworkPage() {
               inputMode="numeric"
               autoComplete="one-time-code"
               placeholder="000000"
-              aria-label="POS pairing code"
+              aria-label={translateUi("POS pairing code")}
               className="min-w-0 flex-1 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4 py-2 font-mono text-xl tracking-[0.2em] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent-amber)]"
             />
-            <Button onClick={() => void approvePOS()} loading={approvingPOS} disabled={!selectedPOSId}>Link device</Button>
+            <Button onClick={() => void approvePOS()} loading={approvingPOS} disabled={!selectedPOSId}>{translateUi("Link device")}</Button>
           </div>
-          {unlinkedPOSSystems.length === 0 && <p className="text-xs text-[var(--color-text-muted)]">Create an unlinked POS in POS management before linking a physical device.</p>}
+          {unlinkedPOSSystems.length === 0 && <p className="text-xs text-[var(--color-text-muted)]">{translateUi("Create an unlinked POS in POS management before linking a physical device.")}</p>}
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Connected devices</CardTitle>
-          <CardDescription>Receiver devices registered to this restaurant account.</CardDescription>
+          <CardTitle>{translateUi("Connected devices")}</CardTitle>
+          <CardDescription>{translateUi("Receiver devices registered to this restaurant account.")}</CardDescription>
         </CardHeader>
         <CardContent>
           {devicesQuery.isLoading ? (
             <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-subtle)] py-12 text-center text-sm text-[var(--color-text-muted)]">
-              Loading devices...
-            </div>
+              {translateUi("Loading devices...")}</div>
           ) : devicesQuery.isError ? (
             <div className="rounded-[var(--radius-md)] border border-[var(--color-accent-red)]/35 bg-[var(--color-accent-red-dim)] px-4 py-3 text-sm text-[var(--color-accent-red)]">
-              Could not load connected devices.
-            </div>
+              {translateUi("Could not load connected devices.")}</div>
           ) : devices.length === 0 ? (
             <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-subtle)] py-12 text-center text-sm text-[var(--color-text-muted)]">
-              No receiver devices have paired yet.
-            </div>
+              {translateUi("No receiver devices have paired yet.")}</div>
           ) : (
             <div className="grid gap-4">
               {devices.map((device) => (

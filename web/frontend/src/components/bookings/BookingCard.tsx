@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { motion } from 'framer-motion'
 import { Users, Clock, MapPin } from 'lucide-react'
 import type { Booking } from '@/lib/types/booking'
@@ -9,6 +10,8 @@ interface BookingCardProps {
 }
 
 export function BookingCard({ booking, onClick }: BookingCardProps) {
+  useUiLanguage()
+
   return (
     <motion.button
       initial={{ opacity: 0, y: 12 }}
@@ -24,7 +27,7 @@ export function BookingCard({ booking, onClick }: BookingCardProps) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-sm font-medium text-[var(--color-text-primary)] truncate">
-            {booking.guest?.name ?? 'Walk-in'}
+            {booking.guest?.name ?? translateUi("Walk-in")}
           </span>
           <BookingStatusBadge status={booking.status} />
           {booking.source === 'she_answers' && (

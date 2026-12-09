@@ -26,7 +26,7 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
       .findOne({
         documentId: bookingDocumentId,
         populate: {
-          restaurant: { fields: ['documentId', 'name', 'slug'] },
+          restaurant: { fields: ['documentId', 'name', 'slug', 'languageCode'] },
           guest: true,
           preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
         },
@@ -52,7 +52,8 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
       return
     }
 
-    const guestName = booking.guest?.name ?? 'Guest'
+    const italian = String(booking.restaurant?.languageCode ?? '').split('-')[0] === 'it'
+    const guestName = booking.guest?.name ?? (italian ? 'Ospite' : 'Guest')
     const isCollection = isOrderBooking(booking)
     const itemCount = (booking.preOrderItems ?? []).reduce(
       (sum: number, it: any) => sum + (it.quantity ?? 1),
@@ -60,15 +61,15 @@ async function dispatchPushForNewBooking(bookingDocumentId: string) {
     )
 
     const title = isCollection
-      ? `New collection order — ${guestName}${itemCount > 0 ? ` (${itemCount} items)` : ''}`
-      : `New booking — ${guestName}, ${booking.people} ppl @ ${booking.time ?? ''}`.trim()
+      ? `${italian ? "Nuovo ordine da asporto" : "New collection order"} — ${guestName}${itemCount > 0 ? ` (${itemCount} ${italian ? "articoli" : "items"})` : ''}`
+      : `${italian ? "Nuova prenotazione" : "New booking"} — ${guestName}, ${booking.people} ${italian ? "persone alle" : "ppl @"} ${booking.time ?? ''}`.trim()
 
     const originChannel = getOriginChannel(booking)
     const sourceLabel =
       originChannel === 'she_answers'
         ? 'via SheAnswers'
         : originChannel === 'website'
-          ? 'via Booking page'
+          ? (italian ? 'dalla pagina prenotazioni' : 'via Booking page')
           : originChannel ?? ''
 
     const body = [booking.comment, sourceLabel].filter(Boolean).join(' · ')

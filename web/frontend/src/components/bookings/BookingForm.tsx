@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useTranslation } from 'react-i18next'
 import { useForm, useWatch, Controller, type SubmitHandler } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -31,7 +32,7 @@ const bookingSchema = z.object({
   status: z.enum(['request', 'approved', 'arrived', 'in_delivery', 'seated', 'left', 'no_show', 'canceled', 'waitlist']),
   source: z.enum(['api', 'email', 'facebook', 'google', 'import', 'instagram', 'message', 'other', 'phone', 'walkin', 'website', 'she_answers', 'admin_app', 'collection']),
   guest: z.object({
-    name: z.string().min(1, 'Guest name is required'),
+    name: z.string().min(1, { error: () => translateUi("Guest name is required") }),
     email: z.string().email().optional().or(z.literal('')),
     phone: z.string().optional(),
     notificationSms: z.boolean(),
@@ -64,6 +65,8 @@ interface MiniMapAreaProps {
 }
 
 function MiniMapArea({ area, occupiedIds, selectedIds, shakingId, onTableClick }: MiniMapAreaProps) {
+  useUiLanguage()
+
   const tables = area.tables?.filter((t) => !t.deleted && t.metadata) ?? []
   if (tables.length === 0) return null
 
@@ -171,6 +174,8 @@ function MiniMapArea({ area, occupiedIds, selectedIds, shakingId, onTableClick }
 // ── Main form ──────────────────────────────────────────────────────────────
 
 export function BookingForm({ open, onClose, booking, defaults, onSwitchToWalkIn }: BookingFormProps) {
+  useUiLanguage()
+
   useBodyScrollLock(open)
   const { t } = useTranslation()
   const isEdit = !!booking
@@ -376,7 +381,7 @@ const onSubmit: SubmitHandler<BookingFormData> = (data) => {
               <div className="flex items-center gap-3">
                 {!isEdit && defaults?.suggestWalkIn && onSwitchToWalkIn && (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-[var(--color-text-muted)]">Walk-in?</span>
+                    <span className="text-xs text-[var(--color-text-muted)]">{translateUi("Walk-in?")}</span>
                     <button
                       type="button"
                       onClick={onSwitchToWalkIn}
@@ -386,7 +391,7 @@ const onSubmit: SubmitHandler<BookingFormData> = (data) => {
                     </button>
                   </div>
                 )}
-                <button onClick={onClose} aria-label="Close booking form" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]">
+                <button onClick={onClose} aria-label={translateUi("Close booking form")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]">
                   <X className="h-5 w-5" />
                 </button>
               </div>
@@ -484,8 +489,7 @@ const onSubmit: SubmitHandler<BookingFormData> = (data) => {
                           }`}
                         >
                           <LayoutGrid className="h-3 w-3" />
-                          List
-                        </button>
+                          {translateUi("List")}</button>
                         <button
                           type="button"
                           onClick={() => setTableView('map')}
@@ -496,8 +500,7 @@ const onSubmit: SubmitHandler<BookingFormData> = (data) => {
                           }`}
                         >
                           <Map className="h-3 w-3" />
-                          Map
-                        </button>
+                          {translateUi("Map")}</button>
                       </div>
                     )}
                   </div>
@@ -531,7 +534,7 @@ const onSubmit: SubmitHandler<BookingFormData> = (data) => {
                                         ? 'bg-[var(--color-accent-amber-dim)] border-[var(--color-accent-amber)] text-[var(--color-accent-amber)]'
                                         : 'bg-[var(--color-bg-elevated)] border-[var(--color-border-default)] text-[var(--color-text-secondary)] hover:border-[var(--color-accent-amber)]/50'
                                     }`}
-                                    title={occupied ? `${table.name} is occupied at this time` : undefined}
+                                    title={occupied ? translateUi("{{value0}} is occupied at this time", { value0: table.name }) : undefined}
                                   >
                                     <UtensilsCrossed className="h-3 w-3" />
                                     {table.name}

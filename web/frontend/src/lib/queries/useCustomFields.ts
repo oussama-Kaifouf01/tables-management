@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { strapiPost, strapiPut, strapiDelete } from '@/lib/strapi'
@@ -29,8 +30,8 @@ export function useCreateCustomField() {
       if (cf?.documentId) await db.customFields.put(cf)
       return resp
     },
-    onSuccess: () => toast.success('Custom field created'),
-    onError: () => toast.error('Failed to create field'),
+    onSuccess: () => toast.success(translateUi("Custom field created")),
+    onError: () => toast.error(translateUi("Failed to create field")),
   })
 }
 
@@ -42,8 +43,8 @@ export function useUpdateCustomField() {
       if (cf?.documentId) await db.customFields.put(cf)
       return resp
     },
-    onSuccess: () => toast.success('Custom field updated'),
-    onError: () => toast.error('Failed to update field'),
+    onSuccess: () => toast.success(translateUi("Custom field updated")),
+    onError: () => toast.error(translateUi("Failed to update field")),
   })
 }
 
@@ -54,8 +55,8 @@ export function useDeleteCustomField() {
       await db.customFields.delete(documentId)
       return result
     },
-    onSuccess: () => toast.success('Custom field deleted'),
-    onError: () => toast.error('Failed to delete field'),
+    onSuccess: () => toast.success(translateUi("Custom field deleted")),
+    onError: () => toast.error(translateUi("Failed to delete field")),
   })
 }
 
@@ -79,8 +80,8 @@ export function useCreateChoiceOption() {
       }
       return resp
     },
-    onSuccess: () => toast.success('Option added'),
-    onError: () => toast.error('Failed to add option'),
+    onSuccess: () => toast.success(translateUi("Option added")),
+    onError: () => toast.error(translateUi("Failed to add option")),
   })
 }
 
@@ -98,7 +99,7 @@ export function useDeleteChoiceOption() {
       }
       return result
     },
-    onSuccess: () => toast.success('Option removed'),
-    onError: () => toast.error('Failed to remove option'),
+    onSuccess: () => toast.success(translateUi("Option removed")),
+    onError: () => toast.error(translateUi("Failed to remove option")),
   })
 }

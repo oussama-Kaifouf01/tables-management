@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { CreditCard, Banknote, Smartphone } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
@@ -23,9 +24,9 @@ interface Props {
 type TenderOption = { type: TenderType; label: string; icon: React.ElementType }
 
 const TENDERS: TenderOption[] = [
-  { type: 'cash', label: 'Cash', icon: Banknote },
-  { type: 'card', label: 'Card', icon: CreditCard },
-  { type: 'digital_wallet', label: 'Wallet', icon: Smartphone },
+  { type: 'cash', get label() { return translateUi("Cash") }, icon: Banknote },
+  { type: 'card', get label() { return translateUi("Card") }, icon: CreditCard },
+  { type: 'digital_wallet', get label() { return translateUi("Wallet") }, icon: Smartphone },
 ]
 
 interface PaidSummary {
@@ -55,6 +56,8 @@ function localCheckoutTotals(order: POSOrder | null | undefined, currency: strin
 }
 
 export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
+  useUiLanguage()
+
   const { data: orderResp } = usePOSOrder(orderDocumentId)
   const order = (orderResp as any)?.data as POSOrder | null | undefined
   const { data: menuResp } = useMenuItems()
@@ -129,7 +132,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const handleProcess = async () => {
     if (paymentLockRef.current || processPayment.isPending || enteredAmount <= 0 || balance <= 0) return
     if (!isOnline && tender !== 'cash') {
-      toast.error('Only cash can be recorded while this order is offline')
+      toast.error(translateUi("Only cash can be recorded while this order is offline"))
       return
     }
     // For cash: applied amount is min(entered, balance); change is the excess
@@ -158,7 +161,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       const receiptOrder = savedOrder
         ? withReceiptCategories(savedOrder)
         : order ? withReceiptCategories(order) : null
-      toast.success('Order saved')
+      toast.success(translateUi("Order saved"))
       onClose()
       // Printing is deliberately detached from checkout completion. Cancelling
       // the USB chooser or losing the printer must never reject or roll back a sale.
@@ -173,7 +176,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
     const receiptOrder = savedOrder
       ? withReceiptCategories(savedOrder)
       : order ? withReceiptCategories(order) : null
-    toast.success('Order saved')
+    toast.success(translateUi("Order saved"))
     onClose()
     if (receiptOrder) void handleCheckoutPrint(receiptOrder, null).catch(() => undefined)
   }
@@ -212,13 +215,13 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
       const label = customerResult?.printerLabel ?? kitchenResult?.printerLabel
       if (label) setLastPrinter(label)
       if (kitchenResult?.status === 'uncertain') {
-        toast.warning('Check the kitchen printer before retrying; delivery could not be proven.')
+        toast.warning(translateUi("Check the kitchen printer before retrying; delivery could not be proven."))
       }
       if ((!kitchenResult || kitchenResult.status === 'confirmed') && customerResult?.status === 'confirmed') {
-        toast.success(shouldPrintKitchen ? 'Kitchen and customer receipts confirmed' : 'Customer receipt confirmed')
+        toast.success(shouldPrintKitchen ? translateUi("Kitchen and customer receipts confirmed") : translateUi("Customer receipt confirmed"))
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Receipts remain saved in the print queue')
+      toast.error(err instanceof Error ? err.message : translateUi("Receipts remain saved in the print queue"))
       throw err
     } finally {
       setPrinting(false)
@@ -226,11 +229,11 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Checkout" size="lg">
+    <Modal open={open} onClose={onClose} title={translateUi("Checkout")} size="lg">
       <div className="flex gap-6">
           {/* Bill summary */}
           <div className="flex-1 space-y-3">
-            <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">Order Summary</p>
+            <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">{translateUi("Order Summary")}</p>
             {!order ? (
               <div className="space-y-2">
                 {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} variant="text" />)}
@@ -244,14 +247,14 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
                     key={item.documentId}
                     className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] px-3 py-2"
                   >
-                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{item.menuItem?.category?.name ?? 'Menu item'}</p>
+                    <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{item.menuItem?.category?.name ?? translateUi("Menu item")}</p>
                     <div className="flex items-start justify-between gap-3 text-sm">
                       <div className="min-w-0 font-bold leading-5 text-[var(--color-text-primary)]">
                         {item.weightGrams != null
                           ? `${item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`} `
                           : `${item.quantity}× `}{item.menuItem?.name}
                         {item.variant ? <span className="ml-1 text-xs text-[var(--color-text-muted)]">({item.variant.name})</span> : null}
-                        {item.weightIsEstimate === true && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">estimate</span>}
+                        {item.weightIsEstimate === true && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">{translateUi("estimate")}</span>}
                       </div>
                       <span className="shrink-0 font-bold text-[var(--color-text-primary)]">{money(item.unitPrice * item.quantity)}</span>
                     </div>
@@ -280,8 +283,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
 
             {unweighedItems.length > 0 && (
               <p className="rounded-[var(--radius-md)] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-                Weigh {unweighedItems.map((item) => item.menuItem?.name).filter(Boolean).join(', ')} and confirm the actual grams in the order before taking payment.
-              </p>
+                {translateUi("Weigh")}{" "}{unweighedItems.map((item) => item.menuItem?.name).filter(Boolean).join(', ')} {" "}{translateUi("and confirm the actual grams in the order before taking payment.")}</p>
             )}
 
             {totalsLoading ? (
@@ -291,17 +293,17 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
             ) : totals && (
               <div className="space-y-1 pt-3 border-t border-[var(--color-border-subtle)] text-sm">
                 <div className="flex justify-between">
-                  <span className="text-[var(--color-text-muted)]">Subtotal</span>
+                  <span className="text-[var(--color-text-muted)]">{translateUi("Subtotal")}</span>
                   <span className="text-[var(--color-text-secondary)]">{money(totals.subtotal)}</span>
                 </div>
                 {totals.totalPaid > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-[var(--color-text-muted)]">Paid</span>
+                    <span className="text-[var(--color-text-muted)]">{translateUi("Paid")}</span>
                     <span className="text-[var(--color-text-secondary)]">{money(totals.totalPaid)}</span>
                   </div>
                 )}
                 <div className="flex justify-between pt-1 border-t border-[var(--color-border-subtle)]">
-                  <span className="font-semibold text-[var(--color-text-primary)]">Balance Due</span>
+                  <span className="font-semibold text-[var(--color-text-primary)]">{translateUi("Balance Due")}</span>
                   <span className="font-bold text-lg text-[var(--color-accent-amber)]">{money(balance)}</span>
                 </div>
               </div>
@@ -312,8 +314,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
           <div className="w-52 space-y-4">
             <div>
               <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide mb-2">
-                Tender
-              </p>
+                {translateUi("Tender")}</p>
               <div className="flex gap-1">
                 {TENDERS.map(({ type, label, icon: Icon }) => (
                   <button
@@ -335,12 +336,12 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
 
             <div>
               <POSVisualNumpadField
-                label="Amount"
+                label={translateUi("Amount")}
                 value={amount}
                 onChange={setAmount}
                 prefix={displayCurrency}
                 quickValues={[
-                  { label: 'Balance', value: balance.toFixed(2) },
+                  { get label() { return translateUi("Balance") }, value: balance.toFixed(2) },
                   { label: '+5', value: (enteredAmount + 5).toFixed(2) },
                   { label: '+10', value: (enteredAmount + 10).toFixed(2) },
                 ]}
@@ -350,7 +351,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
             {/* Cash change */}
             {tender === 'cash' && change > 0 && (
               <div className="rounded-[var(--radius-md)] bg-green-500/10 px-3 py-2 text-sm text-green-400 font-medium text-center">
-                Change: {money(change)}
+                {translateUi("Change:")}{" "}{money(change)}
               </div>
             )}
 
@@ -360,11 +361,9 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
               loading={processPayment.isPending}
               disabled={!totals || balance <= 0 || enteredAmount <= 0 || unweighedItems.length > 0}
             >
-              Pay
-            </Button>
+              {translateUi("Pay")}</Button>
             <Button variant="secondary" className="w-full" onClick={handleLeaveUnpaid} disabled={!order || printing}>
-              Not paid · print & close
-            </Button>
+              {translateUi("Not paid · print & close")}</Button>
           </div>
       </div>
     </Modal>

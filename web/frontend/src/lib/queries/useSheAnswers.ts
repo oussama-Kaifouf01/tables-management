@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { strapiGet, strapiPost, strapiPatch } from '@/lib/strapi'
 import { toast } from 'sonner'
@@ -109,10 +110,10 @@ export function useProvisionSheAnswers() {
       qc.invalidateQueries({ queryKey: ['restaurants'] })
       const s = useAppStore.getState()
       s.setFeatures({ sheAnswers: true, customerPage: s.featureCustomerPage, pos: s.featurePOS })
-      toast.success('SheAnswers activated successfully!')
+      toast.success(translateUi("SheAnswers activated successfully!"))
     },
     onError: (err: any) => {
-      toast.error(err?.message ?? 'Failed to activate SheAnswers')
+      toast.error(err?.message ?? translateUi("Failed to activate SheAnswers"))
     },
   })
 }
@@ -130,10 +131,10 @@ export function useDeprovisionSheAnswers() {
       qc.removeQueries({ queryKey: ['she-answers-conversations'] })
       const s = useAppStore.getState()
       s.setFeatures({ sheAnswers: false, customerPage: s.featureCustomerPage, pos: s.featurePOS })
-      toast.success('SheAnswers deactivated')
+      toast.success(translateUi("SheAnswers deactivated"))
     },
     onError: (err: any) => {
-      toast.error(err?.message ?? 'Failed to deactivate SheAnswers')
+      toast.error(err?.message ?? translateUi("Failed to deactivate SheAnswers"))
     },
   })
 }
@@ -172,10 +173,10 @@ export function useUpdateAgentConfig() {
       qc.invalidateQueries({ queryKey: ['she-answers-agent-config'] })
       qc.invalidateQueries({ queryKey: ['my-restaurant'] })
       qc.invalidateQueries({ queryKey: ['restaurants'] })
-      toast.success('Agent settings saved')
+      toast.success(translateUi("Agent settings saved"))
     },
     onError: (err: any) => {
-      toast.error(err?.message ?? 'Failed to save settings')
+      toast.error(err?.message ?? translateUi("Failed to save settings"))
     },
   })
 }
@@ -189,10 +190,10 @@ export function useSyncSheAnswers() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['she-answers-agent-config'] })
-      toast.success('Knowledge base synced')
+      toast.success(translateUi("Knowledge base synced"))
     },
     onError: (err: any) => {
-      toast.error(err?.message ?? 'Sync failed')
+      toast.error(err?.message ?? translateUi("Sync failed"))
     },
   })
 }

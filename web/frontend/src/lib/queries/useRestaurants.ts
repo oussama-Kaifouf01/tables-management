@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
 import { toast } from 'sonner'
@@ -155,9 +156,9 @@ export function useCreateRestaurant() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['restaurants'] })
       qc.invalidateQueries({ queryKey: ['my-restaurant'] })
-      toast.success('Restaurant created')
+      toast.success(translateUi("Restaurant created"))
     },
-    onError: () => toast.error('Failed to create restaurant'),
+    onError: () => toast.error(translateUi("Failed to create restaurant")),
   })
 }
 
@@ -170,7 +171,7 @@ export function useUpdateRestaurant() {
       qc.invalidateQueries({ queryKey: ['restaurants'] })
       qc.invalidateQueries({ queryKey: ['my-restaurant'] })
     },
-    onError: () => toast.error('Failed to update restaurant'),
+    onError: () => toast.error(translateUi("Failed to update restaurant")),
   })
 }
 
@@ -181,9 +182,9 @@ export function useUpdateReceiptLayouts() {
       strapiPut<{ receiptLayouts: ReceiptLayoutDefinition[]; activeReceiptLayoutId: string }>(`/api/restaurants/${documentId}/receiver-receipt-settings`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['my-restaurant'] })
-      toast.success('Receipt layouts saved')
+      toast.success(translateUi("Receipt layouts saved"))
     },
-    onError: (error: any) => toast.error(error?.message ?? 'Could not save receipt layouts'),
+    onError: (error: any) => toast.error(error?.message ?? translateUi("Could not save receipt layouts")),
   })
 }
 
@@ -195,7 +196,7 @@ export function useConnectStripe() {
       const url = response.data?.url
       if (url) window.location.assign(url)
     },
-    onError: (error: any) => toast.error(error?.message ?? 'Could not start Stripe onboarding'),
+    onError: (error: any) => toast.error(error?.message ?? translateUi("Could not start Stripe onboarding")),
   })
 }
 
@@ -206,9 +207,9 @@ export function useRefreshStripeStatus() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['restaurants'] })
       qc.invalidateQueries({ queryKey: ['my-restaurant'] })
-      toast.success('Stripe account status refreshed')
+      toast.success(translateUi("Stripe account status refreshed"))
     },
-    onError: (error: any) => toast.error(error?.message ?? 'Could not refresh Stripe account status'),
+    onError: (error: any) => toast.error(error?.message ?? translateUi("Could not refresh Stripe account status")),
   })
 }
 

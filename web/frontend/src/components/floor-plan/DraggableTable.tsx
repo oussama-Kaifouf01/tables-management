@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
 import { TableShapeRenderer } from './TableShapeRenderer'
@@ -21,6 +22,8 @@ interface DraggableTableProps {
 }
 
 export function DraggableTable({ table, state, guestName, areaId, combineInfo, overridePos, posOrderStatus, onPOSTableClick, disableInteraction, hideLabel }: DraggableTableProps) {
+  useUiLanguage()
+
   const { positions, selectedTableId, selectTable, mode, rejectedTableIds } = useFloorPlanStore()
   const isRejected = rejectedTableIds.has(String(table.id))
   const pos = overridePos ?? positions[String(table.id)] ?? { x: 40, y: 40 }
@@ -67,7 +70,7 @@ export function DraggableTable({ table, state, guestName, areaId, combineInfo, o
               : 'bg-red-500/20 text-red-400 border border-red-400/30'
           }`}
         >
-          {combineInfo.glow === 'green' ? combineInfo.names.join('+') : '⊘ Not combinable'}
+          {combineInfo.glow === 'green' ? combineInfo.names.join('+') : translateUi("⊘ Not combinable")}
         </div>
       )}
       <TableShapeRenderer

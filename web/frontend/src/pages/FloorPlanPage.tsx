@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { FloorPlanCanvas } from '@/components/floor-plan/FloorPlanCanvas'
@@ -90,6 +91,8 @@ function snapAdjacentTo(
 }
 
 export default function FloorPlanPage() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const isMobile = useIsMobile()
   const { data: areasResp, isLoading: loadingAreas } = useAreas()
@@ -649,7 +652,7 @@ export default function FloorPlanPage() {
               const guestName = booking.guest?.name ?? 'Unknown'
               const time = booking.time ?? ''
               toast.error(
-                `Can't separate ${combo.tables.map((t) => t.name).join(' & ')} — booked by ${guestName} at ${time}`,
+                translateUi("Can't separate {{value0}} — booked by {{value1}} at {{value2}}", { value0: combo.tables.map((t) => t.name).join(' & '), value1: guestName, value2: time }),
               )
               return
             }
@@ -1116,8 +1119,7 @@ export default function FloorPlanPage() {
     <div className="flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] flex-col -mx-3 -mt-3 -mb-[calc(5rem+env(safe-area-inset-bottom))] md:-m-6 md:h-[calc(100dvh-8rem)]">
       {isMobile && (
         <div className="bg-[var(--color-accent-amber-dim)] px-4 py-2 text-xs text-[var(--color-accent-amber)]">
-          Switch to tablet or desktop to edit layout
-        </div>
+          {translateUi("Switch to tablet or desktop to edit layout")}</div>
       )}
 
       <FloorPlanToolbar
@@ -1173,7 +1175,7 @@ export default function FloorPlanPage() {
         <div className="space-y-4">
           <Input
             label={t('floorPlan.tableName')}
-            placeholder="e.g. T1, Window 3"
+            placeholder={translateUi("e.g. T1, Window 3")}
             value={newTableName}
             onChange={(e) => setNewTableName(e.target.value)}
           />
@@ -1187,7 +1189,7 @@ export default function FloorPlanPage() {
           {!addTableAreaId && (
             <Select
               label="Area"
-              placeholder="Select area..."
+              placeholder={translateUi("Select area...")}
               value={addTableAreaId}
               onChange={(e) => setAddTableAreaId(e.target.value)}
               options={areas.map((a) => ({ value: String(a.id), label: a.name }))}
@@ -1195,8 +1197,8 @@ export default function FloorPlanPage() {
           )}
           <div className="flex items-center justify-between py-1">
             <div>
-              <span className="text-sm text-[var(--color-text-secondary)]">Combinable</span>
-              <p className="text-xs text-[var(--color-text-muted)]">Allow combining with other tables</p>
+              <span className="text-sm text-[var(--color-text-secondary)]">{translateUi("Combinable")}</span>
+              <p className="text-xs text-[var(--color-text-muted)]">{translateUi("Allow combining with other tables")}</p>
             </div>
             <button
               type="button"
@@ -1228,7 +1230,7 @@ export default function FloorPlanPage() {
         <div className="space-y-4">
           <Input
             label={t('floorPlan.areaName')}
-            placeholder="e.g. Terrace, Bar, Private Room"
+            placeholder={translateUi("e.g. Terrace, Bar, Private Room")}
             value={newAreaName}
             onChange={(e) => setNewAreaName(e.target.value)}
           />
@@ -1247,19 +1249,17 @@ export default function FloorPlanPage() {
       <Modal
         open={showSaveConfirmModal}
         onClose={() => setShowSaveConfirmModal(false)}
-        title="Save date layout?"
+        title={translateUi("Save date layout?")}
         size="sm"
       >
         <div className="space-y-4">
           <p className="text-sm text-[var(--color-text-secondary)]">
-            Save this table arrangement as a layout override for:
-          </p>
+            {translateUi("Save this table arrangement as a layout override for:")}</p>
           <div className="bg-[var(--color-bg-elevated)] rounded-[var(--radius-md)] px-4 py-3 text-sm font-medium text-[var(--color-text-primary)]">
             {saveConfirmLabel}
           </div>
           <p className="text-xs text-[var(--color-text-muted)]">
-            The default layout is not affected. This override only applies to the date and time window shown above.
-          </p>
+            {translateUi("The default layout is not affected. This override only applies to the date and time window shown above.")}</p>
           <div className="flex gap-2">
             <Button
               variant="secondary"

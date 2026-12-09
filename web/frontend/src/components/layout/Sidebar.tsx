@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { NavLink } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
@@ -23,6 +24,8 @@ import { useAppStore } from '@/lib/store/useAppStore'
 import { useNavCounts } from '@/hooks/useNavCounts'
 
 function Badge({ count }: { count: number }) {
+  useUiLanguage()
+
   if (count <= 0) return null
   return (
     <span className="ml-auto flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-[var(--color-accent-amber)] px-1.5 text-[10px] font-bold text-white leading-none">
@@ -39,6 +42,8 @@ type NavItem = {
 }
 
 function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
+  useUiLanguage()
+
   const { to, icon: Icon, label, count } = item
 
   return (
@@ -71,6 +76,8 @@ function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
 }
 
 export function Sidebar() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const { sidebarCollapsed, toggleSidebar, featureSheAnswers, featureCustomerPage, featurePOS } = useAppStore()
   const counts = useNavCounts()
@@ -89,7 +96,7 @@ export function Sidebar() {
   const onlineNavItems = [
     featureSheAnswers && { to: '/she-answers', icon: Phone, label: t('nav.sheAnswers'), count: 0 },
     featureCustomerPage && { to: '/customer-page', icon: Globe, label: t('nav.customerPage'), count: 0 },
-    featureCustomerPage && { to: '/coupons', icon: TicketPercent, label: 'Coupons', count: 0 },
+    featureCustomerPage && { to: '/coupons', icon: TicketPercent, get label() { return translateUi("Coupons") }, count: 0 },
     { to: '/ordevo-network', icon: Network, label: t('nav.ordevoNetwork'), count: 0 },
   ].filter(Boolean) as NavItem[]
 
@@ -109,12 +116,12 @@ export function Sidebar() {
   ]
 
   const navSections = [
-    { label: 'Main', items: mainNavItems },
-    { label: 'Service', items: serviceNavItems },
+    { get label() { return translateUi("Main") }, items: mainNavItems },
+    { get label() { return translateUi("Service") }, items: serviceNavItems },
     { label: 'Online', items: onlineNavItems },
     { label: 'POS', items: posNavItems },
-    { label: 'Setup', items: setupNavItems },
-    { label: 'Settings', items: settingsNavItems },
+    { get label() { return translateUi("Setup") }, items: setupNavItems },
+    { get label() { return translateUi("Settings") }, items: settingsNavItems },
   ].filter((section) => section.items.length > 0)
 
   return (
@@ -161,7 +168,7 @@ export function Sidebar() {
         <button
           type="button"
           onClick={toggleSidebar}
-          aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={sidebarCollapsed ? translateUi("Expand sidebar") : translateUi("Collapse sidebar")}
           className="flex w-full items-center justify-center rounded-[var(--radius-md)] py-2 text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
         >
           <ChevronLeft

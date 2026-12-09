@@ -1,6 +1,7 @@
 import type { SunmiDiagnosticLogEntry } from './sunmiDiagnostics';
 
 type RestaurantRef = {
+  languageCode?: string | null;
   documentId?: string | null;
   name?: string | null;
   slug?: string | null;
@@ -126,8 +127,8 @@ async function publishToTopic(topic: string, args: {
 export async function notifyRestaurantTopicReady(restaurant?: RestaurantRef | null) {
   const topic = getRestaurantNtfyTopic(restaurant);
   await publishToTopic(topic, {
-    title: 'Restaurant ntfy topic ready',
-    message: `Notifications are enabled for ${restaurant?.name ?? restaurant?.slug ?? 'restaurant'}.`,
+    title: restaurant?.languageCode?.startsWith('it') ? 'Notifiche del ristorante pronte' : 'Restaurant ntfy topic ready',
+    message: restaurant?.languageCode?.startsWith('it') ? `Notifiche attivate per ${restaurant?.name ?? restaurant?.slug ?? 'il ristorante'}.` : `Notifications are enabled for ${restaurant?.name ?? restaurant?.slug ?? 'restaurant'}.`,
     priority: 'low',
     tags: ['bell'],
     details: {
@@ -156,7 +157,7 @@ export async function notifyOrderEvent(args: NotifyOrderEventArgs) {
 export async function notifyOrderFailed(args: NotifyOrderFailureArgs) {
   await notifyOrderEvent({
     eventType: 'order_failed',
-    title: `Order failed - ${args.restaurant?.name ?? args.restaurant?.slug ?? 'restaurant'}`,
+    title: `${args.restaurant?.languageCode?.startsWith('it') ? 'Ordine non riuscito' : 'Order failed'} - ${args.restaurant?.name ?? args.restaurant?.slug ?? 'restaurant'}`,
     message: args.error,
     restaurant: args.restaurant,
     priority: 'urgent',

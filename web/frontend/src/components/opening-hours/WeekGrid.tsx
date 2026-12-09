@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { motion } from 'framer-motion'
 import { Plus, CalendarDays } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
@@ -21,6 +22,8 @@ function formatHHMM(val: number): string {
 }
 
 function HourCard({ h, onClick }: { h: OpeningHour; onClick: () => void }) {
+  useUiLanguage()
+
   const schedule = normalizeOpeningHourMode(h.mode)
   const badgeVariant =
     schedule === 'booking' ? 'amber' : schedule === 'order' ? 'blue' : 'green'
@@ -37,11 +40,11 @@ function HourCard({ h, onClick }: { h: OpeningHour; onClick: () => void }) {
         {formatHHMM(h.open)} — {formatHHMM(h.close)}
       </p>
       {h.maxBookings > 0 && (
-        <p className="text-[10px] text-[var(--color-text-muted)]">Max {h.maxBookings} bookings</p>
+        <p className="text-[10px] text-[var(--color-text-muted)]">Max {h.maxBookings} {" "}{translateUi("bookings")}</p>
       )}
       {h.seatingActive && h.seatingInterval && (
         <p className="text-[10px] text-[var(--color-text-muted)]">
-          Slots every {h.seatingInterval}min · {h.seatingDuration}min
+          {translateUi("Slots every")}{" "}{h.seatingInterval}min · {h.seatingDuration}min
         </p>
       )}
     </button>
@@ -49,6 +52,8 @@ function HourCard({ h, onClick }: { h: OpeningHour; onClick: () => void }) {
 }
 
 export function WeekGrid({ hours, onSlotClick, onEditHour, onAddSpecial }: WeekGridProps) {
+  useUiLanguage()
+
   const { t } = useTranslation()
 
   const DAY_KEYS = [
@@ -135,7 +140,7 @@ export function WeekGrid({ hours, onSlotClick, onEditHour, onAddSpecial }: WeekG
                       {formatHHMM(h.open)} — {formatHHMM(h.close)}
                     </p>
                     {h.maxBookings > 0 && (
-                      <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">Max {h.maxBookings} bookings</p>
+                      <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">Max {h.maxBookings} {" "}{translateUi("bookings")}</p>
                     )}
                   </button>
                 </motion.div>

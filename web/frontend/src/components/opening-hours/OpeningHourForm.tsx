@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useForm, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -30,13 +31,13 @@ function timeToHhmm(val: string): number {
 }
 
 const DAYS = [
-  { value: '1', label: 'Monday' },
-  { value: '2', label: 'Tuesday' },
-  { value: '3', label: 'Wednesday' },
-  { value: '4', label: 'Thursday' },
-  { value: '5', label: 'Friday' },
-  { value: '6', label: 'Saturday' },
-  { value: '7', label: 'Sunday' },
+  { value: '1', get label() { return translateUi("Monday") } },
+  { value: '2', get label() { return translateUi("Tuesday") } },
+  { value: '3', get label() { return translateUi("Wednesday") } },
+  { value: '4', get label() { return translateUi("Thursday") } },
+  { value: '5', get label() { return translateUi("Friday") } },
+  { value: '6', get label() { return translateUi("Saturday") } },
+  { value: '7', get label() { return translateUi("Sunday") } },
 ]
 
 const schema = z.object({
@@ -99,6 +100,8 @@ export function OpeningHourForm({
   defaultSpecial,
   defaultMode,
 }: OpeningHourFormProps) {
+  useUiLanguage()
+
   useBodyScrollLock(open)
   const isEdit = !!hour
   const create = useCreateOpeningHour()
@@ -162,11 +165,11 @@ export function OpeningHourForm({
             {/* Header */}
             <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))]">
               <h3 className="font-display font-semibold text-[var(--color-text-primary)]">
-                {isEdit ? 'Edit Opening Hours' : 'Add Opening Hours'}
+                {isEdit ? translateUi("Edit Opening Hours") : translateUi("Add Opening Hours")}
               </h3>
               <button
                 onClick={onClose}
-                aria-label="Close opening hours form"
+                aria-label={translateUi("Close opening hours form")}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
               >
                 <X className="h-5 w-5" />
@@ -178,13 +181,12 @@ export function OpeningHourForm({
               {/* Special date toggle */}
               <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer">
                 <input type="checkbox" className="accent-[var(--color-accent-amber)]" {...register('special')} />
-                Special date override (one-off)
-              </label>
+                {translateUi("Special date override (one-off)")}</label>
 
               {/* Day selector — hidden for special dates (date replaces day) */}
               {!isSpecial && (
                 <Select
-                  label="Day"
+                  label={translateUi("Day")}
                   options={DAYS}
                   {...register('day')}
                   error={(errors.day as any)?.message}
@@ -200,19 +202,19 @@ export function OpeningHourForm({
                     <DatePicker
                       value={field.value ?? ''}
                       onChange={field.onChange}
-                      label="Date"
-                      placeholder="Pick the special date"
+                      label={translateUi("Date")}
+                      placeholder={translateUi("Pick the special date")}
                     />
                   )}
                 />
               )}
 
               <Select
-                label="Schedule"
+                label={translateUi("Schedule")}
                 options={[
-                  { value: 'booking', label: 'Bookings' },
-                  { value: 'order', label: 'Orders' },
-                  { value: 'delivery', label: 'Delivery' },
+                  { value: 'booking', get label() { return translateUi("Bookings") } },
+                  { value: 'order', get label() { return translateUi("Orders") } },
+                  { value: 'delivery', get label() { return translateUi("Delivery") } },
                 ]}
                 {...register('mode')}
               />
@@ -226,7 +228,7 @@ export function OpeningHourForm({
                     <TimePicker
                       value={field.value}
                       onChange={field.onChange}
-                      label="Opens at"
+                      label={translateUi("Opens at")}
                       error={(errors as any).openTime?.message}
                     />
                   )}
@@ -238,7 +240,7 @@ export function OpeningHourForm({
                     <TimePicker
                       value={field.value}
                       onChange={field.onChange}
-                      label="Closes at"
+                      label={translateUi("Closes at")}
                       error={(errors as any).closeTime?.message}
                     />
                   )}
@@ -247,37 +249,34 @@ export function OpeningHourForm({
 
               {/* Capacity */}
               <div className="grid grid-cols-2 gap-3">
-                <Input label="Max bookings (0 = unlimited)" type="number" {...register('maxBookings')} />
-                <Input label="Max guests (0 = unlimited)" type="number" {...register('maxGuests')} />
+                <Input label={translateUi("Max bookings (0 = unlimited)")} type="number" {...register('maxBookings')} />
+                <Input label={translateUi("Max guests (0 = unlimited)")} type="number" {...register('maxGuests')} />
               </div>
 
               {/* Toggles */}
               <div className="space-y-2">
                 <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer">
                   <input type="checkbox" className="accent-[var(--color-accent-amber)]" {...register('seatingActive')} />
-                  Seating slots active
-                </label>
+                  {translateUi("Seating slots active")}</label>
                 <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer">
                   <input type="checkbox" className="accent-[var(--color-accent-amber)]" {...register('useWaitlist')} />
-                  Use waitlist
-                </label>
+                  {translateUi("Use waitlist")}</label>
                 <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)] cursor-pointer">
                   <input type="checkbox" className="accent-[var(--color-accent-amber)]" {...register('paymentActive')} />
-                  Payment required
-                </label>
+                  {translateUi("Payment required")}</label>
               </div>
 
               {/* Seating interval + duration — visible only when seating is active */}
               {seatingActive && (
                 <div className="grid grid-cols-2 gap-3 p-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)]">
                   <Input
-                    label="Slot interval (min)"
+                    label={translateUi("Slot interval (min)")}
                     type="number"
                     {...register('seatingInterval')}
                     error={errors.seatingInterval?.message}
                   />
                   <Input
-                    label="Slot duration (min)"
+                    label={translateUi("Slot duration (min)")}
                     type="number"
                     {...register('seatingDuration')}
                     error={errors.seatingDuration?.message}
@@ -285,7 +284,7 @@ export function OpeningHourForm({
                 </div>
               )}
 
-              <Input label="Internal note" {...register('note')} />
+              <Input label={translateUi("Internal note")} {...register('note')} />
 
               <div className="flex gap-2 pt-2">
                 {isEdit && (
@@ -297,15 +296,14 @@ export function OpeningHourForm({
                     loading={deleteHour.isPending}
                   >
                     <Trash2 className="h-4 w-4" />
-                    Delete
-                  </Button>
+                    {translateUi("Delete")}</Button>
                 )}
                 <Button
                   type="submit"
                   className="flex-1"
                   loading={create.isPending || update.isPending}
                 >
-                  {isEdit ? 'Save Changes' : 'Add Hours'}
+                  {isEdit ? translateUi("Save Changes") : translateUi("Add Hours")}
                 </Button>
               </div>
             </form>

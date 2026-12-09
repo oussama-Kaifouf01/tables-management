@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { TicketPercent, Plus, Trash2, ToggleLeft, ToggleRight, ChevronDown, Check } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -19,21 +20,21 @@ import { useMenuCategories, useMenuItems, usePOSMenuSync } from '@/lib/queries/u
 import type { MenuCategory, MenuItem } from '@/lib/types/pos'
 
 const DISCOUNT_TYPES: Array<{ value: CouponDiscountType; label: string }> = [
-  { value: 'percentage', label: 'Percentage' },
-  { value: 'fixed_amount', label: 'Fixed amount' },
-  { value: 'free_delivery', label: 'Free delivery' },
+  { value: 'percentage', get label() { return translateUi("Percentage") } },
+  { value: 'fixed_amount', get label() { return translateUi("Fixed amount") } },
+  { value: 'free_delivery', get label() { return translateUi("Free delivery") } },
 ]
 
 const FULFILLMENT_RULES: Array<{ value: CouponFulfillmentRule; label: string }> = [
-  { value: 'all', label: 'All orders' },
-  { value: 'pickup', label: 'Collection only' },
-  { value: 'delivery', label: 'Delivery only' },
+  { value: 'all', get label() { return translateUi("All orders") } },
+  { value: 'pickup', get label() { return translateUi("Collection only") } },
+  { value: 'delivery', get label() { return translateUi("Delivery only") } },
 ]
 
 const MENU_RULES: Array<{ value: CouponMenuRule; label: string; hint: string }> = [
-  { value: 'all', label: 'All menu items', hint: 'Discount any item in the basket.' },
-  { value: 'categories', label: 'Selected categories', hint: 'Discount items inside chosen categories.' },
-  { value: 'items', label: 'Selected items', hint: 'Discount only the exact chosen items.' },
+  { value: 'all', get label() { return translateUi("All menu items") }, hint: 'Discount any item in the basket.' },
+  { value: 'categories', get label() { return translateUi("Selected categories") }, hint: 'Discount items inside chosen categories.' },
+  { value: 'items', get label() { return translateUi("Selected items") }, hint: 'Discount only the exact chosen items.' },
 ]
 
 function normalizeCode(value: string) {
@@ -136,6 +137,8 @@ function CouponForm({
   categories: MenuCategory[]
   menuItems: MenuItem[]
 }) {
+  useUiLanguage()
+
   const createCoupon = useCreateCoupon()
   const updateCoupon = useUpdateCoupon()
   const initialValues = useMemo(() => getCouponFormValues(coupon), [coupon])
@@ -286,20 +289,20 @@ function CouponForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       <div className="grid gap-3 md:grid-cols-2">
-        <Input label="Coupon code" value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} placeholder="WELCOME10" />
-        <Input label="Display name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Welcome discount" />
+        <Input label={translateUi("Coupon code")} value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} placeholder="WELCOME10" />
+        <Input label={translateUi("Display name")} value={name} onChange={(e) => setName(e.target.value)} placeholder={translateUi("Welcome discount")} />
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
         <label className="space-y-1 text-sm font-medium text-[var(--color-text-secondary)]">
-          <span>Discount type</span>
+          <span>{translateUi("Discount type")}</span>
           <select value={discountType} onChange={(e) => setDiscountType(e.target.value as CouponDiscountType)} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3 text-sm">
             {DISCOUNT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
           </select>
         </label>
-        <Input label={discountType === 'percentage' ? 'Discount %' : 'Discount amount'} value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} disabled={isFreeDelivery} type="number" min="0" step="0.01" />
+        <Input label={discountType === 'percentage' ? translateUi("Discount %") : translateUi("Discount amount")} value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} disabled={isFreeDelivery} type="number" min="0" step="0.01" />
         <label className="space-y-1 text-sm font-medium text-[var(--color-text-secondary)]">
-          <span>Applies to</span>
+          <span>{translateUi("Applies to")}</span>
           <select value={appliesToFulfillment} onChange={(e) => setAppliesToFulfillment(e.target.value as CouponFulfillmentRule)} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3 text-sm">
             {FULFILLMENT_RULES.map((rule) => <option key={rule.value} value={rule.value}>{rule.label}</option>)}
           </select>
@@ -308,7 +311,7 @@ function CouponForm({
 
       <div className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
         <label className="space-y-1 text-sm font-medium text-[var(--color-text-secondary)]">
-          <span>Applies to menu</span>
+          <span>{translateUi("Applies to menu")}</span>
           <select value={appliesToMenu} onChange={(e) => setAppliesToMenu(e.target.value as CouponMenuRule)} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3 text-sm">
             {MENU_RULES.map((rule) => <option key={rule.value} value={rule.value}>{rule.label}</option>)}
           </select>
@@ -320,7 +323,7 @@ function CouponForm({
         {appliesToMenu === 'categories' && (
           <div className="grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
             {categories.length === 0 ? (
-              <p className="text-sm text-[var(--color-text-muted)]">No categories found.</p>
+              <p className="text-sm text-[var(--color-text-muted)]">{translateUi("No categories found.")}</p>
             ) : categories.map((category) => {
               const checked = selectedCategoryIds.includes(category.documentId)
               return (
@@ -340,7 +343,7 @@ function CouponForm({
         {appliesToMenu === 'items' && (
           <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
             {menuItems.length === 0 ? (
-              <p className="text-sm text-[var(--color-text-muted)]">No menu items found.</p>
+              <p className="text-sm text-[var(--color-text-muted)]">{translateUi("No menu items found.")}</p>
             ) : (
               itemGroups.map((group) => {
                 const selectedCount = group.items.filter((item) => selectedItemIds.includes(item.documentId)).length
@@ -355,7 +358,7 @@ function CouponForm({
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{group.name}</span>
                         <span className="block text-xs text-[var(--color-text-muted)]">
-                          {selectedCount} selected of {group.items.length}
+                          {selectedCount} {" "}{translateUi("selected of")}{" "}{group.items.length}
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
@@ -396,25 +399,25 @@ function CouponForm({
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
-        <Input label="Minimum subtotal" value={minimumSubtotal} onChange={(e) => setMinimumSubtotal(e.target.value)} type="number" min="0" step="0.01" placeholder="0.00" />
-        <Input label="Max discount" value={maximumDiscount} onChange={(e) => setMaximumDiscount(e.target.value)} type="number" min="0" step="0.01" placeholder="Optional" disabled={discountType !== 'percentage'} />
-        <Input label="Usage limit" value={usageLimit} onChange={(e) => setUsageLimit(e.target.value)} type="number" min="0" step="1" placeholder="Unlimited" />
+        <Input label={translateUi("Minimum subtotal")} value={minimumSubtotal} onChange={(e) => setMinimumSubtotal(e.target.value)} type="number" min="0" step="0.01" placeholder="0.00" />
+        <Input label={translateUi("Max discount")} value={maximumDiscount} onChange={(e) => setMaximumDiscount(e.target.value)} type="number" min="0" step="0.01" placeholder={translateUi("Optional")} disabled={discountType !== 'percentage'} />
+        <Input label={translateUi("Usage limit")} value={usageLimit} onChange={(e) => setUsageLimit(e.target.value)} type="number" min="0" step="1" placeholder={translateUi("Unlimited")} />
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <Input label="Starts at" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} type="datetime-local" />
-        <Input label="Ends at" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} type="datetime-local" />
+        <Input label={translateUi("Starts at")} value={startsAt} onChange={(e) => setStartsAt(e.target.value)} type="datetime-local" />
+        <Input label={translateUi("Ends at")} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} type="datetime-local" />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button type="button" onClick={() => setActive((v) => !v)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--color-text-secondary)]">
           {active ? <ToggleRight className="h-5 w-5 text-[var(--color-accent-amber)]" /> : <ToggleLeft className="h-5 w-5" />}
-          {active ? 'Active' : 'Inactive'}
+          {active ? translateUi("Active") : translateUi("Inactive")}
         </button>
         <div className="flex gap-2">
-          {onCancel && <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>}
+          {onCancel && <Button type="button" variant="secondary" onClick={onCancel}>{translateUi("Cancel")}</Button>}
           <Button type="submit" loading={loading} disabled={!normalizeCode(code)}>
-            {coupon ? 'Save coupon' : 'Create coupon'}
+            {coupon ? translateUi("Save coupon") : translateUi("Create coupon")}
           </Button>
         </div>
       </div>
@@ -423,6 +426,8 @@ function CouponForm({
 }
 
 export default function CouponsPage() {
+  useUiLanguage()
+
   usePOSMenuSync()
   const { data: couponsResp, isLoading } = useCoupons()
   const coupons: Coupon[] = useMemo(() => couponsResp?.data ?? [], [couponsResp])
@@ -469,28 +474,27 @@ export default function CouponsPage() {
 
   return (
     <div>
-      <PageHeader title="Coupons" description="Create discount codes for the public ordering checkout." />
+      <PageHeader title={translateUi("Coupons")} description={translateUi("Create discount codes for the public ordering checkout.")} />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
         <Card>
           <CardHeader className="flex-row items-center justify-between gap-3 space-y-0">
-            <CardTitle>Active coupons</CardTitle>
+            <CardTitle>{translateUi("Active coupons")}</CardTitle>
             <Button type="button" variant="secondary" size="sm" onClick={startNewCoupon}>
               <Plus className="h-4 w-4" />
-              New coupon
-            </Button>
+              {translateUi("New coupon")}</Button>
           </CardHeader>
           <CardContent>
             {isLoading ? (
-              <div className="py-10 text-center text-sm text-[var(--color-text-muted)]">Loading coupons...</div>
+              <div className="py-10 text-center text-sm text-[var(--color-text-muted)]">{translateUi("Loading coupons...")}</div>
             ) : coupons.length === 0 ? (
               <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border-default)] px-6 py-10 text-center">
                 <TicketPercent className="mx-auto mb-3 h-8 w-8 text-[var(--color-text-muted)]" />
-                <p className="text-sm font-medium text-[var(--color-text-primary)]">No coupons yet</p>
-                <p className="mt-1 text-sm text-[var(--color-text-muted)]">Create one and visitors can apply it during checkout.</p>
+                <p className="text-sm font-medium text-[var(--color-text-primary)]">{translateUi("No coupons yet")}</p>
+                <p className="mt-1 text-sm text-[var(--color-text-muted)]">{translateUi("Create one and visitors can apply it during checkout.")}</p>
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="text-sm text-[var(--color-text-muted)]">{activeCount} active of {coupons.length}</div>
+                <div className="text-sm text-[var(--color-text-muted)]">{activeCount} {" "}{translateUi("active of")}{" "}{coupons.length}</div>
                 {coupons.map((coupon) => {
                   const selected = coupon.documentId === selectedCouponId
                   return (
@@ -504,10 +508,10 @@ export default function CouponsPage() {
                           </p>
                           <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                             {coupon.appliesToMenu === 'categories'
-                              ? `${coupon.menuCategories?.length ?? 0} categor${(coupon.menuCategories?.length ?? 0) === 1 ? 'y' : 'ies'}`
+                              ? translateUi("{{value0}} categor{{value1}}", { value0: coupon.menuCategories?.length ?? 0, value1: (coupon.menuCategories?.length ?? 0) === 1 ? 'y' : translateUi("ies") })
                               : coupon.appliesToMenu === 'items'
-                                ? `${coupon.menuItems?.length ?? 0} item${(coupon.menuItems?.length ?? 0) === 1 ? '' : 's'}`
-                                : 'All menu items'}
+                                ? translateUi("{{value0}} item{{value1}}", { value0: coupon.menuItems?.length ?? 0, value1: (coupon.menuItems?.length ?? 0) === 1 ? '' : 's' })
+                                : translateUi("All menu items")}
                           </p>
                         </button>
                         <button
@@ -516,7 +520,7 @@ export default function CouponsPage() {
                             if (confirm(`Delete coupon "${coupon.code}"?`)) deleteCoupon.mutate(coupon.documentId)
                           }}
                           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text-muted)] transition-colors hover:bg-red-500/10 hover:text-[var(--color-accent-red)]"
-                          aria-label={`Delete ${coupon.code}`}
+                          aria-label={translateUi("Delete {{value0}}", { value0: coupon.code })}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -533,7 +537,7 @@ export default function CouponsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Plus className="h-4 w-4" />
-              {editing ? `Edit ${editing.code}` : 'New coupon'}
+              {editing ? translateUi("Edit {{value0}}", { value0: editing.code }) : translateUi("New coupon")}
             </CardTitle>
           </CardHeader>
           <CardContent>

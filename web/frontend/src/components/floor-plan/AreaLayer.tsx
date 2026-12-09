@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useRef, useState } from 'react'
 import type { Area } from '@/lib/types/area'
 import type { TableState, TableCombination } from '@/lib/types/table'
@@ -35,6 +36,8 @@ interface AreaContainerProps {
 }
 
 function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClick, combinations, onBreakCombo, posOrdersByTableDocumentId, onPOSTableClick }: AreaContainerProps) {
+  useUiLanguage()
+
   const color = areaColors[colorIndex % areaColors.length]
   const { setAreaBounds, selectedAreaId, zoom, gridSize, mode } = useFloorPlanStore()
   const updateArea = useUpdateArea()
@@ -138,8 +141,7 @@ function AreaContainer({ area, colorIndex, tableStates, nearbyGroups, onAreaClic
           {area.name}
         </span>
         <span className="text-[10px]" style={{ color: color.border }}>
-          {tables.length} tables
-        </span>
+          {tables.length} {" "}{translateUi("tables")}</span>
       </div>
 
       {/* Table canvas */}
@@ -220,6 +222,8 @@ interface AreaLayerProps {
 }
 
 export function AreaLayer({ areas, tableStates, nearbyGroups, onAreaClick, combinations, onBreakCombo, posOrdersByTableDocumentId, onPOSTableClick }: AreaLayerProps) {
+  useUiLanguage()
+
   return (
     <div className="flex gap-6 p-6 min-w-max">
       {areas.map((area, i) => (

@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
 import {
@@ -86,12 +87,12 @@ function normalizeDeliveryPricing(flatFee: unknown, chargePerKm: unknown) {
 const SUGGESTIONS = [
   {
     icon: Clock3,
-    label: 'Tonight',
+    get label() { return translateUi("Tonight") },
     prompt: 'Check pickup availability for tonight and tell me if ASAP is available.',
   },
   {
     icon: Settings2,
-    label: 'Settings',
+    get label() { return translateUi("Settings") },
     prompt: 'Show my current ASAP, pickup, scheduled pickup, and delivery order settings.',
   },
   {
@@ -101,7 +102,7 @@ const SUGGESTIONS = [
   },
   {
     icon: ShoppingBag,
-    label: 'Order',
+    get label() { return translateUi("Order") },
     prompt: 'Help me create a pickup order. Ask me for the customer name, phone, items, and confirmation before creating it.',
   },
 ]
@@ -158,6 +159,8 @@ function statusLabel(value: boolean) {
 }
 
 function TogglePill({ enabled }: { enabled: boolean }) {
+  useUiLanguage()
+
   return (
     <span
       className={cn(
@@ -174,6 +177,8 @@ function TogglePill({ enabled }: { enabled: boolean }) {
 }
 
 function AssistantMarkdown({ content }: { content: string }) {
+  useUiLanguage()
+
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
@@ -201,6 +206,8 @@ function AssistantMarkdown({ content }: { content: string }) {
 }
 
 export function AssistantWidget() {
+  useUiLanguage()
+
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([welcomeMessage()])
   const [input, setInput] = useState('')
@@ -267,7 +274,7 @@ export function AssistantWidget() {
         },
       ])
       if (hasWriteTool(data.toolResults)) {
-        toast.success('Assistant action completed')
+        toast.success(translateUi("Assistant action completed"))
       }
     } catch (error) {
       const message =
@@ -300,7 +307,7 @@ export function AssistantWidget() {
       const response = await strapiGet<SavedChatSummary[]>('/api/assistant/history')
       setSavedChats(Array.isArray(response.data) ? response.data : [])
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not load saved chats')
+      toast.error(error instanceof Error ? error.message : translateUi("Could not load saved chats"))
     } finally {
       setIsLoadingHistory(false)
     }
@@ -308,7 +315,7 @@ export function AssistantWidget() {
 
   async function openSavedChat(documentId: string) {
     if (isDirty && messages.some((message) => message.role === 'user') &&
-      !window.confirm('This chat has unsaved changes. Open another chat and discard them?')) return
+      !window.confirm(translateUi("This chat has unsaved changes. Open another chat and discard them?"))) return
     setLoadingChatId(documentId)
     try {
       const response = await strapiGet<SavedChat>(`/api/assistant/history/${encodeURIComponent(documentId)}`)
@@ -324,7 +331,7 @@ export function AssistantWidget() {
       setShowHistory(false)
       setInput('')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not open saved chat')
+      toast.error(error instanceof Error ? error.message : translateUi("Could not open saved chat"))
     } finally {
       setLoadingChatId(null)
     }
@@ -354,16 +361,16 @@ export function AssistantWidget() {
         updatedAt: saved.updatedAt,
       }
       setSavedChats((current) => [summary, ...current.filter((chat) => chat.documentId !== saved.documentId)])
-      toast.success(activeSavedId ? 'Chat saved' : 'Chat added to history')
+      toast.success(activeSavedId ? translateUi("Chat saved") : translateUi("Chat added to history"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not save chat')
+      toast.error(error instanceof Error ? error.message : translateUi("Could not save chat"))
     } finally {
       setIsSaving(false)
     }
   }
 
   async function deleteSavedChat(chat: SavedChatSummary) {
-    if (!window.confirm(`Delete “${chat.title}” from saved chat history?`)) return
+    if (!window.confirm(translateUi("Delete “{{value0}}” from saved chat history?", { value0: chat.title }))) return
     setDeletingChatId(chat.documentId)
     try {
       await strapiDelete(`/api/assistant/history/${encodeURIComponent(chat.documentId)}`)
@@ -378,9 +385,9 @@ export function AssistantWidget() {
           setInput('')
         }
       }
-      toast.success('Saved chat deleted')
+      toast.success(translateUi("Saved chat deleted"))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not delete saved chat')
+      toast.error(error instanceof Error ? error.message : translateUi("Could not delete saved chat"))
     } finally {
       setDeletingChatId(null)
     }
@@ -389,7 +396,7 @@ export function AssistantWidget() {
   function startNewChat() {
     if (isSending || isSaving) return
     if (isDirty && messages.some((message) => message.role === 'user') &&
-      !window.confirm('This chat has unsaved changes. Start a new chat and discard them?')) return
+      !window.confirm(translateUi("This chat has unsaved changes. Start a new chat and discard them?"))) return
     setMessages([welcomeMessage()])
     setActiveSavedId(null)
     setIsDirty(false)
@@ -449,16 +456,16 @@ export function AssistantWidget() {
               <Bot className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">{showHistory ? 'Saved chats' : 'Assistant'}</h2>
+              <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">{showHistory ? translateUi("Saved chats") : translateUi("Assistant")}</h2>
               <p className="truncate text-xs text-[var(--color-text-muted)]">
-                {showHistory ? 'Only chats you save are kept' : 'Availability, menu, and orders'}
+                {showHistory ? translateUi("Only chats you save are kept") : translateUi("Availability, menu, and orders")}
               </p>
             </div>
             {showHistory ? (
               <button
                 type="button"
                 onClick={() => setShowHistory(false)}
-                aria-label="Back to chat"
+                aria-label={translateUi("Back to chat")}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
               >
                 <MessageCircle className="h-4 w-4" />
@@ -469,12 +476,12 @@ export function AssistantWidget() {
                   type="button"
                   onClick={saveConversation}
                   disabled={!messages.some((message) => message.role === 'user') || !isDirty || isSending || isSaving}
-                  aria-label={activeSavedId ? 'Save chat changes' : 'Save chat'}
-                  title={activeSavedId ? 'Save changes to this chat' : 'Save this chat'}
+                  aria-label={activeSavedId ? translateUi("Save chat changes") : translateUi("Save chat")}
+                  title={activeSavedId ? translateUi("Save changes to this chat") : translateUi("Save this chat")}
                   className="inline-flex h-8 shrink-0 items-center gap-1 rounded-[var(--radius-md)] px-2 text-xs font-medium text-[var(--color-accent-amber)] transition-colors hover:bg-[var(--color-bg-elevated)] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  <span>{activeSavedId && !isDirty ? 'Saved' : 'Save'}</span>
+                  <span>{activeSavedId && !isDirty ? translateUi("Saved") : translateUi("Save")}</span>
                 </button>
                 <button
                   type="button"
@@ -483,8 +490,8 @@ export function AssistantWidget() {
                     void loadSavedChats()
                   }}
                   disabled={isSending || isSaving}
-                  aria-label="Saved chat history"
-                  title="Saved chat history"
+                  aria-label={translateUi("Saved chat history")}
+                  title={translateUi("Saved chat history")}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
                 >
                   <History className="h-4 w-4" />
@@ -493,8 +500,8 @@ export function AssistantWidget() {
                   type="button"
                   onClick={startNewChat}
                   disabled={isSending || isSaving}
-                  aria-label="Start a new chat"
-                  title="New chat"
+                  aria-label={translateUi("Start a new chat")}
+                  title={translateUi("New chat")}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
                 >
                   <MessageSquarePlus className="h-4 w-4" />
@@ -504,7 +511,7 @@ export function AssistantWidget() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close assistant"
+              aria-label={translateUi("Close assistant")}
               className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
             >
               <X className="h-4 w-4" />
@@ -515,13 +522,12 @@ export function AssistantWidget() {
             <div className="flex-1 space-y-2 overflow-y-auto px-3 py-4">
               {isLoadingHistory ? (
                 <div className="flex items-center justify-center gap-2 py-10 text-sm text-[var(--color-text-muted)]">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Loading saved chats
-                </div>
+                  <Loader2 className="h-4 w-4 animate-spin" /> {" "}{translateUi("Loading saved chats")}</div>
               ) : savedChats.length === 0 ? (
                 <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-subtle)] px-4 py-8 text-center">
                   <History className="mx-auto h-6 w-6 text-[var(--color-text-muted)]" />
-                  <p className="mt-3 text-sm font-medium text-[var(--color-text-primary)]">No saved chats yet</p>
-                  <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">Chats appear here only after you press Save.</p>
+                  <p className="mt-3 text-sm font-medium text-[var(--color-text-primary)]">{translateUi("No saved chats yet")}</p>
+                  <p className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">{translateUi("Chats appear here only after you press Save.")}</p>
                 </div>
               ) : savedChats.map((chat) => (
                 <div key={chat.documentId} className="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
@@ -534,15 +540,15 @@ export function AssistantWidget() {
                     <span className="block truncate text-sm font-medium text-[var(--color-text-primary)]">{chat.title}</span>
                     <span className="mt-1 block line-clamp-2 text-xs leading-5 text-[var(--color-text-secondary)]">{chat.preview}</span>
                     <span className="mt-2 block text-[11px] text-[var(--color-text-muted)]">
-                      {loadingChatId === chat.documentId ? 'Opening…' : `${chat.messageCount} messages · ${formatSavedChatDate(chat.updatedAt)}`}
+                      {loadingChatId === chat.documentId ? translateUi("Opening…") : translateUi("{{value0}} messages · {{value1}}", { value0: chat.messageCount, value1: formatSavedChatDate(chat.updatedAt) })}
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => void deleteSavedChat(chat)}
                     disabled={!!deletingChatId || !!loadingChatId}
-                    aria-label={`Delete ${chat.title}`}
-                    title="Delete saved chat"
+                    aria-label={translateUi("Delete {{value0}}", { value0: chat.title })}
+                    title={translateUi("Delete saved chat")}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-accent-red-dim)] hover:text-[var(--color-accent-red)] disabled:opacity-50"
                   >
                     {deletingChatId === chat.documentId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
@@ -593,8 +599,7 @@ export function AssistantWidget() {
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-secondary)]">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Thinking
-                </div>
+                  {translateUi("Thinking")}</div>
               </div>
             )}
           </div>
@@ -623,10 +628,10 @@ export function AssistantWidget() {
                 onKeyDown={handleKeyDown}
                 disabled={isSaving}
                 rows={1}
-                placeholder="Ask the assistant..."
+                placeholder={translateUi("Ask the assistant...")}
                 className="max-h-28 min-h-[42px] flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none transition-colors placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-accent-amber)]"
               />
-              <Button type="submit" size="icon" disabled={!input.trim() || isSaving} loading={isSending} aria-label="Send message">
+              <Button type="submit" size="icon" disabled={!input.trim() || isSaving} loading={isSending} aria-label={translateUi("Send message")}>
                 <Send className="h-4 w-4" />
               </Button>
             </form>
@@ -637,7 +642,7 @@ export function AssistantWidget() {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        aria-label={open ? 'Close assistant' : 'Open assistant'}
+        aria-label={open ? translateUi("Close assistant") : translateUi("Open assistant")}
         aria-expanded={open}
         className="ml-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-accent-amber)] text-[#1a1714] shadow-xl shadow-black/20 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-amber)]/50"
       >
@@ -671,6 +676,8 @@ function ToolResultCards({
   onSettings: (settings: any) => void
   onSend: (message: string) => void
 }) {
+  useUiLanguage()
+
   return (
     <div className="mt-2 space-y-2">
       {tools.map((tool, index) => {
@@ -697,6 +704,8 @@ function ToolResultCards({
 }
 
 function CardShell({ children }: { children: React.ReactNode }) {
+  useUiLanguage()
+
   return (
     <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]">
       {children}
@@ -705,6 +714,8 @@ function CardShell({ children }: { children: React.ReactNode }) {
 }
 
 function OrderAvailabilityCard({ data, onSlot }: { data: any; onSlot: (payload: any, slot: string, asap?: boolean) => void }) {
+  useUiLanguage()
+
   const slots: string[] = Array.isArray(data?.slots) ? data.slots : []
   const fulfillment = data?.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup'
   return (
@@ -712,9 +723,9 @@ function OrderAvailabilityCard({ data, onSlot }: { data: any; onSlot: (payload: 
       <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border-subtle)] px-3 py-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
-            {fulfillment === 'delivery' ? 'Delivery availability' : 'Pickup availability'}
+            {fulfillment === 'delivery' ? translateUi("Delivery availability") : translateUi("Pickup availability")}
           </p>
-          <p className="text-xs text-[var(--color-text-muted)]">{data?.date ?? 'Selected date'}</p>
+          <p className="text-xs text-[var(--color-text-muted)]">{data?.date ?? translateUi("Selected date")}</p>
         </div>
         <PackageCheck className="h-4 w-4 shrink-0 text-[var(--color-accent-amber)]" />
       </div>
@@ -725,8 +736,8 @@ function OrderAvailabilityCard({ data, onSlot }: { data: any; onSlot: (payload: 
             onClick={() => onSlot(data, data.asapSlot ?? 'ASAP', true)}
             className="flex w-full items-center justify-between rounded-[var(--radius-md)] bg-[var(--color-accent-green-dim)] px-3 py-2 text-left text-sm text-[var(--color-accent-green)]"
           >
-            <span className="font-semibold">ASAP available</span>
-            <span>{data.asapSlot ?? 'Now'}</span>
+            <span className="font-semibold">{translateUi("ASAP available")}</span>
+            <span>{data.asapSlot ?? translateUi("Now")}</span>
           </button>
         )}
         {slots.length > 0 ? (
@@ -743,7 +754,7 @@ function OrderAvailabilityCard({ data, onSlot }: { data: any; onSlot: (payload: 
             ))}
           </div>
         ) : (
-          <p className="text-sm text-[var(--color-text-muted)]">No slots found for this date.</p>
+          <p className="text-sm text-[var(--color-text-muted)]">{translateUi("No slots found for this date.")}</p>
         )}
       </div>
     </CardShell>
@@ -751,13 +762,15 @@ function OrderAvailabilityCard({ data, onSlot }: { data: any; onSlot: (payload: 
 }
 
 function BookingAvailabilityCard({ data, onSlot }: { data: any; onSlot: (payload: any, slot: string) => void }) {
+  useUiLanguage()
+
   const slots: any[] = Array.isArray(data?.availableSlots) ? data.availableSlots : []
   return (
     <CardShell>
       <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] px-3 py-2">
         <div>
-          <p className="text-sm font-semibold text-[var(--color-text-primary)]">Booking availability</p>
-          <p className="text-xs text-[var(--color-text-muted)]">{data?.date ?? 'Selected date'}</p>
+          <p className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("Booking availability")}</p>
+          <p className="text-xs text-[var(--color-text-muted)]">{data?.date ?? translateUi("Selected date")}</p>
         </div>
         <CalendarDays className="h-4 w-4 text-[var(--color-accent-amber)]" />
       </div>
@@ -778,12 +791,14 @@ function BookingAvailabilityCard({ data, onSlot }: { data: any; onSlot: (payload
 }
 
 function MenuItemsCard({ items, onMenuItem, onSend }: { items: any[]; onMenuItem: (item: any) => void; onSend: (message: string) => void }) {
+  useUiLanguage()
+
   return (
     <CardShell>
       <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] px-3 py-2">
         <div>
-          <p className="text-sm font-semibold text-[var(--color-text-primary)]">Menu items</p>
-          <p className="text-xs text-[var(--color-text-muted)]">{items.length} result{items.length === 1 ? '' : 's'}</p>
+          <p className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("Menu items")}</p>
+          <p className="text-xs text-[var(--color-text-muted)]">{items.length} {" "}{translateUi("result")}{items.length === 1 ? '' : 's'}</p>
         </div>
         <UtensilsCrossed className="h-4 w-4 text-[var(--color-accent-amber)]" />
       </div>
@@ -798,7 +813,7 @@ function MenuItemsCard({ items, onMenuItem, onSend }: { items: any[]; onMenuItem
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium text-[var(--color-text-primary)]">{item.name}</span>
               <span className="block truncate text-xs text-[var(--color-text-muted)]">
-                {item.category ?? 'Uncategorized'} · {item.isAvailable ? 'available' : 'unavailable'}
+                {item.category ?? translateUi("Uncategorized")} · {item.isAvailable ? translateUi("available") : translateUi("unavailable")}
               </span>
             </span>
             <span className="shrink-0 text-sm font-semibold text-[var(--color-text-primary)]">{formatMoney(item.basePrice)}</span>
@@ -812,14 +827,15 @@ function MenuItemsCard({ items, onMenuItem, onSend }: { items: any[]; onMenuItem
           className="w-full"
           onClick={() => onSend('Help me create an order from these menu items. Ask for customer name, phone, quantities, notes, and confirmation before creating it.')}
         >
-          Start order from menu
-        </Button>
+          {translateUi("Start order from menu")}</Button>
       </div>
     </CardShell>
   )
 }
 
 function SettingsCard({ settings, onSettings, onSend }: { settings: any; onSettings: (settings: any) => void; onSend: (message: string) => void }) {
+  useUiLanguage()
+
   const deliveryFlatFee = Number(settings?.deliveryFlatFee ?? 0) || 0
   const deliveryChargePerKm = Number(settings?.deliveryChargePerKm ?? 0) || 0
   const deliveryConfigured = deliveryFlatFee > 0 || deliveryChargePerKm > 0
@@ -827,30 +843,30 @@ function SettingsCard({ settings, onSettings, onSend }: { settings: any; onSetti
     <CardShell>
       <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] px-3 py-2">
         <div>
-          <p className="text-sm font-semibold text-[var(--color-text-primary)]">Order settings</p>
-          <p className="text-xs text-[var(--color-text-muted)]">{settings?.restaurantName ?? 'Restaurant'}</p>
+          <p className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("Order settings")}</p>
+          <p className="text-xs text-[var(--color-text-muted)]">{settings?.restaurantName ?? translateUi("Restaurant")}</p>
         </div>
         <Settings2 className="h-4 w-4 text-[var(--color-accent-amber)]" />
       </div>
       <div className="space-y-2 p-3">
-        <SettingRow label="ASAP orders" enabled={settings?.acceptAsapOrders === true} />
-        <SettingRow label="Pickup orders" enabled={settings?.allowCollectionOrders === true} />
-        <SettingRow label="Scheduled pickup" enabled={settings?.allowScheduledCollectionOrders !== false} />
-        <SettingRow label="Delivery pricing" enabled={deliveryConfigured} detail={deliveryFlatFee > 0 ? formatMoney(deliveryFlatFee) : deliveryChargePerKm > 0 ? `${formatMoney(deliveryChargePerKm)}/km` : 'No fee'} />
+        <SettingRow label={translateUi("ASAP orders")} enabled={settings?.acceptAsapOrders === true} />
+        <SettingRow label={translateUi("Pickup orders")} enabled={settings?.allowCollectionOrders === true} />
+        <SettingRow label={translateUi("Scheduled pickup")} enabled={settings?.allowScheduledCollectionOrders !== false} />
+        <SettingRow label={translateUi("Delivery pricing")} enabled={deliveryConfigured} detail={deliveryFlatFee > 0 ? formatMoney(deliveryFlatFee) : deliveryChargePerKm > 0 ? `${formatMoney(deliveryChargePerKm)}/km` : 'No fee'} />
       </div>
       <div className="grid grid-cols-2 gap-2 border-t border-[var(--color-border-subtle)] p-2">
         <Button size="sm" variant="secondary" onClick={() => onSettings(settings)}>
-          Edit
-        </Button>
+          {translateUi("Edit")}</Button>
         <Button size="sm" variant="ghost" onClick={() => onSend('Check pickup and delivery order availability for today.')}>
-          Check slots
-        </Button>
+          {translateUi("Check slots")}</Button>
       </div>
     </CardShell>
   )
 }
 
 function SettingRow({ label, enabled, detail }: { label: string; enabled: boolean; detail?: string }) {
+  useUiLanguage()
+
   return (
     <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 py-2">
       <div className="min-w-0">
@@ -863,16 +879,18 @@ function SettingRow({ label, enabled, detail }: { label: string; enabled: boolea
 }
 
 function SuccessCard({ tool, data }: { tool: string; data: any }) {
+  useUiLanguage()
+
   return (
     <CardShell>
       <div className="flex items-center gap-2 p-3 text-sm text-[var(--color-text-primary)]">
         <PackageCheck className="h-4 w-4 text-[var(--color-accent-green)]" />
         <span className="font-medium">
           {tool === 'create_customer_order'
-            ? `Order created${data?.documentId ? `: ${data.documentId}` : ''}`
+            ? translateUi("Order created{{value0}}", { value0: data?.documentId ? `: ${data.documentId}` : '' })
             : tool === 'update_order_settings'
-              ? 'Order settings updated'
-              : 'Menu item updated'}
+              ? translateUi("Order settings updated")
+              : translateUi("Menu item updated")}
         </span>
       </div>
     </CardShell>
@@ -898,16 +916,18 @@ function AssistantModal({
   onSend: (message: string) => void
   onSubmitSettings: (settings: Record<string, any>) => void
 }) {
+  useUiLanguage()
+
   if (!selected) return null
 
   if (selected.type === 'slot') {
     const fulfillment = selected.payload?.fulfillmentMethod === 'delivery' ? 'delivery' : 'pickup'
     const label = selected.asap ? 'ASAP' : selected.slot
     return (
-      <Modal open onClose={onClose} title={`${fulfillment === 'delivery' ? 'Delivery' : 'Pickup'} slot`}>
+      <Modal open onClose={onClose} title={translateUi("{{value0}} slot", { value0: fulfillment === 'delivery' ? translateUi("Delivery") : translateUi("Pickup") })}>
         <div className="space-y-4">
           <div className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-4">
-            <p className="text-sm text-[var(--color-text-muted)]">Selected time</p>
+            <p className="text-sm text-[var(--color-text-muted)]">{translateUi("Selected time")}</p>
             <p className="mt-1 text-2xl font-semibold text-[var(--color-text-primary)]">{label}</p>
             <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{selected.payload?.date}</p>
           </div>
@@ -922,11 +942,9 @@ function AssistantModal({
                 )
               }}
             >
-              Build order
-            </Button>
+              {translateUi("Build order")}</Button>
             <Button variant="secondary" onClick={onClose}>
-              Close
-            </Button>
+              {translateUi("Close")}</Button>
           </div>
         </div>
       </Modal>
@@ -940,11 +958,11 @@ function AssistantModal({
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-3">
-              <p className="text-xs text-[var(--color-text-muted)]">Price</p>
+              <p className="text-xs text-[var(--color-text-muted)]">{translateUi("Price")}</p>
               <p className="text-lg font-semibold text-[var(--color-text-primary)]">{formatMoney(item.basePrice)}</p>
             </div>
             <div className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-3">
-              <p className="text-xs text-[var(--color-text-muted)]">Availability</p>
+              <p className="text-xs text-[var(--color-text-muted)]">{translateUi("Availability")}</p>
               <div className="mt-1"><TogglePill enabled={item.isAvailable === true} /></div>
             </div>
           </div>
@@ -952,10 +970,10 @@ function AssistantModal({
           {(item.variants?.length > 0 || item.modifiers?.length > 0) && (
             <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-3">
               {item.variants?.length > 0 && (
-                <p className="text-sm text-[var(--color-text-secondary)]">Variants: {item.variants.map((variant: any) => variant.name).join(', ')}</p>
+                <p className="text-sm text-[var(--color-text-secondary)]">{translateUi("Variants:")}{" "}{item.variants.map((variant: any) => variant.name).join(', ')}</p>
               )}
               {item.modifiers?.length > 0 && (
-                <p className="text-sm text-[var(--color-text-secondary)]">Options: {item.modifiers.map((modifier: any) => modifier.name).join(', ')}</p>
+                <p className="text-sm text-[var(--color-text-secondary)]">{translateUi("Options:")}{" "}{item.modifiers.map((modifier: any) => modifier.name).join(', ')}</p>
               )}
             </div>
           )}
@@ -973,8 +991,7 @@ function AssistantModal({
                 onSend(`I confirm: call update_menu_item with confirmed=true, menuItemDocumentId=${item.documentId}, basePrice=${Number(priceDraft) || 0}. Do not ask for another confirmation.`)
               }}
             >
-              Save price
-            </Button>
+              {translateUi("Save price")}</Button>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             <Button
@@ -984,7 +1001,7 @@ function AssistantModal({
                 onSend(`I confirm: call update_menu_item with confirmed=true, menuItemDocumentId=${item.documentId}, isAvailable=${!item.isAvailable}. Do not ask for another confirmation.`)
               }}
             >
-              {item.isAvailable ? 'Disable item' : 'Enable item'}
+              {item.isAvailable ? translateUi("Disable item") : translateUi("Enable item")}
             </Button>
             <Button
               variant="secondary"
@@ -993,8 +1010,7 @@ function AssistantModal({
                 onSend(`Add ${item.name} to a new pickup order. Ask for quantity, customer name, phone, and confirmation before creating it.`)
               }}
             >
-              Add to order
-            </Button>
+              {translateUi("Add to order")}</Button>
           </div>
         </div>
       </Modal>
@@ -1002,13 +1018,12 @@ function AssistantModal({
   }
 
   return (
-    <Modal open onClose={onClose} title="Order settings">
+    <Modal open onClose={onClose} title={translateUi("Order settings")}>
       <div className="space-y-4">
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-3">
           <p className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
             <Info className="h-4 w-4 text-[var(--color-accent-amber)]" />
-            These controls update the same customer-page and restaurant settings used by online orders.
-          </p>
+            {translateUi("These controls update the same customer-page and restaurant settings used by online orders.")}</p>
         </div>
         <div className="space-y-2">
           {[
@@ -1031,8 +1046,7 @@ function AssistantModal({
           <label className="space-y-1">
             <span className="flex items-center gap-1 text-xs font-medium text-[var(--color-text-muted)]">
               <Euro className="h-3.5 w-3.5" />
-              Flat delivery fee
-            </span>
+              {translateUi("Flat delivery fee")}</span>
             <input
               value={settingsDraft.deliveryFlatFee ?? 0}
               onChange={(event) => {
@@ -1048,7 +1062,7 @@ function AssistantModal({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-xs font-medium text-[var(--color-text-muted)]">Per-km delivery fee</span>
+            <span className="text-xs font-medium text-[var(--color-text-muted)]">{translateUi("Per-km delivery fee")}</span>
             <input
               value={settingsDraft.deliveryChargePerKm ?? 0}
               onChange={(event) => {
@@ -1065,13 +1079,12 @@ function AssistantModal({
           </label>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
-          <Button onClick={() => onSubmitSettings(settingsDraft)}>Save settings</Button>
+          <Button onClick={() => onSubmitSettings(settingsDraft)}>{translateUi("Save settings")}</Button>
           <Button
             variant="secondary"
             onClick={() => onSettingsDraft({ ...settingsDraft, deliveryFlatFee: 0, deliveryChargePerKm: 0 })}
           >
-            Disable delivery fee
-          </Button>
+            {translateUi("Disable delivery fee")}</Button>
         </div>
       </div>
     </Modal>

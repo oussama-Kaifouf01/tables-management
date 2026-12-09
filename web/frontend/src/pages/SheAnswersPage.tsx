@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -78,7 +79,7 @@ const VOICE_OPTIONS = [
     tag: 'Receptionist',
     accent: 'British',
     gender: 'Female',
-    description: 'Polished and professional — purpose-built for front-of-house calls.',
+    get description() { return translateUi("Polished and professional — purpose-built for front-of-house calls.") },
   },
   {
     voiceId: 'EXAVITQu4vr4xnSDxMaL',
@@ -86,7 +87,7 @@ const VOICE_OPTIONS = [
     tag: 'Reassuring',
     accent: 'American',
     gender: 'Female',
-    description: 'Mature, calm and confident — puts callers immediately at ease.',
+    get description() { return translateUi("Mature, calm and confident — puts callers immediately at ease.") },
   },
   {
     voiceId: 'XrExE9yKIg1WjnnlVkGX',
@@ -94,7 +95,7 @@ const VOICE_OPTIONS = [
     tag: 'Professional',
     accent: 'American',
     gender: 'Female',
-    description: 'Knowledgeable and clear — great for information-heavy conversations.',
+    get description() { return translateUi("Knowledgeable and clear — great for information-heavy conversations.") },
   },
   {
     voiceId: 'hpp4J3VqNfWAUOO0d1Us',
@@ -102,7 +103,7 @@ const VOICE_OPTIONS = [
     tag: 'Warm',
     accent: 'American',
     gender: 'Female',
-    description: 'Bright, warm and approachable — feels like talking to a real team member.',
+    get description() { return translateUi("Bright, warm and approachable — feels like talking to a real team member.") },
   },
   {
     voiceId: 'hmMWXCj9K7N5mCPcRkfC',
@@ -110,7 +111,7 @@ const VOICE_OPTIONS = [
     tag: 'Irish',
     accent: 'Irish',
     gender: 'Male',
-    description: 'Friendly Irish accent — natural and conversational for local restaurants.',
+    get description() { return translateUi("Friendly Irish accent — natural and conversational for local restaurants.") },
   },
 ]
 
@@ -155,7 +156,7 @@ async function playVoicePreview(
     })
     if (!res.ok) {
       const body = await res.json().catch(() => ({}))
-      throw new Error(body?.error?.message ?? `Preview failed (${res.status})`)
+      throw new Error(body?.error?.message ?? translateUi("Preview failed ({{value0}})", { value0: res.status }))
     }
     const json = await res.json()
     const bytes = Uint8Array.from(atob(json.data.audio), (c) => c.charCodeAt(0))
@@ -173,7 +174,7 @@ async function playVoicePreview(
     setPlaying(voiceId)
     await audio.play()
   } catch (err: any) {
-    toast.error(err?.message ?? 'Could not play voice preview')
+    toast.error(err?.message ?? translateUi("Could not play voice preview"))
     setPlaying(null)
   } finally {
     setLoading(null)
@@ -181,6 +182,8 @@ async function playVoicePreview(
 }
 
 function SoundWave() {
+  useUiLanguage()
+
   const heights = [4, 10, 7, 12, 5, 9, 4]
   return (
     <div className="flex items-center gap-px h-4">
@@ -206,6 +209,8 @@ function ActivationWizard({
   onActivate: (options: { voiceId: string; allowOrders: boolean; allowBookings: boolean }) => void
   isPending: boolean
 }) {
+  useUiLanguage()
+
   const [allowOrders, setAllowOrders] = useState(true)
   const [allowBookings, setAllowBookings] = useState(false)
   const [step, setStep] = useState(1)
@@ -268,35 +273,32 @@ function ActivationWizard({
           <div className="space-y-5">
             <div>
               <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-1">
-                Your AI phone receptionist
-              </h3>
+                {translateUi("Your AI phone receptionist")}</h3>
               <p className="text-sm text-[var(--color-text-secondary)]">
-                SheAnswers picks up every call to your restaurant, answers questions about
-                availability, and books tables — 24 hours a day, with no human needed.
-              </p>
+                {translateUi("SheAnswers picks up every call to your restaurant, answers questions about availability, and books tables — 24 hours a day, with no human needed.")}</p>
             </div>
 
             <div className="space-y-3">
               {[
                 {
                   icon: Phone,
-                  title: 'A dedicated phone number',
-                  desc: 'You get a real phone number to add to your Google listing, website, and social profiles.',
+                  get title() { return translateUi("A dedicated phone number") },
+                  get desc() { return translateUi("You get a real phone number to add to your Google listing, website, and social profiles.") },
                 },
                 {
                   icon: Calendar,
-                  title: 'Checks availability in real time',
-                  desc: 'The agent calls your booking system to confirm open slots before offering them to the caller.',
+                  get title() { return translateUi("Checks availability in real time") },
+                  get desc() { return translateUi("The agent calls your booking system to confirm open slots before offering them to the caller.") },
                 },
                 {
                   icon: Mic,
-                  title: 'Creates bookings automatically',
-                  desc: 'Once the guest confirms, SheAnswers creates the reservation directly in your bookings.',
+                  get title() { return translateUi("Creates bookings automatically") },
+                  get desc() { return translateUi("Once the guest confirms, SheAnswers creates the reservation directly in your bookings.") },
                 },
                 {
                   icon: Zap,
-                  title: 'Stays up to date',
-                  desc: 'Opening hours, restaurant info, and availability sync automatically whenever you make changes.',
+                  get title() { return translateUi("Stays up to date") },
+                  get desc() { return translateUi("Opening hours, restaurant info, and availability sync automatically whenever you make changes.") },
                 },
               ].map(({ icon: Icon, title, desc }) => (
                 <div
@@ -319,8 +321,7 @@ function ActivationWizard({
                 onClick={() => setStep(2)}
                 className="bg-purple-600 hover:bg-purple-500 text-white"
               >
-                Next
-                <ArrowRight className="h-4 w-4 ml-1.5" />
+                {translateUi("Next")}<ArrowRight className="h-4 w-4 ml-1.5" />
               </Button>
             </div>
           </div>
@@ -331,12 +332,10 @@ function ActivationWizard({
           <div className="space-y-5">
             <div>
               <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-1">
-                Choose your agent's voice
-              </h3>
+                {translateUi("Choose your agent's voice")}</h3>
               <p className="text-sm text-[var(--color-text-secondary)]">
-                This is the voice your customers will hear when they call. Click{' '}
-                <Volume2 className="h-3.5 w-3.5 inline-block mb-0.5" /> to hear a sample.
-              </p>
+                {translateUi("This is the voice your customers will hear when they call. Click")}{' '}
+                <Volume2 className="h-3.5 w-3.5 inline-block mb-0.5" /> {" "}{translateUi("to hear a sample.")}</p>
             </div>
 
             <div className="space-y-2">
@@ -397,7 +396,7 @@ function ActivationWizard({
                             ? 'bg-purple-500/10 text-purple-400'
                             : 'hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-purple-400'
                         }`}
-                        title={isPlayingPreview ? 'Stop preview' : 'Preview voice'}
+                        title={isPlayingPreview ? translateUi("Stop preview") : translateUi("Preview voice")}
                       >
                         {isLoadingPreview ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -416,14 +415,12 @@ function ActivationWizard({
             <div className="flex items-center justify-between pt-1">
               <Button variant="secondary" onClick={() => setStep(1)}>
                 <ArrowLeft className="h-4 w-4 mr-1.5" />
-                Back
-              </Button>
+                {translateUi("Back")}</Button>
               <Button
                 onClick={() => setStep(3)}
                 className="bg-purple-600 hover:bg-purple-500 text-white"
               >
-                Next
-                <ArrowRight className="h-4 w-4 ml-1.5" />
+                {translateUi("Next")}<ArrowRight className="h-4 w-4 ml-1.5" />
               </Button>
             </div>
           </div>
@@ -434,20 +431,16 @@ function ActivationWizard({
           <div className="space-y-5">
             <div>
               <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-1">
-                Review your restaurant info
-              </h3>
+                {translateUi("Review your restaurant info")}</h3>
               <p className="text-sm text-[var(--color-text-secondary)]">
-                SheAnswers uses this data to answer caller questions. Make sure it's complete before
-                activating.
-              </p>
+                {translateUi("SheAnswers uses this data to answer caller questions. Make sure it's complete before activating.")}</p>
             </div>
 
             <div className="space-y-2">
               {/* Restaurant name */}
               <div className="p-3 rounded-lg border border-[var(--color-border-subtle)] space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Restaurant
-                </p>
+                  {translateUi("Restaurant")}</p>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-[var(--color-text-primary)]">
                     {restaurant?.name ?? '—'}
@@ -465,14 +458,13 @@ function ActivationWizard({
                 }`}
               >
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Phone number
-                </p>
+                  {translateUi("Phone number")}</p>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-[var(--color-text-primary)]">
                     {hasPhone ? (
                       restaurant.phone
                     ) : (
-                      <span className="text-amber-400">Not set — add in Settings</span>
+                      <span className="text-amber-400">{translateUi("Not set — add in Settings")}</span>
                     )}
                   </span>
                   {hasPhone ? (
@@ -492,8 +484,7 @@ function ActivationWizard({
                 }`}
               >
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Address
-                </p>
+                  {translateUi("Address")}</p>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-[var(--color-text-primary)]">
                     {hasAddress ? (
@@ -501,7 +492,7 @@ function ActivationWizard({
                         .filter(Boolean)
                         .join(', ')
                     ) : (
-                      <span className="text-amber-400">Not set — add in Settings</span>
+                      <span className="text-amber-400">{translateUi("Not set — add in Settings")}</span>
                     )}
                   </span>
                   {hasAddress ? (
@@ -522,8 +513,7 @@ function ActivationWizard({
               >
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                    Opening hours
-                  </p>
+                    {translateUi("Opening hours")}</p>
                   {hasHours ? (
                     <CheckCircle2 className="h-4 w-4 text-green-400" />
                   ) : (
@@ -537,16 +527,15 @@ function ActivationWizard({
                         key={oh.id}
                         className="px-2 py-0.5 rounded text-xs bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]"
                       >
-                        {DAY_NAMES[oh.day] ?? `Day ${oh.day}`} {oh.open}–{oh.close}
+                        {DAY_NAMES[oh.day] ?? translateUi("Day {{value0}}", { value0: oh.day })} {oh.open}–{oh.close}
                       </span>
                     ))}
                   </div>
                 ) : (
                   <p className="text-sm text-red-400">
-                    No opening hours set — the agent won't be able to check availability.{' '}
+                    {translateUi("No opening hours set — the agent won't be able to check availability.")}{' '}
                     <a href="/opening-hours" className="underline">
-                      Set them up first.
-                    </a>
+                      {translateUi("Set them up first.")}</a>
                   </p>
                 )}
               </div>
@@ -554,8 +543,7 @@ function ActivationWizard({
               {/* Selected voice summary */}
               <div className="p-3 rounded-lg border border-[var(--color-border-subtle)] space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Voice
-                </p>
+                  {translateUi("Voice")}</p>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-[var(--color-text-primary)]">
                     {VOICE_OPTIONS.find((v) => v.voiceId === selectedVoiceId)?.name ?? 'Bec'}
@@ -564,23 +552,19 @@ function ActivationWizard({
                     onClick={() => setStep(2)}
                     className="text-xs text-purple-400 hover:text-purple-300 transition-colors"
                   >
-                    Change
-                  </button>
+                    {translateUi("Change")}</button>
                 </div>
               </div>
 
               <div className="p-3 rounded-lg border border-purple-500/30 bg-purple-500/5 space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Phone mode
-                </p>
+                  {translateUi("Phone mode")}</p>
                 <div className="flex items-center justify-between">
                   <span className="text-sm text-[var(--color-text-primary)]">
-                    Browser test calls only
-                  </span>
+                    {translateUi("Browser test calls only")}</span>
                   <span className="flex items-center gap-1 text-xs text-purple-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
-                    Test mode
-                  </span>
+                    {translateUi("Test mode")}</span>
                 </div>
               </div>
             </div>
@@ -588,15 +572,13 @@ function ActivationWizard({
             <div className="flex items-center justify-between pt-1">
               <Button variant="secondary" onClick={() => setStep(2)}>
                 <ArrowLeft className="h-4 w-4 mr-1.5" />
-                Back
-              </Button>
+                {translateUi("Back")}</Button>
               <Button
                 onClick={() => setStep(4)}
                 disabled={!hasHours}
                 className="bg-purple-600 hover:bg-purple-500 text-white disabled:opacity-50"
               >
-                Next
-                <ArrowRight className="h-4 w-4 ml-1.5" />
+                {translateUi("Next")}<ArrowRight className="h-4 w-4 ml-1.5" />
               </Button>
             </div>
           </div>
@@ -607,11 +589,9 @@ function ActivationWizard({
           <div className="space-y-5">
             <div>
               <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-1">
-                Ready to activate
-              </h3>
+                {translateUi("Ready to activate")}</h3>
               <p className="text-sm text-[var(--color-text-secondary)]">
-                Clicking "Activate SheAnswers" will:
-              </p>
+                {translateUi("Clicking \"Activate SheAnswers\" will:")}</p>
             </div>
 
             <div className="space-y-2 text-sm">
@@ -632,28 +612,24 @@ function ActivationWizard({
             <div className="p-3 rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] flex gap-2.5">
               <MapPin className="h-4 w-4 text-[var(--color-text-muted)] shrink-0 mt-0.5" />
               <p className="text-xs text-[var(--color-text-muted)]">
-                The agent will stay in test mode after activation. A platform admin can assign a Twilio number later from /platform.
-              </p>
+                {translateUi("The agent will stay in test mode after activation. A platform admin can assign a Twilio number later from /platform.")}</p>
             </div>
 
             <fieldset className="space-y-2">
-              <legend className="text-sm font-semibold">What should the agent handle?</legend>
+              <legend className="text-sm font-semibold">{translateUi("What should the agent handle?")}</legend>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={allowOrders} onChange={(event) => setAllowOrders(event.target.checked)} disabled={isPending} />
-                Pickup and delivery orders
-              </label>
+                {translateUi("Pickup and delivery orders")}</label>
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={allowBookings} onChange={(event) => setAllowBookings(event.target.checked)} disabled={isPending} />
-                Table reservations
-              </label>
-              {!allowOrders && !allowBookings && <p className="text-sm">Select at least one service to activate.</p>}
+                {translateUi("Table reservations")}</label>
+              {!allowOrders && !allowBookings && <p className="text-sm">{translateUi("Select at least one service to activate.")}</p>}
             </fieldset>
 
             <div className="flex items-center justify-between pt-1">
               <Button variant="secondary" onClick={() => setStep(3)} disabled={isPending}>
                 <ArrowLeft className="h-4 w-4 mr-1.5" />
-                Back
-              </Button>
+                {translateUi("Back")}</Button>
               <Button
                 onClick={() => onActivate({ voiceId: selectedVoiceId, allowOrders, allowBookings })}
                 disabled={isPending || (!allowOrders && !allowBookings)}
@@ -662,13 +638,11 @@ function ActivationWizard({
                 {isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Activating…
-                  </>
+                    {translateUi("Activating…")}</>
                 ) : (
                   <>
                     <Phone className="h-4 w-4 mr-2" />
-                    Activate SheAnswers
-                  </>
+                    {translateUi("Activate SheAnswers")}</>
                 )}
               </Button>
             </div>
@@ -682,11 +656,11 @@ function ActivationWizard({
 // ── Agent Settings Card ─────────────────────────────────────────
 
 const MOOD_OPTIONS = [
-  { value: 'professional', label: 'Professional' },
-  { value: 'cheerful',     label: 'Cheerful' },
-  { value: 'calm',         label: 'Calm' },
-  { value: 'warm',         label: 'Warm' },
-  { value: 'energetic',    label: 'Energetic' },
+  { value: 'professional', get label() { return translateUi("Professional") } },
+  { value: 'cheerful',     get label() { return translateUi("Cheerful") } },
+  { value: 'calm',         get label() { return translateUi("Calm") } },
+  { value: 'warm',         get label() { return translateUi("Warm") } },
+  { value: 'energetic',    get label() { return translateUi("Energetic") } },
 ]
 
 function AgentToggle({
@@ -696,6 +670,8 @@ function AgentToggle({
   checked: boolean
   onChange: () => void
 }) {
+  useUiLanguage()
+
   return (
     <button
       type="button"
@@ -714,6 +690,8 @@ function AgentToggle({
 }
 
 function AgentSettingsCard() {
+  useUiLanguage()
+
   const { data: config, isLoading } = useAgentConfig(true)
   const update = useUpdateAgentConfig()
 
@@ -765,8 +743,7 @@ function AgentSettingsCard() {
       <CardHeader className="pb-3 border-b border-[var(--color-border-subtle)]">
         <CardTitle className="text-base flex items-center gap-2">
           <Zap className="h-4 w-4 text-purple-400" />
-          Agent Settings
-        </CardTitle>
+          {translateUi("Agent Settings")}</CardTitle>
       </CardHeader>
       <CardContent className="pt-5 space-y-6">
         {isLoading ? (
@@ -778,25 +755,22 @@ function AgentSettingsCard() {
             {/* Greeting */}
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                Greeting
-              </label>
+                {translateUi("Greeting")}</label>
               <textarea
                 value={greeting}
                 onChange={(e) => setGreeting(e.target.value)}
                 rows={2}
                 className="w-full rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] resize-none focus:outline-none focus:ring-1 focus:ring-purple-500/50"
-                placeholder="Hello! You've reached…"
+                placeholder={translateUi("Hello! You've reached…")}
               />
               <p className="text-xs text-[var(--color-text-muted)]">
-                The first thing callers hear when they call.
-              </p>
+                {translateUi("The first thing callers hear when they call.")}</p>
             </div>
 
             {/* Mood */}
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                Mood
-              </label>
+                {translateUi("Mood")}</label>
               <div className="flex flex-wrap gap-2">
                 {MOOD_OPTIONS.map((m) => (
                   <button
@@ -813,15 +787,13 @@ function AgentSettingsCard() {
                 ))}
               </div>
               <p className="text-xs text-[var(--color-text-muted)]">
-                Shapes the personality and tone of every call.
-              </p>
+                {translateUi("Shapes the personality and tone of every call.")}</p>
             </div>
 
             {/* Phone workflows */}
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                Phone workflows
-              </label>
+                {translateUi("Phone workflows")}</label>
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
                   <div className="flex items-start gap-3">
@@ -830,11 +802,9 @@ function AgentSettingsCard() {
                     </div>
                     <div>
                       <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                        Allow phone reservations
-                      </p>
+                        {translateUi("Allow phone reservations")}</p>
                       <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                        Lets the agent check table availability and create reservation requests.
-                      </p>
+                        {translateUi("Lets the agent check table availability and create reservation requests.")}</p>
                     </div>
                   </div>
                   <AgentToggle checked={allowBookings} onChange={() => setAllowBookings((v) => !v)} />
@@ -847,26 +817,22 @@ function AgentSettingsCard() {
                     </div>
                     <div>
                       <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                        Allow phone menu orders
-                      </p>
+                        {translateUi("Allow phone menu orders")}</p>
                       <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                        Lets the agent fetch the live menu and create pickup or delivery order requests.
-                      </p>
+                        {translateUi("Lets the agent fetch the live menu and create pickup or delivery order requests.")}</p>
                     </div>
                   </div>
                   <AgentToggle checked={allowOrders} onChange={() => setAllowOrders((v) => !v)} />
                 </div>
               </div>
               <p className="text-xs text-[var(--color-text-muted)]">
-                Saving updates the agent tool access. Prompt updates depend on the prompt ownership setting below.
-              </p>
+                {translateUi("Saving updates the agent tool access. Prompt updates depend on the prompt ownership setting below.")}</p>
             </div>
 
             {/* Prompt ownership */}
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                Prompt ownership
-              </label>
+                {translateUi("Prompt ownership")}</label>
               <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
                 <div className="flex items-start gap-3">
                   <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-500/10">
@@ -874,27 +840,23 @@ function AgentSettingsCard() {
                   </div>
                   <div>
                     <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                      Allow backend to overwrite ElevenLabs prompt
-                    </p>
+                      {translateUi("Allow backend to overwrite ElevenLabs prompt")}</p>
                     <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                      Turn this off when the prompt is managed directly in ElevenLabs. Sync will still refresh tools and knowledge.
-                    </p>
+                      {translateUi("Turn this off when the prompt is managed directly in ElevenLabs. Sync will still refresh tools and knowledge.")}</p>
                   </div>
                 </div>
                 <AgentToggle checked={allowPromptOverwrite} onChange={() => setAllowPromptOverwrite((v) => !v)} />
               </div>
               {!allowPromptOverwrite && (
                 <p className="text-xs text-amber-500">
-                  Backend prompt generation and call-time prompt overrides are disabled for this agent.
-                </p>
+                  {translateUi("Backend prompt generation and call-time prompt overrides are disabled for this agent.")}</p>
               )}
             </div>
 
             {/* Voice */}
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                Voice
-              </label>
+                {translateUi("Voice")}</label>
               <div className="grid grid-cols-1 gap-2">
                 {VOICE_OPTIONS.map((v) => {
                   const isSelected = selectedVoice === v.voiceId
@@ -924,7 +886,7 @@ function AgentSettingsCard() {
                           playVoicePreview(v.voiceId, previewPlaying, setPreviewLoading, setPreviewPlaying)
                         }}
                         className="shrink-0 p-1.5 rounded-md hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-purple-400 transition-colors"
-                        title={isPlaying ? 'Stop preview' : 'Play preview'}
+                        title={isPlaying ? translateUi("Stop preview") : translateUi("Play preview")}
                       >
                         {isLoadingVoice ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -947,9 +909,9 @@ function AgentSettingsCard() {
               size="sm"
             >
               {update.isPending ? (
-                <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />Saving…</>
+                <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />{translateUi("Saving…")}</>
               ) : (
-                'Save Changes'
+                translateUi("Save Changes")
               )}
             </Button>
           </>
@@ -965,6 +927,8 @@ type CallState = 'idle' | 'connecting' | 'connected' | 'error'
 type AgentMode = 'listening' | 'speaking'
 
 function TestAgentWidget({ agentId }: { agentId: string }) {
+  useUiLanguage()
+
   const [callState, setCallState] = useState<CallState>('idle')
   const [agentMode, setAgentMode] = useState<AgentMode>('listening')
   const [transcript, setTranscript] = useState<{ role: 'agent' | 'user'; text: string }[]>([])
@@ -977,7 +941,7 @@ function TestAgentWidget({ agentId }: { agentId: string }) {
     setTranscript([])
     try {
       const token = storage.getToken()
-      if (!token) throw new Error('Not authenticated')
+      if (!token) throw new Error(translateUi("Not authenticated"))
       const wsUrl = `${STRAPI_URL.replace(/^http/, 'ws')}/api/she-answers/ws?token=${token}`
 
       const conv = await Conversation.startSession({
@@ -1011,13 +975,11 @@ function TestAgentWidget({ agentId }: { agentId: string }) {
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
           <Mic className="h-4 w-4 text-purple-400" />
-          Test Agent (Browser)
-        </CardTitle>
+          {translateUi("Test Agent (Browser)")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-xs text-[var(--color-text-muted)]">
-          Talk to your agent directly from the browser — no phone call or credits needed.
-        </p>
+          {translateUi("Talk to your agent directly from the browser — no phone call or credits needed.")}</p>
 
         {/* Status + controls */}
         <div className="flex items-center gap-3">
@@ -1028,25 +990,23 @@ function TestAgentWidget({ agentId }: { agentId: string }) {
               size="sm"
             >
               <Mic className="h-3.5 w-3.5 mr-1.5" />
-              Start Test Call
-            </Button>
+              {translateUi("Start Test Call")}</Button>
           ) : callState === 'connecting' ? (
             <Button disabled size="sm" className="bg-purple-600/60 text-white">
               <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-              Connecting…
-            </Button>
+              {translateUi("Connecting…")}</Button>
           ) : (
             <>
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-purple-500/10 border border-purple-500/20">
                 {agentMode === 'speaking' ? (
                   <>
                     <SoundWave />
-                    <span className="text-xs text-purple-400 font-medium">Agent speaking</span>
+                    <span className="text-xs text-purple-400 font-medium">{translateUi("Agent speaking")}</span>
                   </>
                 ) : (
                   <>
                     <span className="h-2 w-2 rounded-full bg-green-400 animate-pulse" />
-                    <span className="text-xs text-green-400 font-medium">Listening</span>
+                    <span className="text-xs text-green-400 font-medium">{translateUi("Listening")}</span>
                   </>
                 )}
               </div>
@@ -1057,8 +1017,7 @@ function TestAgentWidget({ agentId }: { agentId: string }) {
                 className="text-red-400 border-red-500/30 hover:border-red-500/50"
               >
                 <MicOff className="h-3.5 w-3.5 mr-1.5" />
-                End Call
-              </Button>
+                {translateUi("End Call")}</Button>
             </>
           )}
         </div>
@@ -1111,6 +1070,8 @@ function PhoneNumberCard({
   isSyncing: boolean
   isDeprovisioning: boolean
 }) {
+  useUiLanguage()
+
   const [copied, setCopied] = useState(false)
   const hasPhoneNumber = !!phoneNumber
 
@@ -1127,8 +1088,7 @@ function PhoneNumberCard({
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-purple-400 mb-1">
-              Your SheAnswers Number
-            </p>
+              {translateUi("Your SheAnswers Number")}</p>
             {hasPhoneNumber ? (
               <div className="flex items-center gap-2">
                 <span className="text-2xl font-bold text-[var(--color-text-primary)] tracking-wide">
@@ -1137,7 +1097,7 @@ function PhoneNumberCard({
                 <button
                   onClick={copyPhone}
                   className="p-1.5 rounded-md hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] transition-colors"
-                  title="Copy number"
+                  title={translateUi("Copy number")}
                 >
                   {copied ? (
                     <Check className="h-4 w-4 text-green-400" />
@@ -1148,13 +1108,12 @@ function PhoneNumberCard({
               </div>
             ) : (
               <p className="text-lg font-semibold text-[var(--color-text-primary)]">
-                Browser test mode
-              </p>
+                {translateUi("Browser test mode")}</p>
             )}
             <p className="text-xs text-[var(--color-text-muted)] mt-1">
               {hasPhoneNumber
-                ? 'Add this number to your Google listing, website, and social profiles.'
-                : 'No phone number is assigned yet. You can still test and configure the agent from the browser.'}
+                ? translateUi("Add this number to your Google listing, website, and social profiles.")
+                : translateUi("No phone number is assigned yet. You can still test and configure the agent from the browser.")}
             </p>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1171,7 +1130,7 @@ function PhoneNumberCard({
                 }`}
               />
               <span className={`text-xs font-medium ${hasPhoneNumber ? 'text-green-400' : 'text-amber-400'}`}>
-                {hasPhoneNumber ? 'Active' : 'Test only'}
+                {hasPhoneNumber ? translateUi("Active") : translateUi("Test only")}
               </span>
             </div>
           </div>
@@ -1189,8 +1148,7 @@ function PhoneNumberCard({
             ) : (
               <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
             )}
-            Sync Knowledge Base
-          </Button>
+            {translateUi("Sync Knowledge Base")}</Button>
           <Button
             variant="secondary"
             size="sm"
@@ -1203,8 +1161,7 @@ function PhoneNumberCard({
             ) : (
               <PowerOff className="h-3.5 w-3.5 mr-1.5" />
             )}
-            Disable
-          </Button>
+            {translateUi("Disable")}</Button>
         </div>
       </CardContent>
     </Card>
@@ -1220,6 +1177,8 @@ function SheAnswersStatsRow({
   conversations: SheAnswersConversation[]
   isLoading: boolean
 }) {
+  useUiLanguage()
+
   const bookingsQuery = useBookings({ source: 'she_answers', pageSize: 1 })
   const totalCalls = conversations.length
   const successfulCalls = conversations.filter(
@@ -1236,10 +1195,10 @@ function SheAnswersStatsRow({
   if (isLoading) return null
 
   const cards = [
-    { label: 'Total Calls', value: String(totalCalls), icon: Phone, color: '#9b7fe8' },
-    { label: 'Successful Calls', value: String(successfulCalls), icon: CheckCircle2, color: '#7a9e7e' },
-    { label: 'Avg Call Duration', value: formatDuration(avgDuration), icon: Clock, color: '#e8a838' },
-    { label: 'Bookings via SheAnswers', value: String(bookingsCount), icon: CalendarCheck, color: '#c0614a' },
+    { get label() { return translateUi("Total Calls") }, value: String(totalCalls), icon: Phone, color: '#9b7fe8' },
+    { get label() { return translateUi("Successful Calls") }, value: String(successfulCalls), icon: CheckCircle2, color: '#7a9e7e' },
+    { get label() { return translateUi("Avg Call Duration") }, value: formatDuration(avgDuration), icon: Clock, color: '#e8a838' },
+    { get label() { return translateUi("Bookings via SheAnswers") }, value: String(bookingsCount), icon: CalendarCheck, color: '#c0614a' },
   ]
 
   return (
@@ -1269,6 +1228,8 @@ function ConversationSidebar({
   conversationId: string | null
   onClose: () => void
 }) {
+  useUiLanguage()
+
   useBodyScrollLock(!!conversationId)
   const { data: detail, isLoading } = useSheAnswersConversation(conversationId)
 
@@ -1299,23 +1260,23 @@ function ConversationSidebar({
               <p className="text-sm font-semibold text-[var(--color-text-primary)]">
                 {(detail as any).start_time_unix_secs > 0
                   ? formatTimestamp((detail as any).start_time_unix_secs)
-                  : 'Call'}
+                  : translateUi("Call")}
               </p>
               <div className="flex items-center gap-2 mt-0.5">
                 <span className="text-xs text-[var(--color-text-muted)]">
                   {formatDuration((detail as any).call_duration_secs)}
                 </span>
                 <span className={`text-xs font-medium ${successful ? 'text-green-400' : 'text-red-400'}`}>
-                  {successful ? 'Successful' : 'Unsuccessful'}
+                  {successful ? translateUi("Successful") : translateUi("Unsuccessful")}
                 </span>
               </div>
             </div>
           ) : (
-            <span className="text-sm text-[var(--color-text-muted)]">Loading…</span>
+            <span className="text-sm text-[var(--color-text-muted)]">{translateUi("Loading…")}</span>
           )}
           <button
             onClick={onClose}
-            aria-label="Close conversation details"
+            aria-label={translateUi("Close conversation details")}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
           >
             <X className="h-5 w-5" />
@@ -1332,43 +1293,37 @@ function ConversationSidebar({
             {(detail as any)?.linkedBooking ? (
               <div className="rounded-lg border border-purple-500/30 bg-purple-500/5 p-3 space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wide text-purple-400">
-                  Booking Created
-                </p>
+                  {translateUi("Booking Created")}</p>
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-[var(--color-text-primary)]">
                     {(detail as any).linkedBooking.guestName}
                   </p>
                   <p className="text-xs text-[var(--color-text-muted)]">
-                    {(detail as any).linkedBooking.date} at {(detail as any).linkedBooking.time}
+                    {(detail as any).linkedBooking.date} {" "}{translateUi("at")}{" "}{(detail as any).linkedBooking.time}
                     {' · '}
-                    {(detail as any).linkedBooking.people} guest
-                    {(detail as any).linkedBooking.people !== 1 ? 's' : ''}
+                    {(detail as any).linkedBooking.people} {" "}{translateUi("guest")}{(detail as any).linkedBooking.people !== 1 ? 's' : ''}
                   </p>
                 </div>
                 <Link
                   to={`/bookings/${(detail as any).linkedBooking.documentId}`}
                   className="inline-flex items-center gap-1.5 text-xs text-purple-400 hover:text-purple-300 transition-colors"
                 >
-                  View Booking
-                  <ArrowRight className="h-3 w-3" />
+                  {translateUi("View Booking")}<ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
             ) : (
               <div className="rounded-lg border border-[var(--color-border-subtle)] p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)] mb-1">
-                  Booking
-                </p>
+                  {translateUi("Booking")}</p>
                 <p className="text-sm text-[var(--color-text-muted)]">
-                  No booking was created during this call.
-                </p>
+                  {translateUi("No booking was created during this call.")}</p>
               </div>
             )}
 
             {/* Transcript */}
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)] mb-3">
-                Transcript
-              </p>
+                {translateUi("Transcript")}</p>
               {detail?.transcript && detail.transcript.length > 0 ? (
                 <div className="space-y-3">
                   {detail.transcript.map((msg, i) => (
@@ -1397,7 +1352,7 @@ function ConversationSidebar({
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-[var(--color-text-muted)]">No transcript available.</p>
+                <p className="text-xs text-[var(--color-text-muted)]">{translateUi("No transcript available.")}</p>
               )}
             </div>
           </div>
@@ -1453,6 +1408,8 @@ function ConversationsList({
   isLoading: boolean
   onSelectConversation: (id: string) => void
 }) {
+  useUiLanguage()
+
   // Group by local date, sorted newest first
   const groups = (() => {
     const map = new Map<string, SheAnswersConversation[]>()
@@ -1483,8 +1440,7 @@ function ConversationsList({
       <CardHeader className="pb-3 border-b border-[var(--color-border-subtle)]">
         <CardTitle className="text-base flex items-center gap-2">
           <PhoneCall className="h-4 w-4 text-purple-400" />
-          Call History
-        </CardTitle>
+          {translateUi("Call History")}</CardTitle>
       </CardHeader>
       <CardContent className="p-0">
         {isLoading ? (
@@ -1494,10 +1450,9 @@ function ConversationsList({
         ) : conversations.length === 0 ? (
           <div className="text-center py-8 px-4">
             <Phone className="h-8 w-8 text-[var(--color-text-muted)] mx-auto mb-2 opacity-40" />
-            <p className="text-sm text-[var(--color-text-muted)]">No calls yet.</p>
+            <p className="text-sm text-[var(--color-text-muted)]">{translateUi("No calls yet.")}</p>
             <p className="text-xs text-[var(--color-text-muted)] mt-1">
-              Calls will appear here once customers start calling.
-            </p>
+              {translateUi("Calls will appear here once customers start calling.")}</p>
           </div>
         ) : (
           <div className="divide-y divide-[var(--color-border-subtle)]">
@@ -1518,9 +1473,9 @@ function ConversationsList({
                         {formatDateLabel(convos[0].start_time_unix_secs)}
                       </span>
                       <span className="text-xs text-[var(--color-text-muted)]">
-                        {convos.length} call{convos.length !== 1 ? 's' : ''}
+                        {convos.length} {" "}{translateUi("call")}{convos.length !== 1 ? 's' : ''}
                         {successCount > 0 && (
-                          <span className="ml-1.5 text-green-400">· {successCount} successful</span>
+                          <span className="ml-1.5 text-green-400">· {successCount} {" "}{translateUi("successful")}</span>
                         )}
                       </span>
                     </div>
@@ -1536,11 +1491,11 @@ function ConversationsList({
                     <div className="divide-y divide-[var(--color-border-subtle)] bg-[var(--color-bg-subtle)]">
                       {/* Column header */}
                       <div className="grid grid-cols-[70px_minmax(120px,1fr)_80px_80px_1fr] gap-3 px-4 py-1.5">
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Time</span>
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{convos.every((convo) => convo.callerIdentityVersion === 1) ? 'Caller ID' : 'Phone'}</span>
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Duration</span>
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Status</span>
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Booking</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{translateUi("Time")}</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{convos.every((convo) => convo.callerIdentityVersion === 1) ? translateUi("Caller ID") : translateUi("Phone")}</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{translateUi("Duration")}</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{translateUi("Status")}</span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{translateUi("Booking")}</span>
                       </div>
                       {convos.map((convo) => {
                         const successful =
@@ -1562,7 +1517,7 @@ function ConversationsList({
                                   <span className="truncate">{phoneNumber}</span>
                                 </span>
                               ) : (
-                                <span className="text-[var(--color-text-muted)]">{convo.callerIdentityVersion === 1 ? 'Unavailable' : '-'}</span>
+                                <span className="text-[var(--color-text-muted)]">{convo.callerIdentityVersion === 1 ? translateUi("Unavailable") : '-'}</span>
                               )}
                             </span>
                             <span className="text-sm text-[var(--color-text-muted)] flex items-center gap-1">
@@ -1577,7 +1532,7 @@ function ConversationsList({
                                     : 'bg-red-500/10 text-red-400'
                                 }`}
                               >
-                                {successful ? 'Success' : 'Failed'}
+                                {successful ? translateUi("Success") : translateUi("Failed")}
                               </span>
                             </span>
                             <span className="text-sm truncate">
@@ -1605,6 +1560,8 @@ function ConversationsList({
 // ── Main Page ──────────────────────────────────────────────────
 
 export default function SheAnswersPage() {
+  useUiLanguage()
+
   const { data: restaurantRes, isLoading: isLoadingRestaurant } = useMyRestaurant()
   const restaurant = Array.isArray((restaurantRes as any)?.data)
     ? (restaurantRes as any).data[0]
@@ -1638,15 +1595,15 @@ export default function SheAnswersPage() {
   }
 
   const tabs = [
-    { id: 'overview' as const, label: 'Overview', icon: Phone },
-    { id: 'settings' as const, label: 'Settings', icon: Bot },
-    { id: 'test' as const, label: 'Test Call', icon: Mic },
-    { id: 'conversations' as const, label: 'Conversations', icon: Clock },
+    { id: 'overview' as const, get label() { return translateUi("Overview") }, icon: Phone },
+    { id: 'settings' as const, get label() { return translateUi("Settings") }, icon: Bot },
+    { id: 'test' as const, get label() { return translateUi("Test Call") }, icon: Mic },
+    { id: 'conversations' as const, get label() { return translateUi("Conversations") }, icon: Clock },
   ]
 
   return (
     <div className="relative">
-      <PageHeader title="SheAnswers" description="AI voice agent for phone reservations and orders" />
+      <PageHeader title="SheAnswers" description={translateUi("AI voice agent for phone reservations and orders")} />
 
       <div className="space-y-4">
         {/* Loading state */}
@@ -1700,13 +1657,11 @@ export default function SheAnswersPage() {
         {/* Deprovision confirmation hint */}
         {activeTab === 'overview' && confirmDeprovision && !phoneNumber && (
           <p className="text-xs text-red-400 text-center -mt-2">
-            Click "Disable" again to confirm - this will delete the test agent.
-          </p>
+            {translateUi("Click \"Disable\" again to confirm - this will delete the test agent.")}</p>
         )}
         {activeTab === 'overview' && confirmDeprovision && phoneNumber && (
           <p className="text-xs text-red-400 text-center -mt-2">
-            Click "Disable" again to confirm — this will release your phone number.
-          </p>
+            {translateUi("Click \"Disable\" again to confirm — this will release your phone number.")}</p>
         )}
 
         {/* Stats row */}

@@ -10,7 +10,9 @@
     "sheAnswers": "SheAnswers",
     "customerPage": "Pagina clienti",
     "pos": "POS",
-    "menu": "Menu"
+    "menu": "Menu",
+    "orders": "Ordini",
+    "collections": "Ritiri e consegne"
   },
   "common": {
     "save": "Salva",
@@ -152,7 +154,8 @@
       "left": "Partito",
       "no_show": "Non presentato",
       "canceled": "Annullata",
-      "waitlist": "Lista d'attesa"
+      "waitlist": "Lista d'attesa",
+      "in_delivery": "In consegna"
     },
     "source": {
       "phone": "Telefono",
@@ -366,7 +369,8 @@
     "phone": "Telefono",
     "notifyBySms": "Notifica via SMS",
     "notifyByEmail": "Notifica via email",
-    "nameRequired": "Il nome dell'ospite è obbligatorio"
+    "nameRequired": "Il nome dell'ospite è obbligatorio",
+    "title": "Informazioni ospite"
   },
   "publicBooking": {
     "language": "Lingua",
@@ -388,7 +392,8 @@
       "restaurantBillingAddressMissing": "L'indirizzo salvato del ristorante è incompleto e il pagamento con carta non è disponibile. Contatta il ristorante.",
       "submitFailed": "Invio non riuscito. Riprova.",
       "locationUnsupported": "La localizzazione non è supportata su questo dispositivo.",
-      "locationDenied": "Non siamo riusciti ad accedere alla tua posizione. Consenti l'accesso alla posizione o inseriscila manualmente."
+      "locationDenied": "Non siamo riusciti ad accedere alla tua posizione. Consenti l'accesso alla posizione o inseriscila manualmente.",
+      "deliveryQuoteFailed": "Impossibile calcolare il costo di consegna. Riprova."
     },
     "stepLabels": {
       "partySize": "Persone",
@@ -507,7 +512,9 @@
       "selectOption": "Seleziona un'opzione…",
       "termsAccept": "Ho letto e accetto i",
       "termsLink": "termini e condizioni",
-      "yourAnswer": "La tua risposta…"
+      "yourAnswer": "La tua risposta…",
+      "deliveryQuoteLoading": "Calcolo del costo di consegna...",
+      "deliveryQuote": "Consegna: {{distance}} km, {{fee}}"
     },
     "summary": {
       "asapWithTime": "SUBITO ({{time}})"
@@ -581,7 +588,8 @@
       "statusLinkDescription": "Usa questo link per riaprire lo stato dell'ordine in tempo reale da qualsiasi dispositivo.",
       "copyLink": "Copia link",
       "contactNoteWithPhone": "Contatta {{name}} al <a>{{phone}}</a> se devi modificare o annullare il tuo ordine.",
-      "contactNote": "Contatta {{name}} se devi modificare o annullare il tuo ordine."
+      "contactNote": "Contatta {{name}} se devi modificare o annullare il tuo ordine.",
+      "deliveryFee": "Costo di consegna"
     },
     "persistedOrderBanner": {
       "checkStatus": "Controlla stato ordine",

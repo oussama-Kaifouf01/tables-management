@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { strapiGet, strapiPut, strapiPost, strapiDelete } from '@/lib/strapi'
@@ -80,8 +81,8 @@ export function useUpdateTable() {
       }
       return resp
     },
-    onSuccess: () => toast.success('Table updated'),
-    onError: () => toast.error('Failed to update table'),
+    onSuccess: () => toast.success(translateUi("Table updated")),
+    onError: () => toast.error(translateUi("Failed to update table")),
   })
 }
 
@@ -96,8 +97,8 @@ export function useCreateTable() {
       }
       return resp
     },
-    onSuccess: () => toast.success('Table created'),
-    onError: () => toast.error('Failed to create table'),
+    onSuccess: () => toast.success(translateUi("Table created")),
+    onError: () => toast.error(translateUi("Failed to create table")),
   })
 }
 
@@ -114,15 +115,15 @@ export function useSoftDeleteTable() {
       })
       const count = (check as any)?.meta?.pagination?.total ?? (check as any)?.data?.length ?? 0
       if (count > 0) {
-        throw new Error(`This table has ${count} upcoming booking(s) and cannot be deleted.`)
+        throw new Error(translateUi("This table has {{value0}} upcoming booking(s) and cannot be deleted.", { value0: count }))
       }
       const result = await strapiPut(`/api/tables/${documentId}`, { data: { deleted: true } })
       await db.floorTables.delete(documentId)
       await removeTableFromAreas(documentId)
       return result
     },
-    onSuccess: () => toast.success('Table deleted'),
-    onError: (err: Error) => toast.error(err.message || 'Failed to delete table'),
+    onSuccess: () => toast.success(translateUi("Table deleted")),
+    onError: (err: Error) => toast.error(err.message || translateUi("Failed to delete table")),
   })
 }
 
@@ -150,8 +151,8 @@ export function useBatchUpdateTablePositions() {
         ),
       )
     },
-    onError: () => toast.error('Failed to save layout — your changes are still pending, click Save to retry'),
-    onSuccess: () => toast.success('Layout saved'),
+    onError: () => toast.error(translateUi("Failed to save layout — your changes are still pending, click Save to retry")),
+    onSuccess: () => toast.success(translateUi("Layout saved")),
   })
 }
 
@@ -177,9 +178,9 @@ export function useCreateTableCombination() {
       strapiPost<TableCombination>('/api/table-combinations', { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['tableCombinations'] })
-      toast.success('Tables combined')
+      toast.success(translateUi("Tables combined"))
     },
-    onError: () => toast.error('Failed to combine tables'),
+    onError: () => toast.error(translateUi("Failed to combine tables")),
   })
 }
 
@@ -190,9 +191,9 @@ export function useUpdateTableCombination() {
       strapiPut<TableCombination>(`/api/table-combinations/${documentId}`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['tableCombinations'] })
-      toast.success('Combination updated')
+      toast.success(translateUi("Combination updated"))
     },
-    onError: () => toast.error('Failed to update combination'),
+    onError: () => toast.error(translateUi("Failed to update combination")),
   })
 }
 
@@ -202,8 +203,8 @@ export function useDeleteTableCombination() {
     mutationFn: (documentId: string) => strapiDelete(`/api/table-combinations/${documentId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['tableCombinations'] })
-      toast.success('Combination removed')
+      toast.success(translateUi("Combination removed"))
     },
-    onError: () => toast.error('Failed to remove combination'),
+    onError: () => toast.error(translateUi("Failed to remove combination")),
   })
 }

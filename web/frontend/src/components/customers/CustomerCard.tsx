@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import type { Customer } from '@/lib/types/customer'
@@ -10,6 +11,8 @@ interface CustomerCardProps {
 }
 
 export function CustomerCard({ customer, isSelected, onClick }: CustomerCardProps) {
+  useUiLanguage()
+
   return (
     <motion.button
       variants={fadeInUp}
@@ -27,7 +30,7 @@ export function CustomerCard({ customer, isSelected, onClick }: CustomerCardProp
       <div className="min-w-0">
         <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">{customer.name}</p>
         <p className="text-xs text-[var(--color-text-muted)] truncate">
-          {customer.emails?.[0] ?? 'No email'}
+          {customer.emails?.[0] ?? translateUi("No email")}
         </p>
       </div>
     </motion.button>

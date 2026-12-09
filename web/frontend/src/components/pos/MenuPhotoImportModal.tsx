@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useRef, useCallback } from 'react'
 import { Upload, X, ScanLine, Check, AlertCircle, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
@@ -31,6 +32,8 @@ function DropZone({
   onAdd: (files: File[]) => void
   onRemove: (index: number) => void
 }) {
+  useUiLanguage()
+
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
 
@@ -38,7 +41,7 @@ function DropZone({
     const imageFiles = files.filter((f) => f.type.startsWith('image/'))
     if (imageFiles.length === 0) return
     if (images.length + imageFiles.length > 8) {
-      toast.error('Maximum 8 images')
+      toast.error(translateUi("Maximum 8 images"))
       return
     }
     onAdd(imageFiles)
@@ -78,11 +81,9 @@ function DropZone({
       >
         <Upload className="h-6 w-6 text-[var(--color-text-muted)]" />
         <span className="text-sm text-[var(--color-text-secondary)]">
-          Drop photos here or click to upload
-        </span>
+          {translateUi("Drop photos here or click to upload")}</span>
         <span className="text-xs text-[var(--color-text-muted)]">
-          JPG, PNG, WebP — up to 8 pages
-        </span>
+          {translateUi("JPG, PNG, WebP — up to 8 pages")}</span>
       </button>
 
       {images.length > 0 && (
@@ -120,6 +121,8 @@ function ReviewStep({
   onChange: (updated: ReviewCategory[]) => void
   currency: string
 }) {
+  useUiLanguage()
+
   const updateItem = (ci: number, ii: number, patch: Partial<ReviewItem>) => {
     const next = categories.map((cat, c) =>
       c !== ci
@@ -157,11 +160,9 @@ function ReviewStep({
     <div className="space-y-3">
       <div className="flex items-center justify-between text-sm">
         <span className="text-[var(--color-text-secondary)]">
-          Review extracted items — uncheck any you don't want to import
-        </span>
+          {translateUi("Review extracted items — uncheck any you don't want to import")}</span>
         <span className="font-medium text-[var(--color-text-primary)]">
-          {totalSelected} selected
-        </span>
+          {totalSelected} {" "}{translateUi("selected")}</span>
       </div>
 
       <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
@@ -230,13 +231,13 @@ function ReviewStep({
                               description: value || null,
                             })
                           }
-                          placeholder="No description"
+                          placeholder={translateUi("No description")}
                           inputClassName="w-full h-8 text-xs bg-transparent border-b border-transparent hover:border-[var(--color-border-default)] focus:border-[var(--color-accent-amber)]/50 py-0.5"
                         />
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         {item.price === null && (
-                          <span title="Price not found">
+                          <span title={translateUi("Price not found")}>
                             <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
                           </span>
                         )}
@@ -280,6 +281,8 @@ export function MenuPhotoImportModal({
   open: boolean
   onClose: () => void
 }) {
+  useUiLanguage()
+
   const currency = usePOSCurrency()
   const [modalStep, setModalStep] = useState<ModalStep>('upload')
   const [images, setImages] = useState<{ preview: string; base64: string }[]>([])
@@ -316,7 +319,7 @@ export function MenuPhotoImportModal({
       const result = await scanMutation.mutateAsync(images.map((i) => i.base64))
       const rawCats: ScannedCategory[] = result.categories ?? []
       if (rawCats.length === 0 || rawCats.every((c) => c.items.length === 0)) {
-        toast.error('No menu items could be extracted. Try a clearer photo.')
+        toast.error(translateUi("No menu items could be extracted. Try a clearer photo."))
         setModalStep('upload')
         return
       }
@@ -331,7 +334,7 @@ export function MenuPhotoImportModal({
       )
       setModalStep('review')
     } catch (err: any) {
-      toast.error(err?.message ?? 'Scan failed')
+      toast.error(err?.message ?? translateUi("Scan failed"))
       setModalStep('upload')
     }
   }
@@ -357,7 +360,7 @@ export function MenuPhotoImportModal({
       .filter((cat) => cat.items.length > 0)
 
     if (toImport.length === 0) {
-      toast.error('No items selected to import')
+      toast.error(translateUi("No items selected to import"))
       return
     }
 
@@ -365,9 +368,9 @@ export function MenuPhotoImportModal({
       const res = await importMutation.mutateAsync(toImport)
       setImportResult(res.data)
       setModalStep('done')
-      toast.success(`Imported ${res.data?.itemsCreated ?? 0} menu items`)
+      toast.success(translateUi("Imported {{value0}} menu items", { value0: res.data?.itemsCreated ?? 0 }))
     } catch (err: any) {
-      toast.error(err?.message ?? 'Import failed')
+      toast.error(err?.message ?? translateUi("Import failed"))
     }
   }
 
@@ -393,12 +396,12 @@ export function MenuPhotoImportModal({
       onClose={handleClose}
       title={
         modalStep === 'upload'
-          ? 'Import menu from photos'
+          ? translateUi("Import menu from photos")
           : modalStep === 'scanning'
-          ? 'Scanning menu…'
+          ? translateUi("Scanning menu…")
           : modalStep === 'review'
-          ? 'Review extracted items'
-          : 'Import complete'
+          ? translateUi("Review extracted items")
+          : translateUi("Import complete")
       }
       size="lg"
     >
@@ -406,17 +409,13 @@ export function MenuPhotoImportModal({
       {modalStep === 'upload' && (
         <div className="space-y-5">
           <p className="text-sm text-[var(--color-text-secondary)]">
-            Take clear photos of your menu pages. AI will extract categories, dishes, descriptions
-            and prices automatically.
-          </p>
+            {translateUi("Take clear photos of your menu pages. AI will extract categories, dishes, descriptions and prices automatically.")}</p>
           <DropZone images={images} onAdd={addImages} onRemove={removeImage} />
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="secondary" onClick={handleClose}>
-              Cancel
-            </Button>
+              {translateUi("Cancel")}</Button>
             <Button onClick={handleScan} disabled={images.length === 0}>
-              <ScanLine className="h-4 w-4 mr-1.5" /> Scan with AI
-            </Button>
+              <ScanLine className="h-4 w-4 mr-1.5" /> {" "}{translateUi("Scan with AI")}</Button>
           </div>
         </div>
       )}
@@ -429,11 +428,10 @@ export function MenuPhotoImportModal({
           </div>
           <div className="text-center">
             <p className="font-medium text-[var(--color-text-primary)]">
-              Analysing {images.length} photo{images.length !== 1 ? 's' : ''}…
+              {translateUi("Analysing")}{" "}{images.length} {" "}{translateUi("photo")}{images.length !== 1 ? 's' : ''}…
             </p>
             <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-              This usually takes 5–15 seconds
-            </p>
+              {translateUi("This usually takes 5–15 seconds")}</p>
           </div>
         </div>
       )}
@@ -448,19 +446,17 @@ export function MenuPhotoImportModal({
               onClick={() => setModalStep('upload')}
               className="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
             >
-              ← Back to upload
-            </button>
+              {translateUi("← Back to upload")}</button>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={handleClose}>
-                Cancel
-              </Button>
+                {translateUi("Cancel")}</Button>
               <Button
                 onClick={handleImport}
                 loading={importMutation.isPending}
                 disabled={totalSelected === 0}
               >
                 <Check className="h-4 w-4 mr-1.5" />
-                Import {totalSelected} item{totalSelected !== 1 ? 's' : ''}
+                {translateUi("Import")}{" "}{totalSelected} {" "}{translateUi("item")}{totalSelected !== 1 ? 's' : ''}
               </Button>
             </div>
           </div>
@@ -475,16 +471,14 @@ export function MenuPhotoImportModal({
           </div>
           <div className="text-center">
             <p className="font-semibold text-[var(--color-text-primary)] text-lg">
-              Menu imported successfully!
-            </p>
+              {translateUi("Menu imported successfully!")}</p>
             <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-              {importResult?.categoriesCreated ?? 0} new categor{(importResult?.categoriesCreated ?? 0) !== 1 ? 'ies' : 'y'},{' '}
-              {importResult?.itemsCreated ?? 0} item{(importResult?.itemsCreated ?? 0) !== 1 ? 's' : ''},{' '}
-              {importResult?.variantsCreated ?? 0} variant{(importResult?.variantsCreated ?? 0) !== 1 ? 's' : ''}, and{' '}
-              {importResult?.modifiersCreated ?? 0} option{(importResult?.modifiersCreated ?? 0) !== 1 ? 's' : ''} added
-            </p>
+              {importResult?.categoriesCreated ?? 0} {" "}{translateUi("new categor")}{(importResult?.categoriesCreated ?? 0) !== 1 ? translateUi("ies") : 'y'},{' '}
+              {importResult?.itemsCreated ?? 0} {" "}{translateUi("item")}{(importResult?.itemsCreated ?? 0) !== 1 ? 's' : ''},{' '}
+              {importResult?.variantsCreated ?? 0} {" "}{translateUi("variant")}{(importResult?.variantsCreated ?? 0) !== 1 ? 's' : ''}{translateUi(", and")}{' '}
+              {importResult?.modifiersCreated ?? 0} {" "}{translateUi("option")}{(importResult?.modifiersCreated ?? 0) !== 1 ? 's' : ''} {" "}{translateUi("added")}</p>
           </div>
-          <Button onClick={handleClose}>Done</Button>
+          <Button onClick={handleClose}>{translateUi("Done")}</Button>
         </div>
       )}
     </Modal>

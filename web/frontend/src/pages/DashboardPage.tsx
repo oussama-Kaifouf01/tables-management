@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState } from 'react'
 import { format } from 'date-fns'
 import { UtensilsCrossed } from 'lucide-react'
@@ -20,6 +21,8 @@ import { useDashboardTour } from '@/hooks/useDashboardTour'
 const EMPTY: never[] = []
 
 export default function DashboardPage() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
   const [bookingFormOpen, setBookingFormOpen] = useState(false)
@@ -75,8 +78,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2">
               <Button variant="secondary" size="sm" onClick={() => setShowWalkIn(true)}>
                 <UtensilsCrossed className="h-3.5 w-3.5" />
-                Walk-in
-              </Button>
+                {translateUi("Walk-in")}</Button>
               <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)]">
                 {t('dashboard.bookings', { count: bookings.length })}
               </span>

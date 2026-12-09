@@ -20,6 +20,9 @@ const checks = [
   { name: 'Marketplace build', directory: 'web/marketplace', args: ['run', 'build'], env: marketplaceEnvironment },
 ]
 
+const translationCheck = spawnSync(process.execPath, [resolve(repositoryRoot, 'scripts/check-italian-ui.mjs')], { stdio: 'inherit' })
+if (translationCheck.status !== 0) process.exit(translationCheck.status ?? 1)
+
 for (const check of checks) {
   const label = `\n=== ${check.name} ===`
   process.stdout.write(`${label}\n`)

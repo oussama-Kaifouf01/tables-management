@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useMemo, memo, useCallback } from 'react'
 import { Search, Plus, Minus, X, ChevronLeft } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
@@ -42,6 +43,8 @@ const ItemTile = memo(function ItemTile({
   money:    (amount: number) => string
   onTap:    (item: MenuItem) => void
 }) {
+  useUiLanguage()
+
   return (
     <button
       type="button"
@@ -71,7 +74,7 @@ const ItemTile = memo(function ItemTile({
       </p>
       <p className="text-xs text-[var(--color-text-secondary)] mt-1">{money(item.basePrice)}{item.soldByWeight ? '/kg' : ''}</p>
       {!item.isAvailable && (
-        <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">Unavailable</p>
+        <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">{translateUi("Unavailable")}</p>
       )}
     </button>
   )
@@ -110,6 +113,8 @@ function OptionPicker({
   onConfirm:       () => void
   onCancel:        () => void
 }) {
+  useUiLanguage()
+
   const hasVariants   = item.variants.length > 0
   const variantMissing = hasVariants && !variant
   const baseUnitPrice = item.basePrice + (variant?.priceDelta ?? 0)
@@ -125,8 +130,7 @@ function OptionPicker({
           onClick={onCancel}
           className="flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] mb-2"
         >
-          <ChevronLeft className="h-3.5 w-3.5" /> Back
-        </button>
+          <ChevronLeft className="h-3.5 w-3.5" /> {" "}{translateUi("Back")}</button>
         <p className="text-sm font-semibold text-[var(--color-text-primary)] leading-tight">{item.name}</p>
         <p className="text-base font-bold text-[var(--color-accent-amber)] mt-0.5">
           {money(linePrice)}{item.soldByWeight ? ` · ${weightGrams} g` : ''}
@@ -137,7 +141,7 @@ function OptionPicker({
         {hasVariants && (
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">
-              Choose option <span className="text-[var(--color-accent-amber)]">*</span>
+              {translateUi("Choose option")}{" "}<span className="text-[var(--color-accent-amber)]">*</span>
             </p>
             <div className="space-y-1">
               {item.variants.map((v) => (
@@ -162,12 +166,11 @@ function OptionPicker({
 
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">
-            Note (optional)
-          </p>
+            {translateUi("Note (optional)")}</p>
           <textarea
             value={notes}
             onChange={(e) => onNotesChange(e.target.value)}
-            placeholder="e.g. no onions, allergies…"
+            placeholder={translateUi("e.g. no onions, allergies…")}
             rows={2}
             className="w-full px-2.5 py-2 text-xs rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/40 resize-none"
           />
@@ -175,7 +178,7 @@ function OptionPicker({
 
         {item.soldByWeight ? (
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">Weight · {money(baseUnitPrice)}/kg</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">{translateUi("Weight ·")}{" "}{money(baseUnitPrice)}/kg</p>
             <div className="flex items-center gap-2">
               <input type="number" min="0.001" step={weightUnit === 'kg' ? '0.001' : '1'} value={weightInput} onChange={(event) => onWeightInputChange(event.target.value)} className="h-10 min-w-0 flex-1 rounded-[var(--radius-sm)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 text-sm text-[var(--color-text-primary)]" />
               <div className="flex rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] p-1">
@@ -185,7 +188,7 @@ function OptionPicker({
           </div>
         ) : (
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">Quantity</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">{translateUi("Quantity")}</p>
             <div className="flex items-center gap-3">
               <button type="button" onClick={() => onQtyChange(Math.max(1, qty - 1))} className="h-7 w-7 rounded-full bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] flex items-center justify-center hover:bg-[var(--color-bg-surface)]"><Minus className="h-3 w-3" /></button>
               <span className="text-base font-bold text-[var(--color-text-primary)] min-w-[1.5rem] text-center">{qty}</span>
@@ -198,11 +201,10 @@ function OptionPicker({
       <div className="shrink-0 px-3 py-2.5 border-t border-[var(--color-border-subtle)] space-y-1.5">
         {variantMissing && (
           <p className="text-[11px] text-[var(--color-accent-amber)] text-center">
-            Please choose an option above
-          </p>
+            {translateUi("Please choose an option above")}</p>
         )}
         <Button className="w-full" size="sm" disabled={variantMissing} onClick={onConfirm}>
-          Add {qty > 1 ? `×${qty} ` : ''}— {money(unitPrice * qty)}
+          {translateUi("Add")}{" "}{qty > 1 ? `×${qty} ` : ''}— {money(unitPrice * qty)}
         </Button>
       </div>
     </div>
@@ -226,6 +228,8 @@ function CartPanel({
   onSubmit:   () => void
   submitting: boolean
 }) {
+  useUiLanguage()
+
   const lines      = Array.from(cart.values())
   const totalItems = lines.reduce((s, l) => s + l.quantity, 0)
 
@@ -233,15 +237,13 @@ function CartPanel({
     <div className="flex flex-col h-full">
       <div className="shrink-0 px-3 py-2.5 border-b border-[var(--color-border-subtle)]">
         <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
-          Pre-order summary
-        </p>
+          {translateUi("Pre-order summary")}</p>
       </div>
 
       <div className="flex-1 overflow-y-auto py-1">
         {lines.length === 0 ? (
           <div className="flex items-center justify-center h-full text-xs text-[var(--color-text-muted)] text-center px-4">
-            Tap an item to add it
-          </div>
+            {translateUi("Tap an item to add it")}</div>
         ) : (
           lines.map((line) => (
             <div key={line.key} className="px-2 py-2 border-b border-[var(--color-border-subtle)]/40 last:border-0">
@@ -280,7 +282,7 @@ function CartPanel({
                     <button
                       type="button"
                       onClick={() => onRemove(line.key)}
-                      aria-label={`Remove ${line.item.name}`}
+                      aria-label={translateUi("Remove {{value0}}", { value0: line.item.name })}
                       className="shrink-0 h-5 w-5 rounded flex items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] transition-colors"
                     >
                       <X className="h-3 w-3" />
@@ -301,7 +303,7 @@ function CartPanel({
 
       <div className="shrink-0 border-t border-[var(--color-border-subtle)] px-3 py-2 flex justify-between items-center">
         <span className="text-xs text-[var(--color-text-muted)]">
-          {totalItems > 0 ? `${totalItems} item${totalItems !== 1 ? 's' : ''}` : 'No items'}
+          {totalItems > 0 ? translateUi("{{value0}} item{{value1}}", { value0: totalItems, value1: totalItems !== 1 ? 's' : '' }) : translateUi("No items")}
         </span>
       </div>
 
@@ -313,8 +315,7 @@ function CartPanel({
           loading={submitting}
           onClick={onSubmit}
         >
-          Save pre-order
-        </Button>
+          {translateUi("Save pre-order")}</Button>
       </div>
     </div>
   )
@@ -329,6 +330,8 @@ interface Props {
 }
 
 export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props) {
+  useUiLanguage()
+
   const currency = usePOSCurrency()
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
@@ -449,7 +452,7 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
   }
 
   return (
-    <Modal open={open} onClose={handleClose} title="Add Pre-order Items" size="xl" className="max-h-[92vh]">
+    <Modal open={open} onClose={handleClose} title={translateUi("Add Pre-order Items")} size="xl" className="max-h-[92vh]">
       <div className="flex flex-1 min-h-0 -mx-4 -mb-4 flex-col divide-y divide-[var(--color-border-subtle)] sm:-mx-6 sm:-mb-6 md:flex-row md:divide-x md:divide-y-0">
 
         {/* Column 1: Categories */}
@@ -468,8 +471,7 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
                   : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]/50',
               ].join(' ')}
             >
-              All items
-            </button>
+              {translateUi("All items")}</button>
             {catsLoading
               ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} variant="text" className="mx-2 my-1" />)
               : categories.map((cat: any) => (
@@ -501,7 +503,7 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search items and categories…"
+                placeholder={translateUi("Search items and categories…")}
                 className="w-full h-8 pl-8 pr-3 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-xs text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent-amber)]/30"
               />
             </div>
@@ -513,7 +515,7 @@ export function BookingPreOrderModal({ open, onClose, bookingDocumentId }: Props
                 {Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} variant="rectangular" height={72} />)}
               </div>
             ) : filteredItems.length === 0 ? (
-              <p className="text-xs text-[var(--color-text-muted)] text-center py-8">No items found.</p>
+              <p className="text-xs text-[var(--color-text-muted)] text-center py-8">{translateUi("No items found.")}</p>
             ) : (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {filteredItems.map((item) => (

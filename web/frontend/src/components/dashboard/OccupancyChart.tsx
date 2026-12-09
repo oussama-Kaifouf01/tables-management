@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { motion } from 'framer-motion'
 import type { Booking } from '@/lib/types/booking'
@@ -9,6 +10,8 @@ interface OccupancyChartProps {
 }
 
 export function OccupancyChart({ bookings }: OccupancyChartProps) {
+  useUiLanguage()
+
   const hours = Array.from({ length: 15 }, (_, i) => i + 8)
   const data = hours.map((hour) => {
     const hourStr = String(hour).padStart(2, '0')
@@ -20,7 +23,7 @@ export function OccupancyChart({ bookings }: OccupancyChartProps) {
     <motion.div {...fadeInUp}>
       <Card>
         <CardHeader>
-          <CardTitle>Occupancy Today</CardTitle>
+          <CardTitle>{translateUi("Occupancy Today")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="h-[200px]">

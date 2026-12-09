@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -17,12 +18,14 @@ const SCHEDULES: Array<{
   title: string
   description: string
 }> = [
-  { key: 'booking', title: 'Bookings', description: 'Dining reservations and table availability' },
-  { key: 'order', title: 'Orders', description: 'Collection and takeaway ordering hours' },
-  { key: 'delivery', title: 'Delivery', description: 'Delivery ordering and dispatch hours' },
+  { key: 'booking', get title() { return translateUi("Bookings") }, get description() { return translateUi("Dining reservations and table availability") } },
+  { key: 'order', get title() { return translateUi("Orders") }, get description() { return translateUi("Collection and takeaway ordering hours") } },
+  { key: 'delivery', get title() { return translateUi("Delivery") }, get description() { return translateUi("Delivery ordering and dispatch hours") } },
 ]
 
 export default function OpeningHoursPage() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const { data: resp, isLoading } = useOpeningHours()
   const hours = resp?.data ?? []
@@ -115,8 +118,7 @@ export default function OpeningHoursPage() {
               }
               loading={copyHours.isPending}
             >
-              Make Like Bookings
-            </Button>
+              {translateUi("Make Like Bookings")}</Button>
           )}
         </div>
       </div>

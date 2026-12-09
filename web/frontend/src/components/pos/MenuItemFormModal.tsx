@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -23,10 +24,10 @@ import { formatPOSMoney, usePOSCurrency } from '@/lib/pos/currency'
 import type { MenuItem } from '@/lib/types/pos'
 
 const schema = z.object({
-  name: z.string().min(1, 'Name is required'),
+  name: z.string().min(1, { error: () => translateUi("Name is required") }),
   description: z.string().optional(),
   categoryDocumentId: z.string().optional(),
-  basePrice: z.coerce.number().min(0, 'Price must be ≥ 0'),
+  basePrice: z.coerce.number().min(0, { error: () => translateUi("Price must be ≥ 0") }),
   soldByWeight: z.boolean(),
   minimumWeightGrams: z.coerce.number().int().min(1).optional().nullable(),
   estimatedWeightGramsPerPiece: z.coerce.number().int().min(0).optional().nullable(),
@@ -51,13 +52,13 @@ interface Props {
 }
 
 const PROMOTION_DAYS = [
-  { value: 1, label: 'Mon' },
-  { value: 2, label: 'Tue' },
-  { value: 3, label: 'Wed' },
-  { value: 4, label: 'Thu' },
-  { value: 5, label: 'Fri' },
-  { value: 6, label: 'Sat' },
-  { value: 7, label: 'Sun' },
+  { value: 1, get label() { return translateUi("Mon") } },
+  { value: 2, get label() { return translateUi("Tue") } },
+  { value: 3, get label() { return translateUi("Wed") } },
+  { value: 4, get label() { return translateUi("Thu") } },
+  { value: 5, get label() { return translateUi("Fri") } },
+  { value: 6, get label() { return translateUi("Sat") } },
+  { value: 7, get label() { return translateUi("Sun") } },
 ]
 
 function dateInputValue(value: string | null | undefined) {
@@ -78,6 +79,8 @@ function dateToIsoBoundary(value: string, boundary: 'start' | 'end') {
 }
 
 export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocumentId = null }: Props) {
+  useUiLanguage()
+
   const isEdit = !!item
   const currency = usePOSCurrency()
   const money = (amount: number) => formatPOSMoney(amount, currency)
@@ -291,7 +294,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
   }
 
   const categoryOptions = [
-    { value: '', label: '— No category —' },
+    { value: '', get label() { return translateUi("— No category —") } },
     ...categories.map((c: any) => ({ value: c.documentId, label: c.name })),
   ]
   const parentItemOptions = allItems
@@ -318,15 +321,15 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
 
     const price = Number(promotionPrice)
     if (!Number.isFinite(price) || price <= 0) {
-      setPromotionError('Enter a fixed promotional price.')
+      setPromotionError(translateUi("Enter a fixed promotional price."))
       return null
     }
     if (price >= regularPrice) {
-      setPromotionError('Promotional price must be lower than the base price.')
+      setPromotionError(translateUi("Promotional price must be lower than the base price."))
       return null
     }
     if (promotionStartsAt && promotionEndsAt && promotionStartsAt > promotionEndsAt) {
-      setPromotionError('End date must be after the start date.')
+      setPromotionError(translateUi("End date must be after the start date."))
       return null
     }
 
@@ -345,7 +348,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
     <Modal
       open={open}
       onClose={onClose}
-      title={isEdit ? 'Edit Item' : 'Add Item'}
+      title={isEdit ? translateUi("Edit Item") : translateUi("Add Item")}
       size="lg"
       className="sm:max-h-[90vh]"
     >
@@ -354,7 +357,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="col-span-2">
             <POSVisualKeyboardField
-              label="Name"
+              label={translateUi("Name")}
               value={name ?? ''}
               onChange={(value) => setValue('name', value, { shouldDirty: true, shouldValidate: true })}
             />
@@ -364,14 +367,14 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
           </div>
           <div className="col-span-2">
             <POSVisualKeyboardField
-              label="Description"
+              label={translateUi("Description")}
               value={description ?? ''}
               onChange={(value) => setValue('description', value, { shouldDirty: true, shouldValidate: true })}
               multiline
             />
           </div>
           <POSVisualNumpadField
-            label={soldByWeight ? `Price per kg (${currency})` : `Base Price (${currency})`}
+            label={soldByWeight ? translateUi("Price per kg ({{value0}})", { value0: currency }) : translateUi("Base Price ({{value0}})", { value0: currency })}
             value={String(basePrice ?? '')}
             onChange={(value) => setValue('basePrice', value as any, { shouldDirty: true, shouldValidate: true })}
             prefix={currency}
@@ -382,21 +385,21 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
           <label className="col-span-2 flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-sm">
             <input type="checkbox" {...register('soldByWeight')} className="mt-0.5 rounded" />
             <span>
-              <span className="block font-medium text-[var(--color-text-primary)]">Sold by weight</span>
-              <span className="mt-0.5 block text-xs text-[var(--color-text-muted)]">Customers choose grams or kilograms. Set the price per kilogram above.</span>
+              <span className="block font-medium text-[var(--color-text-primary)]">{translateUi("Sold by weight")}</span>
+              <span className="mt-0.5 block text-xs text-[var(--color-text-muted)]">{translateUi("Customers choose grams or kilograms. Set the price per kilogram above.")}</span>
             </span>
           </label>
           {soldByWeight && (
             <div className="col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <POSVisualNumpadField
-                label="Minimum grams per order (optional)"
+                label={translateUi("Minimum grams per order (optional)")}
                 value={String(watch('minimumWeightGrams') ?? '')}
                 onChange={(value) => setValue('minimumWeightGrams', value === '' ? null : Number(value), { shouldDirty: true, shouldValidate: true })}
                 mode="integer"
                 placeholder="e.g. 100"
               />
               <POSVisualNumpadField
-                label="Typical grams per piece (AI estimate, optional)"
+                label={translateUi("Typical grams per piece (AI estimate, optional)")}
                 value={String(estimatedWeightGramsPerPiece ?? '')}
                 onChange={(value) => setValue('estimatedWeightGramsPerPiece', value === '' ? null : Number(value), { shouldDirty: true, shouldValidate: true })}
                 mode="integer"
@@ -405,39 +408,39 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
             </div>
           )}
           <Select
-            label="Category"
+            label={translateUi("Category")}
             options={categoryOptions}
             {...register('categoryDocumentId')}
           />
           <Select
-            label="Tax Class"
+            label={translateUi("Tax Class")}
             options={[
-              { value: 'standard', label: 'Standard (20%)' },
-              { value: 'reduced', label: 'Reduced (10%)' },
+              { value: 'standard', get label() { return translateUi("Standard (20%)") } },
+              { value: 'reduced', get label() { return translateUi("Reduced (10%)") } },
               { value: 'zero', label: 'Zero (0%)' },
             ]}
             {...register('taxClass')}
           />
           <Select
-            label="Prep Station"
+            label={translateUi("Prep Station")}
             options={[
-              { value: 'kitchen', label: 'Kitchen' },
+              { value: 'kitchen', get label() { return translateUi("Kitchen") } },
               { value: 'bar', label: 'Bar' },
-              { value: 'grill', label: 'Grill' },
-              { value: 'cold', label: 'Cold' },
-              { value: 'none', label: 'None' },
+              { value: 'grill', get label() { return translateUi("Grill") } },
+              { value: 'cold', get label() { return translateUi("Cold") } },
+              { value: 'none', get label() { return translateUi("None") } },
             ]}
             {...register('prepStation')}
           />
           <POSVisualNumpadField
-            label="Sort Order"
+            label={translateUi("Sort Order")}
             value={String(sortOrder ?? '')}
             onChange={(value) => setValue('sortOrder', value as any, { shouldDirty: true, shouldValidate: true })}
             mode="integer"
           />
           <div className="col-span-2">
             <MenuImageField
-              label="Item image"
+              label={translateUi("Item image")}
               value={imageUrl ?? ''}
               onChange={(value) => setValue('imageUrl', value, { shouldDirty: true, shouldValidate: true })}
             />
@@ -458,30 +461,28 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
             <span className="min-w-0">
               <span className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
                 <BadgePercent className="h-4 w-4 text-[var(--color-accent-amber)]" />
-                Fixed promotional price
-              </span>
+                {translateUi("Fixed promotional price")}</span>
               <span className="block text-xs text-[var(--color-text-muted)]">
-                Applies an active fixed price to this item on selected days or dates.
-              </span>
+                {translateUi("Applies an active fixed price to this item on selected days or dates.")}</span>
             </span>
           </label>
 
           {promotionEnabled && (
             <div className="grid gap-3 md:grid-cols-2">
               <POSVisualNumpadField
-                label={`Promo Price (${currency})`}
+                label={translateUi("Promo Price ({{value0}})", { value0: currency })}
                 value={promotionPrice}
                 onChange={setPromotionPrice}
                 prefix={currency}
               />
               <POSVisualKeyboardField
-                label="Label"
+                label={translateUi("Label")}
                 value={promotionLabel}
                 onChange={setPromotionLabel}
-                placeholder="e.g. Thursday lunch"
+                placeholder={translateUi("e.g. Thursday lunch")}
               />
               <div className="md:col-span-2">
-                <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-text-muted)]">Active days</p>
+                <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-text-muted)]">{translateUi("Active days")}</p>
                 <div className="flex flex-wrap gap-2">
                   {PROMOTION_DAYS.map((day) => {
                     const active = promotionDays.includes(day.value)
@@ -505,7 +506,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
                 </div>
               </div>
               <label className="space-y-1 text-xs font-medium text-[var(--color-text-muted)]">
-                <span>Starts</span>
+                <span>{translateUi("Starts")}</span>
                 <input
                   type="date"
                   value={promotionStartsAt}
@@ -514,7 +515,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
                 />
               </label>
               <label className="space-y-1 text-xs font-medium text-[var(--color-text-muted)]">
-                <span>Ends</span>
+                <span>{translateUi("Ends")}</span>
                 <input
                   type="date"
                   value={promotionEndsAt}
@@ -531,15 +532,13 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
 
         <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
           <div>
-            <p className="text-sm font-medium text-[var(--color-text-primary)]">Dietary and allergy information</p>
+            <p className="text-sm font-medium text-[var(--color-text-primary)]">{translateUi("Dietary and allergy information")}</p>
             <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-              Optional. Assign existing allergy or dietary tags to this item.
-            </p>
+              {translateUi("Optional. Assign existing allergy or dietary tags to this item.")}</p>
           </div>
           {dietaryTags.length === 0 ? (
             <p className="text-xs text-[var(--color-text-muted)]">
-              Create dietary tags from the menu's Dietary & allergies panel first.
-            </p>
+              {translateUi("Create dietary tags from the menu's Dietary & allergies panel first.")}</p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {dietaryTags.map((tag: any) => {
@@ -572,16 +571,16 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" {...register('isAvailable')} className="rounded" />
-            <span className="text-sm text-[var(--color-text-secondary)]">Available</span>
+            <span className="text-sm text-[var(--color-text-secondary)]">{translateUi("Available")}</span>
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" {...register('stockTracking')} className="rounded" />
-            <span className="text-sm text-[var(--color-text-secondary)]">Track stock</span>
+            <span className="text-sm text-[var(--color-text-secondary)]">{translateUi("Track stock")}</span>
           </label>
           {stockTracking && (
             <div className="w-28">
               <POSVisualNumpadField
-                label="Stock"
+                label={translateUi("Stock")}
                 value={stockCount == null ? '' : String(stockCount)}
                 onChange={(value) => setValue('stockCount', value === '' ? null : value as any, { shouldDirty: true, shouldValidate: true })}
                 mode="integer"
@@ -604,17 +603,16 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
               className="mt-1 rounded"
             />
             <span>
-              <span className="block text-sm font-medium text-[var(--color-text-primary)]">Extra only</span>
+              <span className="block text-sm font-medium text-[var(--color-text-primary)]">{translateUi("Extra only")}</span>
               <span className="block text-xs text-[var(--color-text-muted)]">
-                This item can only be added under allowed parent items. Removals should be written as item notes.
-              </span>
+                {translateUi("This item can only be added under allowed parent items. Removals should be written as item notes.")}</span>
             </span>
           </label>
 
           {orderRole === 'child_only' && (
             <div className="grid gap-3 md:grid-cols-2">
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-text-muted)]">Applies to categories</p>
+                <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-text-muted)]">{translateUi("Applies to categories")}</p>
                 <div className="max-h-36 space-y-1 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] p-2">
                   {categories.map((category: any) => (
                     <label key={category.documentId} className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
@@ -629,7 +627,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
                 </div>
               </div>
               <div>
-                <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-text-muted)]">Applies to items</p>
+                <p className="mb-2 text-xs font-semibold uppercase text-[var(--color-text-muted)]">{translateUi("Applies to items")}</p>
                 <div className="max-h-36 space-y-1 overflow-y-auto rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] p-2">
                   {parentItemOptions.map((parentItem) => (
                     <label key={parentItem.documentId} className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
@@ -650,7 +648,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         {/* Variants section — only visible in edit mode */}
         {isEdit && (
           <div className="space-y-2 border-t border-[var(--color-border-subtle)] pt-4">
-            <p className="text-sm font-medium text-[var(--color-text-secondary)]">Variants</p>
+            <p className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Variants")}</p>
             {item!.variants.map((v) => (
               <div key={v.documentId} className="flex items-center justify-between text-sm py-1">
                 <span className="text-[var(--color-text-primary)]">{v.name}</span>
@@ -672,14 +670,14 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
               <POSVisualKeyboardField
                 value={newVariantName}
                 onChange={setNewVariantName}
-                placeholder="Variant name"
+                placeholder={translateUi("Variant name")}
                 className="flex-1"
                 inputClassName="h-8 text-sm"
               />
               <POSVisualNumpadField
                 value={newVariantDelta}
                 onChange={setNewVariantDelta}
-                placeholder="±price"
+                placeholder={translateUi("±price")}
                 allowNegative
                 prefix={currency}
                 className="w-40"
@@ -700,7 +698,7 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
         {/* Modifiers section — only visible in edit mode */}
         {isEdit && (
           <div className="space-y-2 border-t border-[var(--color-border-subtle)] pt-4">
-            <p className="text-sm font-medium text-[var(--color-text-secondary)]">Modifiers</p>
+            <p className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Modifiers")}</p>
             {item!.modifiers.map((m) => (
               <div key={m.documentId} className="flex items-center justify-between text-sm py-1">
                 <span className="text-[var(--color-text-primary)]">{m.name}</span>
@@ -722,14 +720,14 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
               <POSVisualKeyboardField
                 value={newModifierName}
                 onChange={setNewModifierName}
-                placeholder="Modifier name"
+                placeholder={translateUi("Modifier name")}
                 className="flex-1"
                 inputClassName="h-8 text-sm"
               />
               <POSVisualNumpadField
                 value={newModifierDelta}
                 onChange={setNewModifierDelta}
-                placeholder="±price"
+                placeholder={translateUi("±price")}
                 allowNegative
                 prefix={currency}
                 className="w-40"
@@ -749,8 +747,8 @@ export function MenuItemFormModal({ open, onClose, item, defaultCategoryDocument
 
         {/* Footer */}
         <div className="flex justify-end gap-2 pt-2 border-t border-[var(--color-border-subtle)]">
-          <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={isSubmitting}>{isEdit ? 'Save' : 'Create'}</Button>
+          <Button type="button" variant="secondary" onClick={onClose}>{translateUi("Cancel")}</Button>
+          <Button type="submit" loading={isSubmitting}>{isEdit ? translateUi("Save") : translateUi("Create")}</Button>
         </div>
       </form>
     </Modal>

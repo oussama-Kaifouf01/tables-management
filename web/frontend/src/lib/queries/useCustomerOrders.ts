@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useMutation } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
@@ -89,7 +90,7 @@ export function useUpdateCustomerOrderStatus() {
         throw err
       }
     },
-    onError: () => toast.error('Failed to update order'),
-    onSuccess: () => toast.success('Order updated'),
+    onError: () => toast.error(translateUi("Failed to update order")),
+    onSuccess: () => toast.success(translateUi("Order updated")),
   })
 }

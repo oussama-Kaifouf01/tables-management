@@ -1,4 +1,5 @@
 'use client'
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
@@ -46,7 +47,8 @@ import {
   TicketPercent,
   type LucideIcon,
 } from 'lucide-react'
-import { format, addDays, startOfWeek } from 'date-fns'
+import { addDays, startOfWeek } from 'date-fns'
+import { format } from '@/lib/date'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import {
@@ -197,6 +199,8 @@ function StripeEmbeddedCheckout({
   onComplete: () => void
   onError: (message: string) => void
 }) {
+  useUiLanguage()
+
   const targetRef = useRef<HTMLDivElement | null>(null)
   const checkoutRef = useRef<StripeEmbeddedCheckout | null>(null)
   const onCompleteRef = useRef(onComplete)
@@ -214,7 +218,7 @@ function StripeEmbeddedCheckout({
     const mount = async () => {
       try {
         const stripe = await loadStripe(publishableKey, accountId ? { stripeAccount: accountId } : undefined)
-        if (!stripe) throw new Error('Stripe Checkout could not be loaded.')
+        if (!stripe) throw new Error(translateUi("Stripe Checkout could not be loaded."))
         const checkout = await stripe.createEmbeddedCheckoutPage({
           clientSecret,
           onComplete: () => onCompleteRef.current(),
@@ -615,6 +619,8 @@ function StepIndicator({
   visualStep: number
   summary?: React.ReactNode
 }) {
+  useUiLanguage()
+
   const currentLabel = labels[Math.max(0, Math.min(labels.length - 1, visualStep - 1))]
 
   return (
@@ -637,7 +643,7 @@ function StepIndicator({
             className={`h-2 rounded-full transition-all ${
               done || active ? 'w-5 bg-gray-900' : 'w-2 bg-gray-200'
             }`}
-            aria-label={`${active ? 'Current' : done ? 'Completed' : 'Upcoming'} step ${n}`}
+            aria-label={translateUi("{{value0}} step {{value1}}", { value0: active ? translateUi("Current") : done ? translateUi("Completed") : translateUi("Upcoming"), value1: n })}
           />
         )
       })}
@@ -659,6 +665,8 @@ function FullWidthBottomSheet({
   className?: string
   contentClassName?: string
 }) {
+  useUiLanguage()
+
   const [desktopSheet, setDesktopSheet] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false,
   )
@@ -684,7 +692,7 @@ function FullWidthBottomSheet({
         >
           <button
             type="button"
-            aria-label="Close"
+            aria-label={translateUi("Close")}
             className="absolute inset-0 cursor-default"
             onClick={onClose}
           />
@@ -729,6 +737,8 @@ function RevolutLightCheckout({
   onSuccess: (orderId?: string) => void
   onError: (message: string) => void
 }) {
+  useUiLanguage()
+
   const cardTargetRef = useRef<HTMLDivElement | null>(null)
   const revolutPayTargetRef = useRef<HTMLDivElement | null>(null)
   const applePayTargetRef = useRef<HTMLDivElement | null>(null)
@@ -815,7 +825,7 @@ function RevolutLightCheckout({
         const paymentsModule = await RevolutCheckout.payments({
           publicToken,
           mode,
-          locale: 'auto',
+          locale: i18next.language?.startsWith('it') ? 'it' : 'auto',
         })
         if (destroyed || !revolutPayTargetRef.current || !applePayTargetRef.current || !googlePayTargetRef.current) {
           paymentsModule.destroy()
@@ -946,7 +956,7 @@ function RevolutLightCheckout({
   const submitCardPayment = () => {
     const normalizedEmail = checkoutEmail.trim()
     if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setEmailError('Enter a valid email address for your payment receipt.')
+      setEmailError(translateUi("Enter a valid email address for your payment receipt."))
       return
     }
     setEmailError(null)
@@ -968,7 +978,7 @@ function RevolutLightCheckout({
           <div className={walletAvailabilityChecked && !applePayAvailable && !googlePayAvailable ? 'hidden' : 'space-y-4'}>
             <div className={walletAvailabilityChecked && (applePayAvailable || googlePayAvailable) ? 'flex items-center gap-3 text-xs font-medium text-gray-400' : 'hidden'}>
               <span className="h-px flex-1 bg-gray-200" />
-              <span>PAY WITH WALLET</span>
+              <span>{translateUi("PAY WITH WALLET")}</span>
               <span className="h-px flex-1 bg-gray-200" />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -979,21 +989,21 @@ function RevolutLightCheckout({
           <div className={!revolutPayReady && !checkoutLoading ? 'hidden' : 'space-y-4'}>
             <div className={revolutPayReady ? 'flex items-center gap-3 text-xs font-medium text-gray-400' : 'hidden'}>
               <span className="h-px flex-1 bg-gray-200" />
-              <span>{applePayAvailable || googlePayAvailable ? 'OR PAY WITH REVOLUT' : 'PAY WITH REVOLUT'}</span>
+              <span>{applePayAvailable || googlePayAvailable ? translateUi("OR PAY WITH REVOLUT") : translateUi("PAY WITH REVOLUT")}</span>
               <span className="h-px flex-1 bg-gray-200" />
             </div>
             <div ref={revolutPayTargetRef} className="min-h-12 w-full" />
             {!revolutPayReady && !checkoutLoading && (
-              <p className="text-center text-xs text-gray-500">Revolut Pay is unavailable for this payment.</p>
+              <p className="text-center text-xs text-gray-500">{translateUi("Revolut Pay is unavailable for this payment.")}</p>
             )}
           </div>
           <div className={revolutPayReady || applePayAvailable || googlePayAvailable ? 'flex items-center gap-3 text-xs font-medium text-gray-400' : 'hidden'}>
             <span className="h-px flex-1 bg-gray-200" />
-            <span>OR PAY BY CARD</span>
+            <span>{translateUi("OR PAY BY CARD")}</span>
             <span className="h-px flex-1 bg-gray-200" />
           </div>
           <div>
-            <p className="mb-2 text-sm font-semibold text-gray-900">Card details</p>
+            <p className="mb-2 text-sm font-semibold text-gray-900">{translateUi("Card details")}</p>
             <div
               ref={cardTargetRef}
               className="min-h-[56px] w-full rounded-xl border border-gray-200 bg-white px-3 py-3"
@@ -1002,8 +1012,7 @@ function RevolutLightCheckout({
             {(!email?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) && (
               <div className="mt-4">
                 <label htmlFor="revolut-payment-email" className="mb-1 block text-xs font-medium text-gray-700">
-                  Email for payment receipt
-                </label>
+                  {translateUi("Email for payment receipt")}</label>
                 <input
                   id="revolut-payment-email"
                   type="email"
@@ -1026,10 +1035,9 @@ function RevolutLightCheckout({
               className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gray-950 px-4 text-sm font-semibold text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {cardSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
-              Pay by card
-            </button>
+              {translateUi("Pay by card")}</button>
             {!cardFieldReady && !checkoutLoading && (
-              <p className="mt-2 text-xs text-red-600">Card payment is unavailable. Please try again.</p>
+              <p className="mt-2 text-xs text-red-600">{translateUi("Card payment is unavailable. Please try again.")}</p>
             )}
           </div>
 
@@ -1037,13 +1045,12 @@ function RevolutLightCheckout({
         {checkoutLoading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/95 px-6 text-center text-sm text-gray-500">
             <Loader2 className="h-5 w-5 animate-spin text-amber-700" />
-            <p className="font-semibold text-gray-900">Loading secure payment methods...</p>
+            <p className="font-semibold text-gray-900">{translateUi("Loading secure payment methods...")}</p>
           </div>
         )}
       </div>
       <p className="px-2 text-center text-[11px] leading-5 text-gray-500">
-        Payments are handled securely by Revolut. We never store or process card details.
-      </p>
+        {translateUi("Payments are handled securely by Revolut. We never store or process card details.")}</p>
     </div>
   )
 }
@@ -1055,6 +1062,8 @@ interface DatePickerProps {
 }
 
 function SimpleDatePicker({ value, onChange, openDates }: DatePickerProps) {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const today = new Date()
   today.setHours(0, 0, 0, 0)
@@ -1116,6 +1125,8 @@ function SimpleDatePicker({ value, onChange, openDates }: DatePickerProps) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 function PublicLanguageSelect({ className = '' }: { className?: string }) {
+  useUiLanguage()
+
   const { i18n } = useTranslation()
 
   return (
@@ -1126,7 +1137,7 @@ function PublicLanguageSelect({ className = '' }: { className?: string }) {
         applyRTL(e.target.value)
       }}
       className={`h-10 rounded-xl border border-gray-200 bg-white px-2.5 text-xs font-medium text-gray-700 shadow-sm hover:border-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10 ${className}`}
-      aria-label="Language"
+      aria-label={translateUi("Language")}
     >
       {PUBLIC_LANGUAGES.map((lng) => (
         <option key={lng.code} value={lng.code}>
@@ -1138,6 +1149,8 @@ function PublicLanguageSelect({ className = '' }: { className?: string }) {
 }
 
 export default function PublicBookingPage({ slug, orderDocumentId }: { slug: string; orderDocumentId?: string }) {
+  useUiLanguage()
+
   const { t, i18n } = useTranslation()
   const ALL_STEP_LABELS = [
     t('publicBooking.stepLabels.partySize'),
@@ -1878,7 +1891,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     setPaymentCheckoutOpen(paymentNeedsConfirmation)
     setPaymentCheckoutError(
       order.paymentStatus === 'pending'
-        ? 'Payment is still being confirmed. This order will only be sent to the restaurant after payment succeeds.'
+        ? translateUi("Payment is still being confirmed. This order will only be sent to the restaurant after payment succeeds.")
         : null,
     )
     setDate(order.date)
@@ -2001,7 +2014,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         return
       }
       if (updatedOrder.paymentStatus === 'failed' || updatedOrder.paymentStatus === 'refunded') {
-        setPaymentCheckoutError('Payment could not be confirmed. Please try again or choose pay on arrival.')
+        setPaymentCheckoutError(translateUi("Payment could not be confirmed. Please try again or choose pay on arrival."))
       }
     }
 
@@ -2851,6 +2864,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     getCartItemGroups(items).flatMap((group) => group.items)
 
   const FulfillmentSelector = ({ className = '' }: { className?: string } = {}) => {
+  useUiLanguage()
+
     const currentIsDelivery = collectionFulfillment === 'delivery'
     const nextFulfillment: FulfillmentMethod = currentIsDelivery ? 'pickup' : 'delivery'
     const nextAvailable = nextFulfillment === 'delivery' ? deliveryOpenOnPreviewDate : orderOpenOnPreviewDate
@@ -2867,8 +2882,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         </div>
         <button
           type="button"
-          aria-label={`Switch to ${oppositeLabel}`}
-          title={`Switch to ${oppositeLabel}`}
+          aria-label={translateUi("Switch to {{value0}}", { value0: oppositeLabel })}
+          title={translateUi("Switch to {{value0}}", { value0: oppositeLabel })}
           disabled={!nextAvailable}
           onClick={() => requestCollectionFulfillmentSwitch(nextFulfillment)}
           className={`ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
@@ -2884,6 +2899,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   }
 
   const CollectionSummaryBar = () => {
+  useUiLanguage()
+
     const firstName = String(form.watch('name') ?? '').trim().split(/\s+/)[0]
     const labels = allowScheduledCollectionOrders ? COLLECTION_STEP_LABELS : ASAP_COLLECTION_STEP_LABELS
     const visualStep = allowScheduledCollectionOrders ? collectionStep : Math.max(collectionStep - 2, 1)
@@ -2900,7 +2917,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               ) : (
                 <Package className="h-4 w-4 shrink-0 text-gray-500" />
               )}
-              {collectionFulfillment === 'delivery' ? t('publicBooking.fulfillment.delivery') : 'Collection'}
+              {collectionFulfillment === 'delivery' ? t('publicBooking.fulfillment.delivery') : translateUi("Collection")}
             </span>
             <span className="text-gray-300">/</span>
             <span className="inline-flex items-center gap-1.5 text-gray-500">
@@ -2910,7 +2927,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             <span className="text-gray-300">/</span>
             <span className="inline-flex items-center gap-1.5 text-gray-500">
               <ShoppingCart className="h-4 w-4 shrink-0" />
-              {cartItemCount > 0 ? formatMoney(orderGrandTotal) : 'Cart'}
+              {cartItemCount > 0 ? formatMoney(orderGrandTotal) : translateUi("Cart")}
             </span>
             <span className="text-gray-300">/</span>
             <span className="inline-flex items-center gap-1.5 text-gray-500">
@@ -3078,7 +3095,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               return
             }
             form.setError('root', {
-              message: 'Card payment was created, but checkout is not available. Please contact the restaurant.',
+              get message() { return translateUi("Card payment was created, but checkout is not available. Please contact the restaurant.") },
             })
             return
           }
@@ -3150,13 +3167,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   const validateCouponCode = async (rawCode: string, options: { showEmptyErrors?: boolean } = {}) => {
     const code = rawCode.trim()
     if (!code) {
-      if (options.showEmptyErrors !== false) setCouponError('Enter a coupon code.')
+      if (options.showEmptyErrors !== false) setCouponError(translateUi("Enter a coupon code."))
       return
     }
     const orderedCartItems = getOrderedCartItems()
     if (orderedCartItems.length === 0) {
       setCouponPreview(null)
-      if (options.showEmptyErrors !== false) setCouponError('Add items before applying a coupon.')
+      if (options.showEmptyErrors !== false) setCouponError(translateUi("Add items before applying a coupon."))
       return
     }
 
@@ -3180,7 +3197,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       setCouponCode(result.data.code)
     } catch (err) {
       setCouponPreview(null)
-      setCouponError(err instanceof Error ? err.message : 'Coupon code is not valid.')
+      setCouponError(err instanceof Error ? err.message : translateUi("Coupon code is not valid."))
     } finally {
       setCouponLoading(false)
     }
@@ -3214,7 +3231,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     <button
       type="button"
       onClick={() => setOrderSummaryOpen(true)}
-      aria-label="Open cart"
+      aria-label={translateUi("Open cart")}
       className={`relative inline-flex items-center justify-between overflow-visible rounded-full border border-gray-200 bg-white text-sm font-semibold text-gray-900 shadow-sm transition hover:border-gray-300 hover:shadow-md ${
         compact ? 'h-11 min-w-11 justify-center gap-1.5 px-3' : 'w-full gap-3 px-4 py-2.5'
       } ${className}`}
@@ -3227,7 +3244,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           </span>
         )}
         <span className={compact ? 'hidden truncate sm:inline' : 'truncate'}>
-          {cartItemCount > 0 ? `${cartItemCount} item${cartItemCount === 1 ? '' : 's'}` : 'Your order'}
+          {cartItemCount > 0 ? translateUi("{{value0}} item{{value1}}", { value0: cartItemCount, value1: cartItemCount === 1 ? '' : 's' }) : translateUi("Your order")}
         </span>
       </span>
       <span className={compact ? 'hidden shrink-0 text-gray-500 sm:inline' : 'shrink-0 text-gray-500'}>{formatMoney(orderGrandTotal)}</span>
@@ -3239,8 +3256,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       return (
         <div className={emptyClassName}>
           <ShoppingCart className="mx-auto mb-3 h-6 w-6 text-gray-300" />
-          <p className="text-sm font-medium text-gray-900">Your order is empty</p>
-          <p className="mt-1 text-xs text-gray-500">Add something from the menu to review it here.</p>
+          <p className="text-sm font-medium text-gray-900">{translateUi("Your order is empty")}</p>
+          <p className="mt-1 text-xs text-gray-500">{translateUi("Add something from the menu to review it here.")}</p>
         </div>
       )
     }
@@ -3278,7 +3295,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       }}
                       className="text-xs font-semibold text-[var(--color-accent-amber)] underline underline-offset-2"
                     >
-                      {extrasExpanded ? 'Show less' : `Show ${hiddenExtraCount} more`}
+                      {extrasExpanded ? translateUi("Show less") : translateUi("Show {{value0}} more", { value0: hiddenExtraCount })}
                     </button>
                   )}
                 </div>
@@ -3293,7 +3310,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             {grouped ? (
               <>
                 <span className="text-xs font-semibold text-gray-500">
-                  {item.quantity > 1 ? `${item.quantity} pieces` : '1 piece'}
+                  {item.quantity > 1 ? translateUi("{{value0}} pieces", { value0: item.quantity }) : translateUi("1 piece")}
                 </span>
                 <div className="flex shrink-0 items-center gap-2">
                   {canChangeOptions && (
@@ -3302,14 +3319,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       onClick={() => startEditCartLineOptions(item)}
                       className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900"
                     >
-                      Change extras
-                    </button>
+                      {translateUi("Change extras")}</button>
                   )}
                   <button
                     type="button"
                     onClick={() => removeCartLine(itemKey)}
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-red-100 bg-white text-red-500 transition hover:border-red-200 hover:bg-red-50"
-                    aria-label={`Remove ${item.name}`}
+                    aria-label={translateUi("Remove {{value0}}", { value0: item.name })}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -3322,7 +3338,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     type="button"
                     onClick={() => adjustCartLineQty(itemKey, -1)}
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400"
-                    aria-label={`Decrease ${item.name}`}
+                    aria-label={translateUi("Decrease {{value0}}", { value0: item.name })}
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
@@ -3331,7 +3347,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     type="button"
                     onClick={() => adjustCartLineQty(itemKey, 1)}
                     className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700"
-                    aria-label={`Increase ${item.name}`}
+                    aria-label={translateUi("Increase {{value0}}", { value0: item.name })}
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -3342,8 +3358,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     onClick={() => startEditCartLineOptions(item)}
                     className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900"
                   >
-                    Change extras
-                  </button>
+                    {translateUi("Change extras")}</button>
                 )}
               </>
             )}
@@ -3377,7 +3392,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 <div className="min-w-[8rem] flex-1">
                   <p className="truncate text-sm font-semibold text-gray-950">{group.name}</p>
                   <p className="text-xs text-gray-500">
-                    {group.items.length} variation{group.items.length === 1 ? '' : 's'} - {groupQty} item{groupQty === 1 ? '' : 's'}
+                    {group.items.length} {" "}{translateUi("variation")}{group.items.length === 1 ? '' : 's'} - {groupQty} {" "}{translateUi("item")}{groupQty === 1 ? '' : 's'}
                   </p>
                 </div>
                 <div className="ml-auto flex shrink-0 items-center gap-3">
@@ -3388,7 +3403,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                         if (latestLineKey) adjustCartLineQty(latestLineKey, -1)
                       }}
                       className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400"
-                      aria-label={`Decrease ${group.name}`}
+                      aria-label={translateUi("Decrease {{value0}}", { value0: group.name })}
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
@@ -3400,7 +3415,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       }}
                       disabled={!menuItem}
                       className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700 disabled:cursor-not-allowed disabled:bg-gray-300"
-                      aria-label={`Add another ${group.name}`}
+                      aria-label={translateUi("Add another {{value0}}", { value0: group.name })}
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -3426,14 +3441,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             <TicketPercent className="h-4 w-4" />
           </span>
           <div>
-            <p className="text-sm font-semibold text-gray-900">Coupon code</p>
-            <p className="text-xs text-gray-500">Apply a restaurant discount.</p>
+            <p className="text-sm font-semibold text-gray-900">{translateUi("Coupon code")}</p>
+            <p className="text-xs text-gray-500">{translateUi("Apply a restaurant discount.")}</p>
           </div>
         </div>
         {couponPreview && (
           <button type="button" onClick={removeCoupon} className="text-xs font-semibold text-gray-500 underline underline-offset-4 hover:text-gray-900">
-            Remove
-          </button>
+            {translateUi("Remove")}</button>
         )}
       </div>
 
@@ -3449,8 +3463,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-semibold uppercase tracking-[0.12em] text-gray-900 placeholder:font-normal placeholder:tracking-normal placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-900/10"
         />
         <Button type="button" variant="secondary" onClick={applyCoupon} loading={couponLoading} disabled={preOrderItems.length === 0}>
-          Apply
-        </Button>
+          {translateUi("Apply")}</Button>
       </div>
 
       {couponPreview && (
@@ -3475,16 +3488,16 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       <FullWidthBottomSheet open={orderSummaryOpen} onClose={() => setOrderSummaryOpen(false)}>
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
             <div>
-              <p className="text-base font-semibold text-gray-900">Your order</p>
+              <p className="text-base font-semibold text-gray-900">{translateUi("Your order")}</p>
               <p className="text-xs text-gray-500">
-                {cartItemCount > 0 ? `${cartItemCount} item${cartItemCount === 1 ? '' : 's'} selected` : 'Nothing selected yet'}
+                {cartItemCount > 0 ? translateUi("{{value0}} item{{value1}} selected", { value0: cartItemCount, value1: cartItemCount === 1 ? '' : 's' }) : translateUi("Nothing selected yet")}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setOrderSummaryOpen(false)}
               className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-              aria-label="Close order summary"
+              aria-label={translateUi("Close order summary")}
             >
               <X className="h-5 w-5" />
             </button>
@@ -3498,32 +3511,30 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
           <div className="shrink-0 border-t border-gray-100 bg-white px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
             <div className="mb-3 flex items-center justify-between text-sm">
-              <span className="text-gray-500">Subtotal</span>
+              <span className="text-gray-500">{translateUi("Subtotal")}</span>
               <span className="font-semibold text-gray-900">{formatMoney(orderSubtotal)}</span>
             </div>
             {orderDeliveryFee > 0 && (
               <div className="mb-3 flex items-center justify-between text-sm">
-                <span className="text-gray-500">Delivery</span>
+                <span className="text-gray-500">{translateUi("Delivery")}</span>
                 <span className="font-semibold text-gray-900">{formatMoney(orderDeliveryFee)}</span>
               </div>
             )}
             {orderDiscountAmount > 0 && (
               <div className="mb-3 flex items-center justify-between text-sm">
-                <span className="text-green-700">Discount{orderDiscountCode ? ` (${orderDiscountCode})` : ''}</span>
+                <span className="text-green-700">{translateUi("Discount")}{orderDiscountCode ? ` (${orderDiscountCode})` : ''}</span>
                 <span className="font-semibold text-green-700">-{formatMoney(orderDiscountAmount)}</span>
               </div>
             )}
             <div className="mb-3 flex items-center justify-between border-t border-gray-100 pt-3 text-sm">
-              <span className="font-semibold text-gray-900">Total</span>
+              <span className="font-semibold text-gray-900">{translateUi("Total")}</span>
               <span className="font-bold text-gray-950">{formatMoney(orderGrandTotal)}</span>
             </div>
             <div className="flex gap-2">
               <Button type="button" variant="secondary" className="flex-1" onClick={() => setOrderSummaryOpen(false)}>
-                Add more
-              </Button>
+                {translateUi("Add more")}</Button>
               <Button type="button" className="flex-1 lg:hidden" disabled={preOrderItems.length === 0} onClick={continueFromOrderSummary}>
-                Continue
-              </Button>
+                {translateUi("Continue")}</Button>
             </div>
           </div>
       </FullWidthBottomSheet>
@@ -3566,15 +3577,15 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               <CreditCard className="h-5 w-5" />
             </span>
             <div className="min-w-0">
-              <p className="text-base font-semibold text-[var(--color-text-primary)]">Complete payment</p>
-              <p className="text-xs text-[var(--color-text-secondary)]">Secure checkout powered by {isStripe ? 'Stripe' : 'Revolut'}</p>
+              <p className="text-base font-semibold text-[var(--color-text-primary)]">{translateUi("Complete payment")}</p>
+              <p className="text-xs text-[var(--color-text-secondary)]">{translateUi("Secure checkout powered by")}{" "}{isStripe ? 'Stripe' : 'Revolut'}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => setPaymentCheckoutOpen(false)}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] transition hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-amber)]"
-            aria-label="Close payment"
+            aria-label={translateUi("Close payment")}
           >
             <X className="h-5 w-5" />
           </button>
@@ -3583,16 +3594,15 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--color-bg-surface)] px-4 py-4 sm:px-6 sm:py-5">
           <div className="mb-4 flex items-center justify-between gap-4 rounded-2xl border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-4 py-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-muted)]">Amount due</p>
-              <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Pay securely by card</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--color-text-muted)]">{translateUi("Amount due")}</p>
+              <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{translateUi("Pay securely by card")}</p>
             </div>
             <p className="shrink-0 text-xl font-bold tracking-tight text-[var(--color-text-primary)]">{paymentAmountLabel}</p>
           </div>
           {paymentCheckoutLoading && (
             <div className="mb-3 flex items-center gap-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2.5 text-xs font-medium text-[var(--color-text-secondary)]">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--color-accent-amber)]" />
-              Checking payment status...
-            </div>
+              {translateUi("Checking payment status...")}</div>
           )}
           {paymentCheckoutError && (
             <div className="mb-3 flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -3609,8 +3619,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 className="mt-4"
                 onClick={() => window.location.assign(`/restaurants/${encodeURIComponent(slug)}`)}
               >
-                Start a new order
-              </Button>
+                {translateUi("Start a new order")}</Button>
             </div>
           ) : canShowStripeCheckout ? (
             <StripeEmbeddedCheckout
@@ -3627,7 +3636,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   restorePersistedOrder(updatedOrder)
                   return
                 }
-                setPaymentCheckoutError('Payment is still being confirmed. Please keep this page open for a moment.')
+                setPaymentCheckoutError(translateUi("Payment is still being confirmed. Please keep this page open for a moment."))
               }}
               onError={setPaymentCheckoutError}
             />
@@ -3652,10 +3661,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   return
                 }
                 if (updatedOrder?.paymentStatus === 'failed' || updatedOrder?.paymentStatus === 'refunded') {
-                  setPaymentCheckoutError('Payment could not be confirmed. Please try again or choose pay on arrival.')
+                  setPaymentCheckoutError(translateUi("Payment could not be confirmed. Please try again or choose pay on arrival."))
                   return
                 }
-                setPaymentCheckoutError('Payment is still being confirmed. Please keep this page open for a moment.')
+                setPaymentCheckoutError(translateUi("Payment is still being confirmed. Please keep this page open for a moment."))
               }}
               onError={(message) => {
                 setPaymentCheckoutError(message)
@@ -3664,17 +3673,16 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
           ) : (
             <div className="rounded-2xl border border-dashed border-gray-200 px-4 py-8 text-center">
               <CreditCard className="mx-auto mb-3 h-6 w-6 text-gray-300" />
-              <p className="text-sm font-semibold text-gray-900">{isStripe ? 'Stripe' : 'Revolut'} Checkout is not available</p>
+              <p className="text-sm font-semibold text-gray-900">{isStripe ? 'Stripe' : 'Revolut'} {" "}{translateUi("Checkout is not available")}</p>
               <p className="mt-1 text-xs text-gray-500">
-                {isStripe ? 'Stripe' : 'Revolut'} did not return the credentials needed to render the checkout widget.
-              </p>
+                {isStripe ? 'Stripe' : 'Revolut'} {" "}{translateUi("did not return the credentials needed to render the checkout widget.")}</p>
               {persistedOrder.paymentCheckoutUrl && (
                 <Button
                   type="button"
                   className="mt-4"
                   onClick={() => window.location.assign(persistedOrder.paymentCheckoutUrl!)}
                 >
-                  Open {isStripe ? 'Stripe' : 'Revolut'} checkout <ChevronRight className="ml-1 h-4 w-4" />
+                  {translateUi("Open")}{" "}{isStripe ? 'Stripe' : 'Revolut'} {" "}{translateUi("checkout")}{" "}<ChevronRight className="ml-1 h-4 w-4" />
                 </Button>
               )}
             </div>
@@ -3701,10 +3709,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   <Icon className="h-5 w-5" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-lg font-semibold text-gray-950">Switch to {label}?</h3>
+                  <h3 className="text-lg font-semibold text-gray-950">{translateUi("Switch to")}{" "}{label}?</h3>
                   <p className="mt-1 text-sm leading-6 text-gray-500">
-                    Your selected date, time and cart will be kept when possible. If that time is not available for {label.toLowerCase()}, you will choose a new time.
-                  </p>
+                    {translateUi("Your selected date, time and cart will be kept when possible. If that time is not available for")}{" "}{label.toLowerCase()}{translateUi(", you will choose a new time.")}</p>
                 </div>
               </div>
               <div className="mt-5 flex gap-2">
@@ -3714,11 +3721,9 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   className="flex-1"
                   onClick={() => setPendingFulfillmentSwitch(null)}
                 >
-                  Cancel
-                </Button>
+                  {translateUi("Cancel")}</Button>
                 <Button type="button" className="flex-1" onClick={confirmCollectionFulfillmentSwitch}>
-                  Switch
-                </Button>
+                  {translateUi("Switch")}</Button>
               </div>
             </div>
       </FullWidthBottomSheet>
@@ -3730,11 +3735,11 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       <div className="flex min-h-0 w-full flex-col px-6 py-6 xl:px-8">
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-gray-100 pb-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">Basket</p>
-            <h2 className="mt-1 text-xl font-semibold text-gray-950">Your order</h2>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">{translateUi("Basket")}</p>
+            <h2 className="mt-1 text-xl font-semibold text-gray-950">{translateUi("Your order")}</h2>
           </div>
           <div className="rounded-full bg-gray-100 px-3 py-1 text-sm font-semibold text-gray-700">
-            {cartItemCount} item{cartItemCount === 1 ? '' : 's'}
+            {cartItemCount} {" "}{translateUi("item")}{cartItemCount === 1 ? '' : 's'}
           </div>
         </div>
 
@@ -3746,23 +3751,23 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
         <div className="shrink-0 border-t border-gray-100 pt-4">
           <div className="mb-4 flex items-center justify-between text-sm">
-            <span className="text-gray-500">Subtotal</span>
+            <span className="text-gray-500">{translateUi("Subtotal")}</span>
             <span className="text-lg font-semibold text-gray-950">{formatMoney(orderSubtotal)}</span>
           </div>
           {orderDeliveryFee > 0 && (
             <div className="mb-4 flex items-center justify-between text-sm">
-              <span className="text-gray-500">Delivery</span>
+              <span className="text-gray-500">{translateUi("Delivery")}</span>
               <span className="text-lg font-semibold text-gray-950">{formatMoney(orderDeliveryFee)}</span>
             </div>
           )}
           {orderDiscountAmount > 0 && (
             <div className="mb-4 flex items-center justify-between text-sm">
-              <span className="text-green-700">Discount{orderDiscountCode ? ` (${orderDiscountCode})` : ''}</span>
+              <span className="text-green-700">{translateUi("Discount")}{orderDiscountCode ? ` (${orderDiscountCode})` : ''}</span>
               <span className="text-lg font-semibold text-green-700">-{formatMoney(orderDiscountAmount)}</span>
             </div>
           )}
           <div className="flex items-center justify-between border-t border-gray-100 pt-4 text-sm">
-            <span className="font-semibold text-gray-900">Total</span>
+            <span className="font-semibold text-gray-900">{translateUi("Total")}</span>
             <span className="text-xl font-bold text-gray-950">{formatMoney(orderGrandTotal)}</span>
           </div>
         </div>
@@ -3811,7 +3816,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               type="button"
               onClick={closeChoiceSheet}
               className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-              aria-label="Close item details"
+              aria-label={translateUi("Close item details")}
             >
               <X className="h-5 w-5" />
             </button>
@@ -3836,7 +3841,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     onClick={() => resizeChoicePieces(choiceQuantity - 1)}
                     disabled={choiceQuantity <= 1}
                     className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition hover:border-gray-400 disabled:opacity-40"
-                    aria-label="Decrease quantity"
+                    aria-label={translateUi("Decrease quantity")}
                   >
                     <Minus className="h-4 w-4" />
                   </button>
@@ -3845,7 +3850,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     type="button"
                     onClick={() => resizeChoicePieces(choiceQuantity + 1)}
                     className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-900 text-white transition hover:bg-gray-700"
-                    aria-label="Increase quantity"
+                    aria-label={translateUi("Increase quantity")}
                   >
                     <Plus className="h-4 w-4" />
                   </button>
@@ -3854,14 +3859,14 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
               {itemDescription && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Description</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">{translateUi("Description")}</p>
                   <p className="mt-2 text-sm leading-6 text-gray-600">{itemDescription}</p>
                 </div>
               )}
 
               {itemIngredients.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Ingredients</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">{translateUi("Ingredients")}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {itemIngredients.map((ingredient) => (
                       <span
@@ -3878,8 +3883,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               {dietaryTags.length > 0 && (
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">
-                    Dietary and Allergy information
-                  </p>
+                    {translateUi("Dietary and Allergy information")}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {dietaryTags.map((tag: any) => {
                       const Icon = DIETARY_ICON_MAP[tag.icon as string] ?? AlertTriangle
@@ -3900,7 +3904,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
               {choiceGroups.length > 0 && (
                 <div className="space-y-3 pt-1">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Extras</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">{translateUi("Extras")}</p>
                   {visibleChoicePieces.map((pieceSelections, pieceIndex) => {
                     const expanded = expandedChoicePiece === pieceIndex
                     const selectedLabels = getSelectedOptionsFromChoiceState(pieceSelections).map(formatSelectedOptionLabel)
@@ -3918,13 +3922,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                           className="sticky top-0 z-10 flex w-full items-center justify-between gap-3 rounded-2xl bg-white p-3 text-left"
                         >
                           <span className="min-w-0">
-                            <span className="block text-sm font-semibold text-gray-950">Extras for item {pieceIndex + 1}</span>
+                            <span className="block text-sm font-semibold text-gray-950">{translateUi("Extras for item")}{" "}{pieceIndex + 1}</span>
                             <span className={`mt-0.5 block truncate text-xs ${pieceValid ? 'text-gray-500' : 'text-amber-700'}`}>
                               {selectedLabels.length > 0
                                 ? selectedLabels.join(', ')
                                 : pieceValid
-                                  ? 'No extras selected'
-                                  : 'Required extras missing'}
+                                  ? translateUi("No extras selected")
+                                  : translateUi("Required extras missing")}
                             </span>
                           </span>
                           <ChevronRight className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${expanded ? 'rotate-90' : ''}`} />
@@ -3938,13 +3942,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                                   <div>
                                     <p className="text-sm font-semibold text-gray-950">{group.label}</p>
                                     <p className="mt-0.5 text-xs text-gray-500">
-                                      {group.required ? 'Choose one option' : 'Pick any extras you like'}
+                                      {group.required ? translateUi("Choose one option") : translateUi("Pick any extras you like")}
                                     </p>
                                   </div>
                                   {group.required ? (
-                                    <span className="rounded-full bg-gray-900 px-2.5 py-1 text-[11px] font-semibold text-white">Required</span>
+                                    <span className="rounded-full bg-gray-900 px-2.5 py-1 text-[11px] font-semibold text-white">{translateUi("Required")}</span>
                                   ) : (
-                                    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-500">Optional</span>
+                                    <span className="rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-gray-500">{translateUi("Optional")}</span>
                                   )}
                                 </div>
 
@@ -4004,7 +4008,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
           <div className="shrink-0 border-t border-gray-100 bg-white px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3">
             <div className="mb-3 flex items-center justify-between text-sm">
-              <span className="text-gray-500">Total</span>
+              <span className="text-gray-500">{translateUi("Total")}</span>
               <span className="text-lg font-semibold text-gray-950">{formatMoney(choiceTotalPrice)}</span>
             </div>
             <Button type="button" className="w-full" disabled={!choicePickerValid} onClick={confirmChoiceItem}>
@@ -4087,7 +4091,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       type="button"
                       onClick={() => openMenuItemDetails(item)}
                       className="group relative aspect-square w-[104px] shrink-0 overflow-hidden bg-gray-100 text-left sm:w-32"
-                      aria-label={`View ${item.name}`}
+                      aria-label={translateUi("View {{value0}}", { value0: item.name })}
                     >
                       <img src={itemImage} alt="" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" />
                       <span className="absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
@@ -4109,8 +4113,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     {hasChoices && (
                       <p className="text-[11px] text-gray-500 mb-3">
                         {choiceGroupsForItem.some((group) => group.required)
-                          ? `Choose ${choiceGroupsForItem.filter((group) => group.required).length} option${choiceGroupsForItem.filter((group) => group.required).length === 1 ? '' : 's'}`
-                          : 'Options available'}
+                          ? translateUi("Choose {{value0}} option{{value1}}", { value0: choiceGroupsForItem.filter((group) => group.required).length, value1: choiceGroupsForItem.filter((group) => group.required).length === 1 ? '' : 's' })
+                          : translateUi("Options available")}
                       </p>
                     )}
                     <div className="mt-auto flex items-center gap-2">
@@ -4247,8 +4251,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 </Button>
                 <Button type="button" variant="ghost" onClick={openDeliveryMap}>
                   <MapPin className="mr-1.5 h-4 w-4" />
-                  Choose on map
-                </Button>
+                  {translateUi("Choose on map")}</Button>
               </div>
               {locationError ? (
                 <p className="text-xs text-red-600">{locationError}</p>
@@ -4274,8 +4277,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 <div className="flex min-h-0 flex-1 flex-col px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4">
                   <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
                     <div>
-                      <h3 className="text-base font-semibold text-gray-900">Confirm delivery location</h3>
-                      <p className="text-xs text-gray-500">Search, drag the pin, or tap the map.</p>
+                      <h3 className="text-base font-semibold text-gray-900">{translateUi("Confirm delivery location")}</h3>
+                      <p className="text-xs text-gray-500">{translateUi("Search, drag the pin, or tap the map.")}</p>
                     </div>
                     <button
                       type="button"
@@ -4314,14 +4317,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   </div>
                   <div className="mt-4 flex shrink-0 justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={() => setDeliveryMapOpen(false)}>
-                      Cancel
-                    </Button>
+                      {translateUi("Cancel")}</Button>
                     <Button
                       type="button"
                       onClick={confirmDeliveryMapLocation}
                       disabled={!deliveryMapDraft || deliveryMapResolving}
                     >
-                      {deliveryMapResolving ? 'Finding address...' : 'Use this location'}
+                      {deliveryMapResolving ? translateUi("Finding address...") : translateUi("Use this location")}
                     </Button>
                   </div>
                 </div>
@@ -4331,11 +4333,10 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         {effectiveMode === 'collection' && collectionStep === 4 && preOrderItems.length > 0 && renderCouponBox()}
         {effectiveMode === 'collection' && (onlinePaymentsAvailable || hasWeightedItems) && (
           <div className="rounded-2xl border border-gray-200 bg-white p-4">
-            <p className="mb-3 text-sm font-semibold text-gray-900">Payment</p>
+            <p className="mb-3 text-sm font-semibold text-gray-900">{translateUi("Payment")}</p>
             {hasWeightedItems && (
               <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                The amount shown for weighed items is an estimate. The restaurant will confirm the final price after weighing, and payment is due at collection.
-              </p>
+                {translateUi("The amount shown for weighed items is an estimate. The restaurant will confirm the final price after weighing, and payment is due at collection.")}</p>
             )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {payOnArrivalAvailable && (
@@ -4358,8 +4359,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     <Wallet className="h-4 w-4" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-gray-900">Pay on arrival</span>
-                    <span className="block text-xs text-gray-500">Settle at the restaurant</span>
+                    <span className="block text-sm font-semibold text-gray-900">{translateUi("Pay on arrival")}</span>
+                    <span className="block text-xs text-gray-500">{translateUi("Settle at the restaurant")}</span>
                   </span>
                   <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
                     paymentMethod === 'pay_on_arrival'
@@ -4389,8 +4390,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   <CreditCard className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-gray-900">Pay by card</span>
-                  <span className="block text-xs text-gray-500">Secure {onlinePaymentProviderName} checkout</span>
+                  <span className="block text-sm font-semibold text-gray-900">{translateUi("Pay by card")}</span>
+                  <span className="block text-xs text-gray-500">{translateUi("Secure")}{" "}{onlinePaymentProviderName} {" "}{translateUi("checkout")}</span>
                 </span>
                 <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border ${
                   paymentMethod === 'card'
@@ -4403,8 +4404,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             </div>
             {paymentMethod === 'card' && (
               <p className="mt-3 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600">
-                After submitting, secure {onlinePaymentProviderName} checkout will open here to complete the payment.
-              </p>
+                {translateUi("After submitting, secure")}{" "}{onlinePaymentProviderName} {" "}{translateUi("checkout will open here to complete the payment.")}</p>
             )}
           </div>
         )}
@@ -4791,7 +4791,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                     </span>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <span className="text-gray-500">Payment</span>
+                    <span className="text-gray-500">{translateUi("Payment")}</span>
                     <span className={`font-medium ${
                       visiblePaymentStatus === 'paid'
                         ? 'text-green-700'
@@ -4831,8 +4831,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
                     {preOrderItems.some((item) => item.weightGrams != null) && (
                       <p className="border-b border-gray-100 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                        Estimated total. The restaurant confirms the final price after weighing; pay at collection.
-                      </p>
+                        {translateUi("Estimated total. The restaurant confirms the final price after weighing; pay at collection.")}</p>
                     )}
 
                     <div className="divide-y divide-gray-100">
@@ -4882,7 +4881,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                       <div className="space-y-2 border-t border-gray-200 pt-4 mt-1">
                         <div className="flex items-center justify-between gap-4">
                           <span className="text-sm text-green-700">
-                            Discount{orderDiscountCode ? ` (${orderDiscountCode})` : ''}
+                            {translateUi("Discount")}{orderDiscountCode ? ` (${orderDiscountCode})` : ''}
                           </span>
                           <span className="text-lg font-semibold text-green-700">-{formatMoney(orderDiscountAmount)}</span>
                         </div>
@@ -4956,48 +4955,40 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   <Loader2 className="h-8 w-8 text-amber-600 animate-spin" />
                 </div>
                 <h1 className="text-2xl font-bold text-gray-900 mb-2">
-                  Waiting for {restaurant.name}'s approval…
-                </h1>
+                  {translateUi("Waiting for")}{" "}{restaurant.name}{translateUi("'s approval…")}</h1>
                 <p className="text-gray-600 mb-6">
-                  Hang tight — the restaurant will confirm your order in a moment.
-                </p>
+                  {translateUi("Hang tight — the restaurant will confirm your order in a moment.")}</p>
               </>
             ) : isDeclined ? (
               <>
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-red-100 mx-auto mb-4">
                   <XCircle className="h-8 w-8 text-red-600" />
                 </div>
-                <h1 className="text-2xl font-bold text-gray-900 mb-2">Order declined</h1>
+                <h1 className="text-2xl font-bold text-gray-900 mb-2">{translateUi("Order declined")}</h1>
                 <p className="text-gray-600 mb-6">
-                  Sorry, <strong>{restaurant.name}</strong> can't take this order right now. Please
-                  contact them directly if you'd like to try again.
-                </p>
+                  {translateUi("Sorry,")}{" "}<strong>{restaurant.name}</strong> {" "}{translateUi("can't take this order right now. Please contact them directly if you'd like to try again.")}</p>
               </>
             ) : (
               <>
                 <div className="flex h-16 w-16 items-center justify-center rounded-full bg-green-100 mx-auto mb-4">
                   <Check className="h-8 w-8 text-green-600" />
                 </div>
-                <h1 className="text-2xl font-bold text-gray-900 mb-2">Order accepted!</h1>
+                <h1 className="text-2xl font-bold text-gray-900 mb-2">{translateUi("Order accepted!")}</h1>
                 {(estimatedReadyMinutes ?? 0) > 0 ? (
                   <div className="flex items-center justify-center gap-2 mb-3 text-amber-700 bg-amber-50 border border-amber-100 rounded-xl py-3 px-4">
                     <Timer className="h-5 w-5" />
                     <span className="font-semibold">
-                      Ready in ~{estimatedReadyMinutes ?? 0} min
+                      {translateUi("Ready in ~")}{estimatedReadyMinutes ?? 0} min
                     </span>
                   </div>
                 ) : null}
                 <p className="text-gray-600 mb-4">
                   {collectionFulfillment === 'delivery' ? (
                     <>
-                      Your delivery order at <strong>{restaurant.name}</strong> has been accepted.
-                      The delivery agent will call you when they arrive.
-                    </>
+                      {translateUi("Your delivery order at")}{" "}<strong>{restaurant.name}</strong> {" "}{translateUi("has been accepted. The delivery agent will call you when they arrive.")}</>
                   ) : (
                     <>
-                      Your collection order at <strong>{restaurant.name}</strong> is being
-                      prepared. We'll have it ready for you.
-                    </>
+                      {translateUi("Your collection order at")}{" "}<strong>{restaurant.name}</strong> {" "}{translateUi("is being prepared. We'll have it ready for you.")}</>
                   )}
                 </p>
               </>
@@ -5005,16 +4996,16 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             {false && (!isDeclined && (
               <div className="bg-gray-50 rounded-xl p-4 text-sm text-gray-600 mb-6 space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Date</span>
+                  <span className="text-gray-500">{translateUi("Date")}</span>
                   <span className="font-medium">{format(new Date(date), 'EEEE, MMMM d, yyyy')}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">{collectionFulfillment === 'delivery' ? 'Delivery time' : 'Collection time'}</span>
-                  <span className="font-medium">{collectionAsap ? `ASAP (${time})` : time}</span>
+                  <span className="text-gray-500">{collectionFulfillment === 'delivery' ? translateUi("Delivery time") : translateUi("Collection time")}</span>
+                  <span className="font-medium">{collectionAsap ? translateUi("ASAP ({{value0}})", { value0: time }) : time}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-500">Method</span>
-                  <span className="font-medium">{collectionFulfillment === 'delivery' ? 'Delivery' : 'Collection'}</span>
+                  <span className="text-gray-500">{translateUi("Method")}</span>
+                  <span className="font-medium">{collectionFulfillment === 'delivery' ? translateUi("Delivery") : translateUi("Collection")}</span>
                 </div>
                 {preOrderItems.length > 0 && (
                   <div className="pt-2 border-t border-gray-200 mt-1 space-y-0.5">
@@ -5035,13 +5026,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 )}
                 {collectionFulfillment === 'delivery' && form.getValues('deliveryAddress') && (
                   <div className="pt-2 border-t border-gray-200 mt-1">
-                    <span className="text-gray-500">Delivery address</span>
+                    <span className="text-gray-500">{translateUi("Delivery address")}</span>
                     <p className="mt-1 font-medium text-gray-700">{form.getValues('deliveryAddress')}</p>
                   </div>
                 )}
                 {confirmationId && (
                   <div className="flex justify-between pt-1 border-t border-gray-200 mt-1">
-                    <span className="text-gray-500">Ref #</span>
+                    <span className="text-gray-500">{translateUi("Ref #")}</span>
                     <span className="font-mono text-xs text-gray-600">
                       {confirmationId.slice(-8).toUpperCase()}
                     </span>
@@ -5051,8 +5042,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
             ))}
             {false && (!isWaiting && (
               <p className="text-xs text-gray-400">
-                Please contact {restaurant.name} if you need to modify or cancel your order.
-              </p>
+                {translateUi("Please contact")}{" "}{restaurant.name} {" "}{translateUi("if you need to modify or cancel your order.")}</p>
             ))}
           </div>
         </div>
@@ -5109,19 +5099,18 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
   return (
     <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-white lg:flex-row">
       {weightItem && (
-        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={`Choose weight for ${weightItem.name}`}>
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/45 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label={translateUi("Choose weight for {{value0}}", { value0: weightItem.name })}>
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Choose weight</h2>
+                <h2 className="text-lg font-semibold text-gray-900">{translateUi("Choose weight")}</h2>
                 <p className="mt-1 text-sm text-gray-600">{weightItem.name} · {formatMoney(getItemBasePrice(weightItem))}/kg</p>
               </div>
-              <button type="button" onClick={() => setWeightItem(null)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label="Close weight picker"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setWeightItem(null)} className="rounded-full p-2 text-gray-500 hover:bg-gray-100" aria-label={translateUi("Close weight picker")}><X className="h-4 w-4" /></button>
             </div>
             <div className="mt-5 grid grid-cols-[1fr_auto] gap-3">
               <label className="text-sm font-medium text-gray-700">
-                Amount
-                <input
+                {translateUi("Amount")}<input
                   type="number"
                   min={weightUnit === 'kg' ? Math.max(1, Number(weightItem.minimumWeightGrams) || 1) / 1000 : Math.max(1, Number(weightItem.minimumWeightGrams) || 1)}
                   step={weightUnit === 'kg' ? '0.001' : '1'}
@@ -5138,12 +5127,12 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
               </div>
             </div>
             {Number(weightItem.minimumWeightGrams) > 1 && (
-              <p className="mt-2 text-xs text-gray-500">Minimum {Number(weightItem.minimumWeightGrams)} g</p>
+              <p className="mt-2 text-xs text-gray-500">{translateUi("Minimum")}{" "}{Number(weightItem.minimumWeightGrams)} g</p>
             )}
-            <p className="mt-3 text-sm text-gray-500">Estimated item price: <span className="font-semibold text-gray-900">{formatMoney(getItemBasePrice(weightItem) * Math.max(0, itemWeightGrams()) / 1000)}</span></p>
+            <p className="mt-3 text-sm text-gray-500">{translateUi("Estimated item price:")}{" "}<span className="font-semibold text-gray-900">{formatMoney(getItemBasePrice(weightItem) * Math.max(0, itemWeightGrams()) / 1000)}</span></p>
             <div className="mt-5 flex gap-2">
-              <Button type="button" variant="secondary" className="flex-1" onClick={() => setWeightItem(null)}>Cancel</Button>
-              <Button type="button" className="flex-1" disabled={!Number.isInteger(itemWeightGrams()) || itemWeightGrams() < Math.max(1, Number(weightItem.minimumWeightGrams) || 1)} onClick={confirmWeightedCartItem}>Add to order</Button>
+              <Button type="button" variant="secondary" className="flex-1" onClick={() => setWeightItem(null)}>{translateUi("Cancel")}</Button>
+              <Button type="button" className="flex-1" disabled={!Number.isInteger(itemWeightGrams()) || itemWeightGrams() < Math.max(1, Number(weightItem.minimumWeightGrams) || 1)} onClick={confirmWeightedCartItem}>{translateUi("Add to order")}</Button>
             </div>
           </div>
         </div>
@@ -5164,13 +5153,13 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                 {t('publicBooking.persistedOrderBanner.checkStatus')}
               </span>
               <span className="mt-0.5 block truncate text-sm font-semibold text-gray-900">
-                {format(new Date(`${persistedOrder.date}T12:00:00`), 'MMM d')} at {persistedOrder.time}
+                {format(new Date(`${persistedOrder.date}T12:00:00`), 'MMM d')} {" "}{translateUi("at")}{" "}{persistedOrder.time}
               </span>
               <span className="mt-0.5 block text-xs text-gray-500">
                 {t('publicBooking.persistedOrderBanner.items', { count: persistedOrder.itemCount })} - {formatMoney(persistedOrder.total)}
               </span>
               {persistedOrder.items.some((item) => item.weightGrams != null) && (
-                <span className="mt-1 block text-[10px] text-amber-700">Estimated total · final price after weighing, paid at collection</span>
+                <span className="mt-1 block text-[10px] text-amber-700">{translateUi("Estimated total · final price after weighing, paid at collection")}</span>
               )}
             </span>
           </button>
@@ -5669,7 +5658,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                   >
                     <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <h2 className="text-lg font-semibold text-gray-900">Choose your items</h2>
+                        <h2 className="text-lg font-semibold text-gray-900">{translateUi("Choose your items")}</h2>
                       </div>
                       <div className="shrink-0 lg:hidden">
                         {renderOrderSummaryButton(true)}

@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
@@ -31,6 +32,8 @@ type MobileNavItem = {
 }
 
 function MobileNavLink({ item, onNavigate }: { item: MobileNavItem; onNavigate?: () => void }) {
+  useUiLanguage()
+
   const Icon = item.icon
   return (
     <NavLink
@@ -55,6 +58,8 @@ function MobileNavLink({ item, onNavigate }: { item: MobileNavItem; onNavigate?:
 }
 
 export function MobileNavigation() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const location = useLocation()
   const [moreOpen, setMoreOpen] = useState(false)
@@ -71,12 +76,12 @@ export function MobileNavigation() {
 
   const moreSections: Array<{ label: string; items: MobileNavItem[] }> = [
     {
-      label: 'Service',
+      get label() { return translateUi("Service") },
       items: [
         { to: '/orders', label: t('nav.orders'), icon: ClipboardList, count: counts.collections },
         { to: '/customers', label: t('nav.customers'), icon: Users },
         ...(featurePOS ? [{ to: '/collections', label: t('nav.collections'), icon: Package, count: counts.collections }] : []),
-        ...(featureCustomerPage ? [{ to: '/coupons', label: 'Coupons', icon: TicketPercent }] : []),
+        ...(featureCustomerPage ? [{ to: '/coupons', get label() { return translateUi("Coupons") }, icon: TicketPercent }] : []),
       ],
     },
     {
@@ -88,7 +93,7 @@ export function MobileNavigation() {
       ],
     },
     {
-      label: 'Setup',
+      get label() { return translateUi("Setup") },
       items: [
         { to: '/opening-hours', label: t('nav.openingHours'), icon: Clock },
         { to: '/settings', label: t('nav.settings'), icon: Settings },
@@ -99,7 +104,7 @@ export function MobileNavigation() {
   return (
     <>
       <nav
-        aria-label="Main navigation"
+        aria-label={translateUi("Main navigation")}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.12)] backdrop-blur-xl md:hidden"
       >
         <div className="mx-auto grid h-16 max-w-xl grid-cols-5">
@@ -133,7 +138,7 @@ export function MobileNavigation() {
           })}
           <button
             type="button"
-            aria-label="More navigation options"
+            aria-label={translateUi("More navigation options")}
             aria-haspopup="dialog"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen(true)}
@@ -145,12 +150,12 @@ export function MobileNavigation() {
             <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition-colors', (moreOpen || !isPrimaryRoute) && 'bg-[var(--color-accent-amber-dim)]')}>
               <Grid2X2 className="h-5 w-5" />
             </span>
-            <span>More</span>
+            <span>{translateUi("More")}</span>
           </button>
         </div>
       </nav>
 
-      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title="More" size="md">
+      <Modal open={moreOpen} onClose={() => setMoreOpen(false)} title={translateUi("More")} size="md">
         <div className="-mx-1 -my-2 space-y-5">
           {moreSections.map((section) => (
             <section key={section.label}>

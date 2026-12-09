@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useMemo, useRef, useState } from 'react'
 import { Image as ImageIcon, Trash2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -19,6 +20,8 @@ export function MenuImageField({
   description = 'JPG, PNG, or WebP',
   imageClassName = 'h-36',
 }: Props) {
+  useUiLanguage()
+
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -29,7 +32,7 @@ export function MenuImageField({
     event.target.value = ''
     if (!file) return
     if (!file.type.startsWith('image/')) {
-      setError('Choose an image file.')
+      setError(translateUi("Choose an image file."))
       return
     }
 
@@ -39,7 +42,7 @@ export function MenuImageField({
       const imageUrl = await uploadMenuImage(file)
       onChange(imageUrl)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Image upload failed.')
+      setError(err instanceof Error ? err.message : translateUi("Image upload failed."))
     } finally {
       setUploading(false)
     }
@@ -67,7 +70,7 @@ export function MenuImageField({
           onClick={() => inputRef.current?.click()}
         >
           <Upload className="h-4 w-4" />
-          {previewUrl ? 'Change' : 'Upload'}
+          {previewUrl ? translateUi("Change") : translateUi("Upload")}
         </Button>
       </div>
 
@@ -76,8 +79,8 @@ export function MenuImageField({
           <img src={previewUrl} alt={label} className={`w-full object-cover ${imageClassName}`} />
           <button
             type="button"
-            aria-label={`Remove ${label.toLowerCase()}`}
-            title="Remove image"
+            aria-label={translateUi("Remove {{value0}}", { value0: label.toLowerCase() })}
+            title={translateUi("Remove image")}
             onClick={() => onChange('')}
             className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-black/60 text-white transition-colors hover:bg-red-600"
           >
@@ -92,7 +95,7 @@ export function MenuImageField({
           className="flex h-28 w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-md)] border-2 border-dashed border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] transition-colors hover:border-[var(--color-accent-amber)]/50 hover:text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <ImageIcon className="h-5 w-5" />
-          <span className="text-sm">{uploading ? 'Uploading...' : 'Click to upload image'}</span>
+          <span className="text-sm">{uploading ? translateUi("Uploading...") : translateUi("Click to upload image")}</span>
         </button>
       )}
 

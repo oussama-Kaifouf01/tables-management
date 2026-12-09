@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useRef, useEffect } from 'react'
 import { Bell, LogOut, Users, Clock, Moon, Sun, UtensilsCrossed, ShieldCheck, Store } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -13,6 +14,8 @@ import { cn } from '@/lib/utils'
 import { useAppStore } from '@/lib/store/useAppStore'
 
 export function Topbar() {
+  useUiLanguage()
+
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const { data: isPlatformAdmin } = usePlatformAdminAccess()
@@ -66,13 +69,13 @@ export function Topbar() {
         {isPlatformAdmin && (
           <div
             className="mr-1 flex items-center rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] p-1"
-            aria-label="Workspace"
+            aria-label={translateUi("Workspace")}
           >
             <button
               type="button"
               onClick={() => setWorkspaceMode('restaurant')}
-              title="Restaurant workspace"
-              aria-label="Restaurant workspace"
+              title={translateUi("Restaurant workspace")}
+              aria-label={translateUi("Restaurant workspace")}
               aria-pressed={workspaceMode === 'restaurant'}
               className={cn(
                 'flex h-8 items-center gap-1.5 rounded px-2 text-xs font-semibold transition-colors sm:px-3',
@@ -82,13 +85,13 @@ export function Topbar() {
               )}
             >
               <Store className="h-4 w-4" />
-              <span className="hidden lg:inline">Restaurant</span>
+              <span className="hidden lg:inline">{translateUi("Restaurant")}</span>
             </button>
             <button
               type="button"
               onClick={() => setWorkspaceMode('platform')}
-              title="Platform admin workspace"
-              aria-label="Platform admin workspace"
+              title={translateUi("Platform admin workspace")}
+              aria-label={translateUi("Platform admin workspace")}
               aria-pressed={workspaceMode === 'platform'}
               className={cn(
                 'flex h-8 items-center gap-1.5 rounded px-2 text-xs font-semibold transition-colors sm:px-3',
@@ -98,7 +101,7 @@ export function Topbar() {
               )}
             >
               <ShieldCheck className="h-4 w-4" />
-              <span className="hidden lg:inline">Platform Admin</span>
+              <span className="hidden lg:inline">{translateUi("Platform Admin")}</span>
             </button>
           </div>
         )}
@@ -109,8 +112,8 @@ export function Topbar() {
           variant="ghost"
           size="icon"
           onClick={toggleTheme}
-          title={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={resolvedTheme === 'dark' ? translateUi("Switch to light mode") : translateUi("Switch to dark mode")}
+          aria-label={resolvedTheme === 'dark' ? translateUi("Switch to light mode") : translateUi("Switch to dark mode")}
         >
           {resolvedTheme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
@@ -120,7 +123,7 @@ export function Topbar() {
           <button
             type="button"
             onClick={handleOpen}
-            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+            aria-label={unreadCount > 0 ? translateUi("Notifications, {{value0}} unread", { value0: unreadCount }) : translateUi("Notifications")}
             aria-expanded={open}
             className="relative flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
           >
@@ -135,22 +138,21 @@ export function Topbar() {
           {open && (
             <div className="absolute right-0 top-12 z-50 max-h-[calc(100dvh-5rem)] w-[min(calc(100vw-1rem),20rem)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] shadow-xl">
               <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border-subtle)]">
-                <span className="text-sm font-semibold text-[var(--color-text-primary)]">Notifications</span>
+                <span className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("Notifications")}</span>
                 {notifications.length > 0 && (
                   <button
                     type="button"
                     onClick={() => useNotificationStore.getState().clear()}
                     className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] transition-colors"
                   >
-                    Clear all
-                  </button>
+                    {translateUi("Clear all")}</button>
                 )}
               </div>
 
               {notifications.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-10 text-[var(--color-text-muted)]">
                   <Bell className="h-6 w-6 mb-2 opacity-40" />
-                  <p className="text-sm">No notifications yet</p>
+                  <p className="text-sm">{translateUi("No notifications yet")}</p>
                 </div>
               ) : (
                 <div className="max-h-[min(24rem,calc(100dvh-9rem))] overflow-y-auto overscroll-contain divide-y divide-[var(--color-border-subtle)]">
@@ -174,7 +176,7 @@ export function Topbar() {
                       </div>
                       <div className="flex items-center gap-3 pl-4 text-xs text-[var(--color-text-muted)]">
                         <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{n.time}</span>
-                        <span className="flex items-center gap-1"><Users className="h-3 w-3" />{n.people} {n.people === 1 ? 'person' : 'people'}</span>
+                        <span className="flex items-center gap-1"><Users className="h-3 w-3" />{n.people} {n.people === 1 ? translateUi("person") : translateUi("people")}</span>
                       </div>
                     </button>
                   ))}
@@ -188,7 +190,7 @@ export function Topbar() {
           <div className="h-8 w-8 rounded-full bg-[var(--color-accent-amber-dim)] flex items-center justify-center text-xs font-semibold text-[var(--color-accent-amber)]">
             {(user?.fullName?.charAt(0) || user?.email?.charAt(0) || 'U').toUpperCase()}
           </div>
-          <Button variant="ghost" size="icon" onClick={handleLogout} title="Log out" aria-label="Log out">
+          <Button variant="ghost" size="icon" onClick={handleLogout} title={translateUi("Log out")} aria-label={translateUi("Log out")}>
             <LogOut className="h-4 w-4" />
           </Button>
         </div>

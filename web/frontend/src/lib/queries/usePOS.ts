@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useCallback, useState, useEffect } from 'react'
@@ -113,9 +114,9 @@ export function useCreateMenuCategory() {
     onSuccess: async (resp) => {
       const cat = (resp as any)?.data ?? resp
       if (cat?.documentId) await db.menuCategories.put(cat)
-      toast.success('Category created')
+      toast.success(translateUi("Category created"))
     },
-    onError: () => toast.error('Failed to create category'),
+    onError: () => toast.error(translateUi("Failed to create category")),
   })
 }
 
@@ -126,9 +127,9 @@ export function useUpdateMenuCategory() {
     onSuccess: async (resp) => {
       const cat = (resp as any)?.data ?? resp
       if (cat?.documentId) await db.menuCategories.put(cat)
-      toast.success('Category updated')
+      toast.success(translateUi("Category updated"))
     },
-    onError: () => toast.error('Failed to update category'),
+    onError: () => toast.error(translateUi("Failed to update category")),
   })
 }
 
@@ -173,11 +174,11 @@ export function useDeleteMenuCategory() {
       })
       toast.success(
         reassignedItemCount > 0
-          ? `Category deleted and ${reassignedItemCount} item${reassignedItemCount === 1 ? '' : 's'} reassigned`
-          : 'Category deleted',
+          ? translateUi("Category deleted and {{value0}} item{{value1}} reassigned", { value0: reassignedItemCount, value1: reassignedItemCount === 1 ? '' : 's' })
+          : translateUi("Category deleted"),
       )
     },
-    onError: () => toast.error('Failed to delete category'),
+    onError: () => toast.error(translateUi("Failed to delete category")),
   })
 }
 
@@ -191,12 +192,12 @@ export async function uploadMenuImage(file: File): Promise<string> {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
   })
-  if (!res.ok) throw new Error('Image upload failed')
+  if (!res.ok) throw new Error(translateUi("Image upload failed"))
 
   const data = await res.json()
   const imageUrl = data?.[0]?.url
   if (typeof imageUrl !== 'string' || !imageUrl.trim()) {
-    throw new Error('Upload did not return an image URL')
+    throw new Error(translateUi("Upload did not return an image URL"))
   }
   return imageUrl
 }
@@ -237,7 +238,7 @@ export function useEnsureDefaultDietaryTags() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dietary-tags', restaurantId] })
     },
-    onError: () => toast.error('Failed to create default dietary tags'),
+    onError: () => toast.error(translateUi("Failed to create default dietary tags")),
   })
 }
 
@@ -254,9 +255,9 @@ export function useCreateDietaryTag() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dietary-tags', restaurantId] })
-      toast.success('Dietary tag created')
+      toast.success(translateUi("Dietary tag created"))
     },
-    onError: () => toast.error('Failed to create dietary tag'),
+    onError: () => toast.error(translateUi("Failed to create dietary tag")),
   })
 }
 
@@ -268,9 +269,9 @@ export function useUpdateDietaryTag() {
       strapiPut<DietaryTag>(`/api/pos/dietary-tags/${documentId}`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dietary-tags', restaurantId] })
-      toast.success('Dietary tag updated')
+      toast.success(translateUi("Dietary tag updated"))
     },
-    onError: () => toast.error('Failed to update dietary tag'),
+    onError: () => toast.error(translateUi("Failed to update dietary tag")),
   })
 }
 
@@ -281,9 +282,9 @@ export function useDeleteDietaryTag() {
     mutationFn: (documentId: string) => strapiDelete(`/api/pos/dietary-tags/${documentId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dietary-tags', restaurantId] })
-      toast.success('Dietary tag deleted')
+      toast.success(translateUi("Dietary tag deleted"))
     },
-    onError: () => toast.error('Failed to delete dietary tag'),
+    onError: () => toast.error(translateUi("Failed to delete dietary tag")),
   })
 }
 
@@ -347,9 +348,9 @@ export function useCreateMenuItem() {
     onSuccess: async (resp) => {
       const item = normalizeMenuItem((resp as any)?.data ?? resp)
       if (item?.documentId) await refreshMenuItemInDexie(item.documentId)
-      toast.success('Item created')
+      toast.success(translateUi("Item created"))
     },
-    onError: () => toast.error('Failed to create item'),
+    onError: () => toast.error(translateUi("Failed to create item")),
   })
 }
 
@@ -371,9 +372,9 @@ export function useUpdateMenuItem() {
     onSuccess: async (resp) => {
       const item = normalizeMenuItem((resp as any)?.data ?? resp)
       if (item?.documentId) await refreshMenuItemInDexie(item.documentId)
-      toast.success('Item updated')
+      toast.success(translateUi("Item updated"))
     },
-    onError: () => toast.error('Failed to update item'),
+    onError: () => toast.error(translateUi("Failed to update item")),
   })
 }
 
@@ -383,9 +384,9 @@ export function useDeleteMenuItem() {
       strapiPut<MenuItem>(`/api/menu-items/${documentId}`, { data: { deleted: true, isAvailable: false } }),
     onSuccess: async (_resp, documentId) => {
       await db.menuItems.delete(documentId)
-      toast.success('Item deleted')
+      toast.success(translateUi("Item deleted"))
     },
-    onError: () => toast.error('Failed to delete item'),
+    onError: () => toast.error(translateUi("Failed to delete item")),
   })
 }
 
@@ -404,7 +405,7 @@ export function useSetItemAvailability() {
     },
     onError: async (_err, _vars, context) => {
       if (context?.previous) await db.menuItems.put(context.previous)
-      toast.error('Failed to update availability')
+      toast.error(translateUi("Failed to update availability"))
     },
   })
 }
@@ -436,7 +437,7 @@ export function useCreateMenuItemVariant() {
         data: { bookosId: `mvar-${Date.now()}`, name, priceDelta, isAvailable: true, menuItem: menuItemDocumentId },
       }),
     onSuccess: (_resp, { menuItemDocumentId }) => refreshMenuItemInDexie(menuItemDocumentId),
-    onError: () => toast.error('Failed to add variant'),
+    onError: () => toast.error(translateUi("Failed to add variant")),
   })
 }
 
@@ -445,7 +446,7 @@ export function useDeleteMenuItemVariant() {
     mutationFn: ({ documentId, menuItemDocumentId }: { documentId: string; menuItemDocumentId: string }) =>
       strapiDelete(`/api/menu-item-variants/${documentId}`),
     onSuccess: (_resp, { menuItemDocumentId }) => refreshMenuItemInDexie(menuItemDocumentId),
-    onError: () => toast.error('Failed to delete variant'),
+    onError: () => toast.error(translateUi("Failed to delete variant")),
   })
 }
 
@@ -458,7 +459,7 @@ export function useCreateMenuModifier() {
         data: { bookosId: `mmod-${Date.now()}`, name, priceDelta, menuItem: menuItemDocumentId },
       }),
     onSuccess: (_resp, { menuItemDocumentId }) => refreshMenuItemInDexie(menuItemDocumentId),
-    onError: () => toast.error('Failed to add modifier'),
+    onError: () => toast.error(translateUi("Failed to add modifier")),
   })
 }
 
@@ -467,7 +468,7 @@ export function useDeleteMenuModifier() {
     mutationFn: ({ documentId, menuItemDocumentId }: { documentId: string; menuItemDocumentId: string }) =>
       strapiDelete(`/api/menu-modifiers/${documentId}`),
     onSuccess: (_resp, { menuItemDocumentId }) => refreshMenuItemInDexie(menuItemDocumentId),
-    onError: () => toast.error('Failed to delete modifier'),
+    onError: () => toast.error(translateUi("Failed to delete modifier")),
   })
 }
 
@@ -617,9 +618,9 @@ export function useRefundPOSPayment() {
     },
     onSuccess: (_response, variables) => {
       qc.invalidateQueries({ queryKey: ['pos-order-timeline', variables.orderDocumentId] })
-      toast.success('Payment refunded')
+      toast.success(translateUi("Payment refunded"))
     },
-    onError: (error: Error) => toast.error(error.message || 'Refund failed'),
+    onError: (error: Error) => toast.error(error.message || translateUi("Refund failed")),
   })
 }
 
@@ -629,7 +630,7 @@ export function usePOSCashDrawer(terminalId?: string) {
 
 export function useOpenPOSCashSession(terminalId?: string) {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (openingFloat: number) => strapiPost('/api/pos/cash-sessions/open', { openingFloat, ...(terminalId ? { terminalId } : {}) }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Cash drawer opened') }, onError: (error: Error) => toast.error(error.message) })
+  return useMutation({ mutationFn: (openingFloat: number) => strapiPost('/api/pos/cash-sessions/open', { openingFloat, ...(terminalId ? { terminalId } : {}) }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success(translateUi("Cash drawer opened")) }, onError: (error: Error) => toast.error(error.message) })
 }
 
 export function usePOSExpenses(date: string, terminalId?: string, enabled = true) {
@@ -638,17 +639,17 @@ export function usePOSExpenses(date: string, terminalId?: string, enabled = true
 
 export function useCreatePOSExpense(terminalId?: string) {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (data: Omit<POSExpense, 'documentId'>) => strapiPost('/api/pos/expenses', { ...data, ...(terminalId ? { terminalId } : {}) }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Expense saved') }, onError: (error: Error) => toast.error(error.message) })
+  return useMutation({ mutationFn: (data: Omit<POSExpense, 'documentId'>) => strapiPost('/api/pos/expenses', { ...data, ...(terminalId ? { terminalId } : {}) }), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success(translateUi("Expense saved")) }, onError: (error: Error) => toast.error(error.message) })
 }
 
 export function useUpdatePOSExpense() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: ({ documentId, ...data }: POSExpense) => strapiPut(`/api/pos/expenses/${documentId}`, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Expense updated') }, onError: (error: Error) => toast.error(error.message) })
+  return useMutation({ mutationFn: ({ documentId, ...data }: POSExpense) => strapiPut(`/api/pos/expenses/${documentId}`, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success(translateUi("Expense updated")) }, onError: (error: Error) => toast.error(error.message) })
 }
 
 export function useDeletePOSExpense() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (documentId: string) => strapiDelete(`/api/pos/expenses/${documentId}`), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success('Expense deleted') }, onError: (error: Error) => toast.error(error.message) })
+  return useMutation({ mutationFn: (documentId: string) => strapiDelete(`/api/pos/expenses/${documentId}`), onSuccess: () => { qc.invalidateQueries({ queryKey: ['pos-expenses'] }); qc.invalidateQueries({ queryKey: ['pos-cash-drawer'] }); toast.success(translateUi("Expense deleted")) }, onError: (error: Error) => toast.error(error.message) })
 }
 
 export function useCreatePOSOrder() {
@@ -658,7 +659,7 @@ export function useCreatePOSOrder() {
       const tempId = `temp-order-${crypto.randomUUID()}`
       const openedAt = new Date().toISOString()
       const daySession = JSON.parse(localStorage.getItem('ordevo_pos_day_session') ?? 'null')
-      if (!daySession?.documentId || daySession.status !== 'open') throw new Error('Start the POS day before creating orders')
+      if (!daySession?.documentId || daySession.status !== 'open') throw new Error(translateUi("Start the POS day before creating orders"))
       const numbering = JSON.parse(localStorage.getItem('ordevo_pos_numbering') ?? '{"enabled":true,"mode":"shared"}')
       const orderNumberDate = daySession.date ?? openedAt.slice(0, 10)
       const localOrders = await db.posOrders.toArray()
@@ -668,7 +669,7 @@ export function useCreatePOSOrder() {
         const settings = deviceSlotSettings()
         const capacity = Math.max(1, Number(settings.capacityOverrides?.[data.slotKey] ?? settings.defaultCapacity ?? 10))
         const used = localOrders.filter((order) => order.terminalId === terminal.terminalId && order.slotKey === data.slotKey && order.status !== 'voided').length
-        if (used >= capacity && settings.allowOverbooking !== true) throw new Error('This time slot is full. Choose another slot.')
+        if (used >= capacity && settings.allowOverbooking !== true) throw new Error(translateUi("This time slot is full. Choose another slot."))
       }
       const sequenceOrders = localOrders.filter((order) => order.daySessionId === daySession.documentId && (numbering.mode !== 'per_terminal' || order.terminalId === terminal.terminalId))
       const orderNumber = numbering.enabled === false ? null : sequenceOrders.reduce((highest, order) => Math.max(highest, Number(order.orderNumber) || 0), 0) + 1
@@ -712,8 +713,8 @@ export function useCreatePOSOrder() {
       // Return { data: order } shape so (res as any)?.data?.documentId works in POSTerminal
       return { data: tempOrder }
     },
-    onSuccess: () => toast.success('Order opened'),
-    onError: (error: Error) => { if (error.name !== 'AbortError') toast.error(error.message || 'Failed to open order') },
+    onSuccess: () => toast.success(translateUi("Order opened")),
+    onError: (error: Error) => { if (error.name !== 'AbortError') toast.error(error.message || translateUi("Failed to open order")) },
   })
 }
 
@@ -721,7 +722,7 @@ export function useSendToKitchen() {
   return useMutation({
     mutationFn: async (orderDocumentId: string) => {
       const order = await db.posOrders.get(orderDocumentId)
-      if (!order) throw new Error('Order not found')
+      if (!order) throw new Error(translateUi("Order not found"))
       const now = new Date().toISOString()
       const recordingOrderId = order.clientRequestId || orderDocumentId
       const pendingCount = order.orderItems.filter((i) => i.status === 'pending').length
@@ -737,9 +738,9 @@ export function useSendToKitchen() {
     },
     onSuccess: (count) => {
       const n = count ?? 0
-      toast.success(n > 0 ? `${n} item${n !== 1 ? 's' : ''} sent to kitchen` : 'All items already sent')
+      toast.success(n > 0 ? translateUi("{{value0}} item{{value1}} sent to kitchen", { value0: n, value1: n !== 1 ? 's' : '' }) : translateUi("All items already sent"))
     },
-    onError: (err: Error) => toast.error(err.message || 'Failed to send to kitchen'),
+    onError: (err: Error) => toast.error(err.message || translateUi("Failed to send to kitchen")),
   })
 }
 
@@ -766,8 +767,8 @@ export function useVoidOrder() {
       })
       void stopLocalOrderRecording(recordingOrderId, new Date().toISOString(), 30).catch((error) => console.warn('Local POS recording did not stop:', error))
     },
-    onSuccess: () => toast.success('Order voided'),
-    onError: (err: Error) => toast.error(err.message || 'Failed to void order'),
+    onSuccess: () => toast.success(translateUi("Order voided")),
+    onError: (err: Error) => toast.error(err.message || translateUi("Failed to void order")),
   })
 }
 
@@ -776,7 +777,7 @@ export function useUpdateOrderStatus() {
     mutationFn: async ({ orderDocumentId, status }: { orderDocumentId: string; status: string }) => {
       await db.posOrders.update(orderDocumentId, { status: status as POSOrder['status'], localDraftDirty: true })
     },
-    onError: () => toast.error('Failed to update order status'),
+    onError: () => toast.error(translateUi("Failed to update order status")),
   })
 }
 
@@ -794,7 +795,7 @@ export function useProcessPayment() {
       gatewayRef?: string
     }) => {
       const order = await db.posOrders.get(data.orderDocumentId)
-      if (!order) throw new Error('Order not found')
+      if (!order) throw new Error(translateUi("Order not found"))
 
       const tempPaymentId = `temp-pay-${crypto.randomUUID()}`
       const tempPayment: POSPayment = {
@@ -828,7 +829,7 @@ export function useProcessPayment() {
       // ticket or an old intermediate edit.
       await db.transaction('rw', db.posOrders, db.syncQueue, db.bookings, async () => {
         const latest = await db.posOrders.get(data.orderDocumentId)
-        if (!latest) throw new Error('Order not found')
+        if (!latest) throw new Error(translateUi("Order not found"))
 
         const relatedQueueKeys = await db.syncQueue
           .filter((operation) => operation.path.startsWith('/api/pos') && (
@@ -921,7 +922,7 @@ export function useProcessPayment() {
       })
       if (isOnline) syncService.processQueue(qc).catch(console.error)
     },
-    onError: (err: Error) => toast.error(err.message || 'Payment failed'),
+    onError: (err: Error) => toast.error(err.message || translateUi("Payment failed")),
   })
 }
 
@@ -955,7 +956,7 @@ export function useAddOrderItem() {
           if (order) await db.posOrders.put({ ...order, tableDocId: order.table?.documentId ?? '' })
         } catch { /* offline */ }
       }
-      if (!order) throw new Error('Order not found')
+      if (!order) throw new Error(translateUi("Order not found"))
 
       const rawMenuItem = await db.menuItems.get(menuItemDocumentId)
       const menuItem = rawMenuItem ? normalizeMenuItem(rawMenuItem) : (menuItemSnapshot ? normalizeMenuItem(menuItemSnapshot) : undefined)
@@ -991,14 +992,14 @@ export function useAddOrderItem() {
       // so concurrent additions cannot replace one another's local ticket state.
       await db.transaction('rw', db.posOrders, async () => {
         const latestOrder = await db.posOrders.get(orderDocumentId)
-        if (!latestOrder) throw new Error('Order not found')
+        if (!latestOrder) throw new Error(translateUi("Order not found"))
         const slotSettings = deviceSlotSettings()
         if (latestOrder.slotKey && slotSettings.capacityMode === 'weighted_items' && !slotSettings.allowOverbooking) {
           const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[latestOrder.slotKey] ?? slotSettings.defaultCapacity) || 0)
           const slotOrders = (await db.posOrders.toArray()).filter((candidate) => candidate.slotKey === latestOrder.slotKey && candidate.status !== 'voided')
           const used = slotOrders.reduce((sum, candidate) => sum + slotOrderWeight(candidate, slotSettings), 0)
           const added = slotItemWeight(tempItem, slotSettings) * tempItem.quantity
-          if (used + added > capacity + 0.0001) throw new Error(`This slot only has ${Math.max(0, capacity - used)} capacity left`)
+          if (used + added > capacity + 0.0001) throw new Error(translateUi("This slot only has {{value0}} capacity left", { value0: Math.max(0, capacity - used) }))
         }
         await db.posOrders.update(orderDocumentId, {
           orderItems: [...(latestOrder.orderItems ?? []), tempItem],
@@ -1007,7 +1008,7 @@ export function useAddOrderItem() {
       })
       return { data: tempItem }
     },
-    onError: (error: Error) => toast.error(error.message || 'Failed to add item'),
+    onError: (error: Error) => toast.error(error.message || translateUi("Failed to add item")),
   })
 }
 
@@ -1027,7 +1028,7 @@ export function useRemoveOrderItem() {
         })
       })
     },
-    onError: () => toast.error('Failed to remove item'),
+    onError: () => toast.error(translateUi("Failed to remove item")),
   })
 }
 
@@ -1049,14 +1050,14 @@ export function useUpdateOrderItemQty() {
         const slotOrders = allOrders.filter((candidate) => candidate.slotKey === parentOrder.slotKey && candidate.status !== 'voided')
         const used = slotOrders.reduce((sum, candidate) => sum + slotOrderWeight(candidate, slotSettings), 0)
         const added = slotItemWeight(currentItem, slotSettings) * (quantity - currentItem.quantity)
-        if (used + added > capacity + 0.0001) throw new Error(`This slot only has ${Math.max(0, capacity - used)} capacity left`)
+        if (used + added > capacity + 0.0001) throw new Error(translateUi("This slot only has {{value0}} capacity left", { value0: Math.max(0, capacity - used) }))
       }
       await db.posOrders.update(parentOrder.documentId, {
         orderItems: parentOrder.orderItems.map((i) => i.documentId === documentId ? { ...i, quantity } : i),
         localDraftDirty: true,
       })
     },
-    onError: (error: Error) => toast.error(error.message || 'Failed to update quantity'),
+    onError: (error: Error) => toast.error(error.message || translateUi("Failed to update quantity")),
   })
 }
 
@@ -1096,7 +1097,7 @@ export function useSplitOrderItem() {
       })
       return splitDocumentId
     },
-    onError: () => toast.error('Failed to split item quantity'),
+    onError: () => toast.error(translateUi("Failed to split item quantity")),
   })
 }
 
@@ -1137,7 +1138,7 @@ export function useUpdateOrderItem() {
 
       if (!updated) return
     },
-    onError: () => toast.error('Failed to update item'),
+    onError: () => toast.error(translateUi("Failed to update item")),
   })
 }
 
@@ -1159,7 +1160,7 @@ export function useUpdateOrderItemStatus() {
         localDraftDirty: true,
       })
     },
-    onError: () => toast.error('Failed to update item'),
+    onError: () => toast.error(translateUi("Failed to update item")),
   })
 }
 
@@ -1235,9 +1236,9 @@ export function useStartPOSDay() {
       qc.invalidateQueries({ queryKey: ['pos-day-session'] })
       qc.invalidateQueries({ queryKey: ['pos-day-sessions'] })
       qc.invalidateQueries({ queryKey: ['pos-orders'] })
-      toast.success('New POS day started · order sequence reset')
+      toast.success(translateUi("New POS day started · order sequence reset"))
     },
-    onError: (error: Error) => toast.error(error.message || 'Failed to start day'),
+    onError: (error: Error) => toast.error(error.message || translateUi("Failed to start day")),
   })
 }
 
@@ -1252,9 +1253,9 @@ export function useClosePOSDay() {
       qc.invalidateQueries({ queryKey: ['pos-report-eod'] })
       qc.invalidateQueries({ queryKey: ['pos-report-items'] })
       qc.invalidateQueries({ queryKey: ['pos-report-daily'] })
-      toast.success(`Day ${date} closed`)
+      toast.success(translateUi("Day {{value0}} closed", { value0: date }))
     },
-    onError: () => toast.error('Failed to close day'),
+    onError: () => toast.error(translateUi("Failed to close day")),
   })
 }
 
@@ -1269,9 +1270,9 @@ export function useReopenPOSDay() {
       qc.invalidateQueries({ queryKey: ['pos-report-eod'] })
       qc.invalidateQueries({ queryKey: ['pos-report-items'] })
       qc.invalidateQueries({ queryKey: ['pos-report-daily'] })
-      toast.success(`Day ${date} reopened`)
+      toast.success(translateUi("Day {{value0}} reopened", { value0: date }))
     },
-    onError: () => toast.error('Failed to reopen day'),
+    onError: () => toast.error(translateUi("Failed to reopen day")),
   })
 }
 
@@ -1347,7 +1348,7 @@ export function useAddPreOrderItem() {
       })
       triggerSync()
     },
-    onError: () => toast.error('Failed to add item'),
+    onError: () => toast.error(translateUi("Failed to add item")),
   })
 }
 
@@ -1362,7 +1363,7 @@ export function useRemovePreOrderItem() {
         if (isOnline) syncService.processQueue(qc).catch(console.error)
       }
     },
-    onError: () => toast.error('Failed to remove item'),
+    onError: () => toast.error(translateUi("Failed to remove item")),
   })
 }
 
@@ -1377,7 +1378,7 @@ export function useUpdatePreOrderItemQty() {
         if (isOnline) syncService.processQueue(qc).catch(console.error)
       }
     },
-    onError: () => toast.error('Failed to update quantity'),
+    onError: () => toast.error(translateUi("Failed to update quantity")),
   })
 }
 
@@ -1530,7 +1531,7 @@ export function useEnsurePOSOrderForBooking() {
       }
 
       if (isOnline) syncService.processQueue(qc).catch(console.error)
-      if (!silent) toast.success('POS order created')
+      if (!silent) toast.success(translateUi("POS order created"))
       return { data: tempOrder }
     },
     onError: (err: any) => {
@@ -1572,7 +1573,7 @@ export function useScanMenuPhotos() {
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        throw new Error(err?.error?.message ?? 'Scan failed')
+        throw new Error(err?.error?.message ?? translateUi("Scan failed"))
       }
       const json = await res.json()
       return json.data as { categories: ScannedCategory[] }
@@ -1595,7 +1596,7 @@ export function useBulkImportMenu() {
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        throw new Error(err?.error?.message ?? 'Import failed')
+        throw new Error(err?.error?.message ?? translateUi("Import failed"))
       }
       return res.json()
     },

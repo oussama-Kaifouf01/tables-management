@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useRef, useState } from 'react'
 import {
   Grid3X3, ZoomIn, ZoomOut, Save, Plus, Eye, Pencil,
@@ -37,6 +38,8 @@ interface ScrollRowProps {
 }
 
 function ScrollRow({ label, empty, isEmpty, children }: ScrollRowProps) {
+  useUiLanguage()
+
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const scroll = (dir: 'left' | 'right') => {
@@ -96,6 +99,8 @@ interface TimeScrubberProps {
 }
 
 function TimeScrubber({ bookingHours, timelineHour, timelineDate, setTimelineHour }: TimeScrubberProps) {
+  useUiLanguage()
+
   const trackRef = useRef<HTMLDivElement>(null)
   const dragging = useRef(false)
   const [isDragging, setIsDragging] = useState(false)
@@ -138,15 +143,14 @@ function TimeScrubber({ bookingHours, timelineHour, timelineDate, setTimelineHou
       {/* Header row */}
       <div className="flex items-center justify-between mb-2 px-0.5">
         <div className="flex items-center gap-3">
-          <span className="text-[10px] text-[var(--color-text-muted)] uppercase tracking-wider">Time</span>
+          <span className="text-[10px] text-[var(--color-text-muted)] uppercase tracking-wider">{translateUi("Time")}</span>
           {timelineDate === today && (
             <button
               onClick={() => setTimelineHour(format(new Date(), 'HH:mm'))}
               className="flex items-center gap-1.5 text-[10px] text-[var(--color-text-muted)] hover:text-red-400 transition-colors cursor-pointer"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-red-400 inline-block animate-pulse" />
-              Now
-            </button>
+              {translateUi("Now")}</button>
           )}
         </div>
         <span className="text-sm font-mono font-semibold tabular-nums text-[var(--color-text-primary)]">
@@ -251,6 +255,8 @@ export function FloorPlanToolbar({
   onEditLiveLayout,
   onEditDefaultLayout,
 }: FloorPlanToolbarProps) {
+  useUiLanguage()
+
   const {
     snapToGrid, toggleSnap, zoom, setZoom,
     mode, setMode,
@@ -279,8 +285,7 @@ export function FloorPlanToolbar({
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
             }`}
           >
-            <Eye className="h-3.5 w-3.5 inline mr-1" /> Live
-          </button>
+            <Eye className="h-3.5 w-3.5 inline mr-1" /> {" "}{translateUi("Live")}</button>
           <button
             onClick={onEditDefaultLayout}
             className={`px-3 py-1.5 rounded-[var(--radius-sm)] text-xs font-medium transition-colors cursor-pointer ${
@@ -289,8 +294,7 @@ export function FloorPlanToolbar({
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
             }`}
           >
-            <Pencil className="h-3.5 w-3.5 inline mr-1" /> Default
-          </button>
+            <Pencil className="h-3.5 w-3.5 inline mr-1" /> {" "}{translateUi("Default")}</button>
         </div>
 
         <div className="w-px h-6 bg-[var(--color-border-subtle)]" />
@@ -323,8 +327,7 @@ export function FloorPlanToolbar({
               /* Date-specific editing controls */
               <>
                 <Button variant="ghost" size="sm" onClick={onCancelDateEdit}>
-                  Cancel
-                </Button>
+                  {translateUi("Cancel")}</Button>
                 <Button variant="primary" size="sm" onClick={onSave} loading={saving} disabled={!dirty}>
                   <Save className="h-3.5 w-3.5" /> {saveLabel}
                 </Button>
@@ -333,14 +336,11 @@ export function FloorPlanToolbar({
               /* Default layout editing controls */
               <>
                 <Button variant="secondary" size="sm" onClick={onAddArea}>
-                  <MapPin className="h-3.5 w-3.5" /> Add Area
-                </Button>
+                  <MapPin className="h-3.5 w-3.5" /> {" "}{translateUi("Add Area")}</Button>
                 <Button variant="secondary" size="sm" onClick={onAddTable}>
-                  <Plus className="h-3.5 w-3.5" /> Add Table
-                </Button>
+                  <Plus className="h-3.5 w-3.5" /> {" "}{translateUi("Add Table")}</Button>
                 <Button variant="primary" size="sm" onClick={onSave} loading={saving} disabled={!dirty}>
-                  <Save className="h-3.5 w-3.5" /> Save Default
-                </Button>
+                  <Save className="h-3.5 w-3.5" /> {" "}{translateUi("Save Default")}</Button>
               </>
             )}
           </>
@@ -348,14 +348,13 @@ export function FloorPlanToolbar({
           /* Live mode: resolved layout badge + Edit button */
           <div className="flex items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
             <span>
-              Layout:{' '}
+              {translateUi("Layout:")}{' '}
               <span className="text-[var(--color-text-secondary)] font-medium">
-                {resolvedLayoutName ?? 'Default'}
+                {resolvedLayoutName ?? translateUi("Default")}
               </span>
             </span>
             <Button variant="ghost" size="sm" onClick={onEditLiveLayout}>
-              <Pencil className="h-3.5 w-3.5" /> Edit
-            </Button>
+              <Pencil className="h-3.5 w-3.5" /> {" "}{translateUi("Edit")}</Button>
           </div>
         )}
       </div>
@@ -364,7 +363,7 @@ export function FloorPlanToolbar({
       {!(mode === 'layout' && !isEditingDateLayout) && (
         <div className="flex items-center gap-4 px-3 pb-2">
           {/* Date scroller */}
-          <ScrollRow label="Day" empty="" isEmpty={false}>
+          <ScrollRow label={translateUi("Day")} empty="" isEmpty={false}>
             {mode === 'layout' && (
               <button
                 onClick={() => onLayoutDateSelect('default')}
@@ -374,8 +373,7 @@ export function FloorPlanToolbar({
                     : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
                 }`}
               >
-                Default
-              </button>
+                {translateUi("Default")}</button>
             )}
 
             {mode === 'live' && (
@@ -387,8 +385,7 @@ export function FloorPlanToolbar({
                     : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
                 }`}
               >
-                Today
-              </button>
+                {translateUi("Today")}</button>
             )}
 
             <input
@@ -403,7 +400,7 @@ export function FloorPlanToolbar({
                 if (!e.target.value) return
                 mode === 'layout' ? onLayoutDateSelect(e.target.value) : setTimelineDate(e.target.value)
               }}
-              title="Pick a date"
+              title={translateUi("Pick a date")}
               className="text-[10px] bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] border border-[var(--color-border-subtle)] rounded-full px-2 py-1 cursor-pointer hover:text-[var(--color-text-secondary)] transition-colors"
               style={{ colorScheme: 'dark' }}
             />
@@ -433,14 +430,13 @@ export function FloorPlanToolbar({
               <div className="w-px h-5 bg-[var(--color-border-subtle)] shrink-0" />
               {isEditingDateLayout ? (
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-[var(--color-text-muted)] uppercase tracking-wider shrink-0">Time</span>
+                  <span className="text-[10px] text-[var(--color-text-muted)] uppercase tracking-wider shrink-0">{translateUi("Time")}</span>
                   {timelineDate === today && (
                     <button
                       onClick={onNowClick}
                       className="px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer whitespace-nowrap bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
                     >
-                      Now
-                    </button>
+                      {translateUi("Now")}</button>
                   )}
                   <div className="flex items-center gap-1">
                     <input
@@ -459,9 +455,9 @@ export function FloorPlanToolbar({
                   </div>
                 </div>
               ) : (
-                <ScrollRow label="Time" empty="No bookings on this day" isEmpty={false}>
+                <ScrollRow label={translateUi("Time")} empty="No bookings on this day" isEmpty={false}>
                   {bookingHours.length === 0 ? (
-                    <span className="text-[10px] text-[var(--color-text-muted)] italic px-1">No bookings on this day</span>
+                    <span className="text-[10px] text-[var(--color-text-muted)] italic px-1">{translateUi("No bookings on this day")}</span>
                   ) : (
                     bookingHours.map((t) => (
                       <span key={t} className="px-2 py-1 rounded-full text-[10px] font-medium bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] whitespace-nowrap">

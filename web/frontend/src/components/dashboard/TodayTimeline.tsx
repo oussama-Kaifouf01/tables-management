@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useRef } from 'react'
 import { motion } from 'framer-motion'
 import { ChevronLeft, ChevronRight, UtensilsCrossed } from 'lucide-react'
@@ -14,6 +15,8 @@ interface TodayTimelineProps {
 }
 
 export function TodayTimeline({ bookings, onBookingClick, onWalkIn }: TodayTimelineProps) {
+  useUiLanguage()
+
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const scroll = (dir: number) => {
@@ -26,13 +29,12 @@ export function TodayTimeline({ bookings, onBookingClick, onWalkIn }: TodayTimel
     <motion.div {...fadeInUp}>
       <Card>
         <CardHeader className="flex-row items-center justify-between">
-          <CardTitle>Today&apos;s Timeline</CardTitle>
+          <CardTitle>{translateUi("Today's Timeline")}</CardTitle>
           <div className="flex items-center gap-2">
             {onWalkIn && (
               <Button variant="secondary" size="sm" onClick={onWalkIn}>
                 <UtensilsCrossed className="h-3.5 w-3.5" />
-                Walk-in
-              </Button>
+                {translateUi("Walk-in")}</Button>
             )}
             <div className="flex gap-1">
               <Button variant="ghost" size="icon-sm" onClick={() => scroll(-1)}>
@@ -64,9 +66,9 @@ export function TodayTimeline({ bookings, onBookingClick, onWalkIn }: TodayTimel
                               key={b.documentId}
                               onClick={() => onBookingClick(b.documentId)}
                               className={`h-8 px-2 rounded-[var(--radius-sm)] text-[10px] font-medium truncate max-w-[80px] ${cfg.color} ${cfg.textColor} hover:opacity-80 transition-opacity cursor-pointer`}
-                              title={`${b.guest?.name ?? 'Walk-in'} - ${b.people}p`}
+                              title={translateUi("{{value0}} - {{value1}}p", { value0: b.guest?.name ?? translateUi("Walk-in"), value1: b.people })}
                             >
-                              {b.guest?.name?.split(' ')[0] ?? 'Walk-in'}
+                              {b.guest?.name?.split(' ')[0] ?? translateUi("Walk-in")}
                             </button>
                           )
                         })

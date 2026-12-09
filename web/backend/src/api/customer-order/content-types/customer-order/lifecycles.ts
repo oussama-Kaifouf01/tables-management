@@ -196,7 +196,7 @@ async function getOrderNtfySnapshot(documentId: string) {
         'updatedAt',
       ],
       populate: {
-        restaurant: { fields: ['documentId', 'name', 'slug'] },
+        restaurant: { fields: ['documentId', 'name', 'slug', 'languageCode'] },
         guest: true,
         preOrderItems: { populate: { menuItem: { fields: ['name', 'soldByWeight'] } } },
       },
@@ -206,6 +206,13 @@ async function getOrderNtfySnapshot(documentId: string) {
   }
 }
 
+function notificationText(order: any, en: string, it: string) {
+  return String(order.restaurant?.languageCode ?? '').split('-')[0] === 'it' ? it : en
+}
+function notificationStatus(order: any, status: string) {
+  const italian: Record<string, string> = { request: 'in attesa', approved: 'confermato', arrived: 'pronto', in_delivery: 'in consegna', left: 'completato', canceled: 'annullato', no_show: 'non presentato', seated: 'in corso', waitlist: "in lista d'attesa" }
+  return notificationText(order, status, italian[status] ?? status)
+}
 async function notifyOrderCreated(result: any) {
   if (!result?.documentId) return
   const order = await getOrderNtfySnapshot(result.documentId)
@@ -217,8 +224,8 @@ async function notifyOrderCreated(result: any) {
   )
   await notifyOrderEvent({
     eventType: 'order_created',
-    title: `New order - ${order.restaurant?.name ?? order.restaurant?.slug ?? 'restaurant'}`,
-    message: `${order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'} order created for ${order.guest?.name ?? 'Guest'}.`,
+    title: `${notificationText(order, "New order", "Nuovo ordine")} - ${order.restaurant?.name ?? order.restaurant?.slug ?? 'restaurant'}`,
+    message: notificationText(order, `${order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'} order created for ${order.guest?.name ?? 'Guest'}.`, `Ordine ${order.fulfillmentMethod === 'delivery' ? 'con consegna' : 'da ritirare'} creato per ${order.guest?.name ?? 'Ospite'}.`),
     restaurant: order.restaurant,
     orderDocumentId: order.documentId,
     priority: 'high',
@@ -251,8 +258,8 @@ async function notifyOrderStatusChanged(result: any, previousStatus: string | un
 
   await notifyOrderEvent({
     eventType: 'order_status_changed',
-    title: `Order ${order.status} - ${order.restaurant?.name ?? order.restaurant?.slug ?? 'restaurant'}`,
-    message: `Order ${order.documentId} changed from ${previousStatus} to ${order.status}.`,
+    title: `${notificationText(order, "Order", "Ordine")} ${notificationStatus(order, order.status)} - ${order.restaurant?.name ?? order.restaurant?.slug ?? 'restaurant'}`,
+    message: notificationText(order, `Order ${order.documentId} changed from ${previousStatus} to ${order.status}.`, `Ordine ${order.documentId}: da ${notificationStatus(order, previousStatus)} a ${notificationStatus(order, order.status)}.`),
     restaurant: order.restaurant,
     orderDocumentId: order.documentId,
     priority: order.status === 'canceled' ? 'high' : 'default',
@@ -341,7 +348,7 @@ async function dispatchPushForNewOrder(orderDocumentId: string) {
       .findOne({
         documentId: orderDocumentId,
         populate: {
-          restaurant: { fields: ['documentId', 'name', 'slug'] },
+          restaurant: { fields: ['documentId', 'name', 'slug', 'languageCode'] },
           guest: true,
           preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
         },
@@ -367,7 +374,7 @@ async function dispatchPushForNewOrder(orderDocumentId: string) {
       return
     }
 
-    const guestName = order.guest?.name ?? 'Guest'
+    const guestName = order.guest?.name ?? notificationText(order, 'Guest', 'Ospite')
     const itemCount = (order.preOrderItems ?? []).reduce(
       (sum: number, it: any) => sum + (it.quantity ?? 1),
       0,
@@ -381,11 +388,11 @@ async function dispatchPushForNewOrder(orderDocumentId: string) {
       originChannel === 'she_answers'
         ? 'via SheAnswers'
         : originChannel === 'admin_app'
-          ? 'via Admin app'
+          ? notificationText(order, 'via Admin app', 'dall’app amministrazione')
         : originChannel === 'website'
-          ? 'via Booking page'
+          ? notificationText(order, 'via Booking page', 'dalla pagina prenotazioni')
           : originChannel ?? ''
-    const title = `New ${fulfillmentLabel} order - ${guestName}${itemCount > 0 ? ` (${itemCount} items)` : ''}`
+    const title = notificationText(order, `New ${fulfillmentLabel} order - ${guestName}${itemCount > 0 ? ` (${itemCount} items)` : ''}`, `Nuovo ordine ${order.fulfillmentMethod === 'delivery' ? 'con consegna' : 'da ritirare'} - ${guestName}${itemCount > 0 ? ` (${itemCount} articoli)` : ''}`)
     const body = [order.comment, sourceLabel].filter(Boolean).join(' - ')
 
     const nativeSucceededPushTokenIds = new Set<string>()

@@ -10,6 +10,16 @@ import { clearCredentials, getDeviceId, loadCredentials, saveCredentials, type N
 const POS_URL = String(Constants.expoConfig?.extra?.posUrl ?? 'https://app.sheanswers.com/terminal.html')
 const POS_ORIGIN = new URL(POS_URL).origin
 
+const italianCopy: Record<string, string> = {
+  'Starting Ordevo POS…': 'Avvio di Ordevo POS…',
+  'POS is unavailable': 'POS non disponibile',
+  'Check this device’s connection. Saved offline data remains on the terminal.': 'Controlla la connessione del dispositivo. I dati salvati offline restano sul terminale.',
+  'Try again': 'Riprova',
+}
+function localize(text: string) {
+  const language = Intl.DateTimeFormat().resolvedOptions().locale.split('-')[0]
+  return language === 'it' ? italianCopy[text] ?? text : text
+}
 export default function App() {
   const webView = useRef<WebView>(null)
   const [deviceId, setDeviceId] = useState<string | null>(null)
@@ -41,16 +51,16 @@ export default function App() {
   }, [])
 
   if (!deviceId) {
-    return <View style={styles.center}><Text style={styles.message}>Starting Ordevo POS…</Text></View>
+    return <View style={styles.center}><Text style={styles.message}>{localize('Starting Ordevo POS…')}</Text></View>
   }
 
   if (loadError) {
     return (
       <View style={styles.center}>
-        <Text style={styles.title}>POS is unavailable</Text>
-        <Text style={styles.message}>Check this device’s connection. Saved offline data remains on the terminal.</Text>
+        <Text style={styles.title}>{localize('POS is unavailable')}</Text>
+        <Text style={styles.message}>{localize('Check this device’s connection. Saved offline data remains on the terminal.')}</Text>
         <TouchableOpacity style={styles.button} onPress={() => { setLoadError(false); webView.current?.reload() }}>
-          <Text style={styles.buttonText}>Try again</Text>
+          <Text style={styles.buttonText}>{localize('Try again')}</Text>
         </TouchableOpacity>
       </View>
     )

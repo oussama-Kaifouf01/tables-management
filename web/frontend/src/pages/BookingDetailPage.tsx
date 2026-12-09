@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -19,6 +20,8 @@ import { fadeInUp } from '@/lib/motion'
 import type { BookingStatus } from '@/lib/types/booking'
 
 export default function BookingDetailPage() {
+  useUiLanguage()
+
   const { id } = useParams()
   const navigate = useNavigate()
   const { data: resp, isLoading } = useBooking(id!)
@@ -56,30 +59,30 @@ export default function BookingDetailPage() {
         <div className="flex-1">
           <div className="flex items-center gap-3">
             <h1 className="font-display text-2xl font-bold text-[var(--color-text-primary)]">
-              {booking.guest?.name ?? 'Walk-in'}
+              {booking.guest?.name ?? translateUi("Walk-in")}
             </h1>
             <BookingStatusBadge status={booking.status} />
           </div>
           <p className="text-sm text-[var(--color-text-muted)] mt-0.5">
-            Created {formatRelative(booking.createdAt)}
+            {translateUi("Created")}{" "}{formatRelative(booking.createdAt)}
           </p>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => setShowEdit(true)}>Edit</Button>
+        <Button variant="ghost" size="sm" onClick={() => setShowEdit(true)}>{translateUi("Edit")}</Button>
       </div>
 
       <div className="space-y-4">
         {/* Booking Info */}
         <motion.div {...fadeInUp}>
           <Card>
-            <CardHeader><CardTitle>Booking Details</CardTitle></CardHeader>
+            <CardHeader><CardTitle>{translateUi("Booking Details")}</CardTitle></CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 gap-4 text-sm">
-                <div><span className="text-[var(--color-text-muted)]">Date</span><p className="font-medium">{formatDate(booking.date)}</p></div>
-                <div><span className="text-[var(--color-text-muted)]">Time</span><p className="font-medium">{booking.time}</p></div>
-                <div><span className="text-[var(--color-text-muted)]">Party Size</span><p className="font-medium">{booking.people} guests</p></div>
-                <div><span className="text-[var(--color-text-muted)]">Duration</span><p className="font-medium">{booking.duration} min</p></div>
-                <div><span className="text-[var(--color-text-muted)]">Source</span><p className="font-medium capitalize">{booking.source}</p></div>
-                <div><span className="text-[var(--color-text-muted)]">Tables</span><p className="font-medium">{booking.bookingTables?.map((bt) => bt.name).join(', ') || '—'}</p></div>
+                <div><span className="text-[var(--color-text-muted)]">{translateUi("Date")}</span><p className="font-medium">{formatDate(booking.date)}</p></div>
+                <div><span className="text-[var(--color-text-muted)]">{translateUi("Time")}</span><p className="font-medium">{booking.time}</p></div>
+                <div><span className="text-[var(--color-text-muted)]">{translateUi("Party Size")}</span><p className="font-medium">{booking.people} {" "}{translateUi("guests")}</p></div>
+                <div><span className="text-[var(--color-text-muted)]">{translateUi("Duration")}</span><p className="font-medium">{booking.duration} min</p></div>
+                <div><span className="text-[var(--color-text-muted)]">{translateUi("Source")}</span><p className="font-medium capitalize">{booking.source}</p></div>
+                <div><span className="text-[var(--color-text-muted)]">{translateUi("Tables")}</span><p className="font-medium">{booking.bookingTables?.map((bt) => bt.name).join(', ') || '—'}</p></div>
               </div>
             </CardContent>
           </Card>
@@ -88,11 +91,11 @@ export default function BookingDetailPage() {
         {/* Guest Info */}
         <motion.div {...fadeInUp}>
           <Card>
-            <CardHeader><CardTitle>Guest</CardTitle></CardHeader>
+            <CardHeader><CardTitle>{translateUi("Guest")}</CardTitle></CardHeader>
             <CardContent>
               <div className="text-sm space-y-2">
                 <p><span className="text-[var(--color-text-muted)]">Email:</span> {booking.guest.email || '—'}</p>
-                <p><span className="text-[var(--color-text-muted)]">Phone:</span> {booking.guest.phone || '—'}</p>
+                <p><span className="text-[var(--color-text-muted)]">{translateUi("Phone:")}</span> {booking.guest.phone || '—'}</p>
               </div>
             </CardContent>
           </Card>
@@ -102,21 +105,20 @@ export default function BookingDetailPage() {
         <motion.div {...fadeInUp}>
           <Card>
             <CardHeader className="flex-row items-center justify-between">
-              <CardTitle>Internal Note</CardTitle>
+              <CardTitle>{translateUi("Internal Note")}</CardTitle>
               <Button
                 size="sm"
                 variant="secondary"
                 loading={savingNote}
                 onClick={() => { setSavingNote(true); bookingActions.update(booking.documentId, { note }).finally(() => setSavingNote(false)) }}
               >
-                Save
-              </Button>
+                {translateUi("Save")}</Button>
             </CardHeader>
             <CardContent>
               <textarea
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Add internal note..."
+                placeholder={translateUi("Add internal note...")}
                 className="w-full h-20 bg-[var(--color-bg-elevated)] rounded-[var(--radius-md)] p-3 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] focus:outline-none focus:border-[var(--color-accent-amber)]/50 resize-none"
               />
             </CardContent>
@@ -126,7 +128,7 @@ export default function BookingDetailPage() {
         {/* Comments */}
         <motion.div {...fadeInUp}>
           <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare className="h-4 w-4" /> Comments</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare className="h-4 w-4" /> {" "}{translateUi("Comments")}</CardTitle></CardHeader>
             <CardContent>
               <div className="space-y-3 mb-4">
                 {(booking.comments ?? []).map((c) => (
@@ -148,7 +150,7 @@ export default function BookingDetailPage() {
                       createComment.mutate({ bookingDocumentId: booking.documentId, text: commentText.trim() }, { onSuccess: () => setCommentText('') })
                     }
                   }}
-                  placeholder="Add a comment..."
+                  placeholder={translateUi("Add a comment...")}
                   className="flex-1 h-9 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] focus:outline-none focus:border-[var(--color-accent-amber)]/50"
                 />
                 <Button
@@ -186,30 +188,27 @@ export default function BookingDetailPage() {
         {/* Danger Zone */}
         <motion.div {...fadeInUp}>
           <div className="border border-[var(--color-accent-red)]/20 rounded-[var(--radius-lg)] p-4">
-            <h4 className="text-sm font-medium text-[var(--color-accent-red)] mb-2">Danger Zone</h4>
+            <h4 className="text-sm font-medium text-[var(--color-accent-red)] mb-2">{translateUi("Danger Zone")}</h4>
             <Button variant="danger" size="sm" onClick={() => setShowDelete(true)}>
-              <Trash2 className="h-3.5 w-3.5" /> Delete Booking
-            </Button>
+              <Trash2 className="h-3.5 w-3.5" /> {" "}{translateUi("Delete Booking")}</Button>
           </div>
         </motion.div>
       </div>
 
       <BookingForm open={showEdit} onClose={() => setShowEdit(false)} booking={booking} />
 
-      <Modal open={showDelete} onClose={() => setShowDelete(false)} title="Delete Booking?" size="sm">
+      <Modal open={showDelete} onClose={() => setShowDelete(false)} title={translateUi("Delete Booking?")} size="sm">
         <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-          This action cannot be undone. The booking for {booking.guest?.name ?? 'Walk-in'} will be permanently removed.
-        </p>
+          {translateUi("This action cannot be undone. The booking for")}{" "}{booking.guest?.name ?? translateUi("Walk-in")} {" "}{translateUi("will be permanently removed.")}</p>
         <div className="flex gap-2 justify-end">
-          <Button variant="secondary" size="sm" onClick={() => setShowDelete(false)}>Cancel</Button>
+          <Button variant="secondary" size="sm" onClick={() => setShowDelete(false)}>{translateUi("Cancel")}</Button>
           <Button
             variant="danger"
             size="sm"
             loading={deleting}
             onClick={() => { setDeleting(true); bookingActions.remove(booking.documentId).then(() => navigate('/bookings')).finally(() => setDeleting(false)) }}
           >
-            Delete
-          </Button>
+            {translateUi("Delete")}</Button>
         </div>
       </Modal>
     </div>

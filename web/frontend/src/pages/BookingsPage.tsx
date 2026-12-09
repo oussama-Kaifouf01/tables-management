@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useMemo, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -30,6 +31,8 @@ const navBtn =
   'flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)] sm:h-7 sm:w-7 sm:rounded-[var(--radius-sm)]'
 
 export default function BookingsPage() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const {
     bookingsView: view, setBookingsView: setView,
@@ -157,8 +160,7 @@ export default function BookingsPage() {
         actions={
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={() => setShowWalkIn(true)}>
-              Walk-in
-            </Button>
+              {translateUi("Walk-in")}</Button>
             <Button onClick={() => setShowForm(true)}>
               <Plus className="h-4 w-4" /> {t('bookings.newBooking')}
             </Button>
@@ -216,7 +218,7 @@ export default function BookingsPage() {
         {/* ── Timeline: prev / date / next / Today ── */}
         {view === 'timeline' && (
           <div className="flex w-full min-w-0 items-center gap-1 sm:w-auto">
-            <button type="button" className={navBtn} onClick={() => setTimelineDate(subDays(timelineDate, 1))} aria-label="Previous day">
+            <button type="button" className={navBtn} onClick={() => setTimelineDate(subDays(timelineDate, 1))} aria-label={translateUi("Previous day")}>
               <ChevronLeft className="h-4 w-4" />
             </button>
             <div className="min-w-0 flex-1 sm:w-52 sm:flex-none">
@@ -225,7 +227,7 @@ export default function BookingsPage() {
                 onChange={(v) => setTimelineDate(new Date(v + 'T12:00:00'))}
               />
             </div>
-            <button type="button" className={navBtn} onClick={() => setTimelineDate(addDays(timelineDate, 1))} aria-label="Next day">
+            <button type="button" className={navBtn} onClick={() => setTimelineDate(addDays(timelineDate, 1))} aria-label={translateUi("Next day")}>
               <ChevronRight className="h-4 w-4" />
             </button>
             {!isToday(timelineDate) && (
@@ -243,13 +245,13 @@ export default function BookingsPage() {
         {/* ── Calendar: prev / Month Year / next ── */}
         {view === 'calendar' && (
           <div className="flex items-center gap-1">
-            <button type="button" className={navBtn} onClick={() => setCalendarMonth(startOfMonth(subMonths(calendarMonth, 1)))} aria-label="Previous month">
+            <button type="button" className={navBtn} onClick={() => setCalendarMonth(startOfMonth(subMonths(calendarMonth, 1)))} aria-label={translateUi("Previous month")}>
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="px-3 text-sm font-medium text-[var(--color-text-primary)] min-w-[120px] text-center">
               {format(calendarMonth, 'MMMM yyyy', { locale: getDateLocale() })}
             </span>
-            <button type="button" className={navBtn} onClick={() => setCalendarMonth(startOfMonth(addMonths(calendarMonth, 1)))} aria-label="Next month">
+            <button type="button" className={navBtn} onClick={() => setCalendarMonth(startOfMonth(addMonths(calendarMonth, 1)))} aria-label={translateUi("Next month")}>
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
@@ -408,7 +410,7 @@ export default function BookingsPage() {
                   )}
                   {overflow > 0 && (
                     <span className="pl-0.5 text-[0.6rem] text-[var(--color-text-muted)] sm:text-[0.65rem]">
-                      +{overflow}<span className="hidden sm:inline"> more</span>
+                      +{overflow}<span className="hidden sm:inline"> {" "}{translateUi("more")}</span>
                     </span>
                   )}
                 </button>

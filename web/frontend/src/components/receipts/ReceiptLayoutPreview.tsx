@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useMemo, useState } from 'react'
 import { Eye, Ruler } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -36,10 +37,14 @@ const money = (amount: number, currency: string) => {
 }
 
 function Rule({ strong = false }: { strong?: boolean }) {
+  useUiLanguage()
+
   return <div className={strong ? 'my-[2mm] border-t-[1.5px] border-black' : 'my-[1.4mm] border-t border-dashed border-black/70'} />
 }
 
 function PriceRow({ label, price, bold = false, indent = false }: { label: string; price: string; bold?: boolean; indent?: boolean }) {
+  useUiLanguage()
+
   return (
     <div className={`grid grid-cols-[1fr_auto] items-start gap-[1.5mm] ${bold ? 'font-bold' : ''}`}>
       <span className={indent ? 'pl-[2mm]' : ''}>{label}</span>
@@ -49,11 +54,13 @@ function PriceRow({ label, price, bold = false, indent = false }: { label: strin
 }
 
 function CompactKitchenReceipt({ restaurantName, currency }: { restaurantName: string; currency: string }) {
+  useUiLanguage()
+
   return (
     <>
       <div className="text-center text-[9px] font-bold uppercase tracking-tight">{restaurantName}</div>
-      <div className="mt-[2mm] text-center text-[13px] font-black">DELIVERY N: 33</div>
-      <div className="text-center text-[12px] font-black">FOR: 22:30</div>
+      <div className="mt-[2mm] text-center text-[13px] font-black">{translateUi("DELIVERY N: 33")}</div>
+      <div className="text-center text-[12px] font-black">{translateUi("FOR: 22:30")}</div>
       <div className="mt-[1mm] text-right text-[6px]">17.11.2026</div>
       <Rule />
       <div className="text-[9px] font-black">GHIRARDELLI</div>
@@ -93,6 +100,8 @@ function CompactKitchenReceipt({ restaurantName, currency }: { restaurantName: s
 }
 
 function CustomerDetailReceipt({ restaurantName, currency }: { restaurantName: string; currency: string }) {
+  useUiLanguage()
+
   return (
     <>
       <div className="text-center text-[10px] font-black">{restaurantName}</div>
@@ -121,6 +130,8 @@ function CustomerDetailReceipt({ restaurantName, currency }: { restaurantName: s
 }
 
 function LargeTextReceipt({ restaurantName, currency }: { restaurantName: string; currency: string }) {
+  useUiLanguage()
+
   return (
     <>
       <div className="text-[11px] font-black">{restaurantName}</div>
@@ -145,6 +156,8 @@ function LargeTextReceipt({ restaurantName, currency }: { restaurantName: string
 }
 
 function Barcode() {
+  useUiLanguage()
+
   return (
     <div className="mx-auto mt-[3mm] flex h-[7mm] w-[28mm] items-stretch justify-center gap-[0.45mm]">
       {[1, 3, 1, 2, 1, 4, 2, 1, 3, 1, 2, 4, 1, 2, 1, 3, 2, 1].map((width, index) => (
@@ -155,6 +168,8 @@ function Barcode() {
 }
 
 function QrPlaceholder() {
+  useUiLanguage()
+
   const cells = useMemo(() => Array.from({ length: 81 }, (_, index) => ((index * 17 + Math.floor(index / 9) * 7) % 11) < 5), [])
   return (
     <div className="mx-auto mt-[2mm] grid h-[12mm] w-[12mm] grid-cols-9 border border-black bg-white p-[0.5mm]">
@@ -164,6 +179,8 @@ function QrPlaceholder() {
 }
 
 export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) {
+  useUiLanguage()
+
   const backendLayouts = restaurant?.receiptLayouts?.length ? restaurant.receiptLayouts : DEFAULT_LAYOUTS
   const [savedLayouts, setSavedLayouts] = useState(backendLayouts)
   useEffect(() => setSavedLayouts(backendLayouts), [restaurant?.receiptLayouts])
@@ -188,13 +205,12 @@ export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) 
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Eye className="h-4 w-4 text-[var(--color-accent-amber)]" />
-          40mm receipt preview
-        </CardTitle>
+          {translateUi("40mm receipt preview")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-3 md:grid-cols-[1fr_auto]">
           <label className="space-y-1.5">
-            <span className="block text-sm font-medium text-[var(--color-text-secondary)]">Layout</span>
+            <span className="block text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Layout")}</span>
             <select
               value={selectedId}
               onChange={(event) => setSelectedId(event.target.value)}
@@ -205,43 +221,42 @@ export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) 
           </label>
           <label className="flex items-end gap-2 pb-2 text-sm text-[var(--color-text-secondary)]">
             <input type="checkbox" checked={magnified} onChange={event => setMagnified(event.target.checked)} />
-            Magnify 2×
-          </label>
+            {translateUi("Magnify 2×")}</label>
         </div>
         <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
           <label className="space-y-1 text-sm text-[var(--color-text-secondary)]">
-            <span>Layout name</span>
+            <span>{translateUi("Layout name")}</span>
             <input value={selected.name} onChange={event => setSavedLayouts(current => current.map(item => item.id === selected.id ? { ...item, name: event.target.value } : item))} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3" />
           </label>
           <label className="space-y-1 text-sm text-[var(--color-text-secondary)]">
-            <span>Content structure</span>
+            <span>{translateUi("Content structure")}</span>
             <select value={selected.template} onChange={event => setSavedLayouts(current => current.map(item => item.id === selected.id ? { ...item, template: event.target.value as ReceiptLayoutDefinition['template'] } : item))} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3">
-              <option value="classic">Classic customer</option>
-              <option value="category_grouped">Category grouped</option>
-              <option value="category_grouped_prices">Category grouped + prices</option>
-              <option value="large_text">Large text</option>
-              <option value="large_text_compact_prices">Compact + prices</option>
-              <option value="per_uncountable_qty">Quantity based</option>
-              <option value="fish_market">Fish market</option>
+              <option value="classic">{translateUi("Classic customer")}</option>
+              <option value="category_grouped">{translateUi("Category grouped")}</option>
+              <option value="category_grouped_prices">{translateUi("Category grouped + prices")}</option>
+              <option value="large_text">{translateUi("Large text")}</option>
+              <option value="large_text_compact_prices">{translateUi("Compact + prices")}</option>
+              <option value="per_uncountable_qty">{translateUi("Quantity based")}</option>
+              <option value="fish_market">{translateUi("Fish market")}</option>
             </select>
           </label>
           <button type="button" className="self-end rounded-[var(--radius-md)] border border-[var(--color-border-default)] px-4 py-2 text-sm" onClick={() => {
             const copy = { ...selected, id: `layout-${Date.now()}`, name: `${selected.name} copy`, config: { ...selected.config } }
             setSavedLayouts(current => [...current, copy])
             setSelectedId(copy.id)
-          }}>Duplicate layout</button>
+          }}>{translateUi("Duplicate layout")}</button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="space-y-1 text-sm text-[var(--color-text-secondary)]">
-            <span>Native composition</span>
+            <span>{translateUi("Native composition")}</span>
             <select
               value={selected.config.preset ?? 'default'}
               onChange={event => updateConfig('preset', event.target.value as 'default' | 'lamalfitana_style' | 'lamalfitana_exact')}
               className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3"
             >
-              <option value="default">Standard line renderer</option>
-              <option value="lamalfitana_style">L'Amalfitana style (generic)</option>
-              <option value="lamalfitana_exact">L'Amalfitana exact 384-dot</option>
+              <option value="default">{translateUi("Standard line renderer")}</option>
+              <option value="lamalfitana_style">{translateUi("L'Amalfitana style (generic)")}</option>
+              <option value="lamalfitana_exact">{translateUi("L'Amalfitana exact 384-dot")}</option>
             </select>
           </label>
           {([
@@ -258,15 +273,13 @@ export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) 
           ))}
           <label className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
             <input type="checkbox" checked={selected.config.showLogo} onChange={event => updateConfig('showLogo', event.target.checked)} />
-            Print restaurant logo
-          </label>
+            {translateUi("Print restaurant logo")}</label>
         </div>
 
         <div className="overflow-auto rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] bg-[#d8d4ca] p-6">
           <div className="mx-auto w-fit">
             <div className="mb-2 flex items-center justify-center gap-1 text-[10px] font-medium text-black/60">
-              <Ruler className="h-3 w-3" /> 40mm paper width
-            </div>
+              <Ruler className="h-3 w-3" /> {" "}{translateUi("40mm paper width")}</div>
             <div>
               <div
                 className="bg-[#fffef8] font-mono text-black shadow-xl"
@@ -286,11 +299,10 @@ export function ReceiptLayoutPreview({ restaurant }: ReceiptLayoutPreviewProps) 
           onClick={() => restaurant?.documentId && saveLayouts.mutate({ documentId: restaurant.documentId, receiptLayouts: savedLayouts, activeReceiptLayoutId: selectedId })}
           className="rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
         >
-          {saveLayouts.isPending ? 'Saving…' : 'Save layouts and device selection'}
+          {saveLayouts.isPending ? translateUi("Saving…") : translateUi("Save layouts and device selection")}
         </button>
         <p className="text-xs text-[var(--color-text-muted)]">
-          The receipt itself is rendered at 40mm. Magnification only affects the on-screen preview, not the saved or printed layout.
-        </p>
+          {translateUi("The receipt itself is rendered at 40mm. Magnification only affects the on-screen preview, not the saved or printed layout.")}</p>
       </CardContent>
     </Card>
   )

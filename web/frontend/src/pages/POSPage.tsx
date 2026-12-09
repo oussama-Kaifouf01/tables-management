@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useCallback, useEffect, useRef } from 'react'
 import { ShoppingCart, UtensilsCrossed, History, Maximize2, Minimize2, Printer, X, Download, LockKeyhole, WalletCards } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -32,9 +33,9 @@ function isInstalledPwa() {
 }
 
 const TABS = [
-  { key: 'tables' as const, label: 'Tables', icon: ShoppingCart },
+  { key: 'tables' as const, get label() { return translateUi("Tables") }, icon: ShoppingCart },
   { key: 'menu' as const, label: 'Menu', icon: UtensilsCrossed },
-  { key: 'reports' as const, label: 'History', icon: History },
+  { key: 'reports' as const, get label() { return translateUi("History") }, icon: History },
 ]
 
 const POS_MODE_LABEL = {
@@ -49,6 +50,8 @@ type POSPageProps = {
 }
 
 export default function POSPage({ shell = 'portal' }: POSPageProps) {
+  useUiLanguage()
+
   usePOSMenuSync()
   const fullscreenRootRef = useRef<HTMLDivElement>(null)
   const featurePOS = useAppStore((s) => s.featurePOS)
@@ -138,7 +141,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
 
   const installApp = useCallback(async () => {
     if (!installPrompt) {
-      toast.info('In Chromium, open the menu (⋮) and choose “Install Ordevo POS” or “Install page as app”.')
+      toast.info(translateUi("In Chromium, open the menu (⋮) and choose “Install Ordevo POS” or “Install page as app”."))
       return
     }
     await installPrompt.prompt()
@@ -153,45 +156,40 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
       variant="secondary"
       size="sm"
       onClick={exitFullscreen}
-      aria-label="Exit POS fullscreen"
-      title="Exit fullscreen"
+      aria-label={translateUi("Exit POS fullscreen")}
+      title={translateUi("Exit fullscreen")}
     >
       <Minimize2 className="h-4 w-4" />
-      Exit fullscreen
-    </Button>
+      {translateUi("Exit fullscreen")}</Button>
   ) : (
     <Button
       variant="secondary"
       size="sm"
       onClick={enterFullscreen}
-      aria-label="Enter POS fullscreen"
-      title="Enter fullscreen"
+      aria-label={translateUi("Enter POS fullscreen")}
+      title={translateUi("Enter fullscreen")}
     >
       <Maximize2 className="h-4 w-4" />
-      Fullscreen
-    </Button>
+      {translateUi("Fullscreen")}</Button>
   )
 
   const terminalHeaderActions = (
     <>
       {!appInstalled && (
-        <Button variant="secondary" size="sm" onClick={installApp} aria-label="Install Ordevo POS on this device">
+        <Button variant="secondary" size="sm" onClick={installApp} aria-label={translateUi("Install Ordevo POS on this device")}>
           <Download className="h-4 w-4" />
-          Install
-        </Button>
+          {translateUi("Install")}</Button>
       )}
-      {hasPOSPermission('history.view') && <Button variant="secondary" size="sm" onClick={() => setPosTab('reports')} aria-label="Open today's order history">
+      {hasPOSPermission('history.view') && <Button variant="secondary" size="sm" onClick={() => setPosTab('reports')} aria-label={translateUi("Open today's order history")}>
         <History className="h-4 w-4" />
-        History
-      </Button>}
-      {hasPOSPermission('expenses.create') && <Button variant="secondary" size="sm" onClick={() => setExpenseOpen(true)} aria-label="Record an expense"><WalletCards className="h-4 w-4"/>Expense</Button>}
-      {hasPOSPermission('printer.configure') && <Button variant="secondary" size="sm" onClick={() => setPrinterOpen(true)} aria-label="Configure receipt printer">
+        {translateUi("History")}</Button>}
+      {hasPOSPermission('expenses.create') && <Button variant="secondary" size="sm" onClick={() => setExpenseOpen(true)} aria-label={translateUi("Record an expense")}><WalletCards className="h-4 w-4"/>{translateUi("Expense")}</Button>}
+      {hasPOSPermission('printer.configure') && <Button variant="secondary" size="sm" onClick={() => setPrinterOpen(true)} aria-label={translateUi("Configure receipt printer")}>
         <Printer className="h-4 w-4" />
-        Printer
-      </Button>}
-      {hasPOSPermission('print_queue.manage') && <Button variant="secondary" size="sm" onClick={() => setPrintQueueOpen(true)} aria-label={`${unresolvedPrintJobs} unresolved print jobs`}>
+        {translateUi("Printer")}</Button>}
+      {hasPOSPermission('print_queue.manage') && <Button variant="secondary" size="sm" onClick={() => setPrintQueueOpen(true)} aria-label={translateUi("{{value0}} unresolved print jobs", { value0: unresolvedPrintJobs })}>
         <Printer className="h-4 w-4" />
-        Queue{unresolvedPrintJobs > 0 ? ` (${unresolvedPrintJobs})` : ''}
+        {translateUi("Queue")}{unresolvedPrintJobs > 0 ? ` (${unresolvedPrintJobs})` : ''}
       </Button>}
       {fullscreenButton}
     </>
@@ -231,7 +229,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   if (!featurePOS) {
     return (
       <div className="flex h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] min-h-0 flex-col overflow-hidden md:h-[calc(100dvh-7rem)]">
-        <PageHeader title="Menu" description="Manage categories and items" />
+        <PageHeader title="Menu" description={translateUi("Manage categories and items")} />
         <div className="min-h-0 flex-1 overflow-hidden">
           <POSMenuView />
         </div>
@@ -258,14 +256,14 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
       <POSRemoteCommandWorker />
       {!posFullscreen && !terminalActive && (
         <PageHeader
-          title="POS System"
-          description={isStandalone ? 'Counter sales, menu, and reports' : 'Table orders, menu, and reports'}
+          title={translateUi("POS System")}
+          description={isStandalone ? translateUi("Counter sales, menu, and reports") : translateUi("Table orders, menu, and reports")}
           actions={
             <>
               <span className="rounded-full border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">
                 {POS_MODE_LABEL[posMode]}
               </span>
-              {hasPOSPermission('expenses.create') && <Button variant="secondary" size="sm" onClick={() => setExpenseOpen(true)}><WalletCards className="h-4 w-4"/>Expense</Button>}
+              {hasPOSPermission('expenses.create') && <Button variant="secondary" size="sm" onClick={() => setExpenseOpen(true)}><WalletCards className="h-4 w-4"/>{translateUi("Expense")}</Button>}
               {!isStandalone && fullscreenButton}
             </>
           }
@@ -276,10 +274,10 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
         <div className="flex min-h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
-              {isStandalone ? 'Standalone POS' : 'POS System'}
+              {isStandalone ? translateUi("Standalone POS") : translateUi("POS System")}
             </p>
             <p className="text-xs text-[var(--color-text-muted)]">
-              {isStandalone && posTab === 'tables' ? 'Counter terminal' : POS_MODE_LABEL[posMode]}
+              {isStandalone && posTab === 'tables' ? translateUi("Counter terminal") : POS_MODE_LABEL[posMode]}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -327,21 +325,21 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
         {renderTabContent()}
         {posTab === 'tables' && !daySessionQuery.isLoading && dayStatus !== 'open' && (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-[var(--color-bg-base)]/95 p-6">
-            <div className="max-w-md text-center"><LockKeyhole className="mx-auto h-12 w-12 text-[var(--color-accent-amber)]" /><h2 className="mt-4 text-xl font-bold text-[var(--color-text-primary)]">POS day {dayStatus === 'closed' ? 'closed' : 'not started'}</h2><p className="mt-2 text-sm text-[var(--color-text-secondary)]">New orders are blocked. Start a new business day to reset numbering, or reopen the closed day to continue its sequence.</p><Button className="mt-5" onClick={() => setPosTab('reports')}>Open day controls</Button></div>
+            <div className="max-w-md text-center"><LockKeyhole className="mx-auto h-12 w-12 text-[var(--color-accent-amber)]" /><h2 className="mt-4 text-xl font-bold text-[var(--color-text-primary)]">{translateUi("POS day")}{" "}{dayStatus === 'closed' ? translateUi("closed") : translateUi("not started")}</h2><p className="mt-2 text-sm text-[var(--color-text-secondary)]">{translateUi("New orders are blocked. Start a new business day to reset numbering, or reopen the closed day to continue its sequence.")}</p><Button className="mt-5" onClick={() => setPosTab('reports')}>{translateUi("Open day controls")}</Button></div>
           </div>
         )}
         {posTab === 'tables' && (!hasPOSPermission('orders.create') || !hasPOSPermission('orders.edit')) && (
           <div className="absolute inset-0 z-40 flex items-center justify-center bg-[var(--color-bg-base)]/95 p-6">
-            <div className="max-w-md text-center"><LockKeyhole className="mx-auto h-12 w-12 text-[var(--color-accent-amber)]"/><h2 className="mt-4 text-xl font-bold">Order entry restricted</h2><p className="mt-2 text-sm text-[var(--color-text-secondary)]">This POS permission profile does not allow the current cashier to create and edit orders.</p></div>
+            <div className="max-w-md text-center"><LockKeyhole className="mx-auto h-12 w-12 text-[var(--color-accent-amber)]"/><h2 className="mt-4 text-xl font-bold">{translateUi("Order entry restricted")}</h2><p className="mt-2 text-sm text-[var(--color-text-secondary)]">{translateUi("This POS permission profile does not allow the current cashier to create and edit orders.")}</p></div>
           </div>
         )}
       </div>
       {printerOpen && (
-        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label="Receipt printer setup">
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-3" role="dialog" aria-modal="true" aria-label={translateUi("Receipt printer setup")}>
           <div className="max-h-[94dvh] w-full max-w-5xl overflow-y-auto rounded-[var(--radius-xl)] bg-[var(--color-bg-base)] p-4 shadow-2xl sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <div><h2 className="text-lg font-bold">Connect this POS printer</h2><p className="text-xs text-[var(--color-text-muted)]">Saved only on this enrolled terminal. No admin login is required.</p></div>
-              <Button variant="secondary" size="sm" onClick={() => setPrinterOpen(false)} aria-label="Close printer setup"><X className="h-4 w-4" /></Button>
+              <div><h2 className="text-lg font-bold">{translateUi("Connect this POS printer")}</h2><p className="text-xs text-[var(--color-text-muted)]">{translateUi("Saved only on this enrolled terminal. No admin login is required.")}</p></div>
+              <Button variant="secondary" size="sm" onClick={() => setPrinterOpen(false)} aria-label={translateUi("Close printer setup")}><X className="h-4 w-4" /></Button>
             </div>
             <PrinterSetupCard restaurant={restaurant ?? { name: 'Restaurant' }} />
           </div>

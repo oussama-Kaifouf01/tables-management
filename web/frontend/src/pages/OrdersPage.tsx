@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -37,10 +38,10 @@ import { toast } from 'sonner'
 type OrderSourceFilter = 'all' | 'she_answers' | 'admin_app' | 'manual'
 
 const SOURCE_OPTIONS: Array<{ value: OrderSourceFilter; label: string }> = [
-  { value: 'all', label: 'All sources' },
-  { value: 'she_answers', label: 'SheAnswers AI' },
-  { value: 'admin_app', label: 'Admin app' },
-  { value: 'manual', label: 'Manual' },
+  { value: 'all', get label() { return translateUi("All sources") } },
+  { value: 'she_answers', get label() { return translateUi("SheAnswers AI") } },
+  { value: 'admin_app', get label() { return translateUi("Admin app") } },
+  { value: 'manual', get label() { return translateUi("Manual") } },
 ]
 
 const STATUS_LABELS: Record<string, string> = {
@@ -172,6 +173,8 @@ function ConversationDrawer({
   order: CustomerOrder | null
   onClose: () => void
 }) {
+  useUiLanguage()
+
   useBodyScrollLock(!!conversationId && !!order)
   const { data: detail, isLoading, isError } = useSheAnswersConversation(conversationId)
   const successful =
@@ -199,16 +202,16 @@ function ConversationDrawer({
             <div className="flex shrink-0 items-center justify-between border-b border-[var(--color-border-subtle)] px-4 py-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
-                  {order.guest?.name ?? 'Guest'}
+                  {order.guest?.name ?? translateUi("Guest")}
                 </p>
                 <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
-                  <span>{order.date} at {order.time}</span>
+                  <span>{order.date} {" "}{translateUi("at")}{" "}{order.time}</span>
                   {detail && (
                     <>
                       <span>|</span>
                       <span>{Math.round(detail.call_duration_secs ?? 0)}s</span>
                       <span className={successful ? 'text-green-500' : 'text-red-500'}>
-                        {successful ? 'Successful' : 'Unsuccessful'}
+                        {successful ? translateUi("Successful") : translateUi("Unsuccessful")}
                       </span>
                     </>
                   )}
@@ -217,7 +220,7 @@ function ConversationDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close conversation"
+                aria-label={translateUi("Close conversation")}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
               >
                 <X className="h-4 w-4" />
@@ -230,23 +233,19 @@ function ConversationDrawer({
               </div>
             ) : isError ? (
               <div className="p-4 text-sm text-[var(--color-text-muted)]">
-                Conversation could not be loaded.
-              </div>
+                {translateUi("Conversation could not be loaded.")}</div>
             ) : (
               <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain p-4">
                 <div className="mb-4 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                    Order created by SheAnswers
-                  </p>
+                    {translateUi("Order created by SheAnswers")}</p>
                   <p className="mt-1 text-sm text-[var(--color-text-primary)]">
-                    {order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'} order
-                    {order.internalId ? ` #${order.internalId}` : ''}
+                    {order.fulfillmentMethod === 'delivery' ? translateUi("Delivery") : translateUi("Pickup")} {" "}{translateUi("order")}{order.internalId ? ` #${order.internalId}` : ''}
                   </p>
                 </div>
 
                 <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Conversation
-                </p>
+                  {translateUi("Conversation")}</p>
                 {detail?.transcript?.length ? (
                   <div className="space-y-3">
                     {detail.transcript.map((msg, index) => (
@@ -265,7 +264,7 @@ function ConversationDrawer({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-[var(--color-text-muted)]">No transcript available.</p>
+                  <p className="text-sm text-[var(--color-text-muted)]">{translateUi("No transcript available.")}</p>
                 )}
               </div>
             )}
@@ -291,6 +290,8 @@ function OrderRow({
   callerId: string | null
   onOpenConversation: (order: CustomerOrder, conversationId: string) => void
 }) {
+  useUiLanguage()
+
   const total = orderTotal(order, items)
   const count = itemCount(items)
   const [refundPending, setRefundPending] = useState(false)
@@ -304,7 +305,7 @@ function OrderRow({
 
   const refundStripeOrder = async () => {
     const amountLabel = formatMoney(remainingRefund, order.paymentCurrency ?? currency)
-    if (!window.confirm(`Refund ${amountLabel} to this customer?`)) return
+    if (!window.confirm(translateUi("Refund {{value0}} to this customer?", { value0: amountLabel }))) return
     setRefundPending(true)
     try {
       const response = await strapiPost<{ paymentStatus?: string; refundStatus?: string }>(
@@ -313,12 +314,12 @@ function OrderRow({
       )
       if (response.data?.paymentStatus) setLocalPaymentStatus(response.data.paymentStatus as CustomerOrder['paymentStatus'])
       if (response.data?.refundStatus === 'succeeded') {
-        toast.success('Stripe refund completed')
+        toast.success(translateUi("Stripe refund completed"))
       } else {
-        toast.success('Refund submitted to Stripe')
+        toast.success(translateUi("Refund submitted to Stripe"))
       }
     } catch (error: any) {
-      toast.error(error?.message ?? 'Could not refund this payment')
+      toast.error(error?.message ?? translateUi("Could not refund this payment"))
     } finally {
       setRefundPending(false)
     }
@@ -330,35 +331,35 @@ function OrderRow({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
-              {order.guest?.name ?? 'Guest'}
+              {order.guest?.name ?? translateUi("Guest")}
             </p>
             {sourceBadge(order.source)}
             {statusBadge(order.status)}
             {order.paymentMethod === 'card' && (
               <span className="inline-flex items-center rounded-full border border-[var(--color-border-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-muted)]">
-                {(order.paymentProvider ?? 'card').replace(/_/g, ' ')} · {paymentStatus ?? 'pending'}
+                {(order.paymentProvider ?? 'card').replace(/_/g, ' ')} · {paymentStatus ?? translateUi("pending")}
               </span>
             )}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-[var(--color-text-muted)]">
             <span className="inline-flex items-center gap-1">
               <Clock className="h-3.5 w-3.5" />
-              {order.asap ? 'ASAP' : order.time}
+              {order.asap ? translateUi("ASAP") : order.time}
             </span>
             <span className="inline-flex items-center gap-1">
               {order.fulfillmentMethod === 'delivery' ? <Truck className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
-              {order.fulfillmentMethod === 'delivery' ? 'Delivery' : 'Pickup'}
+              {order.fulfillmentMethod === 'delivery' ? translateUi("Delivery") : translateUi("Pickup")}
             </span>
             {!!order.metadata?.sheAnswersCall && (
               <span className="inline-flex items-center gap-1.5 text-sm font-bold">
                 <Phone className="h-4 w-4" />
-                Caller ID: {callerId ?? 'Unavailable'}
+                {translateUi("Caller ID:")}{" "}{callerId ?? translateUi("Unavailable")}
               </span>
             )}
             {order.guest?.phone && (
               <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--color-accent-amber)]/40 bg-[var(--color-accent-amber-dim)] px-2.5 py-1 text-sm font-bold text-[var(--color-text-primary)]">
                 <Phone className="h-4 w-4 text-[var(--color-accent-amber)]" />
-                {order.metadata?.sheAnswersCall ? 'Contact: ' : ''}{order.guest.phone}
+                {order.metadata?.sheAnswersCall ? translateUi("Contact: ") : ''}{order.guest.phone}
               </span>
             )}
           </div>
@@ -375,11 +376,11 @@ function OrderRow({
             {formatMoney(total, currency)}
           </p>
           <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-            {count} item{count === 1 ? '' : 's'}
+            {count} {" "}{translateUi("item")}{count === 1 ? '' : 's'}
           </p>
           {order.createdAt && (
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              Created {formatDistanceToNow(parseISO(order.createdAt), { addSuffix: true })}
+              {translateUi("Created")}{" "}{formatDistanceToNow(parseISO(order.createdAt), { addSuffix: true })}
             </p>
           )}
         </div>
@@ -388,15 +389,14 @@ function OrderRow({
           {order.source === 'she_answers' && conversationId ? (
             <Button size="sm" variant="secondary" onClick={() => onOpenConversation(order, conversationId)}>
               <Bot className="h-3.5 w-3.5" />
-              Conversation
-            </Button>
+              {translateUi("Conversation")}</Button>
           ) : order.source === 'she_answers' ? (
-            <span className="text-xs text-[var(--color-text-muted)]">Conversation pending</span>
+            <span className="text-xs text-[var(--color-text-muted)]">{translateUi("Conversation pending")}</span>
           ) : null}
           {canRefundStripePayment && (
             <Button size="sm" variant="secondary" disabled={refundPending} loading={refundPending} onClick={refundStripeOrder}>
               {!refundPending && <RotateCcw className="h-3.5 w-3.5" />}
-              Refund {formatMoney(remainingRefund, order.paymentCurrency ?? currency)}
+              {translateUi("Refund")}{" "}{formatMoney(remainingRefund, order.paymentCurrency ?? currency)}
             </Button>
           )}
         </div>
@@ -410,7 +410,7 @@ function OrderRow({
                 <span className="min-w-0 truncate text-[var(--color-text-secondary)]">
                   <span className="font-semibold text-[var(--color-text-primary)]">{item.weightGrams != null ? formatWeight(item.weightGrams) : `${item.quantity}x`}</span>
                   {' '}
-                  {item.menuItem?.name ?? 'Item'}
+                  {item.menuItem?.name ?? translateUi("Item")}
                 </span>
                 <span className="shrink-0 text-[var(--color-text-muted)]">
                   {formatMoney(orderItemTotal(item), currency)}
@@ -419,8 +419,7 @@ function OrderRow({
             ))}
             {items.length > 6 && (
               <div className="rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] px-3 py-2 text-xs text-[var(--color-text-muted)]">
-                +{items.length - 6} more
-              </div>
+                +{items.length - 6} {" "}{translateUi("more")}</div>
             )}
           </div>
         </div>
@@ -430,6 +429,8 @@ function OrderRow({
 }
 
 export default function OrdersPage() {
+  useUiLanguage()
+
   const restaurantId = useAppStore((s) => s.restaurantId)
   const featureSheAnswers = useAppStore((s) => s.featureSheAnswers)
   const [selectedDate, setSelectedDate] = useState(todayISO())
@@ -583,13 +584,12 @@ export default function OrdersPage() {
   return (
     <div className="min-w-0">
       <PageHeader
-        title="Orders"
-        description={`${dateLabel(selectedDate)} order flow across SheAnswers, admin app, and manual channels.`}
+        title={translateUi("Orders")}
+        description={translateUi("{{value0}} order flow across SheAnswers, admin app, and manual channels.", { value0: dateLabel(selectedDate) })}
         actions={
           <Button variant="secondary" size="sm" onClick={handleToday}>
             <CalendarDays className="h-4 w-4" />
-            Today
-          </Button>
+            {translateUi("Today")}</Button>
         }
       />
 
@@ -604,7 +604,7 @@ export default function OrdersPage() {
           />
         </div>
         <Select
-          aria-label="Source"
+          aria-label={translateUi("Source")}
           value={sourceFilter}
           onChange={(event) => setSourceFilter(event.target.value as OrderSourceFilter)}
           options={SOURCE_OPTIONS}
@@ -614,14 +614,13 @@ export default function OrdersPage() {
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search name, phone, email, reference..."
+            placeholder={translateUi("Search name, phone, email, reference...")}
             className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 pl-9 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-accent-amber)]/50 focus:outline-none"
           />
         </div>
         <div className="flex h-10 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 text-xs text-[var(--color-text-muted)]">
           {refreshing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-          Live
-        </div>
+          {translateUi("Live")}</div>
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -640,17 +639,15 @@ export default function OrdersPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-16 text-sm text-[var(--color-text-muted)]">
-          Loading orders...
-        </div>
+          {translateUi("Loading orders...")}</div>
       ) : filteredOrders.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border-subtle)] py-20 text-center">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--color-bg-elevated)]">
             <SlidersHorizontal className="h-7 w-7 text-[var(--color-text-muted)]" />
           </div>
-          <p className="font-semibold text-[var(--color-text-primary)]">No orders found</p>
+          <p className="font-semibold text-[var(--color-text-primary)]">{translateUi("No orders found")}</p>
           <p className="mt-1 max-w-xs text-sm text-[var(--color-text-muted)]">
-            Change the date, source, or search to see more orders.
-          </p>
+            {translateUi("Change the date, source, or search to see more orders.")}</p>
         </div>
       ) : (
         <div className="space-y-3">

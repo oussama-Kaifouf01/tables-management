@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useMutation } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { strapiPost, strapiPut, strapiDelete } from '@/lib/strapi'
@@ -36,8 +37,8 @@ export function useCreateOpeningHour() {
       if (oh?.documentId) await db.openingHours.put(oh)
       return resp
     },
-    onSuccess: () => toast.success('Opening hour created'),
-    onError: () => toast.error('Failed to create opening hour'),
+    onSuccess: () => toast.success(translateUi("Opening hour created")),
+    onError: () => toast.error(translateUi("Failed to create opening hour")),
   })
 }
 
@@ -49,8 +50,8 @@ export function useUpdateOpeningHour() {
       if (oh?.documentId) await db.openingHours.put(oh)
       return resp
     },
-    onSuccess: () => toast.success('Opening hour updated'),
-    onError: () => toast.error('Failed to update opening hour'),
+    onSuccess: () => toast.success(translateUi("Opening hour updated")),
+    onError: () => toast.error(translateUi("Failed to update opening hour")),
   })
 }
 
@@ -61,8 +62,8 @@ export function useDeleteOpeningHour() {
       await db.openingHours.delete(documentId)
       return result
     },
-    onSuccess: () => toast.success('Opening hour deleted'),
-    onError: () => toast.error('Failed to delete opening hour'),
+    onSuccess: () => toast.success(translateUi("Opening hour deleted")),
+    onError: () => toast.error(translateUi("Failed to delete opening hour")),
   })
 }
 
@@ -126,7 +127,7 @@ export function useCopyOpeningHoursFromSchedule() {
 
       return createdHours
     },
-    onSuccess: () => toast.success('Opening hours copied'),
-    onError: () => toast.error('Failed to copy opening hours'),
+    onSuccess: () => toast.success(translateUi("Opening hours copied")),
+    onError: () => toast.error(translateUi("Failed to copy opening hours")),
   })
 }

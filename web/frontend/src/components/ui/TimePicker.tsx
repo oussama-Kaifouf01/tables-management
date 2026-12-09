@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { Clock } from 'lucide-react'
@@ -21,6 +22,8 @@ function parseTime(value: string): [number, number] {
 }
 
 export function TimePicker({ value, onChange, label, error, minuteStep = 15, isHourDisabled }: TimePickerProps) {
+  useUiLanguage()
+
   const [open, setOpen] = useState(false)
   const [pos, setPos] = useState({ top: 0, left: 0, width: 140 })
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -185,7 +188,7 @@ export function TimePicker({ value, onChange, label, error, minuteStep = 15, isH
       >
         <Clock className="h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
         <span className={display ? 'text-[var(--color-text-primary)] font-medium tabular-nums' : 'text-[var(--color-text-muted)]'}>
-          {display ?? 'Select time'}
+          {display ?? translateUi("Select time")}
         </span>
       </button>
       {error && <p className="text-xs text-[var(--color-accent-red)]">{error}</p>}

@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -16,8 +17,8 @@ export interface POSRestaurantPreferences {
 }
 
 export const DEFAULT_POS_ORDER_TYPE_OPTIONS: POSOrderTypeOption[] = [
-  { key: 'dine_in', label: 'À table', enabled: true },
-  { key: 'takeaway', label: 'Emporté', enabled: true },
+  { key: 'dine_in', get label() { return translateUi("À table") }, enabled: true },
+  { key: 'takeaway', get label() { return translateUi("Emporté") }, enabled: true },
   { key: 'glovo', label: 'Glovo', enabled: true },
 ]
 

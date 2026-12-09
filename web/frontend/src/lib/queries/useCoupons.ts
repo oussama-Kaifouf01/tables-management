@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { strapiDelete, strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
@@ -69,9 +70,9 @@ export function useCreateCoupon() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['coupons', restaurantId] })
-      toast.success('Coupon created')
+      toast.success(translateUi("Coupon created"))
     },
-    onError: (error: Error) => toast.error(error.message || 'Failed to create coupon'),
+    onError: (error: Error) => toast.error(error.message || translateUi("Failed to create coupon")),
   })
 }
 
@@ -83,9 +84,9 @@ export function useUpdateCoupon() {
       strapiPut<Coupon>(`/api/pos/coupons/${documentId}`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['coupons', restaurantId] })
-      toast.success('Coupon updated')
+      toast.success(translateUi("Coupon updated"))
     },
-    onError: (error: Error) => toast.error(error.message || 'Failed to update coupon'),
+    onError: (error: Error) => toast.error(error.message || translateUi("Failed to update coupon")),
   })
 }
 
@@ -96,8 +97,8 @@ export function useDeleteCoupon() {
     mutationFn: (documentId: string) => strapiDelete(`/api/pos/coupons/${documentId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['coupons', restaurantId] })
-      toast.success('Coupon deleted')
+      toast.success(translateUi("Coupon deleted"))
     },
-    onError: () => toast.error('Failed to delete coupon'),
+    onError: () => toast.error(translateUi("Failed to delete coupon")),
   })
 }

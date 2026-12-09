@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useMemo, memo, useCallback } from 'react'
 import { Search, Plus, Minus, FileText, X, ChevronLeft } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
@@ -41,6 +42,8 @@ const ItemTile = memo(function ItemTile({
   money:    (amount: number) => string
   onTap:    (item: MenuItem) => void
 }) {
+  useUiLanguage()
+
   return (
     <button
       disabled={!item.isAvailable}
@@ -75,13 +78,13 @@ const ItemTile = memo(function ItemTile({
               {money(item.activePromotion.regularPrice)}
             </span>
             <span className="rounded-full bg-[var(--color-accent-amber)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-accent-amber)]">
-              {item.activePromotion.label || 'Promo'}
+              {item.activePromotion.label || translateUi("Promo")}
             </span>
           </>
         )}
       </p>
       {!item.isAvailable && (
-        <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">Unavailable</p>
+        <p className="text-[10px] text-[var(--color-text-muted)] mt-0.5">{translateUi("Unavailable")}</p>
       )}
     </button>
   )
@@ -124,6 +127,8 @@ function OptionPicker({
   onConfirm:        () => void
   onCancel:         () => void
 }) {
+  useUiLanguage()
+
   const variantDelta  = variant?.priceDelta ?? 0
   const modDelta      = Object.values(modifiers).reduce((s, m) => s + m.priceDelta, 0)
   const baseUnitPrice = item.basePrice + variantDelta
@@ -143,8 +148,7 @@ function OptionPicker({
           onClick={onCancel}
           className="flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)] mb-2"
         >
-          <ChevronLeft className="h-3.5 w-3.5" /> Back to cart
-        </button>
+          <ChevronLeft className="h-3.5 w-3.5" /> {" "}{translateUi("Back to cart")}</button>
         <p className="text-sm font-semibold text-[var(--color-text-primary)] leading-tight">{item.name}</p>
         <p className="text-base font-bold text-[var(--color-accent-amber)] mt-0.5">
           {money(unitPrice * qty)}{item.soldByWeight ? ` · ${weightGrams} g` : ''}
@@ -158,7 +162,7 @@ function OptionPicker({
         {hasVariants && (
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">
-              Choose option <span className="text-[var(--color-accent-amber)]">*</span>
+              {translateUi("Choose option")}{" "}<span className="text-[var(--color-accent-amber)]">*</span>
             </p>
             <div className="space-y-1">
               {item.variants.map((v) => (
@@ -191,8 +195,7 @@ function OptionPicker({
         {hasModifiers && (
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">
-              Extras (optional)
-            </p>
+              {translateUi("Extras (optional)")}</p>
             <div className="space-y-1">
               {item.modifiers.map((m) => {
                 const checked = !!modifiers[m.documentId]
@@ -231,12 +234,11 @@ function OptionPicker({
         {/* Note */}
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">
-            Item note
-          </p>
+            {translateUi("Item note")}</p>
           <POSVisualKeyboardField
             value={notes}
             onChange={onNotesChange}
-            placeholder="e.g. no onions, allergies…"
+            placeholder={translateUi("e.g. no onions, allergies…")}
             multiline
             rows={2}
             inputClassName="text-xs"
@@ -245,7 +247,7 @@ function OptionPicker({
 
         {item.soldByWeight && (
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">Weight · {money(baseUnitPrice)}/kg</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">{translateUi("Weight ·")}{" "}{money(baseUnitPrice)}/kg</p>
             <div className="flex items-center gap-2">
               <POSVisualNumpadField value={weightInput} onChange={onWeightInputChange} mode="decimal" className="min-w-0 flex-1" />
               <div className="flex rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] p-1">
@@ -256,8 +258,7 @@ function OptionPicker({
         )}
         {!item.soldByWeight && <div>
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--color-text-muted)] mb-1.5">
-            Quantity
-          </p>
+            {translateUi("Quantity")}</p>
           <div className="flex items-start gap-3">
             <button
               onClick={() => onQtyChange(Math.max(1, qty - 1))}
@@ -287,8 +288,7 @@ function OptionPicker({
       <div className="shrink-0 px-3 py-2.5 border-t border-[var(--color-border-subtle)] space-y-1.5">
         {variantMissing && (
           <p className="text-[11px] text-[var(--color-accent-amber)] text-center">
-            Please choose an option above
-          </p>
+            {translateUi("Please choose an option above")}</p>
         )}
         <Button
           className="w-full"
@@ -296,7 +296,7 @@ function OptionPicker({
           disabled={variantMissing}
           onClick={onConfirm}
         >
-          Add {qty > 1 ? `×${qty} ` : ''}— {money(unitPrice * qty)}
+          {translateUi("Add")}{" "}{qty > 1 ? `×${qty} ` : ''}— {money(unitPrice * qty)}
         </Button>
       </div>
     </div>
@@ -322,6 +322,8 @@ function CartPanel({
   onSubmit:     () => void
   submitting:   boolean
 }) {
+  useUiLanguage()
+
   const [expandedNote, setExpandedNote] = useState<string | null>(null)
 
   const lines       = Array.from(cart.values())
@@ -333,16 +335,14 @@ function CartPanel({
       {/* Header */}
       <div className="shrink-0 px-3 py-2.5 border-b border-[var(--color-border-subtle)]">
         <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wider">
-          Order summary
-        </p>
+          {translateUi("Order summary")}</p>
       </div>
 
       {/* Lines */}
       <div className="flex-1 overflow-y-auto py-1">
         {lines.length === 0 ? (
           <div className="flex items-center justify-center h-full text-xs text-[var(--color-text-muted)] text-center px-4">
-            Tap an item to add it
-          </div>
+            {translateUi("Tap an item to add it")}</div>
         ) : (
           lines.map((line) => (
             <div key={line.key} className="px-2 py-2 border-b border-[var(--color-border-subtle)]/40 last:border-0">
@@ -388,7 +388,7 @@ function CartPanel({
                           ? 'text-[var(--color-accent-amber)]'
                           : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]',
                       ].join(' ')}
-                      title="Add note"
+                      title={translateUi("Add note")}
                     >
                       <FileText className="h-3 w-3" />
                     </button>
@@ -422,7 +422,7 @@ function CartPanel({
                     <POSVisualKeyboardField
                       value={line.notes}
                       onChange={(value) => onUpdateNote(line.key, value)}
-                      placeholder="e.g. no onions…"
+                      placeholder={translateUi("e.g. no onions…")}
                       className="mt-1"
                       inputClassName="px-2 py-1 text-xs"
                     />
@@ -437,7 +437,7 @@ function CartPanel({
       {/* Total row */}
       <div className="shrink-0 border-t border-[var(--color-border-subtle)] px-3 py-2 flex justify-between items-center">
         <span className="text-xs text-[var(--color-text-muted)]">
-          {totalItems > 0 ? `${totalItems} item${totalItems !== 1 ? 's' : ''}` : 'No items'}
+          {totalItems > 0 ? translateUi("{{value0}} item{{value1}}", { value0: totalItems, value1: totalItems !== 1 ? 's' : '' }) : translateUi("No items")}
         </span>
         <span className="text-sm font-bold text-[var(--color-text-primary)]">
           {money(totalAmount)}
@@ -453,8 +453,7 @@ function CartPanel({
           loading={submitting}
           onClick={onSubmit}
         >
-          Add to order
-        </Button>
+          {translateUi("Add to order")}</Button>
       </div>
     </div>
   )
@@ -469,6 +468,8 @@ interface Props {
 }
 
 export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
+  useUiLanguage()
+
   const currency = usePOSCurrency()
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
@@ -624,7 +625,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <Modal open={open} onClose={handleClose} title="Add Items" size="xl" className="max-h-[90vh]">
+    <Modal open={open} onClose={handleClose} title={translateUi("Add Items")} size="xl" className="max-h-[90vh]">
       <div className="-mx-4 -mb-[calc(1rem+env(safe-area-inset-bottom))] flex min-h-0 flex-1 flex-col divide-y divide-[var(--color-border-subtle)] sm:-mx-6 sm:-mb-6 md:flex-row md:divide-x md:divide-y-0">
 
         {/* ── Column 1: Categories ─────────────────────────────────────────── */}
@@ -642,8 +643,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
                   : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-elevated)]/50',
               ].join(' ')}
             >
-              All items
-            </button>
+              {translateUi("All items")}</button>
             {catsLoading
               ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} variant="text" className="mx-2 my-1" />)
               : categories.map((cat: any) => (
@@ -675,7 +675,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
               <POSVisualKeyboardField
                 value={search}
                 onChange={setSearch}
-                placeholder="Search items and categories…"
+                placeholder={translateUi("Search items and categories…")}
                 inputClassName="h-8 pl-8 pr-3 text-xs"
               />
             </div>
@@ -688,7 +688,7 @@ export function MenuItemPickerModal({ open, onClose, orderDocumentId }: Props) {
                 {Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} variant="rectangular" height={72} />)}
               </div>
             ) : filteredItems.length === 0 ? (
-              <p className="text-xs text-[var(--color-text-muted)] text-center py-8">No items found.</p>
+              <p className="text-xs text-[var(--color-text-muted)] text-center py-8">{translateUi("No items found.")}</p>
             ) : (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {filteredItems.map((item) => (

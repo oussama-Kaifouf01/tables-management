@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { create } from 'zustand'
 
 interface SyncProgressStore {
@@ -13,7 +14,7 @@ export const useSyncProgressStore = create<SyncProgressStore>((set) => ({
   syncing: false,
   progress: 0,
   label: '',
-  start: () => set({ syncing: true, progress: 0, label: 'Syncing…' }),
+  start: () => set({ syncing: true, progress: 0, get label() { return translateUi("Syncing…") } }),
   setProgress: (p, label) => set({ progress: p, label }),
   done: () => set({ syncing: false, progress: 100 }),
 }))

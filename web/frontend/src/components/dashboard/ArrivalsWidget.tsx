@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useMemo, useState } from 'react'
 import { X, Clock } from 'lucide-react'
 import { format, parseISO, isAfter, isBefore, subMinutes, addMinutes } from 'date-fns'
@@ -10,6 +11,8 @@ interface Props {
 }
 
 export function ArrivalsWidget({ todayBookings }: Props) {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const updateStatus = useUpdateBookingStatus()
   const [dismissed, setDismissed] = useState<Set<string>>(new Set())
@@ -53,7 +56,7 @@ export function ArrivalsWidget({ todayBookings }: Props) {
             <div key={b.documentId} className="p-3 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">{b.guest?.name ?? 'Walk-in'}</p>
+                  <p className="text-sm font-medium text-[var(--color-text-primary)] truncate">{b.guest?.name ?? translateUi("Walk-in")}</p>
                   <p className="text-xs text-[var(--color-text-muted)]">
                     {b.time} · {t('arrivals.guest', { count: b.people })}
                   </p>

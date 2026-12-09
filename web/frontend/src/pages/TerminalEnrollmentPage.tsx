@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useMemo, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Hand, MonitorSmartphone, MousePointer2, RefreshCw } from 'lucide-react'
@@ -33,11 +34,13 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   })
   const json = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(json?.error?.message ?? 'Device enrollment failed')
+  if (!response.ok) throw new Error(json?.error?.message ?? translateUi("Device enrollment failed"))
   return json.data as T
 }
 
 export default function TerminalEnrollmentPage() {
+  useUiLanguage()
+
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -61,7 +64,7 @@ export default function TerminalEnrollmentPage() {
       })
       setEnrollment(data)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not start pairing')
+      setError(cause instanceof Error ? cause.message : translateUi("Could not start pairing"))
     } finally {
       setLoading(false)
     }
@@ -79,7 +82,7 @@ export default function TerminalEnrollmentPage() {
         })
         if (result.status === 'expired') {
           window.clearInterval(timer)
-          setError('Pairing code expired. Generate a new code.')
+          setError(translateUi("Pairing code expired. Generate a new code."))
           return
         }
         if (result.status !== 'approved') return
@@ -94,7 +97,7 @@ export default function TerminalEnrollmentPage() {
         window.location.reload()
       } catch (cause) {
         window.clearInterval(timer)
-        setError(cause instanceof Error ? cause.message : 'Pairing failed')
+        setError(cause instanceof Error ? cause.message : translateUi("Pairing failed"))
       }
     }, 3000)
     return () => window.clearInterval(timer)
@@ -104,17 +107,16 @@ export default function TerminalEnrollmentPage() {
     <main className="flex min-h-dvh items-center justify-center bg-[var(--color-bg-base)] p-6">
       <section className="w-full max-w-xl rounded-[var(--radius-xl)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-8 text-center shadow-2xl">
         <MonitorSmartphone className="mx-auto h-10 w-10 text-[var(--color-accent-amber)]" />
-        <h1 className="mt-4 font-display text-2xl font-bold text-[var(--color-text-primary)]">Pair this POS</h1>
+        <h1 className="mt-4 font-display text-2xl font-bold text-[var(--color-text-primary)]">{translateUi("Pair this POS")}</h1>
         <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-          Link this device to an existing POS from POS management or Ordevo Network using the code or QR below.
-        </p>
+          {translateUi("Link this device to an existing POS from POS management or Ordevo Network using the code or QR below.")}</p>
 
         <fieldset className="mt-6">
-          <legend className="text-sm font-semibold text-[var(--color-text-primary)]">How will this terminal be used?</legend>
+          <legend className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("How will this terminal be used?")}</legend>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {([
-              { mode: 'touchscreen' as POSInputMode, label: 'Touchscreen', description: 'Larger controls, no hover actions', icon: Hand },
-              { mode: 'laptop' as POSInputMode, label: 'Mouse', description: 'Compact controls with hover', icon: MousePointer2 },
+              { mode: 'touchscreen' as POSInputMode, get label() { return translateUi("Touchscreen") }, get description() { return translateUi("Larger controls, no hover actions") }, icon: Hand },
+              { mode: 'laptop' as POSInputMode, label: 'Mouse', get description() { return translateUi("Compact controls with hover") }, icon: MousePointer2 },
             ]).map(({ mode, label, description, icon: Icon }) => (
               <button
                 key={mode}
@@ -137,7 +139,7 @@ export default function TerminalEnrollmentPage() {
           <div className="mt-6 grid items-center gap-6 sm:grid-cols-[1fr_auto]">
             <div>
               <p className="font-mono text-5xl font-bold tracking-[0.18em] text-[var(--color-text-primary)]">{enrollment.code}</p>
-              <p className="mt-3 text-xs text-[var(--color-text-muted)]">One-time code · expires in about {Math.ceil(expiresIn / 60)} minutes</p>
+              <p className="mt-3 text-xs text-[var(--color-text-muted)]">{translateUi("One-time code · expires in about")}{" "}{Math.ceil(expiresIn / 60)} {" "}{translateUi("minutes")}</p>
             </div>
             <div className="mx-auto rounded-xl bg-white p-3">
               <QRCodeSVG value={enrollment.qrPayload} size={150} level="M" />
@@ -148,8 +150,7 @@ export default function TerminalEnrollmentPage() {
         {error && <p className="mt-6 rounded-lg bg-red-500/10 p-3 text-sm text-red-400">{error}</p>}
         <Button className="mt-6" variant="secondary" onClick={() => void begin()} loading={loading}>
           <RefreshCw className="h-4 w-4" />
-          Generate new code
-        </Button>
+          {translateUi("Generate new code")}</Button>
       </section>
     </main>
   )

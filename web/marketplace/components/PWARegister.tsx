@@ -1,4 +1,5 @@
 'use client'
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 
 import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
@@ -73,6 +74,8 @@ function markDismissed(path: string) {
 }
 
 function PWAInstallPrompt() {
+  useUiLanguage()
+
   const pathname = usePathname()
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null)
   const [installPath, setInstallPath] = useState<string | null>(null)
@@ -186,22 +189,19 @@ function PWAInstallPrompt() {
             <Download className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold">Install {restaurantName}</p>
+            <p className="text-sm font-bold">{translateUi("Install")}{" "}{restaurantName}</p>
             <p className="mt-1 text-xs leading-5 text-gray-600">
-              Open this restaurant directly from your home screen for faster ordering.
-            </p>
+              {translateUi("Open this restaurant directly from your home screen for faster ordering.")}</p>
 
             {showIosHelp && !installEvent ? (
               <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-gray-700">
                 <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1">
                   <Share className="h-3.5 w-3.5" />
-                  Share
-                </span>
-                <span className="text-gray-400">then</span>
+                  {translateUi("Share")}</span>
+                <span className="text-gray-400">{translateUi("then")}</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1">
                   <SquarePlus className="h-3.5 w-3.5" />
-                  Add to Home Screen
-                </span>
+                  {translateUi("Add to Home Screen")}</span>
               </div>
             ) : (
               <button
@@ -209,14 +209,13 @@ function PWAInstallPrompt() {
                 onClick={install}
                 className="mt-3 inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-accent-amber)] px-4 text-sm font-bold text-[#1a1714]"
               >
-                Install app
-              </button>
+                {translateUi("Install app")}</button>
             )}
           </div>
           <button
             type="button"
             onClick={hide}
-            aria-label="Dismiss install prompt"
+            aria-label={translateUi("Dismiss install prompt")}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-500"
           >
             <X className="h-4 w-4" />
@@ -228,6 +227,8 @@ function PWAInstallPrompt() {
 }
 
 export function PWARegister() {
+  useUiLanguage()
+
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null)
   const [updateReady, setUpdateReady] = useState(false)
   const [dismissedUpdate, setDismissedUpdate] = useState(false)
@@ -309,22 +310,20 @@ export function PWARegister() {
                 <RefreshCw className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-bold">App update available</p>
+                <p className="text-sm font-bold">{translateUi("App update available")}</p>
                 <p className="mt-1 text-xs leading-5 text-gray-600">
-                  Reload to use the latest menu, checkout, and app icon updates.
-                </p>
+                  {translateUi("Reload to use the latest menu, checkout, and app icon updates.")}</p>
                 <button
                   type="button"
                   onClick={reloadApp}
                   className="mt-3 inline-flex h-10 items-center justify-center rounded-xl bg-[var(--color-accent-amber)] px-4 text-sm font-bold text-[#1a1714]"
                 >
-                  Load update
-                </button>
+                  {translateUi("Load update")}</button>
               </div>
               <button
                 type="button"
                 onClick={() => setDismissedUpdate(true)}
-                aria-label="Dismiss app update"
+                aria-label={translateUi("Dismiss app update")}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-500"
               >
                 <X className="h-4 w-4" />

@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -27,6 +28,8 @@ type LoginPageProps = {
 }
 
 export default function LoginPage({ redirectTo = '/dashboard', allowRegistration = true }: LoginPageProps) {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const { login, register: registerUser, isAuthenticated, isLoading } = useAuth()
   const [mode, setMode] = useState<'login' | 'register'>('login')
@@ -137,7 +140,7 @@ export default function LoginPage({ redirectTo = '/dashboard', allowRegistration
                 <Input
                   label={t('auth.password')}
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
+                  placeholder={translateUi("Enter your password")}
                   error={loginForm.formState.errors.password?.message}
                   {...loginForm.register('password')}
                 />
@@ -166,7 +169,7 @@ export default function LoginPage({ redirectTo = '/dashboard', allowRegistration
                 <Input
                   label={t('auth.password')}
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Min 6 characters"
+                  placeholder={translateUi("Min 6 characters")}
                   error={registerForm.formState.errors.password?.message}
                   {...registerForm.register('password')}
                 />
@@ -181,7 +184,7 @@ export default function LoginPage({ redirectTo = '/dashboard', allowRegistration
               <Input
                 label={t('auth.confirmPassword')}
                 type="password"
-                placeholder="Re-enter your password"
+                placeholder={translateUi("Re-enter your password")}
                 error={(registerForm.formState.errors as any).confirmPassword?.message}
                 {...registerForm.register('confirmPassword')}
               />

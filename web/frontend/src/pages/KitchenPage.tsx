@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useEffect, useCallback } from 'react'
 import { format, formatDistanceToNow, parseISO } from 'date-fns'
 import { usePOSOrders, useUpdateOrderItemStatus } from '@/lib/queries/usePOS'
@@ -55,6 +56,8 @@ function OrderTicket({
   onItemClick: (item: POSOrderItem) => void
   updating:    Set<string>
 }) {
+  useUiLanguage()
+
   const kitchenItems = (order.orderItems ?? []).filter(
     (i) => i.status !== 'voided' && i.status !== 'served' && i.status !== 'pending',
   )
@@ -69,7 +72,7 @@ function OrderTicket({
             {order.table?.name ?? '—'}
           </span>
           {order.covers && (
-            <span className="text-xs text-zinc-400">{order.covers} covers</span>
+            <span className="text-xs text-zinc-400">{order.covers} {" "}{translateUi("covers")}</span>
           )}
         </div>
         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${ticketAgeBadgeStyle(order.openedAt)}`}>
@@ -80,7 +83,7 @@ function OrderTicket({
       {/* Items */}
       <div className="flex-1 p-3 space-y-1.5">
         {kitchenItems.length === 0 ? (
-          <p className="text-xs text-zinc-600 text-center py-4">No items</p>
+          <p className="text-xs text-zinc-600 text-center py-4">{translateUi("No items")}</p>
         ) : (
           kitchenItems.map((item) => {
             const next = ITEM_STATUS_NEXT[item.status as POSItemStatus]
@@ -122,7 +125,7 @@ function OrderTicket({
                     </span>
                     {next && (
                       <span className="text-[10px] opacity-50">
-                        tap → {ITEM_STATUS_LABEL[next]}
+                        {translateUi("tap →")}{" "}{ITEM_STATUS_LABEL[next]}
                       </span>
                     )}
                   </div>
@@ -136,7 +139,7 @@ function OrderTicket({
       {/* All ready banner */}
       {allReady && (
         <div className="shrink-0 px-4 py-2.5 bg-green-500/10 border-t border-green-500/30 text-center">
-          <span className="text-sm font-bold text-green-400">✓ All ready — notify server</span>
+          <span className="text-sm font-bold text-green-400">{translateUi("✓ All ready — notify server")}</span>
         </div>
       )}
     </div>
@@ -146,6 +149,8 @@ function OrderTicket({
 // ── Kitchen page ───────────────────────────────────────────────────────────────
 
 export default function KitchenPage() {
+  useUiLanguage()
+
   const today = format(new Date(), 'yyyy-MM-dd')
   const [now, setNow] = useState(new Date())
   const [updatingIds, setUpdatingIds] = useState<Set<string>>(new Set())
@@ -188,13 +193,13 @@ export default function KitchenPage() {
       {/* Top bar */}
       <div className="shrink-0 flex items-center justify-between px-6 py-3 bg-zinc-900 border-b border-zinc-800">
         <div className="flex items-center gap-3">
-          <span className="text-lg font-bold tracking-tight">Kitchen Display</span>
+          <span className="text-lg font-bold tracking-tight">{translateUi("Kitchen Display")}</span>
           <span className="text-xs text-zinc-500 bg-zinc-800 px-2 py-0.5 rounded-full">
-            {activeOrders.length} active order{activeOrders.length !== 1 ? 's' : ''}
+            {activeOrders.length} {" "}{translateUi("active order")}{activeOrders.length !== 1 ? 's' : ''}
           </span>
         </div>
         <div className="flex items-center gap-4 text-sm text-zinc-400">
-          <span className="text-xs">Updated {lastUpdate}</span>
+          <span className="text-xs">{translateUi("Updated")}{" "}{lastUpdate}</span>
           <span className="font-mono text-base text-white font-bold tabular-nums">
             {format(now, 'HH:mm:ss')}
           </span>
@@ -209,7 +214,7 @@ export default function KitchenPage() {
             <span className="text-xs text-zinc-400">{ITEM_STATUS_LABEL[s]}</span>
           </div>
         ))}
-        <span className="text-xs text-zinc-600 ml-2">Tap item to advance status</span>
+        <span className="text-xs text-zinc-600 ml-2">{translateUi("Tap item to advance status")}</span>
       </div>
 
       {/* Order grid */}
@@ -217,8 +222,8 @@ export default function KitchenPage() {
         {activeOrders.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full gap-4 text-center">
             <div className="text-6xl">🍽️</div>
-            <p className="text-xl font-semibold text-zinc-400">No orders in kitchen</p>
-            <p className="text-sm text-zinc-600">Orders appear here when sent from the POS terminal</p>
+            <p className="text-xl font-semibold text-zinc-400">{translateUi("No orders in kitchen")}</p>
+            <p className="text-sm text-zinc-600">{translateUi("Orders appear here when sent from the POS terminal")}</p>
           </div>
         ) : (
           <div className="grid gap-4"

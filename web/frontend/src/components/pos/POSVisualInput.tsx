@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useState } from 'react'
 import { Delete } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -57,6 +58,8 @@ export function POSVisualNumpad({
   quickValues?: { label: string; value: string }[]
   className?: string
 }) {
+  useUiLanguage()
+
   const keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', mode === 'decimal' ? '.' : '00', '0', 'backspace']
 
   return (
@@ -88,7 +91,7 @@ export function POSVisualNumpad({
               onChange(appendNumberToken(value, key, mode, allowNegative))
             }}
             className="flex h-10 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-sm font-bold text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-default)] active:scale-[0.98]"
-            aria-label={key === 'backspace' ? 'Delete last digit' : `Enter ${key}`}
+            aria-label={key === 'backspace' ? translateUi("Delete last digit") : translateUi("Enter {{value0}}", { value0: key })}
           >
             {key === 'backspace' ? <Delete className="h-4 w-4" /> : key}
           </button>
@@ -112,8 +115,7 @@ export function POSVisualNumpad({
             !allowNegative && 'col-span-2',
           )}
         >
-          Clear
-        </button>
+          {translateUi("Clear")}</button>
       </div>
     </div>
   )
@@ -142,6 +144,8 @@ export function POSVisualNumpadField({
   className?: string
   inputClassName?: string
 }) {
+  useUiLanguage()
+
   const [open, setOpen] = useState(false)
   const inputMode = usePOSPreferencesStore((state) => state.inputMode)
 
@@ -179,14 +183,14 @@ export function POSVisualNumpadField({
         {prefix && <span className="text-xs font-semibold text-[var(--color-text-muted)]">{prefix}</span>}
         <span className="ml-auto font-mono text-base">{value || placeholder}</span>
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title={label || 'Enter number'} size="full" className="h-[100dvh] rounded-none sm:h-[min(760px,94dvh)] sm:max-w-3xl">
+      <Modal open={open} onClose={() => setOpen(false)} title={label || translateUi("Enter number")} size="full" className="h-[100dvh] rounded-none sm:h-[min(760px,94dvh)] sm:max-w-3xl">
         <div className="mx-auto flex h-full max-w-2xl flex-col gap-4">
           <div className="flex min-h-16 items-center justify-end rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-5 font-mono text-3xl font-bold text-[var(--color-text-primary)]">
             {prefix && <span className="mr-auto text-base text-[var(--color-text-muted)]">{prefix}</span>}
             {value || placeholder}
           </div>
           <POSVisualNumpad value={value} onChange={(next) => onChange(cleanNumberInput(next, mode, allowNegative))} mode={mode} allowNegative={allowNegative} quickValues={quickValues} className="flex-1 [&_button]:min-h-12 sm:[&_button]:min-h-14" />
-          <button type="button" onClick={() => setOpen(false)} className="min-h-14 rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-6 text-base font-bold text-black">Done</button>
+          <button type="button" onClick={() => setOpen(false)} className="min-h-14 rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-6 text-base font-bold text-black">{translateUi("Done")}</button>
         </div>
       </Modal>
     </div>
@@ -202,6 +206,8 @@ export function POSVisualKeyboard({
   onChange: (value: string) => void
   className?: string
 }) {
+  useUiLanguage()
+
   const [shift, setShift] = useState(false)
 
   function insert(token: string) {
@@ -209,7 +215,7 @@ export function POSVisualKeyboard({
   }
 
   return (
-    <div className={cn('space-y-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-2', className)} aria-label="Visual keyboard">
+    <div className={cn('space-y-1.5 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-base)] p-2', className)} aria-label={translateUi("Visual keyboard")}>
       {KEYBOARD_ROWS.map((row) => (
         <div key={row.join('')} className="flex gap-1.5">
           {row.map((key) => (
@@ -235,19 +241,17 @@ export function POSVisualKeyboard({
               : 'border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)]',
           )}
         >
-          Shift
-        </button>
+          {translateUi("Shift")}</button>
         <button
           type="button"
           onClick={() => onChange(`${value} `)}
           className="flex h-8 flex-[2] items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-xs font-semibold text-[var(--color-text-primary)] transition-colors hover:border-[var(--color-border-default)]"
         >
-          Space
-        </button>
+          {translateUi("Space")}</button>
         <button
           type="button"
           onClick={() => onChange(value.slice(0, -1))}
-          aria-label="Delete last character"
+          aria-label={translateUi("Delete last character")}
           className="flex h-8 flex-1 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]"
         >
           <Delete className="h-3.5 w-3.5" />
@@ -257,8 +261,7 @@ export function POSVisualKeyboard({
           onClick={() => onChange('')}
           className="flex h-8 flex-1 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-xs font-semibold text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-border-default)] hover:text-[var(--color-text-primary)]"
         >
-          Clear
-        </button>
+          {translateUi("Clear")}</button>
       </div>
     </div>
   )
@@ -285,6 +288,8 @@ export function POSVisualKeyboardField({
   inputClassName?: string
   autoOpen?: boolean
 }) {
+  useUiLanguage()
+
   const [open, setOpen] = useState(false)
   const inputMode = usePOSPreferencesStore((state) => state.inputMode)
   useEffect(() => {
@@ -320,13 +325,13 @@ export function POSVisualKeyboardField({
         />
       )}
       {inputMode === 'touchscreen' && (
-        <Modal open={open} onClose={() => setOpen(false)} title={label || placeholder || 'Enter text'} size="full" className="h-[100dvh] rounded-none sm:h-[min(760px,94dvh)] sm:max-w-6xl">
+        <Modal open={open} onClose={() => setOpen(false)} title={label || placeholder || translateUi("Enter text")} size="full" className="h-[100dvh] rounded-none sm:h-[min(760px,94dvh)] sm:max-w-6xl">
           <div className="flex h-full flex-col gap-4">
             <div className="min-h-20 max-h-36 overflow-y-auto whitespace-pre-wrap rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] p-4 text-xl text-[var(--color-text-primary)]">
               {value || <span className="text-[var(--color-text-muted)]">{placeholder}</span>}
             </div>
             <POSVisualKeyboard value={value} onChange={onChange} className="flex-1 [&_button]:min-h-11 sm:[&_button]:min-h-14 sm:[&_button]:text-base" />
-            <button type="button" onClick={() => setOpen(false)} className="min-h-14 rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-6 text-base font-bold text-black">Done</button>
+            <button type="button" onClick={() => setOpen(false)} className="min-h-14 rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-6 text-base font-bold text-black">{translateUi("Done")}</button>
           </div>
         </Modal>
       )}

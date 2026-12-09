@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useCallback } from 'react'
 import { format } from 'date-fns'
 import { X, UtensilsCrossed, Users, Phone, LayoutGrid, Map } from 'lucide-react'
@@ -20,6 +21,8 @@ function MiniMapArea({ area, occupiedIds, selectedIds, shakingId, onTableClick }
   area: Area; occupiedIds: Set<string>; selectedIds: Set<string>
   shakingId: string | null; onTableClick: (id: string) => void
 }) {
+  useUiLanguage()
+
   const tables = area.tables?.filter((t) => !t.deleted && t.metadata) ?? []
   if (tables.length === 0) return null
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
@@ -71,6 +74,8 @@ interface WalkInModalProps {
 }
 
 export function WalkInModal({ open, onClose, defaultTableIds }: WalkInModalProps) {
+  useUiLanguage()
+
   useBodyScrollLock(open)
   const bookingActions = useBookingActions()
   const createBookingTable = useCreateBookingTable()
@@ -188,17 +193,16 @@ export function WalkInModal({ open, onClose, defaultTableIds }: WalkInModalProps
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-semibold uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/25">
-                Walk-in
-              </span>
+                {translateUi("Walk-in")}</span>
             </div>
-            <h2 className="text-base font-semibold text-[var(--color-text-primary)] mt-1">New Walk-in</h2>
+            <h2 className="text-base font-semibold text-[var(--color-text-primary)] mt-1">{translateUi("New Walk-in")}</h2>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
               {format(now, 'EEE d MMM')} · {timeStr} · 2h
             </p>
           </div>
           <button
             onClick={() => { if (!submitting) onClose() }}
-            aria-label="Close walk-in form"
+            aria-label={translateUi("Close walk-in form")}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
           >
             <X className="h-5 w-5" />
@@ -209,8 +213,7 @@ export function WalkInModal({ open, onClose, defaultTableIds }: WalkInModalProps
           {/* Party size */}
           <div>
             <label className="block text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider mb-2">
-              <Users className="inline h-3 w-3 mr-1" />Guests
-            </label>
+              <Users className="inline h-3 w-3 mr-1" />{translateUi("Guests")}</label>
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -235,17 +238,17 @@ export function WalkInModal({ open, onClose, defaultTableIds }: WalkInModalProps
           {/* Optional guest info */}
           <div className="space-y-2">
             <label className="block text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider">
-              Guest <span className="normal-case font-normal">(optional)</span>
+              {translateUi("Guest")}{" "}<span className="normal-case font-normal">{translateUi("(optional)")}</span>
             </label>
             <Input
-              placeholder="Name"
+              placeholder={translateUi("Name")}
               value={guestName}
               onChange={(e) => setGuestName(e.target.value)}
             />
             <div className="relative">
               <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
               <Input
-                placeholder="Phone"
+                placeholder={translateUi("Phone")}
                 value={guestPhone}
                 onChange={(e) => setGuestPhone(e.target.value)}
                 className="pl-8"
@@ -262,11 +265,9 @@ export function WalkInModal({ open, onClose, defaultTableIds }: WalkInModalProps
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider">
                     <UtensilsCrossed className="inline h-3 w-3 mr-1" />
-                    Assign Table
-                    {selectedTableIds.size > 0 && (
+                    {translateUi("Assign Table")}{selectedTableIds.size > 0 && (
                       <span className="ml-2 text-[var(--color-accent-amber)] normal-case font-normal">
-                        {selectedTableIds.size} selected
-                      </span>
+                        {selectedTableIds.size} {" "}{translateUi("selected")}</span>
                     )}
                   </label>
                   {hasPositionData && (
@@ -277,16 +278,14 @@ export function WalkInModal({ open, onClose, defaultTableIds }: WalkInModalProps
                             ? 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] shadow-sm'
                             : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
                         }`}>
-                        <LayoutGrid className="h-3 w-3" />List
-                      </button>
+                        <LayoutGrid className="h-3 w-3" />{translateUi("List")}</button>
                       <button type="button" onClick={() => setTableView('map')}
                         className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${
                           tableView === 'map'
                             ? 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] shadow-sm'
                             : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
                         }`}>
-                        <Map className="h-3 w-3" />Map
-                      </button>
+                        <Map className="h-3 w-3" />{translateUi("Map")}</button>
                     </div>
                   )}
                 </div>
@@ -361,8 +360,7 @@ export function WalkInModal({ open, onClose, defaultTableIds }: WalkInModalProps
             loading={submitting}
             disabled={submitting}
           >
-            Create Walk-in
-          </Button>
+            {translateUi("Create Walk-in")}</Button>
         </div>
       </motion.div>
     </div>

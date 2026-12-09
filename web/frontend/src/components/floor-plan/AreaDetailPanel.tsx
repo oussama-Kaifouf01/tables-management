@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Trash2, Plus, UtensilsCrossed, Link2 } from 'lucide-react'
@@ -20,6 +21,8 @@ interface AreaDetailPanelProps {
 }
 
 export function AreaDetailPanel({ area, combinations, onClose, onAddTable }: AreaDetailPanelProps) {
+  useUiLanguage()
+
   const { selectArea } = useFloorPlanStore()
   const updateArea = useUpdateArea()
   const deleteArea = useDeleteArea()
@@ -76,8 +79,7 @@ export function AreaDetailPanel({ area, combinations, onClose, onAddTable }: Are
           >
             <div className="flex items-center justify-between p-4 border-b border-[var(--color-border-subtle)]">
               <h3 className="font-display font-semibold text-[var(--color-text-primary)]">
-                Area Details
-              </h3>
+                {translateUi("Area Details")}</h3>
               <button
                 onClick={handleClose}
                 className="p-1 rounded-[var(--radius-sm)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)] transition-colors"
@@ -92,7 +94,7 @@ export function AreaDetailPanel({ area, combinations, onClose, onAddTable }: Are
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Area name"
+                  placeholder={translateUi("Area name")}
                 />
                 <Button
                   variant="secondary"
@@ -102,22 +104,21 @@ export function AreaDetailPanel({ area, combinations, onClose, onAddTable }: Are
                   disabled={name === area.name}
                   className="shrink-0"
                 >
-                  Rename
-                </Button>
+                  {translateUi("Rename")}</Button>
               </div>
 
               {/* Tables list */}
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="text-sm font-medium text-[var(--color-text-secondary)]">
-                    Tables ({tables.length})
+                    {translateUi("Tables (")}{tables.length})
                   </h4>
                   <Button variant="ghost" size="icon-sm" onClick={() => onAddTable(area.id)}>
                     <Plus className="h-3.5 w-3.5" />
                   </Button>
                 </div>
                 {tables.length === 0 ? (
-                  <p className="text-xs text-[var(--color-text-muted)] py-3 text-center">No tables in this area</p>
+                  <p className="text-xs text-[var(--color-text-muted)] py-3 text-center">{translateUi("No tables in this area")}</p>
                 ) : (
                   <div className="space-y-1">
                     {tables.map((t) => (
@@ -143,12 +144,11 @@ export function AreaDetailPanel({ area, combinations, onClose, onAddTable }: Are
               {/* Combinations */}
               <div>
                 <h4 className="text-sm font-medium text-[var(--color-text-secondary)] mb-2">
-                  Combinations ({areaCombinations.length})
+                  {translateUi("Combinations (")}{areaCombinations.length})
                 </h4>
                 {areaCombinations.length === 0 ? (
                   <p className="text-xs text-[var(--color-text-muted)] py-3 text-center">
-                    Drag tables near each other to combine
-                  </p>
+                    {translateUi("Drag tables near each other to combine")}</p>
                 ) : (
                   <div className="space-y-1">
                     {areaCombinations.map((c) => (
@@ -179,8 +179,7 @@ export function AreaDetailPanel({ area, combinations, onClose, onAddTable }: Are
                   className="w-full"
                   onClick={() => setShowDeleteConfirm(true)}
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Delete Area
-                </Button>
+                  <Trash2 className="h-3.5 w-3.5" /> {" "}{translateUi("Delete Area")}</Button>
               </div>
             </div>
           </motion.div>
@@ -191,24 +190,21 @@ export function AreaDetailPanel({ area, combinations, onClose, onAddTable }: Are
       <Modal
         open={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
-        title="Delete Area?"
+        title={translateUi("Delete Area?")}
         size="sm"
       >
         <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-          This will delete <strong>{area?.name}</strong> and all its tables. Tables with upcoming bookings cannot be deleted.
-        </p>
+          {translateUi("This will delete")}{" "}<strong>{area?.name}</strong> {" "}{translateUi("and all its tables. Tables with upcoming bookings cannot be deleted.")}</p>
         <div className="flex gap-2 justify-end">
           <Button variant="secondary" size="sm" onClick={() => setShowDeleteConfirm(false)}>
-            Cancel
-          </Button>
+            {translateUi("Cancel")}</Button>
           <Button
             variant="danger"
             size="sm"
             onClick={handleDeleteArea}
             loading={deleteArea.isPending}
           >
-            Delete
-          </Button>
+            {translateUi("Delete")}</Button>
         </div>
       </Modal>
 
@@ -216,24 +212,21 @@ export function AreaDetailPanel({ area, combinations, onClose, onAddTable }: Are
       <Modal
         open={deleteTable !== null}
         onClose={() => setDeleteTable(null)}
-        title="Delete Table?"
+        title={translateUi("Delete Table?")}
         size="sm"
       >
         <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-          Tables with upcoming bookings cannot be deleted.
-        </p>
+          {translateUi("Tables with upcoming bookings cannot be deleted.")}</p>
         <div className="flex gap-2 justify-end">
           <Button variant="secondary" size="sm" onClick={() => setDeleteTable(null)}>
-            Cancel
-          </Button>
+            {translateUi("Cancel")}</Button>
           <Button
             variant="danger"
             size="sm"
             onClick={() => deleteTable && handleDeleteTable(deleteTable)}
             loading={softDeleteTable.isPending}
           >
-            Delete
-          </Button>
+            {translateUi("Delete")}</Button>
         </div>
       </Modal>
     </>

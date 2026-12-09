@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { strapiGet, strapiPost, strapiPut } from '@/lib/strapi'
 import { useAppStore } from '@/lib/store/useAppStore'
@@ -122,9 +123,9 @@ export function useUpsertBookingPageConfig() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['bookingPageConfig'] })
-      toast.success('Customer page settings saved')
+      toast.success(translateUi("Customer page settings saved"))
     },
-    onError: () => toast.error('Failed to save customer page settings'),
+    onError: () => toast.error(translateUi("Failed to save customer page settings")),
   })
 }
 
@@ -305,7 +306,7 @@ export function useCreatePublicRequest() {
       })
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error(body?.error?.message ?? 'Failed to submit booking')
+        throw new Error(body?.error?.message ?? translateUi("Failed to submit booking"))
       }
       return res.json() as Promise<{ data: PublicBookingResult }>
     },
@@ -327,7 +328,7 @@ export async function uploadImage(file: File): Promise<number> {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
   })
-  if (!res.ok) throw new Error('Image upload failed')
+  if (!res.ok) throw new Error(translateUi("Image upload failed"))
   const data = await res.json()
   return data[0]?.id as number
 }

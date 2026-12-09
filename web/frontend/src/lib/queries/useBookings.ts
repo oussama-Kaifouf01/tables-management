@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { strapiGet, strapiPost, strapiPut, strapiDelete } from '@/lib/strapi'
@@ -134,8 +135,8 @@ export function useCreateBooking() {
       if (booking?.documentId) await db.bookings.put(booking)
       return resp
     },
-    onSuccess: () => toast.success('Booking created'),
-    onError: () => toast.error('Failed to create booking'),
+    onSuccess: () => toast.success(translateUi("Booking created")),
+    onError: () => toast.error(translateUi("Failed to create booking")),
   })
 }
 
@@ -147,8 +148,8 @@ export function useUpdateBooking() {
       if (booking?.documentId) await db.bookings.put(booking)
       return resp
     },
-    onSuccess: () => toast.success('Booking updated'),
-    onError: () => toast.error('Failed to update booking'),
+    onSuccess: () => toast.success(translateUi("Booking updated")),
+    onError: () => toast.error(translateUi("Failed to update booking")),
   })
 }
 
@@ -170,8 +171,8 @@ export function useUpdateBookingStatus() {
         throw err
       }
     },
-    onError: () => toast.error('Failed to update status'),
-    onSuccess: () => toast.success('Status updated'),
+    onError: () => toast.error(translateUi("Failed to update status")),
+    onSuccess: () => toast.success(translateUi("Status updated")),
   })
 }
 
@@ -182,8 +183,8 @@ export function useDeleteBooking() {
       await db.bookings.delete(documentId)
       return result
     },
-    onSuccess: () => toast.success('Booking deleted'),
-    onError: () => toast.error('Failed to delete booking'),
+    onSuccess: () => toast.success(translateUi("Booking deleted")),
+    onError: () => toast.error(translateUi("Failed to delete booking")),
   })
 }
 

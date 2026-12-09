@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getDateLocale } from '@/lib/utils/date'
@@ -11,6 +12,8 @@ import type { GuestProfile } from '@/lib/types/booking'
 import { usePwaInstalls, type PwaInstall } from '@/lib/queries/usePwaInstalls'
 
 export default function CustomersPage() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const [selected, setSelected] = useState<GuestProfile | null>(null)
   const [openBookingId, setOpenBookingId] = useState<string | null>(null)
@@ -55,7 +58,7 @@ export default function CustomersPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h2 className="text-lg font-semibold text-[var(--color-text-primary)] truncate">
-                      {selected.name || 'Unknown Guest'}
+                      {selected.name || translateUi("Unknown Guest")}
                     </h2>
                     <div className="flex flex-col gap-1 mt-1">
                       {selected.phone && (
@@ -167,6 +170,8 @@ function PwaInstallSummary({
   summary?: { total: number; linkedCustomers: number; anonymous: number }
   installs: PwaInstall[]
 }) {
+  useUiLanguage()
+
   const recent = installs.slice(0, 5)
 
   return (
@@ -174,24 +179,22 @@ function PwaInstallSummary({
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide flex items-center gap-1.5">
-            <Download className="h-3.5 w-3.5" /> Customer page app installs
-          </p>
+            <Download className="h-3.5 w-3.5" /> {" "}{translateUi("Customer page app installs")}</p>
           <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            Tracks installed restaurant PWAs. Customer details appear after the same installed app places an order or reservation.
-          </p>
+            {translateUi("Tracks installed restaurant PWAs. Customer details appear after the same installed app places an order or reservation.")}</p>
         </div>
         <div className="grid grid-cols-3 gap-2 text-center">
-          <InstallMetric label="Total" value={loading ? '-' : summary?.total ?? 0} />
-          <InstallMetric label="Known" value={loading ? '-' : summary?.linkedCustomers ?? 0} />
-          <InstallMetric label="Anonymous" value={loading ? '-' : summary?.anonymous ?? 0} />
+          <InstallMetric label={translateUi("Total")} value={loading ? '-' : summary?.total ?? 0} />
+          <InstallMetric label={translateUi("Known")} value={loading ? '-' : summary?.linkedCustomers ?? 0} />
+          <InstallMetric label={translateUi("Anonymous")} value={loading ? '-' : summary?.anonymous ?? 0} />
         </div>
       </div>
 
       <div className="mt-4 divide-y divide-[var(--color-border-subtle)] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border-subtle)]">
         {loading ? (
-          <div className="p-3 text-sm text-[var(--color-text-muted)]">Loading installs...</div>
+          <div className="p-3 text-sm text-[var(--color-text-muted)]">{translateUi("Loading installs...")}</div>
         ) : recent.length === 0 ? (
-          <div className="p-3 text-sm text-[var(--color-text-muted)]">No PWA installs recorded yet.</div>
+          <div className="p-3 text-sm text-[var(--color-text-muted)]">{translateUi("No PWA installs recorded yet.")}</div>
         ) : (
           recent.map((install) => <InstallRow key={install.documentId} install={install} />)
         )}
@@ -201,6 +204,8 @@ function PwaInstallSummary({
 }
 
 function InstallMetric({ label, value }: { label: string; value: number | string }) {
+  useUiLanguage()
+
   return (
     <div className="min-w-[4.5rem] rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 py-2">
       <p className="text-lg font-bold text-[var(--color-text-primary)]">{value}</p>
@@ -210,6 +215,8 @@ function InstallMetric({ label, value }: { label: string; value: number | string
 }
 
 function InstallRow({ install }: { install: PwaInstall }) {
+  useUiLanguage()
+
   const title = install.customerName || install.customerPhone || install.customerEmail || 'Anonymous install'
   const detail = [install.customerPhone, install.customerEmail].filter(Boolean).join(' - ')
   const lastSeen = install.lastSeenAt ? format(parseISO(install.lastSeenAt), 'MMM d, HH:mm') : 'Unknown'
@@ -222,14 +229,13 @@ function InstallRow({ install }: { install: PwaInstall }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-[var(--color-text-primary)]">{title}</p>
         <p className="truncate text-xs text-[var(--color-text-muted)]">
-          {detail || `${install.platform || 'Unknown platform'} - ${install.displayMode || 'installed app'}`}
+          {detail || `${install.platform || translateUi("Unknown platform")} - ${install.displayMode || translateUi("installed app")}`}
         </p>
       </div>
       <div className="shrink-0 text-right">
         <p className="text-xs font-medium text-[var(--color-text-secondary)]">{lastSeen}</p>
         <p className="text-[10px] uppercase tracking-wide text-[var(--color-text-muted)]">
-          {install.launchCount ?? 0} opens
-        </p>
+          {install.launchCount ?? 0} {" "}{translateUi("opens")}</p>
       </div>
     </div>
   )

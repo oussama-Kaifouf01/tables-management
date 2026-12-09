@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useRef, useEffect } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 
@@ -89,6 +90,8 @@ export function CountrySelect({
   error,
   placeholder = 'Select country...',
 }: CountrySelectProps) {
+  useUiLanguage()
+
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
@@ -173,7 +176,7 @@ export function CountrySelect({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search countries..."
+                placeholder={translateUi("Search countries...")}
                 className="flex-1 bg-transparent text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] outline-none"
               />
             </div>
@@ -181,7 +184,7 @@ export function CountrySelect({
             {/* Country list */}
             <ul className="max-h-52 overflow-y-auto py-1">
               {filtered.length === 0 ? (
-                <li className="px-3 py-2 text-sm text-[var(--color-text-muted)]">No results</li>
+                <li className="px-3 py-2 text-sm text-[var(--color-text-muted)]">{translateUi("No results")}</li>
               ) : (
                 filtered.map((country) => (
                   <li key={country.code}>

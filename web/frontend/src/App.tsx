@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './contexts/AuthContext'
@@ -37,6 +38,8 @@ function enrolledPOSDevice(): { deviceName?: string } | null {
 }
 
 function PortalDeviceGuard({ children }: { children: ReactNode }) {
+  useUiLanguage()
+
   const { logout } = useAuth()
   const device = enrolledPOSDevice()
   if (!device) return children
@@ -51,21 +54,22 @@ function PortalDeviceGuard({ children }: { children: ReactNode }) {
     <main className="flex min-h-dvh items-center justify-center bg-[var(--color-bg-base)] p-6">
       <section className="w-full max-w-lg rounded-[var(--radius-xl)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-8 text-center shadow-2xl">
         <MonitorSmartphone className="mx-auto h-11 w-11 text-[var(--color-accent-amber)]" />
-        <h1 className="mt-4 font-display text-2xl font-bold text-[var(--color-text-primary)]">Restaurant portal unavailable</h1>
+        <h1 className="mt-4 font-display text-2xl font-bold text-[var(--color-text-primary)]">{translateUi("Restaurant portal unavailable")}</h1>
         <p className="mt-3 text-sm leading-6 text-[var(--color-text-secondary)]">
-          This browser is enrolled as <strong>{device.deviceName || 'a POS terminal'}</strong>. POS device credentials cannot access restaurant administration.
-        </p>
+          {translateUi("This browser is enrolled as")}{" "}<strong>{device.deviceName || translateUi("a POS terminal")}</strong>{translateUi(". POS device credentials cannot access restaurant administration.")}</p>
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <Button onClick={() => window.location.assign('/terminal.html')}>Open POS terminal</Button>
-          <Button variant="secondary" onClick={disconnect}><LogOut className="h-4 w-4" /> Disconnect POS</Button>
+          <Button onClick={() => window.location.assign('/terminal.html')}>{translateUi("Open POS terminal")}</Button>
+          <Button variant="secondary" onClick={disconnect}><LogOut className="h-4 w-4" /> {" "}{translateUi("Disconnect POS")}</Button>
         </div>
-        <p className="mt-4 text-xs text-[var(--color-text-muted)]">Disconnect only if you want to remove this terminal and sign in with an administrator account.</p>
+        <p className="mt-4 text-xs text-[var(--color-text-muted)]">{translateUi("Disconnect only if you want to remove this terminal and sign in with an administrator account.")}</p>
       </section>
     </main>
   )
 }
 
 function App() {
+  useUiLanguage()
+
   const languageCode = useAppStore((s) => s.languageCode)
   const themeMode = useThemeStore((s) => s.mode)
   const syncResolvedTheme = useThemeStore((s) => s.syncResolvedTheme)

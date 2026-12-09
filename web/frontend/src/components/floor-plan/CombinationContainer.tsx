@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useDraggable } from '@dnd-kit/core'
 import { CSS } from '@dnd-kit/utilities'
 import { useFloorPlanStore } from '@/lib/store/useFloorPlanStore'
@@ -29,9 +30,9 @@ function dominantState(states: { state: TableState; guestName?: string }[]): { s
 
 // POS status color helpers
 const POS_STATUS_COLORS: Record<string, { dot: string; label: string; text: string }> = {
-  open:        { dot: 'bg-green-400',  label: 'Open',        text: 'text-green-400' },
-  in_progress: { dot: 'bg-amber-400',  label: 'In progress', text: 'text-amber-400' },
-  paid:        { dot: 'bg-blue-400',   label: 'Paid',        text: 'text-blue-400' },
+  open:        { dot: 'bg-green-400',  get label() { return translateUi("Open") },        text: 'text-green-400' },
+  in_progress: { dot: 'bg-amber-400',  get label() { return translateUi("In progress") }, text: 'text-amber-400' },
+  paid:        { dot: 'bg-blue-400',   get label() { return translateUi("Paid") },        text: 'text-blue-400' },
   none:        { dot: 'bg-zinc-600',   label: '',            text: 'text-zinc-500' },
 }
 
@@ -52,6 +53,8 @@ export function CombinationContainer({
   posOrdersByTableDocumentId,
   onPOSTableClick,
 }: CombinationContainerProps) {
+  useUiLanguage()
+
   const { positions, mode } = useFloorPlanStore()
   const comboTables = combo.tables ?? []
 
@@ -187,8 +190,8 @@ export function CombinationContainer({
               }}
               onPointerDown={(e) => e.stopPropagation()}
               title={blocked
-                ? `Cannot uncombine — ${blockedByTable!.name} has an active order`
-                : 'Break combination'}
+                ? translateUi("Cannot uncombine — {{value0}} has an active order", { value0: blockedByTable!.name })
+                : translateUi("Break combination")}
             >
               ×
             </button>

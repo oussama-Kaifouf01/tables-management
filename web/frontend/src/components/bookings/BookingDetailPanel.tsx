@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useRef, useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { X, Trash2, MessageSquare, Send, ExternalLink, Check, ShoppingCart, Plus } from 'lucide-react'
@@ -27,6 +28,8 @@ interface BookingDetailPanelProps {
 }
 
 export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelProps) {
+  useUiLanguage()
+
   useBodyScrollLock(!!documentId)
   const navigate = useNavigate()
   const { t } = useTranslation()
@@ -101,10 +104,10 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                   <div className="flex items-center gap-3 min-w-0">
                     <div>
                       <h3 className="font-display font-semibold text-[var(--color-text-primary)] truncate">
-                        {booking.guest?.name ?? 'Walk-in'}
+                        {booking.guest?.name ?? translateUi("Walk-in")}
                       </h3>
                       <p className="text-xs text-[var(--color-text-muted)]">
-                        Created {formatRelative(booking.createdAt)}
+                        {translateUi("Created")}{" "}{formatRelative(booking.createdAt)}
                       </p>
                     </div>
                     <BookingStatusBadge status={booking.status} />
@@ -125,7 +128,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                   )}
                   <button
                     onClick={onClose}
-                    aria-label="Close booking details"
+                    aria-label={translateUi("Close booking details")}
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-bg-elevated)] hover:text-[var(--color-text-primary)]"
                   >
                     <X className="h-5 w-5" />
@@ -218,7 +221,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                         )}
                         {booking.guest?.phone && (
                           <p className="text-[var(--color-text-primary)]">
-                            <span className="text-[var(--color-text-muted)]">Phone: </span>
+                            <span className="text-[var(--color-text-muted)]">{translateUi("Phone:")}{" "}</span>
                             {booking.guest.phone}
                           </p>
                         )}
@@ -232,19 +235,16 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                     <section className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-4">
                       <div className="flex items-center justify-between mb-3">
                         <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide flex items-center gap-1.5">
-                          <ShoppingCart className="h-3.5 w-3.5" /> Pre-order
-                        </p>
+                          <ShoppingCart className="h-3.5 w-3.5" /> {" "}{translateUi("Pre-order")}</p>
                         <button
                           onClick={() => setShowPreOrder(true)}
                           className="flex items-center gap-1 text-xs text-[var(--color-accent-amber)] hover:underline"
                         >
-                          <Plus className="h-3 w-3" /> Add item
-                        </button>
+                          <Plus className="h-3 w-3" /> {" "}{translateUi("Add item")}</button>
                       </div>
                       {preOrderItems.length === 0 ? (
                         <p className="text-xs text-[var(--color-text-muted)] italic">
-                          No pre-order. Guest can order on arrival.
-                        </p>
+                          {translateUi("No pre-order. Guest can order on arrival.")}</p>
                       ) : (
                         <ul className="space-y-1">
                           {preOrderItems.map((item: any) => (
@@ -269,21 +269,20 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                     {(booking.status === 'arrived' || booking.status === 'seated') && (
                       <section className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-4">
                         <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide mb-3">
-                          POS Order
-                        </p>
+                          {translateUi("POS Order")}</p>
                         {activePOSOrder ? (
                           <div className="flex items-center gap-2 text-sm">
                             <span className="h-2 w-2 rounded-full bg-green-400 shrink-0" />
-                            <span className="text-green-400 font-medium">Active</span>
+                            <span className="text-green-400 font-medium">{translateUi("Active")}</span>
                             <span className="text-[var(--color-text-muted)]">·</span>
                             <span className="text-[var(--color-text-secondary)]">
-                              {activePOSOrder.table?.name ?? 'table'}
+                              {activePOSOrder.table?.name ?? translateUi("table")}
                             </span>
                             {(activePOSOrder.orderItems?.length ?? 0) > 0 && (
                               <>
                                 <span className="text-[var(--color-text-muted)]">·</span>
                                 <span className="text-[var(--color-text-muted)] text-xs">
-                                  {activePOSOrder.orderItems.length} item{activePOSOrder.orderItems.length !== 1 ? 's' : ''}
+                                  {activePOSOrder.orderItems.length} {" "}{translateUi("item")}{activePOSOrder.orderItems.length !== 1 ? 's' : ''}
                                 </span>
                               </>
                             )}
@@ -294,14 +293,13 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                           if (brokenRefs) {
                             return (
                               <p className="text-xs text-amber-400">
-                                ⚠ Table reference broken — re-assign the table in <strong>Strapi Admin → Bookings</strong> then click Create POS Order.
-                              </p>
+                                {translateUi("⚠ Table reference broken — re-assign the table in")}{" "}<strong>{translateUi("Strapi Admin → Bookings")}</strong> {" "}{translateUi("then click Create POS Order.")}</p>
                             )
                           }
                           return (
                             <div className="flex items-center gap-3">
                               <span className="text-sm text-[var(--color-text-muted)]">
-                                {hasNoTable ? 'No table assigned' : 'No active POS order'}
+                                {hasNoTable ? translateUi("No table assigned") : translateUi("No active POS order")}
                               </span>
                               {!hasNoTable && (
                                 <button
@@ -309,7 +307,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                                   disabled={ensurePOSOrder.isPending}
                                   className="text-xs px-2.5 py-1 rounded-[var(--radius-sm)] bg-[var(--color-bg-base)] border border-[var(--color-border-subtle)] hover:border-[var(--color-border)] text-[var(--color-text-secondary)] transition-colors disabled:opacity-50"
                                 >
-                                  {ensurePOSOrder.isPending ? 'Creating…' : 'Create POS Order'}
+                                  {ensurePOSOrder.isPending ? translateUi("Creating…") : translateUi("Create POS Order")}
                                 </button>
                               )}
                             </div>
@@ -409,8 +407,7 @@ export function BookingDetailPanel({ documentId, onClose }: BookingDetailPanelPr
                     {/* Status Timeline */}
                     <section className="rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-4">
                       <p className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wide mb-4">
-                        Status
-                      </p>
+                        {translateUi("Status")}</p>
                       <BookingStatusTimeline
                         documentId={booking.documentId}
                         status={booking.status}

@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addDays, format, isToday, isTomorrow, parseISO } from 'date-fns'
@@ -36,49 +37,49 @@ const COLUMN_CONFIG: {
 }[] = [
   {
     status: 'request',
-    label: 'New',
+    get label() { return translateUi("New") },
     color: 'text-blue-600',
     bg: 'bg-blue-50',
     border: 'border-blue-200',
   },
   {
     status: 'approved',
-    label: 'Preparing',
+    get label() { return translateUi("Preparing") },
     color: 'text-amber-600',
     bg: 'bg-amber-50',
     border: 'border-amber-200',
   },
   {
     status: 'arrived',
-    label: 'Ready',
+    get label() { return translateUi("Ready") },
     color: 'text-green-600',
     bg: 'bg-green-50',
     border: 'border-green-200',
   },
   {
     status: 'in_delivery',
-    label: 'In delivery',
+    get label() { return translateUi("In delivery") },
     color: 'text-violet-600',
     bg: 'bg-violet-50',
     border: 'border-violet-200',
   },
   {
     status: 'left',
-    label: 'Collected',
+    get label() { return translateUi("Collected") },
     color: 'text-gray-500',
     bg: 'bg-gray-50',
     border: 'border-gray-200',
   },
   {
     status: 'no_show',
-    label: 'No-show',
+    get label() { return translateUi("No-show") },
     color: 'text-red-600',
     bg: 'bg-red-50',
     border: 'border-red-200',
   },
   {
     status: 'canceled',
-    label: 'Canceled',
+    get label() { return translateUi("Canceled") },
     color: 'text-stone-500',
     bg: 'bg-stone-50',
     border: 'border-stone-200',
@@ -89,24 +90,24 @@ function getCollectionActions(status: CollectionStatus) {
   switch (status) {
     case 'request':
       return [
-        { label: 'Accept', targetStatus: 'approved' as CustomerOrderStatus, variant: 'primary' as const },
-        { label: 'Cancel', targetStatus: 'canceled' as CustomerOrderStatus, variant: 'ghost' as const },
+        { get label() { return translateUi("Accept") }, targetStatus: 'approved' as CustomerOrderStatus, variant: 'primary' as const },
+        { get label() { return translateUi("Cancel") }, targetStatus: 'canceled' as CustomerOrderStatus, variant: 'ghost' as const },
       ]
     case 'approved':
       return [
-        { label: 'Ready', targetStatus: 'arrived' as CustomerOrderStatus, variant: 'primary' as const },
-        { label: 'Cancel', targetStatus: 'canceled' as CustomerOrderStatus, variant: 'ghost' as const },
+        { get label() { return translateUi("Ready") }, targetStatus: 'arrived' as CustomerOrderStatus, variant: 'primary' as const },
+        { get label() { return translateUi("Cancel") }, targetStatus: 'canceled' as CustomerOrderStatus, variant: 'ghost' as const },
       ]
     case 'arrived':
       return [
-        { label: 'Collected', targetStatus: 'left' as CustomerOrderStatus, variant: 'primary' as const },
-        { label: 'In delivery', targetStatus: 'in_delivery' as CustomerOrderStatus, variant: 'ghost' as const },
-        { label: 'No show', targetStatus: 'no_show' as CustomerOrderStatus, variant: 'ghost' as const },
+        { get label() { return translateUi("Collected") }, targetStatus: 'left' as CustomerOrderStatus, variant: 'primary' as const },
+        { get label() { return translateUi("In delivery") }, targetStatus: 'in_delivery' as CustomerOrderStatus, variant: 'ghost' as const },
+        { get label() { return translateUi("No show") }, targetStatus: 'no_show' as CustomerOrderStatus, variant: 'ghost' as const },
       ]
     case 'in_delivery':
       return [
-        { label: 'Delivered', targetStatus: 'left' as CustomerOrderStatus, variant: 'primary' as const },
-        { label: 'No show', targetStatus: 'no_show' as CustomerOrderStatus, variant: 'ghost' as const },
+        { get label() { return translateUi("Delivered") }, targetStatus: 'left' as CustomerOrderStatus, variant: 'primary' as const },
+        { get label() { return translateUi("No show") }, targetStatus: 'no_show' as CustomerOrderStatus, variant: 'ghost' as const },
       ]
     default:
       return []
@@ -177,6 +178,8 @@ function OrderCard({
   onUpdateStatus: (documentId: string, status: CustomerOrderStatus) => void
   advancing: boolean
 }) {
+  useUiLanguage()
+
   const [expanded, setExpanded] = useState(false)
   const total = items.reduce((s, i) => s + preOrderItemTotal(i), 0)
   const itemCount = items.reduce((s, i) => s + i.quantity, 0)
@@ -197,7 +200,7 @@ function OrderCard({
       >
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
-            {order.guest?.name ?? 'Guest'}
+            {order.guest?.name ?? translateUi("Guest")}
           </p>
           <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
             <Clock className="h-3 w-3 shrink-0" />
@@ -217,7 +220,7 @@ function OrderCard({
             {formatMoney(total, currency)}
           </span>
           <span className="text-xs text-[var(--color-text-muted)]">
-            {itemCount} item{itemCount !== 1 ? 's' : ''}
+            {itemCount} {" "}{translateUi("item")}{itemCount !== 1 ? 's' : ''}
           </span>
           {expanded ? (
             <ChevronLeft className="mt-1 h-3.5 w-3.5 rotate-90 text-[var(--color-text-muted)]" />
@@ -238,7 +241,7 @@ function OrderCard({
           >
             <div className="space-y-1 border-t border-[var(--color-border-subtle)] px-4 pb-3 pt-3">
               {items.length === 0 ? (
-                <p className="text-xs text-[var(--color-text-muted)]">No items recorded.</p>
+                <p className="text-xs text-[var(--color-text-muted)]">{translateUi("No items recorded.")}</p>
               ) : (
                 items.map((item) => (
                   <div key={item.documentId} className="text-sm">
@@ -300,6 +303,8 @@ function OrderCard({
 }
 
 export default function CollectionsPage() {
+  useUiLanguage()
+
   const [search, setSearch] = useState('')
   const [advancingId, setAdvancingId] = useState<string | null>(null)
   const updateStatus = useUpdateCustomerOrderStatus()
@@ -416,14 +421,14 @@ export default function CollectionsPage() {
   return (
     <div className="flex h-full flex-col">
       <PageHeader
-        title="Collection Orders"
-        description="Manage pickup and delivery handoffs from one queue."
+        title={translateUi("Collection Orders")}
+        description={translateUi("Manage pickup and delivery handoffs from one queue.")}
       />
 
       <div className="relative mb-6 max-w-xs">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
         <input
-          placeholder="Search by name or phone..."
+          placeholder={translateUi("Search by name or phone...")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] pl-9 pr-3 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-accent-amber)]/50 focus:outline-none"
@@ -432,17 +437,15 @@ export default function CollectionsPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-16 text-sm text-[var(--color-text-muted)]">
-          Loading...
-        </div>
+          {translateUi("Loading...")}</div>
       ) : collectionOrders.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-bg-elevated)]">
             <Package className="h-7 w-7 text-[var(--color-text-muted)]" />
           </div>
-          <p className="mb-1 font-semibold text-[var(--color-text-primary)]">No collection orders yet</p>
+          <p className="mb-1 font-semibold text-[var(--color-text-primary)]">{translateUi("No collection orders yet")}</p>
           <p className="max-w-xs text-sm text-[var(--color-text-muted)]">
-            When customers place collection or delivery orders from your booking page, they will appear here.
-          </p>
+            {translateUi("When customers place collection or delivery orders from your booking page, they will appear here.")}</p>
         </div>
       ) : (
         <div className="grid flex-1 grid-cols-1 items-start gap-4 sm:grid-cols-2 xl:grid-cols-7">
@@ -467,7 +470,7 @@ export default function CollectionsPage() {
                   <AnimatePresence>
                     {orders.length === 0 ? (
                       <div className="flex h-16 items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-[var(--color-border-subtle)]">
-                        <span className="text-xs text-[var(--color-text-muted)]">Empty</span>
+                        <span className="text-xs text-[var(--color-text-muted)]">{translateUi("Empty")}</span>
                       </div>
                     ) : (
                       orders.map((order) => (

@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { strapiGet, strapiPost, strapiPut, strapiDelete } from '@/lib/strapi'
 import type { FloorPlanLayout } from '@/lib/types/floorPlanLayout'
@@ -38,9 +39,9 @@ export function useCreateFloorPlanLayout() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['floorPlanLayouts'] })
-      toast.success('Layout override created')
+      toast.success(translateUi("Layout override created"))
     },
-    onError: () => toast.error('Failed to create layout override'),
+    onError: () => toast.error(translateUi("Failed to create layout override")),
   })
 }
 
@@ -60,9 +61,9 @@ export function useUpdateFloorPlanLayout() {
     }) => strapiPut<FloorPlanLayout>(`/api/floor-plan-layouts/${documentId}`, { data }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['floorPlanLayouts'] })
-      toast.success('Layout saved')
+      toast.success(translateUi("Layout saved"))
     },
-    onError: () => toast.error('Failed to save layout'),
+    onError: () => toast.error(translateUi("Failed to save layout")),
   })
 }
 
@@ -72,8 +73,8 @@ export function useDeleteFloorPlanLayout() {
     mutationFn: (documentId: string) => strapiDelete(`/api/floor-plan-layouts/${documentId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['floorPlanLayouts'] })
-      toast.success('Layout override deleted')
+      toast.success(translateUi("Layout override deleted"))
     },
-    onError: () => toast.error('Failed to delete layout override'),
+    onError: () => toast.error(translateUi("Failed to delete layout override")),
   })
 }

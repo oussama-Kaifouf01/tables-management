@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { motion } from 'framer-motion'
 import { Building2, Sparkles, Key, Bell, Phone, Globe, ShoppingCart, Info, Copy, Trash2, Plus, BarChart2, CheckCircle2, Lock, Zap, Upload, Receipt, Link2, AlertTriangle, MapPin, Printer, Usb, Cable, Monitor, Sun, Moon, Laptop, Tablet, CreditCard } from 'lucide-react'
@@ -45,6 +46,8 @@ function normalizeDeliveryPricing(flatFee?: number, chargePerKm?: number) {
 }
 
 export default function SettingsPage() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const { settingsTab: activeTab, setSettingsTab: setActiveTab } = useUIStore()
   const refreshStripeOnReturn = useRefreshStripeStatus()
@@ -69,17 +72,17 @@ export default function SettingsPage() {
   const tabs: Array<{ id: SettingsTab; label: string; icon: React.ElementType }> = [
     { id: 'identity', label: t('settings.tabs.identity'), icon: Building2 },
     { id: 'features', label: t('settings.tabs.features'), icon: Sparkles },
-    { id: 'appearance', label: 'Appearance', icon: Monitor },
+    { id: 'appearance', get label() { return translateUi("Appearance") }, icon: Monitor },
     { id: 'api-keys', label: t('settings.tabs.apiKeys'), icon: Key },
     { id: 'notifications', label: t('settings.tabs.notifications'), icon: Bell },
-    { id: 'usage', label: 'Plan & Usage', icon: BarChart2 },
+    { id: 'usage', get label() { return translateUi("Plan & Usage") }, icon: BarChart2 },
   ]
 
   return (
     <div>
       <PageHeader title={t('settings.title')} description={t('settings.description')} />
       <div className="flex min-w-0 flex-col gap-4 md:flex-row md:gap-6">
-        <nav aria-label="Settings sections" className="scrollbar-none flex w-full shrink-0 gap-1 overflow-x-auto pb-1 md:w-48 md:flex-col md:overflow-visible md:pb-0">
+        <nav aria-label={translateUi("Settings sections")} className="scrollbar-none flex w-full shrink-0 gap-1 overflow-x-auto pb-1 md:w-48 md:flex-col md:overflow-visible md:pb-0">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -112,12 +115,12 @@ export default function SettingsPage() {
 // ─── Identity Tab ──────────────────────────────────────────────────────────────
 
 const identitySchema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  email: z.string().email('Invalid email').optional().or(z.literal('')),
+  name: z.string().min(1, { error: () => translateUi("Name is required") }),
+  email: z.string().email({ error: () => translateUi("Invalid email") }).optional().or(z.literal('')),
   phone: z.string().optional(),
-  currency: z.string().trim().min(1, 'Currency is required').max(8, 'Use a short currency code'),
+  currency: z.string().trim().min(1, { error: () => translateUi("Currency is required") }).max(8, { error: () => translateUi("Use a short currency code") }),
   languageCode: z.string().optional(),
-  timezoneId: z.string().trim().min(1, 'Timezone is required'),
+  timezoneId: z.string().trim().min(1, { error: () => translateUi("Timezone is required") }),
   deliveryFlatFee: z.string().optional(),
   deliveryChargePerKm: z.string().optional(),
   deliveryMinimumFee: z.string().optional(),
@@ -197,6 +200,8 @@ function timezoneOptionsFor(current?: string | null) {
 }
 
 function IdentityTab() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const { data: resp, isLoading } = useMyRestaurant()
   const updateRestaurant = useUpdateRestaurant()
@@ -212,12 +217,12 @@ function IdentityTab() {
   )
 
   const restaurantTabs: Array<{ id: RestaurantSettingsTab; label: string; icon: React.ElementType }> = [
-    { id: 'profile', label: 'Profile', icon: Building2 },
-    { id: 'location', label: 'Location', icon: MapPin },
-    { id: 'delivery', label: 'Delivery', icon: ShoppingCart },
-    { id: 'payments', label: 'Payments', icon: CreditCard },
-    { id: 'public-link', label: 'Public link', icon: Link2 },
-    { id: 'receipt', label: 'Receipt', icon: Receipt },
+    { id: 'profile', get label() { return translateUi("Profile") }, icon: Building2 },
+    { id: 'location', get label() { return translateUi("Location") }, icon: MapPin },
+    { id: 'delivery', get label() { return translateUi("Delivery") }, icon: ShoppingCart },
+    { id: 'payments', get label() { return translateUi("Payments") }, icon: CreditCard },
+    { id: 'public-link', get label() { return translateUi("Public link") }, icon: Link2 },
+    { id: 'receipt', get label() { return translateUi("Receipt") }, icon: Receipt },
   ]
 
   const form = useForm<IdentityForm>({
@@ -414,10 +419,10 @@ function IdentityTab() {
               {restaurantTab === 'profile'
                 ? t('settings.identity.title')
                   : restaurantTab === 'location'
-                    ? 'Restaurant location'
+                    ? translateUi("Restaurant location")
                     : restaurantTab === 'delivery'
-                      ? 'Delivery pricing'
-                      : 'Online payments'}
+                      ? translateUi("Delivery pricing")
+                      : translateUi("Online payments")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -430,7 +435,7 @@ function IdentityTab() {
                     <Input label={t('settings.identity.phone')} placeholder="+1 234 567 890" {...form.register('phone')} />
                   </div>
                   <Input
-                    label="Currency"
+                    label={translateUi("Currency")}
                     placeholder="MAD"
                     error={form.formState.errors.currency?.message}
                     {...form.register('currency')}
@@ -447,7 +452,7 @@ function IdentityTab() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">Local timezone</label>
+                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Local timezone")}</label>
                     <select
                       {...form.register('timezoneId')}
                       className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
@@ -465,12 +470,12 @@ function IdentityTab() {
 
               {restaurantTab === 'location' && (
                 <div className="space-y-3">
-                  <Input label={t('settings.identity.addressLine1')} placeholder="Street address" {...form.register('address1')} />
-                  <Input label={t('settings.identity.addressLine2')} placeholder="Suite, floor, etc." {...form.register('address2')} />
+                  <Input label={t('settings.identity.addressLine1')} placeholder={translateUi("Street address")} {...form.register('address1')} />
+                  <Input label={t('settings.identity.addressLine2')} placeholder={translateUi("Suite, floor, etc.")} {...form.register('address2')} />
                   <Input label={t('settings.identity.postalCode')} placeholder="12345" {...form.register('postalCode')} />
                   <div className="grid grid-cols-2 gap-3">
                     <Input
-                      label="Restaurant latitude"
+                      label={translateUi("Restaurant latitude")}
                       type="number"
                       min="-90"
                       max="90"
@@ -479,7 +484,7 @@ function IdentityTab() {
                       {...form.register('latitude')}
                     />
                     <Input
-                      label="Restaurant longitude"
+                      label={translateUi("Restaurant longitude")}
                       type="number"
                       min="-180"
                       max="180"
@@ -489,8 +494,7 @@ function IdentityTab() {
                     />
                   </div>
                   <p className="text-xs text-[var(--color-text-muted)]">
-                    Required when delivery is charged by distance. Use the restaurant's exact GPS position.
-                  </p>
+                    {translateUi("Required when delivery is charged by distance. Use the restaurant's exact GPS position.")}</p>
                   <GoogleLocationPicker
                     value={restaurantLocation}
                     onChange={applyRestaurantLocation}
@@ -518,7 +522,7 @@ function IdentityTab() {
               {restaurantTab === 'delivery' && (
                 <div className="space-y-3">
                   <Input
-                    label="Flat delivery fee"
+                    label={translateUi("Flat delivery fee")}
                     type="number"
                     min="0"
                     step="0.01"
@@ -530,7 +534,7 @@ function IdentityTab() {
                     })}
                   />
                   <Input
-                    label="Charge per km"
+                    label={translateUi("Charge per km")}
                     type="number"
                     min="0"
                     step="0.01"
@@ -542,7 +546,7 @@ function IdentityTab() {
                     })}
                   />
                   <Input
-                    label="Minimum delivery fee"
+                    label={translateUi("Minimum delivery fee")}
                     type="number"
                     min="0"
                     step="0.01"
@@ -550,7 +554,7 @@ function IdentityTab() {
                     {...form.register('deliveryMinimumFee')}
                   />
                   <Input
-                    label="Maximum delivery distance (km)"
+                    label={translateUi("Maximum delivery distance (km)")}
                     type="number"
                     min="0"
                     step="0.1"
@@ -559,21 +563,17 @@ function IdentityTab() {
                   />
                   <label className="flex items-center gap-2 text-sm text-[var(--color-text-primary)]">
                     <input type="checkbox" {...form.register('roundDeliveryFeeToNearestEuro')} />
-                    Round delivery fee to the nearest euro
-                  </label>
+                    {translateUi("Round delivery fee to the nearest euro")}</label>
                   <p className="text-xs text-[var(--color-text-muted)]">
-                    Use flat fee for a fixed delivery charge. Per-km charging requires the restaurant GPS in Location and a pinned customer delivery location.
-                  </p>
+                    {translateUi("Use flat fee for a fixed delivery charge. Per-km charging requires the restaurant GPS in Location and a pinned customer delivery location.")}</p>
                   <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-xs text-[var(--color-text-secondary)]">
-                    Delivery distance is calculated from the restaurant GPS in the Location tab to the customer's pinned delivery location.
-                  </div>
+                    {translateUi("Delivery distance is calculated from the restaurant GPS in the Location tab to the customer's pinned delivery location.")}</div>
                   <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">Delivery zones</h3>
+                        <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("Delivery zones")}</h3>
                         <p className="mt-1 max-w-2xl text-xs text-[var(--color-text-muted)]">
-                          Edit towns, aliases, fees, and minimums here. After saving, customer quotes and order checks use these zones. A blank zone fee uses the restaurant's existing fee. The minimum is checked against the discounted item subtotal, excluding delivery.
-                        </p>
+                          {translateUi("Edit towns, aliases, fees, and minimums here. After saving, customer quotes and order checks use these zones. A blank zone fee uses the restaurant's existing fee. The minimum is checked against the discounted item subtotal, excluding delivery.")}</p>
                       </div>
                       <Button
                         type="button"
@@ -581,57 +581,56 @@ function IdentityTab() {
                         size="sm"
                         onClick={() => setDeliveryZones((zones) => [...zones, { town: '', aliases: '', postalCodes: '', deliveryFee: '', minimumOrder: '' }])}
                       >
-                        <Plus className="mr-1 h-4 w-4" /> Add zone
-                      </Button>
+                        <Plus className="mr-1 h-4 w-4" /> {" "}{translateUi("Add zone")}</Button>
                     </div>
                     {deliveryZones.length === 0 ? (
-                      <p className="text-xs text-[var(--color-text-muted)]">No delivery zones configured. The restaurant's existing delivery fee applies to all addresses.</p>
+                      <p className="text-xs text-[var(--color-text-muted)]">{translateUi("No delivery zones configured. The restaurant's existing delivery fee applies to all addresses.")}</p>
                     ) : (
                       <div className="space-y-3">
                         {deliveryZones.map((zone, index) => (
                           <div key={index} className="grid gap-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] p-3 sm:grid-cols-2 xl:grid-cols-[1.1fr_1.4fr_1.2fr_0.8fr_0.8fr_auto]">
                             <Input
-                              label="Town / hamlet"
+                              label={translateUi("Town / hamlet")}
                               value={zone.town}
                               onChange={(event) => setDeliveryZones((zones) => zones.map((entry, row) => row === index ? { ...entry, town: event.target.value } : entry))}
                               placeholder="Credaro"
                             />
                             <Input
-                              label="Aliases"
+                              label={translateUi("Aliases")}
                               value={zone.aliases}
                               onChange={(event) => setDeliveryZones((zones) => zones.map((entry, row) => row === index ? { ...entry, aliases: event.target.value } : entry))}
-                              placeholder="Frazione names, comma separated"
+                              placeholder={translateUi("Frazione names, comma separated")}
                             />
                             <Input
-                              label="Postcodes"
+                              label={translateUi("Postcodes")}
                               value={zone.postalCodes}
                               onChange={(event) => setDeliveryZones((zones) => zones.map((entry, row) => row === index ? { ...entry, postalCodes: event.target.value } : entry))}
-                              placeholder="Optional, comma separated"
+                              placeholder={translateUi("Optional, comma separated")}
                             />
                             <Input
-                              label="Fee"
+                              label={translateUi("Fee")}
                               type="number"
                               min="0"
                               step="0.01"
                               value={zone.deliveryFee}
                               onChange={(event) => setDeliveryZones((zones) => zones.map((entry, row) => row === index ? { ...entry, deliveryFee: event.target.value } : entry))}
-                              placeholder="Use default"
+                              placeholder={translateUi("Use default")}
                             />
                             <Input
-                              label="Minimum"
+                              label={translateUi("Minimum")}
                               type="number"
                               min="0"
                               step="0.01"
                               value={zone.minimumOrder}
                               onChange={(event) => setDeliveryZones((zones) => zones.map((entry, row) => row === index ? { ...entry, minimumOrder: event.target.value } : entry))}
-                              placeholder="No minimum"
+                              placeholder={translateUi("No minimum")}
                             />
                             <div className="flex items-end">
                               <Button
                                 type="button"
                                 variant="secondary"
                                 size="sm"
-                                aria-label={`Remove ${zone.town || `zone ${index + 1}`}`}
+                                aria-label={translateUi("Remove {{value0}}", { value0: zone.town || `zone ${index + 1}` })}
                                 onClick={() => setDeliveryZones((zones) => zones.filter((_entry, row) => row !== index))}
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -648,10 +647,9 @@ function IdentityTab() {
               {restaurantTab === 'payments' && (
                 <div className="space-y-4">
                   <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-sm text-[var(--color-text-secondary)]">
-                    Choose the payment provider this restaurant will use for online card orders. Customers are sent to the selected provider after placing an order.
-                  </div>
+                    {translateUi("Choose the payment provider this restaurant will use for online card orders. Customers are sent to the selected provider after placing an order.")}</div>
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">Payment provider</label>
+                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Payment provider")}</label>
                     <select
                       {...form.register('onlinePaymentProvider')}
                       className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
@@ -667,8 +665,8 @@ function IdentityTab() {
                       {...form.register('onlinePaymentsEnabled')}
                     />
                     <span>
-                      <span className="block text-sm font-medium text-[var(--color-text-primary)]">Enable online card payments</span>
-                      <span className="block text-xs text-[var(--color-text-muted)]">Customers see card payment after the selected provider is ready.</span>
+                      <span className="block text-sm font-medium text-[var(--color-text-primary)]">{translateUi("Enable online card payments")}</span>
+                      <span className="block text-xs text-[var(--color-text-muted)]">{translateUi("Customers see card payment after the selected provider is ready.")}</span>
                     </span>
                   </label>
                   <label className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-default)] p-3">
@@ -678,56 +676,54 @@ function IdentityTab() {
                       {...form.register('onlinePaymentsOptional')}
                     />
                     <span>
-                      <span className="block text-sm font-medium text-[var(--color-text-primary)]">Keep pay on arrival available</span>
-                      <span className="block text-xs text-[var(--color-text-muted)]">When disabled, customers must pay by card once online payments are configured.</span>
+                      <span className="block text-sm font-medium text-[var(--color-text-primary)]">{translateUi("Keep pay on arrival available")}</span>
+                      <span className="block text-xs text-[var(--color-text-muted)]">{translateUi("When disabled, customers must pay by card once online payments are configured.")}</span>
                     </span>
                   </label>
                   {form.watch('onlinePaymentProvider') === 'stripe' ? (
                     <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3">
                       <div className="space-y-1.5">
-                        <label className="text-sm font-medium text-[var(--color-text-secondary)]">Stripe environment</label>
+                        <label className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Stripe environment")}</label>
                         <select
                           {...form.register('stripeEnvironment')}
                           className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-surface)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
                         >
-                          <option value="sandbox">Sandbox (test)</option>
-                          <option value="production">Production (live)</option>
+                          <option value="sandbox">{translateUi("Sandbox (test)")}</option>
+                          <option value="production">{translateUi("Production (live)")}</option>
                         </select>
-                        <p className="text-xs text-[var(--color-text-muted)]">Sandbox uses the shared SheAnswers test account. Production requires Stripe Connect onboarding.</p>
+                        <p className="text-xs text-[var(--color-text-muted)]">{translateUi("Sandbox uses the shared SheAnswers test account. Production requires Stripe Connect onboarding.")}</p>
                       </div>
                       {form.watch('stripeEnvironment') === 'sandbox' ? (
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-accent-green)]/25 bg-[var(--color-accent-green)]/5 p-3">
                           <div>
-                            <p className="text-sm font-semibold text-[var(--color-text-primary)]">Shared SheAnswers sandbox</p>
-                            <p className="mt-1 text-xs text-[var(--color-text-muted)]">Ready for Stripe test payments. No Stripe account, IBAN or onboarding is required.</p>
+                            <p className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("Shared SheAnswers sandbox")}</p>
+                            <p className="mt-1 text-xs text-[var(--color-text-muted)]">{translateUi("Ready for Stripe test payments. No Stripe account, IBAN or onboarding is required.")}</p>
                           </div>
                           <span className="rounded-full bg-[var(--color-accent-green)]/15 px-2.5 py-1 text-xs font-semibold text-[var(--color-accent-green)]">
-                            Test mode
-                          </span>
+                            {translateUi("Test mode")}</span>
                         </div>
                       ) : (
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
                               <p className="text-sm font-semibold text-[var(--color-text-primary)]">Stripe Connect</p>
-                              <p className="mt-1 text-xs text-[var(--color-text-muted)]">Live environment{restaurant?.stripeStatus?.countryCode ? ` · ${restaurant.stripeStatus.countryCode}` : ''}</p>
+                              <p className="mt-1 text-xs text-[var(--color-text-muted)]">{translateUi("Live environment")}{restaurant?.stripeStatus?.countryCode ? ` · ${restaurant.stripeStatus.countryCode}` : ''}</p>
                             </div>
                             <span className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', restaurant?.stripeStatus?.accountStatus === 'connected' ? 'bg-[var(--color-accent-green)]/15 text-[var(--color-accent-green)]' : 'bg-amber-500/15 text-amber-600')}>
-                              {restaurant?.stripeStatus?.accountStatus === 'connected' ? 'Connected' : restaurant?.stripeStatus?.accountStatus === 'verification_required' ? 'Verification required' : 'Not connected'}
+                              {restaurant?.stripeStatus?.accountStatus === 'connected' ? translateUi("Connected") : restaurant?.stripeStatus?.accountStatus === 'verification_required' ? translateUi("Verification required") : translateUi("Not connected")}
                             </span>
                           </div>
                           <div className="grid gap-2 text-xs text-[var(--color-text-muted)] sm:grid-cols-2">
-                            <span>Stripe API: {restaurant?.stripeStatus?.platformConfigured ? 'Configured' : 'Missing'}</span>
-                            <span>Webhook: {restaurant?.stripeStatus?.webhookConfigured ? 'Configured' : 'Missing'}</span>
+                            <span>Stripe API: {restaurant?.stripeStatus?.platformConfigured ? translateUi("Configured") : translateUi("Missing")}</span>
+                            <span>Webhook: {restaurant?.stripeStatus?.webhookConfigured ? translateUi("Configured") : translateUi("Missing")}</span>
                           </div>
-                          <p className="text-xs text-[var(--color-text-muted)]">Stripe securely collects the restaurant's business and bank details. Payments are paid directly to its connected account.</p>
+                          <p className="text-xs text-[var(--color-text-muted)]">{translateUi("Stripe securely collects the restaurant's business and bank details. Payments are paid directly to its connected account.")}</p>
                           {restaurant?.stripeStatus?.accountStatus === 'connected' ? (
                             <Button type="button" variant="secondary" loading={refreshStripeStatus.isPending} disabled={refreshStripeStatus.isPending} onClick={() => refreshStripeStatus.mutate()}>
-                              Refresh Stripe status
-                            </Button>
+                              {translateUi("Refresh Stripe status")}</Button>
                           ) : (
                             <Button type="button" variant="secondary" loading={connectStripe.isPending} disabled={connectStripe.isPending} onClick={() => connectStripe.mutate('production')}>
-                              {restaurant?.stripeStatus?.accountStatus === 'verification_required' ? 'Complete Stripe setup' : 'Connect Stripe'}
+                              {restaurant?.stripeStatus?.accountStatus === 'verification_required' ? translateUi("Complete Stripe setup") : translateUi("Connect Stripe")}
                             </Button>
                           )}
                         </div>
@@ -736,16 +732,15 @@ function IdentityTab() {
                   ) : (
                     <div className="space-y-4">
                       <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-sm text-[var(--color-text-secondary)]">
-                        Sandbox mode uses the shared platform test keys from the backend environment; production keys are stored per restaurant.
-                      </div>
+                        {translateUi("Sandbox mode uses the shared platform test keys from the backend environment; production keys are stored per restaurant.")}</div>
                       <div className="space-y-1.5">
-                        <label className="text-sm font-medium text-[var(--color-text-secondary)]">Revolut environment</label>
+                        <label className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Revolut environment")}</label>
                         <select
                           {...form.register('revolutEnvironment')}
                           className="w-full h-10 px-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-default)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)] cursor-pointer"
                         >
-                          <option value="sandbox">Sandbox</option>
-                          <option value="production">Production</option>
+                          <option value="sandbox">{translateUi("Sandbox")}</option>
+                          <option value="production">{translateUi("Production")}</option>
                         </select>
                       </div>
                       <div className="grid gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 sm:grid-cols-2">
@@ -754,9 +749,8 @@ function IdentityTab() {
                             'h-2.5 w-2.5 rounded-full',
                             restaurant?.revolutSandboxPublicConfigured ? 'bg-[var(--color-accent-green)]' : 'bg-[var(--color-accent-red)]',
                           )} />
-                          Sandbox public key
-                          <span className="ml-auto text-xs font-medium text-[var(--color-text-muted)]">
-                            {restaurant?.revolutSandboxPublicConfigured ? 'Configured' : 'Missing env'}
+                          {translateUi("Sandbox public key")}<span className="ml-auto text-xs font-medium text-[var(--color-text-muted)]">
+                            {restaurant?.revolutSandboxPublicConfigured ? translateUi("Configured") : translateUi("Missing env")}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]">
@@ -764,22 +758,21 @@ function IdentityTab() {
                             'h-2.5 w-2.5 rounded-full',
                             restaurant?.revolutSandboxConfigured ? 'bg-[var(--color-accent-green)]' : 'bg-[var(--color-accent-red)]',
                           )} />
-                          Sandbox secret key
-                          <span className="ml-auto text-xs font-medium text-[var(--color-text-muted)]">
-                            {restaurant?.revolutSandboxConfigured ? 'Configured' : 'Missing env'}
+                          {translateUi("Sandbox secret key")}<span className="ml-auto text-xs font-medium text-[var(--color-text-muted)]">
+                            {restaurant?.revolutSandboxConfigured ? translateUi("Configured") : translateUi("Missing env")}
                           </span>
                         </div>
                       </div>
                       <Input
-                        label={`Production public key${restaurant?.revolutProductionPublicConfigured ? ' (configured)' : ''}`}
-                        placeholder={restaurant?.revolutProductionPublicConfigured ? 'Leave blank to keep existing public key' : 'Paste Revolut production public key'}
+                        label={translateUi("Production public key{{value0}}", { value0: restaurant?.revolutProductionPublicConfigured ? translateUi(" (configured)") : '' })}
+                        placeholder={restaurant?.revolutProductionPublicConfigured ? translateUi("Leave blank to keep existing public key") : translateUi("Paste Revolut production public key")}
                         autoComplete="off"
                         {...form.register('revolutProductionPublicKey')}
                       />
                       <Input
-                        label={`Production secret key${restaurant?.revolutProductionConfigured ? ' (configured)' : ''}`}
+                        label={translateUi("Production secret key{{value0}}", { value0: restaurant?.revolutProductionConfigured ? translateUi(" (configured)") : '' })}
                         type="password"
-                        placeholder={restaurant?.revolutProductionConfigured ? 'Leave blank to keep existing secret key' : 'Paste Revolut production secret key'}
+                        placeholder={restaurant?.revolutProductionConfigured ? translateUi("Leave blank to keep existing secret key") : translateUi("Paste Revolut production secret key")}
                         autoComplete="off"
                         {...form.register('revolutProductionApiKey')}
                       />
@@ -804,6 +797,8 @@ const SLUG_MIN = 3
 const SLUG_MAX = 60
 
 function PublicLinkCard({ restaurant }: { restaurant: any }) {
+  useUiLanguage()
+
   const updateRestaurant = useUpdateRestaurant()
   const [editOpen, setEditOpen] = useState(false)
 
@@ -815,9 +810,9 @@ function PublicLinkCard({ restaurant }: { restaurant: any }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(fullUrl)
-      toast.success('Link copied')
+      toast.success(translateUi("Link copied"))
     } catch {
-      toast.error('Could not copy')
+      toast.error(translateUi("Could not copy"))
     }
   }
 
@@ -826,27 +821,23 @@ function PublicLinkCard({ restaurant }: { restaurant: any }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Link2 className="h-4 w-4 text-[var(--color-accent-amber)]" />
-          Public booking link
-        </CardTitle>
+          {translateUi("Public booking link")}</CardTitle>
       </CardHeader>
       <CardContent>
         <p className="text-xs text-[var(--color-text-muted)] mb-3">
-          Customers visit this URL to book a table or order. Share it on your website,
-          social profiles, and printed materials.
-        </p>
+          {translateUi("Customers visit this URL to book a table or order. Share it on your website, social profiles, and printed materials.")}</p>
 
         <div className="flex items-center gap-2 mb-3">
           <code className="flex-1 truncate rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm text-[var(--color-text-primary)] font-mono">
             {fullUrl}
           </code>
-          <Button variant="secondary" size="sm" onClick={copy} title="Copy URL">
+          <Button variant="secondary" size="sm" onClick={copy} title={translateUi("Copy URL")}>
             <Copy className="h-4 w-4" />
           </Button>
         </div>
 
         <Button variant="ghost" size="sm" onClick={() => setEditOpen(true)}>
-          Change link
-        </Button>
+          {translateUi("Change link")}</Button>
       </CardContent>
 
       <SlugEditModal
@@ -873,6 +864,8 @@ function SlugEditModal({
   origin: string
   updateRestaurant: ReturnType<typeof useUpdateRestaurant>
 }) {
+  useUiLanguage()
+
   const [value, setValue] = useState<string>(restaurant?.slug ?? '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -929,16 +922,16 @@ function SlugEditModal({
           },
         )
       })
-      toast.success('Public link updated')
+      toast.success(translateUi("Public link updated"))
       onClose()
     } catch (err: any) {
       // Strapi UID-uniqueness violation comes back as 400 with details mentioning
       // the field. Surface a clear message either way.
       const msg = err?.message ?? ''
       if (/unique|exists|taken|conflict/i.test(msg) || err?.status === 400) {
-        setError('That link is already taken — try a different one')
+        setError(translateUi("That link is already taken — try a different one"))
       } else {
-        setError('Could not save. Please try again.')
+        setError(translateUi("Could not save. Please try again."))
       }
     } finally {
       setSaving(false)
@@ -946,19 +939,16 @@ function SlugEditModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Change public booking link">
+    <Modal open={open} onClose={onClose} title={translateUi("Change public booking link")}>
       <div className="space-y-4">
         <div className="rounded-[var(--radius-md)] border border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)] p-3 flex gap-2">
           <AlertTriangle className="h-4 w-4 text-[var(--color-accent-amber)] shrink-0 mt-0.5" />
           <div className="text-xs text-[var(--color-text-primary)] leading-relaxed">
-            <strong>Heads-up:</strong> changing this link will break any URLs
-            you've already shared (printed menus, social posts, QR codes).
-            Update them everywhere after saving.
-          </div>
+            <strong>{translateUi("Heads-up:")}</strong> {" "}{translateUi("changing this link will break any URLs you've already shared (printed menus, social posts, QR codes). Update them everywhere after saving.")}</div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium text-[var(--color-text-secondary)]">New link</label>
+          <label className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("New link")}</label>
           <div className="flex items-center rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] focus-within:border-[var(--color-accent-amber)]">
             <span className="px-3 py-2 text-sm text-[var(--color-text-muted)] font-mono whitespace-nowrap border-r border-[var(--color-border-subtle)]">
               {origin}/book/
@@ -967,7 +957,7 @@ function SlugEditModal({
               autoFocus
               value={value}
               onChange={(e) => onChange(e.target.value)}
-              placeholder="my-restaurant"
+              placeholder={translateUi("my-restaurant")}
               className="flex-1 bg-transparent px-3 py-2 text-sm text-[var(--color-text-primary)] focus:outline-none font-mono"
               maxLength={SLUG_MAX}
             />
@@ -976,20 +966,18 @@ function SlugEditModal({
             <p className="text-xs text-[var(--color-accent-red)]">{error}</p>
           ) : (
             <p className="text-xs text-[var(--color-text-muted)]">
-              Lowercase letters, numbers, and hyphens. {SLUG_MIN}–{SLUG_MAX} characters.
-            </p>
+              {translateUi("Lowercase letters, numbers, and hyphens.")}{" "}{SLUG_MIN}–{SLUG_MAX} {" "}{translateUi("characters.")}</p>
           )}
         </div>
 
         <div className="flex items-center justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose} disabled={saving}>{translateUi("Cancel")}</Button>
           <Button
             onClick={onSave}
             loading={saving}
             disabled={!!error || value.length === 0 || unchanged}
           >
-            Save link
-          </Button>
+            {translateUi("Save link")}</Button>
         </div>
       </div>
     </Modal>
@@ -999,6 +987,8 @@ function SlugEditModal({
 // ─── Ticket Logo (printed on receipts) ────────────────────────────────────────
 
 function TicketLogoCard({ restaurant }: { restaurant: any }) {
+  useUiLanguage()
+
   const updateRestaurant = useUpdateRestaurant()
   const inputRef = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -1019,7 +1009,7 @@ function TicketLogoCard({ restaurant }: { restaurant: any }) {
     const f = e.target.files?.[0]
     if (!f) return
     if (f.type !== 'image/png') {
-      toast.error('Ticket logo must be a PNG file')
+      toast.error(translateUi("Ticket logo must be a PNG file"))
       e.target.value = ''
       return
     }
@@ -1041,9 +1031,9 @@ function TicketLogoCard({ restaurant }: { restaurant: any }) {
         ),
       )
       setFile(null)
-      toast.success('Ticket logo saved')
+      toast.success(translateUi("Ticket logo saved"))
     } catch {
-      toast.error('Failed to save ticket logo')
+      toast.error(translateUi("Failed to save ticket logo"))
     } finally {
       setUploading(false)
     }
@@ -1061,9 +1051,9 @@ function TicketLogoCard({ restaurant }: { restaurant: any }) {
       )
       setFile(null)
       setPreview(null)
-      toast.success('Ticket logo removed')
+      toast.success(translateUi("Ticket logo removed"))
     } catch {
-      toast.error('Failed to remove ticket logo')
+      toast.error(translateUi("Failed to remove ticket logo"))
     } finally {
       setUploading(false)
     }
@@ -1076,14 +1066,11 @@ function TicketLogoCard({ restaurant }: { restaurant: any }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Receipt className="h-4 w-4 text-[var(--color-accent-amber)]" />
-          Ticket logo
-        </CardTitle>
+          {translateUi("Ticket logo")}</CardTitle>
       </CardHeader>
       <CardContent>
         <p className="text-xs text-[var(--color-text-muted)] mb-3">
-          Printed at the top of receipts. PNG only — transparent or white background, ideally
-          ≤512px wide and high contrast (thermal printers print monochrome).
-        </p>
+          {translateUi("Printed at the top of receipts. PNG only — transparent or white background, ideally ≤512px wide and high contrast (thermal printers print monochrome).")}</p>
         <input
           ref={inputRef}
           type="file"
@@ -1093,7 +1080,7 @@ function TicketLogoCard({ restaurant }: { restaurant: any }) {
         />
         {preview ? (
           <div className="rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-white p-4 flex items-center justify-center">
-            <img src={preview} alt="Ticket logo" className="max-h-32 w-auto object-contain" />
+            <img src={preview} alt={translateUi("Ticket logo")} className="max-h-32 w-auto object-contain" />
           </div>
         ) : (
           <button
@@ -1102,23 +1089,20 @@ function TicketLogoCard({ restaurant }: { restaurant: any }) {
             className="w-full flex flex-col items-center justify-center gap-2 h-32 rounded-[var(--radius-lg)] border-2 border-dashed border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:border-[var(--color-accent-amber)]/50 transition-colors cursor-pointer"
           >
             <Upload className="h-5 w-5" />
-            <span className="text-sm">Click to upload PNG</span>
+            <span className="text-sm">{translateUi("Click to upload PNG")}</span>
           </button>
         )}
         <div className="flex justify-end gap-2 mt-3">
           {preview && (
             <Button variant="secondary" size="sm" onClick={() => inputRef.current?.click()}>
-              <Upload className="h-3.5 w-3.5 mr-1" /> Change
-            </Button>
+              <Upload className="h-3.5 w-3.5 mr-1" /> {" "}{translateUi("Change")}</Button>
           )}
           {(preview || restaurant?.ticketLogo) && (
             <Button variant="secondary" size="sm" onClick={remove} disabled={uploading}>
-              <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
-            </Button>
+              <Trash2 className="h-3.5 w-3.5 mr-1" /> {" "}{translateUi("Remove")}</Button>
           )}
           <Button size="sm" onClick={save} loading={uploading} disabled={!dirty}>
-            Save logo
-          </Button>
+            {translateUi("Save logo")}</Button>
         </div>
       </CardContent>
     </Card>
@@ -1128,6 +1112,8 @@ function TicketLogoCard({ restaurant }: { restaurant: any }) {
 // ─── Features Tab ──────────────────────────────────────────────────────────────
 
 export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
+  useUiLanguage()
+
   const method = usePOSPrinterStore((s) => s.method)
   const receiptWidth = usePOSPrinterStore((s) => s.receiptWidth)
   const autoPrintOnPayment = usePOSPrinterStore((s) => s.autoPrintOnPayment)
@@ -1149,7 +1135,7 @@ export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
 
   const refreshCapabilities = () => {
     setCapabilities(detectPrinterCapabilities())
-    toast.success('Printer capabilities refreshed')
+    toast.success(translateUi("Printer capabilities refreshed"))
   }
 
   const discoverNetworkPrinters = async () => {
@@ -1158,12 +1144,12 @@ export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
     try {
       const response = await fetch(`${companion.agentUrl.replace(/\/$/, '')}/printers/discover`, { headers: companion.apiKey ? { 'x-ordevo-recorder-key': companion.apiKey } : {} })
       const payload = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(payload.error || 'Printer discovery failed')
+      if (!response.ok) throw new Error(payload.error || translateUi("Printer discovery failed"))
       const printers = payload.printers ?? []
       setDiscoveredPrinters(printers)
       if (printers.length === 1) setNetworkPrinter(printers[0].host, printers[0].port)
-      toast.success(printers.length ? `${printers.length} network printer(s) found` : 'No raw TCP printers found')
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'Printer discovery failed') }
+      toast.success(printers.length ? translateUi("{{value0}} network printer(s) found", { value0: printers.length }) : translateUi("No raw TCP printers found"))
+    } catch (error) { toast.error(error instanceof Error ? error.message : translateUi("Printer discovery failed")) }
     finally { setDiscovering(false) }
   }
 
@@ -1247,9 +1233,9 @@ export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
         },
       })
       setLastPrinter(label)
-      toast.success('Test receipt sent')
+      toast.success(translateUi("Test receipt sent"))
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Test print failed')
+      toast.error(err instanceof Error ? err.message : translateUi("Test print failed"))
     } finally {
       setTesting(false)
     }
@@ -1264,28 +1250,28 @@ export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
   }> = [
     {
       value: 'system',
-      label: 'System dialog',
+      get label() { return translateUi("System dialog") },
       icon: Monitor,
       enabled: capabilities.systemPrint,
       hint: 'Uses the operating system print dialog. Most reliable fallback.',
     },
     {
       value: 'network',
-      label: 'Network thermal',
+      get label() { return translateUi("Network thermal") },
       icon: Cable,
       enabled: true,
       hint: 'Silent ESC/POS printing through the local Ordevo companion.',
     },
     {
       value: 'webusb',
-      label: 'USB thermal',
+      get label() { return translateUi("USB thermal") },
       icon: Usb,
       enabled: capabilities.webUsb,
       hint: 'Direct ESC/POS printing for compatible USB printers in Chromium.',
     },
     {
       value: 'webserial',
-      label: 'Serial thermal',
+      get label() { return translateUi("Serial thermal") },
       icon: Cable,
       enabled: capabilities.webSerial,
       hint: 'Direct ESC/POS printing for serial or USB-serial printers.',
@@ -1297,13 +1283,11 @@ export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Printer className="h-4 w-4 text-[var(--color-accent-amber)]" />
-          Receipt printer
-        </CardTitle>
+          {translateUi("Receipt printer")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3 text-xs text-[var(--color-text-secondary)]">
-          Browsers cannot silently list installed OS printers. Select a direct printer method when the browser supports it, or use the system print dialog fallback.
-        </div>
+          {translateUi("Browsers cannot silently list installed OS printers. Select a direct printer method when the browser supports it, or use the system print dialog fallback.")}</div>
 
         <div className="grid gap-2 md:grid-cols-4">
           {methods.map(({ value, label, icon: Icon, enabled, hint }) => (
@@ -1325,17 +1309,17 @@ export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
               </span>
               <span className="block text-xs text-[var(--color-text-muted)]">{hint}</span>
               {!enabled && (
-                <span className="mt-2 block text-xs text-red-300">Not supported by this browser</span>
+                <span className="mt-2 block text-xs text-red-300">{translateUi("Not supported by this browser")}</span>
               )}
             </button>
           ))}
         </div>
 
-        {method === 'network' && <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3"><div className="grid gap-2 md:grid-cols-[1fr_140px_auto]"><input value={networkHost} onChange={(event) => setNetworkPrinter(event.target.value, networkPort)} placeholder="192.168.100.136" className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><input type="number" value={networkPort} onChange={(event) => setNetworkPrinter(networkHost, Number(event.target.value) || 9100)} className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><Button variant="secondary" onClick={() => void discoverNetworkPrinters()} loading={discovering}>Discover LAN</Button></div><label className="block space-y-1"><span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Network receipt style</span><select value={networkPrintMode} onChange={(event) => setNetworkPrintMode(event.target.value as POSNetworkPrintMode)} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3"><option value="visual">Visual receipt · logo, large text and exact layout</option><option value="text">Fast text · basic ESC/POS fallback</option></select></label>{discoveredPrinters.length > 0 && <div className="flex flex-wrap gap-2">{discoveredPrinters.map((printer) => <button key={`${printer.host}:${printer.port}`} type="button" onClick={() => setNetworkPrinter(printer.host, printer.port)} className={cn('rounded border px-3 py-1.5 text-xs', networkHost === printer.host && networkPort === printer.port ? 'border-[var(--color-accent-amber)] text-[var(--color-accent-amber)]' : 'border-[var(--color-border-default)]')}>{printer.host}:{printer.port}</button>)}</div>}<p className="text-xs text-[var(--color-text-muted)]">Visual mode produces a high-contrast monochrome raster at 576 dots for 80 mm or 384 dots for 58 mm. The companion forwards it to the printer.</p></div>}
+        {method === 'network' && <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3"><div className="grid gap-2 md:grid-cols-[1fr_140px_auto]"><input value={networkHost} onChange={(event) => setNetworkPrinter(event.target.value, networkPort)} placeholder="192.168.100.136" className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><input type="number" value={networkPort} onChange={(event) => setNetworkPrinter(networkHost, Number(event.target.value) || 9100)} className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><Button variant="secondary" onClick={() => void discoverNetworkPrinters()} loading={discovering}>{translateUi("Discover LAN")}</Button></div><label className="block space-y-1"><span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{translateUi("Network receipt style")}</span><select value={networkPrintMode} onChange={(event) => setNetworkPrintMode(event.target.value as POSNetworkPrintMode)} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3"><option value="visual">{translateUi("Visual receipt · logo, large text and exact layout")}</option><option value="text">{translateUi("Fast text · basic ESC/POS fallback")}</option></select></label>{discoveredPrinters.length > 0 && <div className="flex flex-wrap gap-2">{discoveredPrinters.map((printer) => <button key={`${printer.host}:${printer.port}`} type="button" onClick={() => setNetworkPrinter(printer.host, printer.port)} className={cn('rounded border px-3 py-1.5 text-xs', networkHost === printer.host && networkPort === printer.port ? 'border-[var(--color-accent-amber)] text-[var(--color-accent-amber)]' : 'border-[var(--color-border-default)]')}>{printer.host}:{printer.port}</button>)}</div>}<p className="text-xs text-[var(--color-text-muted)]">{translateUi("Visual mode produces a high-contrast monochrome raster at 576 dots for 80 mm or 384 dots for 58 mm. The companion forwards it to the printer.")}</p></div>}
 
         <div className="grid gap-3 md:grid-cols-2">
           <label className="space-y-1.5">
-            <span className="text-sm font-medium text-[var(--color-text-secondary)]">Receipt width</span>
+            <span className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Receipt width")}</span>
             <select
               value={receiptWidth}
               onChange={(e) => setReceiptWidth(e.target.value as POSReceiptWidth)}
@@ -1348,8 +1332,8 @@ export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
 
           <label className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2">
             <span>
-              <span className="block text-sm font-medium text-[var(--color-text-primary)]">Auto-print after payment</span>
-              <span className="block text-xs text-[var(--color-text-muted)]">Runs only after a successful payment.</span>
+              <span className="block text-sm font-medium text-[var(--color-text-primary)]">{translateUi("Auto-print after payment")}</span>
+              <span className="block text-xs text-[var(--color-text-muted)]">{translateUi("Runs only after a successful payment.")}</span>
             </span>
             <input
               type="checkbox"
@@ -1364,21 +1348,20 @@ export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
           <div className="text-xs text-[var(--color-text-muted)]">
             {lastPrinterLabel ? (
               <span>
-                Last printer: <span className="font-medium text-[var(--color-text-secondary)]">{lastPrinterLabel}</span>
+                {translateUi("Last printer:")}{" "}<span className="font-medium text-[var(--color-text-secondary)]">{lastPrinterLabel}</span>
                 {lastDetectedAt ? ` · ${new Date(lastDetectedAt).toLocaleString()}` : ''}
               </span>
             ) : (
-              <span>No printer tested yet.</span>
+              <span>{translateUi("No printer tested yet.")}</span>
             )}
           </div>
           <div className="flex gap-2">
             <Button variant="secondary" size="sm" onClick={method === 'network' ? () => void discoverNetworkPrinters() : refreshCapabilities} loading={method === 'network' && discovering}>
-              {method === 'network' ? 'Discover LAN' : 'Detect'}
+              {method === 'network' ? translateUi("Discover LAN") : translateUi("Detect")}
             </Button>
             <Button size="sm" onClick={testPrint} loading={testing}>
               <Printer className="h-3.5 w-3.5" />
-              Test print
-            </Button>
+              {translateUi("Test print")}</Button>
           </div>
         </div>
       </CardContent>
@@ -1399,6 +1382,8 @@ interface FeatureToggleProps {
 }
 
 function FeatureToggle({ icon: Icon, iconColor, iconBg, name, description, tooltip, badge, enabled, onToggle }: FeatureToggleProps) {
+  useUiLanguage()
+
   return (
     <div className={cn(
       'flex items-center gap-4 p-4 rounded-[var(--radius-lg)] border transition-all',
@@ -1432,6 +1417,8 @@ function FeatureToggle({ icon: Icon, iconColor, iconBg, name, description, toolt
 }
 
 function FeaturesTab() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const { data: resp, isLoading } = useMyRestaurant()
   const updateRestaurant = useUpdateRestaurant()
@@ -1505,37 +1492,36 @@ function FeaturesTab() {
           <FeatureToggle
             icon={Phone} iconColor="text-purple-400" iconBg="bg-purple-500/10"
             name="SheAnswers" badge="AI"
-            description="AI voice agent that handles reservation calls automatically"
+            description={translateUi("AI voice agent that handles reservation calls automatically")}
             tooltip="SheAnswers uses ElevenLabs AI voice technology to handle incoming phone reservations on your behalf, answering questions, checking availability, and booking tables 24/7 without any human involvement."
             enabled={sheAnswers} onToggle={() => setSheAnswers((v) => !v)}
           />
           <FeatureToggle
             icon={Globe} iconColor="text-blue-400" iconBg="bg-blue-500/10"
             name="Customer Page"
-            description="A public booking page your guests can use to reserve online"
+            description={translateUi("A public booking page your guests can use to reserve online")}
             tooltip="A hosted, branded web page where customers can discover your restaurant, browse availability, and make reservations directly without any third-party platform."
             enabled={customerPage} onToggle={() => setCustomerPage((v) => !v)}
           />
           <FeatureToggle
             icon={ShoppingCart} iconColor="text-green-400" iconBg="bg-green-500/10"
             name="POS System"
-            description="Offline-first point-of-sale with menus, orders, and payments"
+            description={translateUi("Offline-first point-of-sale with menus, orders, and payments")}
             tooltip="A full point-of-sale system built into your dashboard. Manage your menu, take table orders, process payments, and keep operating even when offline. Syncs automatically when back online."
             enabled={pos} onToggle={() => setPos((v) => !v)}
           />
           {pos && (
             <div className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] p-4">
               <div>
-                <p className="text-sm font-semibold text-[var(--color-text-primary)]">POS operating mode</p>
+                <p className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("POS operating mode")}</p>
                 <p className="text-xs text-[var(--color-text-muted)]">
-                  Choose whether POS is tied to table reservations, standalone walk-ins, or both.
-                </p>
+                  {translateUi("Choose whether POS is tied to table reservations, standalone walk-ins, or both.")}</p>
               </div>
               <div className="grid gap-2 md:grid-cols-3">
                 {[
-                  { value: 'hybrid' as const, label: 'Hybrid', hint: 'Tables plus counter sales.' },
-                  { value: 'integrated' as const, label: 'Reservations + tables', hint: 'Orders start from floor/table flow.' },
-                  { value: 'standalone' as const, label: 'Standalone POS', hint: 'Counter sales without table setup.' },
+                  { value: 'hybrid' as const, get label() { return translateUi("Hybrid") }, hint: 'Tables plus counter sales.' },
+                  { value: 'integrated' as const, get label() { return translateUi("Reservations + tables") }, hint: 'Orders start from floor/table flow.' },
+                  { value: 'standalone' as const, get label() { return translateUi("Standalone POS") }, hint: 'Counter sales without table setup.' },
                 ].map((option) => (
                   <button
                     key={option.value}
@@ -1556,26 +1542,25 @@ function FeaturesTab() {
 
               <div className="border-t border-[var(--color-border-subtle)] pt-3">
                 <div className="flex items-center justify-between gap-4">
-                  <div><p className="text-sm font-semibold text-[var(--color-text-primary)]">Order numbers</p><p className="text-xs text-[var(--color-text-muted)]">Reset when a new business day starts. Reopening continues the previous sequence.</p></div>
+                  <div><p className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("Order numbers")}</p><p className="text-xs text-[var(--color-text-muted)]">{translateUi("Reset when a new business day starts. Reopening continues the previous sequence.")}</p></div>
                   <button type="button" onClick={() => setPOSNumberingEnabled((value) => !value)} className={`relative inline-flex h-6 w-11 rounded-full transition-colors ${posNumberingEnabled ? 'bg-[var(--color-accent-amber)]' : 'bg-[var(--color-bg-base)]'}`}><span className={`mt-1 h-4 w-4 rounded-full bg-white transition-transform ${posNumberingEnabled ? 'translate-x-6' : 'translate-x-1'}`} /></button>
                 </div>
                 {posNumberingEnabled && <div className="mt-3 grid gap-2 sm:grid-cols-2">{[
-                  { value: 'shared' as const, label: 'One shared sequence', hint: 'All POS systems use 1, 2, 3… together.' },
-                  { value: 'per_terminal' as const, label: 'Separate POS sequences', hint: 'Each POS uses its letter: A1, A2… B1, B2…' },
+                  { value: 'shared' as const, get label() { return translateUi("One shared sequence") }, hint: 'All POS systems use 1, 2, 3… together.' },
+                  { value: 'per_terminal' as const, get label() { return translateUi("Separate POS sequences") }, hint: 'Each POS uses its letter: A1, A2… B1, B2…' },
                 ].map((option) => <button key={option.value} type="button" onClick={() => setPOSNumberingMode(option.value)} className={cn('rounded-[var(--radius-md)] border p-3 text-left', posNumberingMode === option.value ? 'border-[var(--color-accent-amber)] bg-[var(--color-accent-amber-dim)]' : 'border-[var(--color-border-subtle)]')}><span className="block text-sm font-semibold">{option.label}</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">{option.hint}</span></button>)}</div>}
               </div>
 
               <div className="border-t border-[var(--color-border-subtle)] pt-3">
                 <div className="mb-3">
-                  <p className="text-sm font-semibold text-[var(--color-text-primary)]">This device is a</p>
+                  <p className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("This device is a")}</p>
                   <p className="text-xs text-[var(--color-text-muted)]">
-                    This preference is saved only on this device and controls how POS text and number fields work.
-                  </p>
+                    {translateUi("This preference is saved only on this device and controls how POS text and number fields work.")}</p>
                 </div>
                 <div className="mb-3 grid gap-2 sm:grid-cols-2">
                   {[
-                    { value: 'laptop' as const, label: 'Laptop', hint: 'Use the physical or system keyboard.', icon: Laptop },
-                    { value: 'touchscreen' as const, label: 'Touch screen', hint: 'Show the POS keyboard and number pad.', icon: Tablet },
+                    { value: 'laptop' as const, get label() { return translateUi("Laptop") }, hint: 'Use the physical or system keyboard.', icon: Laptop },
+                    { value: 'touchscreen' as const, get label() { return translateUi("Touch screen") }, hint: 'Show the POS keyboard and number pad.', icon: Tablet },
                   ].map(({ value, label, hint, icon: Icon }) => (
                     <button
                       key={value}
@@ -1599,10 +1584,9 @@ function FeaturesTab() {
                 </div>
                 <label className="flex items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-3">
                   <span>
-                    <span className="block text-sm font-semibold text-[var(--color-text-primary)]">Track covers in POS</span>
+                    <span className="block text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("Track covers in POS")}</span>
                     <span className="block text-xs text-[var(--color-text-muted)]">
-                      When off, staff can open POS orders without choosing guest count. This is stored locally and does not change the database.
-                    </span>
+                      {translateUi("When off, staff can open POS orders without choosing guest count. This is stored locally and does not change the database.")}</span>
                   </span>
                   <input
                     type="checkbox"
@@ -1616,10 +1600,9 @@ function FeaturesTab() {
               <div className="space-y-3 border-t border-[var(--color-border-subtle)] pt-3">
                 <label className="flex items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-3">
                   <span>
-                    <span className="block text-sm font-semibold text-[var(--color-text-primary)]">Show order type selector</span>
+                    <span className="block text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("Show order type selector")}</span>
                     <span className="block text-xs text-[var(--color-text-muted)]">
-                      Let staff choose table, takeaway, or delivery labels from the POS. Labels are stored locally per restaurant.
-                    </span>
+                      {translateUi("Let staff choose table, takeaway, or delivery labels from the POS. Labels are stored locally per restaurant.")}</span>
                   </span>
                   <input
                     type="checkbox"
@@ -1632,10 +1615,9 @@ function FeaturesTab() {
                 {posRestaurantPrefs.orderTypeToggleEnabled && (
                   <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] p-3">
                     <div>
-                      <p className="text-sm font-semibold text-[var(--color-text-primary)]">Order type options</p>
+                      <p className="text-sm font-semibold text-[var(--color-text-primary)]">{translateUi("Order type options")}</p>
                       <p className="text-xs text-[var(--color-text-muted)]">
-                        Enable only the choices this restaurant uses, and rename them to match the operation.
-                      </p>
+                        {translateUi("Enable only the choices this restaurant uses, and rename them to match the operation.")}</p>
                     </div>
                     {posRestaurantPrefs.orderTypeOptions.map((option) => (
                       <div key={option.key} className="grid gap-2 rounded-[var(--radius-sm)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-2 sm:grid-cols-[minmax(0,1fr)_minmax(160px,220px)] sm:items-center">
@@ -1651,7 +1633,7 @@ function FeaturesTab() {
                           <span className="truncate">{option.label}</span>
                         </label>
                         <Input
-                          label="Label"
+                          label={translateUi("Label")}
                           value={option.label}
                           onChange={(e) =>
                             setOrderTypeOption(preferenceRestaurantId, option.key as POSOrderTypeKey, { label: e.target.value })
@@ -1674,6 +1656,8 @@ function FeaturesTab() {
 // ─── API Keys Tab ──────────────────────────────────────────────────────────────
 
 function AppearanceTab() {
+  useUiLanguage()
+
   const mode = useThemeStore((s) => s.mode)
   const resolvedTheme = useThemeStore((s) => s.resolvedTheme)
   const setMode = useThemeStore((s) => s.setMode)
@@ -1684,16 +1668,16 @@ function AppearanceTab() {
     icon: React.ElementType
     hint: string
   }> = [
-    { value: 'light', label: 'Light', icon: Sun, hint: 'Bright interface for daytime work.' },
-    { value: 'dark', label: 'Dark', icon: Moon, hint: 'Low-glare interface for long shifts.' },
-    { value: 'system', label: 'System', icon: Monitor, hint: 'Follow the operating system setting.' },
+    { value: 'light', get label() { return translateUi("Light") }, icon: Sun, hint: 'Bright interface for daytime work.' },
+    { value: 'dark', get label() { return translateUi("Dark") }, icon: Moon, hint: 'Low-glare interface for long shifts.' },
+    { value: 'system', get label() { return translateUi("System") }, icon: Monitor, hint: 'Follow the operating system setting.' },
   ]
 
   return (
     <motion.div {...fadeInUp} className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Appearance</CardTitle>
+          <CardTitle>{translateUi("Appearance")}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-2 md:grid-cols-3">
@@ -1719,7 +1703,7 @@ function AppearanceTab() {
           </div>
 
           <div className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2 text-xs text-[var(--color-text-secondary)]">
-            Current active theme: <span className="font-semibold capitalize text-[var(--color-text-primary)]">{resolvedTheme}</span>
+            {translateUi("Current active theme:")}{" "}<span className="font-semibold capitalize text-[var(--color-text-primary)]">{resolvedTheme}</span>
           </div>
         </CardContent>
       </Card>
@@ -1728,6 +1712,8 @@ function AppearanceTab() {
 }
 
 function ApiKeysTab() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const { data, isLoading } = useApiKeys()
   const generateKey = useGenerateApiKey()
@@ -1800,9 +1786,9 @@ function ApiKeysTab() {
 // ─── Usage Tab ─────────────────────────────────────────────────────────────────
 
 const PLAN_META: Record<Plan, { label: string; color: string; bg: string; border: string }> = {
-  free: { label: 'Free', color: 'text-[var(--color-text-secondary)]', bg: 'bg-[var(--color-bg-elevated)]', border: 'border-[var(--color-border-default)]' },
-  pro: { label: 'Pro — €250/mo', color: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-500/30' },
-  enterprise: { label: 'Enterprise — €400/mo', color: 'text-[var(--color-accent-amber)]', bg: 'bg-[var(--color-accent-amber-dim)]', border: 'border-[var(--color-accent-amber)]' },
+  free: { get label() { return translateUi("Free") }, color: 'text-[var(--color-text-secondary)]', bg: 'bg-[var(--color-bg-elevated)]', border: 'border-[var(--color-border-default)]' },
+  pro: { get label() { return translateUi("Pro — €250/mo") }, color: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-500/30' },
+  enterprise: { get label() { return translateUi("Enterprise — €400/mo") }, color: 'text-[var(--color-accent-amber)]', bg: 'bg-[var(--color-accent-amber-dim)]', border: 'border-[var(--color-accent-amber)]' },
 }
 
 interface UsageBarProps {
@@ -1813,6 +1799,8 @@ interface UsageBarProps {
 }
 
 function UsageBar({ label, used, limit, icon: Icon }: UsageBarProps) {
+  useUiLanguage()
+
   const pct = limit == null ? 0 : Math.min(100, Math.round((used / limit) * 100))
   const isUnlimited = limit == null
   const isWarning = !isUnlimited && pct >= 80
@@ -1829,7 +1817,7 @@ function UsageBar({ label, used, limit, icon: Icon }: UsageBarProps) {
           'text-xs font-mono',
           isFull ? 'text-red-400' : isWarning ? 'text-amber-400' : 'text-[var(--color-text-secondary)]',
         )}>
-          {isUnlimited ? <span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-green-400" /> Unlimited</span> : `${used} / ${limit}`}
+          {isUnlimited ? <span className="flex items-center gap-1"><CheckCircle2 className="h-3.5 w-3.5 text-green-400" /> {" "}{translateUi("Unlimited")}</span> : `${used} / ${limit}`}
         </span>
       </div>
       {!isUnlimited && (
@@ -1848,6 +1836,8 @@ function UsageBar({ label, used, limit, icon: Icon }: UsageBarProps) {
 }
 
 function UsageTab() {
+  useUiLanguage()
+
   const { data: resp, isLoading } = useMyUsage()
   const usage = (resp as any)?.data as import('@/lib/queries/useRestaurants').MyUsage | undefined
 
@@ -1875,13 +1865,12 @@ function UsageTab() {
               {plan === 'enterprise' ? <Zap className={cn('h-5 w-5', meta.color)} /> : plan === 'pro' ? <Sparkles className={cn('h-5 w-5', meta.color)} /> : <BarChart2 className="h-5 w-5 text-[var(--color-text-muted)]" />}
             </div>
             <div>
-              <p className="text-xs text-[var(--color-text-muted)] uppercase tracking-wide font-semibold">Current Plan</p>
+              <p className="text-xs text-[var(--color-text-muted)] uppercase tracking-wide font-semibold">{translateUi("Current Plan")}</p>
               <p className={cn('text-lg font-bold', meta.color)}>{meta.label}</p>
             </div>
             {plan === 'free' && (
               <div className="ml-auto text-xs text-[var(--color-text-muted)] bg-[var(--color-bg-base)] rounded-[var(--radius-md)] px-3 py-1.5 border border-[var(--color-border-subtle)]">
-                Contact us to upgrade
-              </div>
+                {translateUi("Contact us to upgrade")}</div>
             )}
           </div>
         </CardContent>
@@ -1890,23 +1879,23 @@ function UsageTab() {
       {/* Monthly usage */}
       <Card>
         <CardHeader>
-          <CardTitle>Usage — {monthName}</CardTitle>
+          <CardTitle>{translateUi("Usage —")}{" "}{monthName}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
           <UsageBar
-            label="Manual bookings"
+            label={translateUi("Manual bookings")}
             used={usage.usage.manualBookings.used}
             limit={usage.usage.manualBookings.limit}
             icon={Key}
           />
           <UsageBar
-            label="Online booking page"
+            label={translateUi("Online booking page")}
             used={usage.usage.customerPageBookings.used}
             limit={usage.usage.customerPageBookings.limit}
             icon={Globe}
           />
           <UsageBar
-            label="SheAnswers test calls"
+            label={translateUi("SheAnswers test calls")}
             used={usage.usage.sheAnswersTestCalls.used}
             limit={usage.usage.sheAnswersTestCalls.limit}
             icon={Phone}
@@ -1916,13 +1905,13 @@ function UsageTab() {
 
       {/* Features */}
       <Card>
-        <CardHeader><CardTitle>Included features</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{translateUi("Included features")}</CardTitle></CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 gap-2">
             {[
-              { label: 'Phone number', ok: usage.features.phoneNumberAllowed },
-              { label: 'WhatsApp number', ok: usage.features.whatsappAllowed },
-              { label: 'POS system', ok: usage.features.posEnabled },
+              { get label() { return translateUi("Phone number") }, ok: usage.features.phoneNumberAllowed },
+              { get label() { return translateUi("WhatsApp number") }, ok: usage.features.whatsappAllowed },
+              { get label() { return translateUi("POS system") }, ok: usage.features.posEnabled },
               {
                 label: usage.features.sheAnswersMonthlyCallCap == null
                   ? 'SheAnswers calls (unlimited)'
@@ -1950,6 +1939,8 @@ function UsageTab() {
 // ─── Notifications Tab ─────────────────────────────────────────────────────────
 
 function NotificationsTab() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const { data: resp } = useMyRestaurant()
   const updateRestaurant = useUpdateRestaurant()

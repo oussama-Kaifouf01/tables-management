@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useMemo } from 'react'
 import { Search, Users, Calendar, ArrowRight, Phone } from 'lucide-react'
 import { DatePicker } from '@/components/ui/DatePicker'
@@ -56,6 +57,8 @@ function buildProfiles(bookings: Booking[]): Map<string, GuestProfile> {
 }
 
 export function CustomerList({ onSelectGuest, selectedGuestKey }: CustomerListProps) {
+  useUiLanguage()
+
   const [mode, setMode] = useState<Mode>('upcoming')
   const [search, setSearch] = useState('')
   const [dateFrom, setDateFrom] = useState(today)
@@ -130,7 +133,7 @@ export function CustomerList({ onSelectGuest, selectedGuestKey }: CustomerListPr
                 : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
             }`}
           >
-            {m === 'upcoming' ? 'Upcoming' : 'All Guests'}
+            {m === 'upcoming' ? translateUi("Upcoming") : translateUi("All Guests")}
           </button>
         ))}
       </div>
@@ -167,7 +170,7 @@ export function CustomerList({ onSelectGuest, selectedGuestKey }: CustomerListPr
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--color-text-muted)]" />
           <input
-            placeholder={mode === 'upcoming' ? 'Search guests...' : 'Search all guests...'}
+            placeholder={mode === 'upcoming' ? translateUi("Search guests...") : translateUi("Search all guests...")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full h-9 pl-9 pr-3 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] border border-[var(--color-border-default)] focus:outline-none focus:border-[var(--color-accent-amber)]/50"
@@ -185,7 +188,7 @@ export function CustomerList({ onSelectGuest, selectedGuestKey }: CustomerListPr
           upcomingBookings.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12">
               <Calendar className="h-10 w-10 text-[var(--color-text-muted)] mb-3" />
-              <p className="text-sm text-[var(--color-text-muted)]">No bookings in this range</p>
+              <p className="text-sm text-[var(--color-text-muted)]">{translateUi("No bookings in this range")}</p>
             </div>
           ) : (
             <div className="p-2 space-y-1">
@@ -197,7 +200,7 @@ export function CustomerList({ onSelectGuest, selectedGuestKey }: CustomerListPr
                   <GuestRow
                     key={b.documentId}
                     name={b.guest?.name ?? 'Unknown'}
-                    subtitle={`${b.date} · ${b.time} · ${b.people} guests`}
+                    subtitle={translateUi("{{value0}} · {{value1}} · {{value2}} guests", { value0: b.date, value1: b.time, value2: b.people })}
                     phone={b.guest?.phone}
                     visits={visits}
                     isSelected={selectedGuestKey === key}
@@ -210,7 +213,7 @@ export function CustomerList({ onSelectGuest, selectedGuestKey }: CustomerListPr
         ) : allGuests.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12">
             <Users className="h-10 w-10 text-[var(--color-text-muted)] mb-3" />
-            <p className="text-sm text-[var(--color-text-muted)]">No guests found</p>
+            <p className="text-sm text-[var(--color-text-muted)]">{translateUi("No guests found")}</p>
           </div>
         ) : (
           <div className="p-2 space-y-1">
@@ -218,7 +221,7 @@ export function CustomerList({ onSelectGuest, selectedGuestKey }: CustomerListPr
               <GuestRow
                 key={profile.key}
                 name={profile.name || 'Unknown'}
-                subtitle={profile.phone || profile.email || 'No contact info'}
+                subtitle={profile.phone || profile.email || translateUi("No contact info")}
                 phone={profile.phone}
                 visits={profile.visitCount}
                 isSelected={selectedGuestKey === profile.key}
@@ -242,6 +245,8 @@ function GuestRow({
   isSelected: boolean
   onClick: () => void
 }) {
+  useUiLanguage()
+
   return (
     <motion.button
       initial={{ opacity: 0, y: 6 }}

@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useAppStore } from '@/lib/store/useAppStore';
@@ -8,6 +9,8 @@ interface ProtectedRouteProps {
 }
 
 export default function ProtectedRoute({ children, requireOnboarding = true }: ProtectedRouteProps) {
+  useUiLanguage()
+
   const { isAuthenticated, isLoading } = useAuth();
   const { onboardingCompleted } = useAppStore();
   const location = useLocation();
@@ -15,7 +18,7 @@ export default function ProtectedRoute({ children, requireOnboarding = true }: P
   if (isLoading) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="text-gray-600">Loading...</div>
+        <div className="text-gray-600">{translateUi("Loading...")}</div>
       </div>
     );
   }

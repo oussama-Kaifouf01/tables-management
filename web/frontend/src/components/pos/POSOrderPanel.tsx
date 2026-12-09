@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import { motion } from 'framer-motion'
@@ -51,6 +52,8 @@ const STATUS_LABEL: Record<POSOrderStatus, string> = {
 const COURSE_ORDER = ['starter', 'main', 'dessert', 'drink', 'side'] as const
 
 function OrderOpenForm({ tableDocumentId, tableName }: { tableDocumentId: string; tableName: string }) {
+  useUiLanguage()
+
   const [covers, setCovers] = useState(2)
   const [notes, setNotes] = useState('')
   const createOrder = useCreatePOSOrder()
@@ -62,12 +65,11 @@ function OrderOpenForm({ tableDocumentId, tableName }: { tableDocumentId: string
   return (
     <div className="flex flex-col gap-4 p-4 flex-1">
       <p className="text-sm text-[var(--color-text-secondary)]">
-        No active order for <strong>{tableName}</strong> today.
-      </p>
+        {translateUi("No active order for")}{" "}<strong>{tableName}</strong> {" "}{translateUi("today.")}</p>
       <div className="space-y-3">
         <div>
           <POSVisualNumpadField
-            label="Covers"
+            label={translateUi("Covers")}
             value={String(covers)}
             onChange={(value) => {
               const parsed = parseInt(value, 10)
@@ -83,22 +85,23 @@ function OrderOpenForm({ tableDocumentId, tableName }: { tableDocumentId: string
         </div>
         <div>
           <POSVisualKeyboardField
-            label="Notes (optional)"
+            label={translateUi("Notes (optional)")}
             value={notes}
             onChange={setNotes}
-            placeholder="Allergy info, special requests…"
+            placeholder={translateUi("Allergy info, special requests…")}
             multiline
           />
         </div>
       </div>
       <Button onClick={handleOpen} loading={createOrder.isPending} className="w-full">
-        Open Order
-      </Button>
+        {translateUi("Open Order")}</Button>
     </div>
   )
 }
 
 function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void }) {
+  useUiLanguage()
+
   const currency = usePOSCurrency()
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const { data: orderResp, isLoading } = usePOSOrder(order.documentId)
@@ -158,7 +161,7 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
         <div className="px-4 py-3 border-b border-[var(--color-border-subtle)] space-y-1">
           <div className="flex items-center justify-between">
             <span className="text-sm text-[var(--color-text-muted)]">
-              {fullOrder.covers != null ? `${fullOrder.covers} cover${fullOrder.covers !== 1 ? 's' : ''}` : 'No cover count'}
+              {fullOrder.covers != null ? translateUi("{{value0}} cover{{value1}}", { value0: fullOrder.covers, value1: fullOrder.covers !== 1 ? 's' : '' }) : translateUi("No cover count")}
             </span>
             <span className="text-sm font-semibold text-[var(--color-text-primary)]">{money(subtotal)}</span>
           </div>
@@ -186,13 +189,13 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
                     </span>
                     <span className="text-xs text-[var(--color-text-muted)] shrink-0">
                       {money(item.unitPrice * item.quantity)}
-                      {item.weightIsEstimate && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">est.</span>}
+                      {item.weightIsEstimate && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">{translateUi("est.")}</span>}
                     </span>
                     {item.weightGrams != null && (
                       <button
                         type="button"
-                        aria-label={`Confirm weighed amount for ${item.menuItem?.name ?? 'item'}`}
-                        title="Enter actual scale weight"
+                        aria-label={translateUi("Confirm weighed amount for {{value0}}", { value0: item.menuItem?.name ?? translateUi("item") })}
+                        title={translateUi("Enter actual scale weight")}
                         onClick={() => { setWeightEditorItem(item); setWeightDraft(String(item.weightGrams)) }}
                         className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-[var(--color-accent-amber)] hover:bg-[var(--color-bg-elevated)]"
                       >
@@ -214,7 +217,7 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
           ))}
 
           {activeItems.length === 0 && (
-            <p className="text-sm text-[var(--color-text-muted)] text-center py-4">No items yet.</p>
+            <p className="text-sm text-[var(--color-text-muted)] text-center py-4">{translateUi("No items yet.")}</p>
           )}
 
           <button
@@ -222,8 +225,7 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
             className="w-full flex items-center justify-center gap-2 py-2 rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-default)] text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)] transition-colors"
           >
             <Plus className="h-4 w-4" />
-            Add Items
-          </button>
+            {translateUi("Add Items")}</button>
         </div>
 
         {/* Kitchen status */}
@@ -231,12 +233,11 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
           <div className="px-4 pb-4 border-t border-[var(--color-border-subtle)] pt-3">
             <div className="flex items-center justify-between mb-2">
               <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide">
-                Kitchen
-              </p>
+                {translateUi("Kitchen")}</p>
               <div className="flex gap-3 text-xs text-[var(--color-text-muted)]">
-                <span>{pendingItems.length} pending</span>
-                <span>{activeItems.filter((i) => i.status === 'sent' || i.status === 'in_progress').length} in progress</span>
-                <span>{activeItems.filter((i) => i.status === 'ready').length} ready</span>
+                <span>{pendingItems.length} {" "}{translateUi("pending")}</span>
+                <span>{activeItems.filter((i) => i.status === 'sent' || i.status === 'in_progress').length} {" "}{translateUi("in progress")}</span>
+                <span>{activeItems.filter((i) => i.status === 'ready').length} {" "}{translateUi("ready")}</span>
               </div>
             </div>
             <Button
@@ -248,8 +249,7 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
               onClick={() => sendToKitchen.mutate(fullOrder.documentId)}
             >
               <Send className="h-4 w-4" />
-              Send to Kitchen
-            </Button>
+              {translateUi("Send to Kitchen")}</Button>
           </div>
         )}
 
@@ -257,8 +257,7 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
         {fullOrder.payments?.length > 0 && (
           <div className="px-4 pb-4 border-t border-[var(--color-border-subtle)] pt-3 space-y-1">
             <p className="text-xs font-semibold text-[var(--color-text-muted)] uppercase tracking-wide mb-2">
-              Payments
-            </p>
+              {translateUi("Payments")}</p>
             {fullOrder.payments.map((p) => (
               <div key={p.documentId} className="flex items-center justify-between text-sm">
                 <span className="capitalize text-[var(--color-text-secondary)]">
@@ -285,16 +284,14 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
           disabled={['paid', 'voided'].includes(fullOrder.status)}
         >
           <Trash2 className="h-4 w-4" />
-          Void
-        </Button>
+          {translateUi("Void")}</Button>
         <Button
           className="flex-1"
           onClick={() => setShowCheckout(true)}
           disabled={activeItems.length === 0 || fullOrder.status === 'voided'}
         >
           <CreditCard className="h-4 w-4" />
-          Checkout
-        </Button>
+          {translateUi("Checkout")}</Button>
       </div>
 
       <MenuItemPickerModal
@@ -310,14 +307,14 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
       <Modal
         open={!!weightEditorItem}
         onClose={() => setWeightEditorItem(null)}
-        title={`Confirm weight${weightEditorItem ? ` · ${weightEditorItem.menuItem?.name ?? ''}` : ''}`}
+        title={translateUi("Confirm weight{{value0}}", { value0: weightEditorItem ? ` · ${weightEditorItem.menuItem?.name ?? ''}` : '' })}
         size="sm"
       >
         {weightEditorItem && (
           <div className="space-y-4">
-            <p className="text-sm text-[var(--color-text-secondary)]">Enter the actual scale weight to confirm the final price.</p>
+            <p className="text-sm text-[var(--color-text-secondary)]">{translateUi("Enter the actual scale weight to confirm the final price.")}</p>
             <POSVisualNumpadField
-              label="Actual weight (grams)"
+              label={translateUi("Actual weight (grams)")}
               value={weightDraft}
               onChange={setWeightDraft}
               mode="integer"
@@ -329,7 +326,7 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
               ]}
             />
             <div className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setWeightEditorItem(null)}>Cancel</Button>
+              <Button variant="secondary" size="sm" onClick={() => setWeightEditorItem(null)}>{translateUi("Cancel")}</Button>
               <Button
                 size="sm"
                 className="flex-1"
@@ -340,22 +337,20 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
                   { onSuccess: () => setWeightEditorItem(null) },
                 )}
               >
-                Confirm weight
-              </Button>
+                {translateUi("Confirm weight")}</Button>
             </div>
           </div>
         )}
       </Modal>
 
       {/* Void confirm */}
-      <Modal open={showVoidConfirm} onClose={() => setShowVoidConfirm(false)} title="Void Order" size="sm">
+      <Modal open={showVoidConfirm} onClose={() => setShowVoidConfirm(false)} title={translateUi("Void Order")} size="sm">
         <div className="space-y-4">
           <div className="flex items-center gap-3 text-sm text-[var(--color-text-secondary)]">
             <AlertTriangle className="h-5 w-5 text-[var(--color-accent-red)] shrink-0" />
-            This will void the entire order and cannot be undone.
-          </div>
+            {translateUi("This will void the entire order and cannot be undone.")}</div>
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setShowVoidConfirm(false)}>Cancel</Button>
+            <Button variant="secondary" size="sm" onClick={() => setShowVoidConfirm(false)}>{translateUi("Cancel")}</Button>
             <Button
               variant="danger"
               size="sm"
@@ -366,8 +361,7 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
                 })
               }}
             >
-              Void Order
-            </Button>
+              {translateUi("Void Order")}</Button>
           </div>
         </div>
       </Modal>
@@ -376,6 +370,8 @@ function OrderView({ order, onClose }: { order: POSOrder; onClose: () => void })
 }
 
 export function POSOrderPanel({ tableDocumentId, tableName, onClose }: Props) {
+  useUiLanguage()
+
   const { data: ordersResp } = usePOSOrders(TODAY)
   const orders: POSOrder[] = (ordersResp as any)?.data ?? []
 

@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -29,6 +30,8 @@ const fieldSchema = z.object({
 type FieldForm = z.infer<typeof fieldSchema>
 
 export default function CustomFieldsPage() {
+  useUiLanguage()
+
   const { t } = useTranslation()
   const { data: resp, isLoading } = useCustomFields()
   const fields = resp?.data ?? []
@@ -112,7 +115,7 @@ export default function CustomFieldsPage() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-[var(--color-text-primary)]">{f.label}</span>
                     <Badge>{f.type}</Badge>
-                    {f.isRequired && <Badge variant="red">Required</Badge>}
+                    {f.isRequired && <Badge variant="red">{translateUi("Required")}</Badge>}
                   </div>
                   <p className="text-xs text-[var(--color-text-muted)]">{f.name}</p>
                 </div>
@@ -173,7 +176,7 @@ export default function CustomFieldsPage() {
                               createOption.mutate({ name: newOption, bookosId: `opt-${Date.now()}`, customField: selected.id })
                               setNewOption('')
                             }
-                          }}>Add</Button>
+                          }}>{translateUi("Add")}</Button>
                         </div>
                       </div>
                     )}

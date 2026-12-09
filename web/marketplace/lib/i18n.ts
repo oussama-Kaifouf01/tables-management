@@ -1,4 +1,5 @@
 'use client'
+import uiIt from '../locales/ui-it.json'
 
 import i18next from 'i18next'
 import { initReactI18next } from 'react-i18next'
@@ -14,7 +15,7 @@ if (!i18next.isInitialized) {
     initImmediate: false,
     fallbackLng: 'en',
     lng: 'en',
-    resources: { en: { translation: en }, it: { translation: it }, es: { translation: es }, fr: { translation: fr }, ar: { translation: ar }, de: { translation: de } },
+    resources: { en: { translation: en }, it: { translation: it, ui: uiIt }, es: { translation: es }, fr: { translation: fr }, ar: { translation: ar }, de: { translation: de } },
     interpolation: { escapeValue: false },
   })
 }

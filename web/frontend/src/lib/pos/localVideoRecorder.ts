@@ -1,3 +1,4 @@
+import { translateUi } from '@/lib/uiTranslation'
 export type VideoReplayProvider = 'imou' | 'local_rtsp' | 'disabled'
 
 export interface LocalRecorderConfig {
@@ -38,7 +39,7 @@ async function recorderRequest<T>(path: string, body?: unknown): Promise<T> {
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const payload = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(payload.error || `Recorder request failed (${response.status})`)
+  if (!response.ok) throw new Error(translateUi(payload.error || "") || translateUi("Recorder request failed ({{value0}})", { value0: response.status }))
   return payload as T
 }
 

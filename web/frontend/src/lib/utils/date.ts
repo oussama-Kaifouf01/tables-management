@@ -1,4 +1,5 @@
-import { format, formatDistanceToNow, isToday, isTomorrow, isYesterday, parseISO, startOfDay, endOfDay, addMinutes, differenceInMinutes, isBefore, isAfter } from 'date-fns'
+import { translateUi } from '../uiTranslation'
+import { format as dateFormat, formatDistanceToNow, isToday, isTomorrow, isYesterday, parseISO, startOfDay, endOfDay, addMinutes, differenceInMinutes, isBefore, isAfter } from 'date-fns'
 import { ar, it, es, fr, de, enUS } from 'date-fns/locale'
 import type { Locale } from 'date-fns'
 import i18next from '../i18n'
@@ -6,14 +7,18 @@ import i18next from '../i18n'
 const DATE_LOCALES: Record<string, Locale> = { ar, it, es, fr, de, en: enUS }
 
 export function getDateLocale(): Locale {
-  return DATE_LOCALES[i18next.language] ?? enUS
+  return DATE_LOCALES[(i18next.resolvedLanguage || i18next.language || 'en').split('-')[0]] ?? enUS
+}
+
+function format(date: Parameters<typeof dateFormat>[0], pattern: string, options?: Parameters<typeof dateFormat>[2]) {
+  return dateFormat(date, pattern, { locale: getDateLocale(), ...options })
 }
 
 export function formatDate(dateStr: string): string {
   const d = parseISO(dateStr)
-  if (isToday(d)) return 'Today'
-  if (isTomorrow(d)) return 'Tomorrow'
-  if (isYesterday(d)) return 'Yesterday'
+  if (isToday(d)) return translateUi('Today')
+  if (isTomorrow(d)) return translateUi('Tomorrow')
+  if (isYesterday(d)) return translateUi('Yesterday')
   return format(d, 'EEE, MMM d')
 }
 
@@ -26,7 +31,7 @@ export function formatDateTime(dateTimeStr: string): string {
 }
 
 export function formatRelative(dateTimeStr: string): string {
-  return formatDistanceToNow(parseISO(dateTimeStr), { addSuffix: true })
+  return formatDistanceToNow(parseISO(dateTimeStr), { addSuffix: true, locale: getDateLocale() })
 }
 
 export function todayISO(): string {

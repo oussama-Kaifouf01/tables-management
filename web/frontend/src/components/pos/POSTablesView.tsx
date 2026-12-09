@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useMemo, useEffect, useRef, type ReactNode } from 'react'
 import { format } from 'date-fns'
 import { Layers, ShoppingBag } from 'lucide-react'
@@ -28,10 +29,10 @@ function getTableStatus(order: POSOrder | undefined): TableStatusKey {
 }
 
 const STATUS_STYLE: Record<TableStatusKey, { border: string; bg: string; label: string; labelColor: string; dot: string }> = {
-  free:        { border: 'border-[var(--color-border-subtle)]', bg: 'bg-[var(--color-bg-surface)]',  label: 'Free',           labelColor: 'text-[var(--color-text-muted)]', dot: 'bg-[var(--color-bg-elevated)]' },
-  open:        { border: 'border-green-500/40',                 bg: 'bg-green-500/5',                label: 'Open',           labelColor: 'text-green-400',                dot: 'bg-green-400' },
-  in_progress: { border: 'border-amber-500/40',                 bg: 'bg-amber-500/5',                label: 'In progress',    labelColor: 'text-amber-400',                dot: 'bg-amber-400' },
-  paid:        { border: 'border-blue-500/30',                  bg: 'bg-blue-500/5',                 label: 'Paid · Free',    labelColor: 'text-blue-400',                 dot: 'bg-blue-400' },
+  free:        { border: 'border-[var(--color-border-subtle)]', bg: 'bg-[var(--color-bg-surface)]',  get label() { return translateUi("Free") },           labelColor: 'text-[var(--color-text-muted)]', dot: 'bg-[var(--color-bg-elevated)]' },
+  open:        { border: 'border-green-500/40',                 bg: 'bg-green-500/5',                get label() { return translateUi("Open") },           labelColor: 'text-green-400',                dot: 'bg-green-400' },
+  in_progress: { border: 'border-amber-500/40',                 bg: 'bg-amber-500/5',                get label() { return translateUi("In progress") },    labelColor: 'text-amber-400',                dot: 'bg-amber-400' },
+  paid:        { border: 'border-blue-500/30',                  bg: 'bg-blue-500/5',                 get label() { return translateUi("Paid · Free") },    labelColor: 'text-blue-400',                 dot: 'bg-blue-400' },
 }
 
 function orderTotal(order: POSOrder) {
@@ -65,6 +66,8 @@ function TableCard({
   onClick:            () => void
   onFreeTable?:       (orderDocumentId: string) => void
 }) {
+  useUiLanguage()
+
   const statusKey = getTableStatus(order)
   const s         = STATUS_STYLE[statusKey]
   const total     = order ? orderTotal(order) : 0
@@ -93,8 +96,7 @@ function TableCard({
       {isCombined && (
         <span className="absolute top-3 left-3 flex items-center gap-0.5 text-[10px] font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded-full">
           <Layers className="h-2.5 w-2.5" />
-          combined
-        </span>
+          {translateUi("combined")}</span>
       )}
 
       {/* Table name */}
@@ -119,7 +121,7 @@ function TableCard({
 
       {/* Seats / covers */}
       <p className="text-xs text-[var(--color-text-muted)] mt-3">
-        {bookingInfo ? `${bookingInfo.people} guests` : `${seats} seat${seats !== 1 ? 's' : ''}`}
+        {bookingInfo ? translateUi("{{value0}} guests", { value0: bookingInfo.people }) : translateUi("{{value0}} seat{{value1}}", { value0: seats, value1: seats !== 1 ? 's' : '' })}
       </p>
 
       {/* Status + total */}
@@ -139,8 +141,7 @@ function TableCard({
           onClick={(e) => { e.stopPropagation(); onFreeTable(order.documentId) }}
           className="mt-2 w-full text-[11px] font-medium py-1 rounded-[var(--radius-sm)] bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/20 transition-colors"
         >
-          Free Table
-        </button>
+          {translateUi("Free Table")}</button>
       )}
     </div>
   )
@@ -149,6 +150,8 @@ function TableCard({
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function POSTablesView({ allowCounterSale = true, terminalHeaderActions }: { allowCounterSale?: boolean; terminalHeaderActions?: ReactNode }) {
+  useUiLanguage()
+
   const selectedDocId    = useUIStore((s) => s.posSelectedTableDocumentId)
   const setSelectedDocId = useUIStore((s) => s.setPosSelectedTableDocumentId)
   const currency = usePOSCurrency()
@@ -318,11 +321,9 @@ export function POSTablesView({ allowCounterSale = true, terminalHeaderActions }
       <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2">
         <div className="flex items-center gap-4 text-xs text-[var(--color-text-muted)]">
           <span>
-            <span className="font-semibold text-[var(--color-text-primary)]">{standaloneTables.length + combinations.length + bookingGroups.length}</span> floor spots
-          </span>
+            <span className="font-semibold text-[var(--color-text-primary)]">{standaloneTables.length + combinations.length + bookingGroups.length}</span> {" "}{translateUi("floor spots")}</span>
           <span>
-            <span className="font-semibold text-[var(--color-text-primary)]">{activeTableOrderCount}</span> active orders
-          </span>
+            <span className="font-semibold text-[var(--color-text-primary)]">{activeTableOrderCount}</span> {" "}{translateUi("active orders")}</span>
         </div>
         {allowCounterSale && (
           <button
@@ -331,8 +332,7 @@ export function POSTablesView({ allowCounterSale = true, terminalHeaderActions }
             className="inline-flex items-center gap-2 rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-[var(--color-accent-amber)]/90"
           >
             <ShoppingBag className="h-4 w-4" />
-            Counter Sale
-          </button>
+            {translateUi("Counter Sale")}</button>
         )}
       </div>
 
@@ -345,8 +345,7 @@ export function POSTablesView({ allowCounterSale = true, terminalHeaderActions }
         </div>
       ) : standaloneTables.length === 0 && combinations.length === 0 ? (
         <p className="text-sm text-[var(--color-text-muted)] py-12 text-center">
-          No tables configured.
-        </p>
+          {translateUi("No tables configured.")}</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 overflow-y-auto pb-4 min-h-0">
 

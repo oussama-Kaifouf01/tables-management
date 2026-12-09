@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { CalendarDays, Users, UtensilsCrossed, Clock } from 'lucide-react'
@@ -14,6 +15,8 @@ interface StatCardProps {
 }
 
 function AnimatedNumber({ value }: { value: number }) {
+  useUiLanguage()
+
   const [display, setDisplay] = useState(0)
   useEffect(() => {
     const duration = 600
@@ -31,6 +34,8 @@ function AnimatedNumber({ value }: { value: number }) {
 }
 
 function StatCard({ label, value, icon: Icon, color, sparkData }: StatCardProps) {
+  useUiLanguage()
+
   const chartData = (sparkData ?? [3, 5, 2, 8, 4, 7, 6]).map((v, i) => ({ i, v }))
   return (
     <motion.div variants={fadeInUp}>
@@ -72,6 +77,8 @@ interface StatsRowProps {
 }
 
 export function StatsRow({ totalBookings, totalGuests, occupiedTables, pendingRequests }: StatsRowProps) {
+  useUiLanguage()
+
   return (
     <motion.div
       variants={staggerContainer}
@@ -79,10 +86,10 @@ export function StatsRow({ totalBookings, totalGuests, occupiedTables, pendingRe
       animate="animate"
       className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6"
     >
-      <StatCard label="Today's Bookings" value={totalBookings} icon={CalendarDays} color="#e8a838" />
-      <StatCard label="Guests Expected" value={totalGuests} icon={Users} color="#7a9e7e" />
-      <StatCard label="Tables Occupied" value={occupiedTables} icon={UtensilsCrossed} color="#9b7fe8" />
-      <StatCard label="Pending Requests" value={pendingRequests} icon={Clock} color="#c0614a" />
+      <StatCard label={translateUi("Today's Bookings")} value={totalBookings} icon={CalendarDays} color="#e8a838" />
+      <StatCard label={translateUi("Guests Expected")} value={totalGuests} icon={Users} color="#7a9e7e" />
+      <StatCard label={translateUi("Tables Occupied")} value={occupiedTables} icon={UtensilsCrossed} color="#9b7fe8" />
+      <StatCard label={translateUi("Pending Requests")} value={pendingRequests} icon={Clock} color="#c0614a" />
     </motion.div>
   )
 }

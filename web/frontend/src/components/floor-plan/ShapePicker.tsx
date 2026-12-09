@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { cn } from '@/lib/utils'
 import type { TableShape } from '@/lib/types/table'
 
@@ -7,15 +8,17 @@ interface ShapePickerProps {
 }
 
 const OPTIONS: { shape: TableShape; label: string; width: number; height: number; radius: string }[] = [
-  { shape: 'circle',    label: 'Round',     width: 36, height: 36, radius: '50%' },
-  { shape: 'square',    label: 'Square',    width: 36, height: 36, radius: '6px' },
-  { shape: 'rectangle', label: 'Rectangle', width: 52, height: 32, radius: '6px' },
+  { shape: 'circle',    get label() { return translateUi("Round") },     width: 36, height: 36, radius: '50%' },
+  { shape: 'square',    get label() { return translateUi("Square") },    width: 36, height: 36, radius: '6px' },
+  { shape: 'rectangle', get label() { return translateUi("Rectangle") }, width: 52, height: 32, radius: '6px' },
 ]
 
 export function ShapePicker({ value, onChange }: ShapePickerProps) {
+  useUiLanguage()
+
   return (
     <div>
-      <span className="block text-sm text-[var(--color-text-secondary)] mb-2">Shape</span>
+      <span className="block text-sm text-[var(--color-text-secondary)] mb-2">{translateUi("Shape")}</span>
       <div className="flex gap-2">
         {OPTIONS.map(({ shape, label, width, height, radius }) => {
           const selected = value === shape

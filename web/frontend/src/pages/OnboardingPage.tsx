@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -43,8 +44,8 @@ const LANGUAGE_OPTIONS = [
 // ─── Schemas ─────────────────────────────────────────────────────────────────
 
 const restaurantSchema = z.object({
-  name: z.string().min(1, 'Restaurant name is required'),
-  email: z.string().email('Invalid email').optional().or(z.literal('')),
+  name: z.string().min(1, { error: () => translateUi("Restaurant name is required") }),
+  email: z.string().email({ error: () => translateUi("Invalid email") }).optional().or(z.literal('')),
   phone: z.string().optional(),
   address: z.string().optional(),
   countryCode: z.string().optional(),
@@ -56,13 +57,13 @@ type RestaurantForm = z.infer<typeof restaurantSchema>
 
 // ISO weekday: 1=Monday … 7=Sunday (matches OpeningHourForm convention)
 const WEEK_DAYS: { label: string; value: number }[] = [
-  { label: 'Monday', value: 1 },
-  { label: 'Tuesday', value: 2 },
-  { label: 'Wednesday', value: 3 },
-  { label: 'Thursday', value: 4 },
-  { label: 'Friday', value: 5 },
-  { label: 'Saturday', value: 6 },
-  { label: 'Sunday', value: 7 },
+  { get label() { return translateUi("Monday") }, value: 1 },
+  { get label() { return translateUi("Tuesday") }, value: 2 },
+  { get label() { return translateUi("Wednesday") }, value: 3 },
+  { get label() { return translateUi("Thursday") }, value: 4 },
+  { get label() { return translateUi("Friday") }, value: 5 },
+  { get label() { return translateUi("Saturday") }, value: 6 },
+  { get label() { return translateUi("Sunday") }, value: 7 },
 ]
 
 interface DaySchedule {
@@ -92,6 +93,8 @@ interface FeatureCardProps {
 }
 
 function FeatureCard({ icon: Icon, iconColor, iconBg, name, tagline, tooltip, enabled, onToggle, badge }: FeatureCardProps) {
+  useUiLanguage()
+
   return (
     <div
       onClick={onToggle}
@@ -141,6 +144,8 @@ function timeToSec(time: string): number {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function OnboardingPage() {
+  useUiLanguage()
+
   const navigate = useNavigate()
   const { user, updateUser } = useAuth()
   const { restaurantId, setRestaurantId, setOnboardingCompleted, setFeatures, setLanguageCode } = useAppStore()
@@ -162,7 +167,7 @@ export default function OnboardingPage() {
       updateUser({ fullName: fullName.trim() })
       setStep(1)
     } catch {
-      toast.error('Failed to save name. Please try again.')
+      toast.error(translateUi("Failed to save name. Please try again."))
     } finally {
       setSavingName(false)
     }
@@ -283,7 +288,7 @@ export default function OnboardingPage() {
     }
     setOnboardingCompleted(true)
     setFeatures({ sheAnswers: f.sheAnswers, customerPage: f.customerPage, pos: f.pos, posMode: f.posMode })
-    toast.success('Setup complete! Welcome aboard.')
+    toast.success(translateUi("Setup complete! Welcome aboard."))
     navigate('/dashboard')
   }
 
@@ -343,16 +348,14 @@ export default function OnboardingPage() {
                     <User className="h-6 w-6 text-[var(--color-accent-amber)]" />
                   </div>
                   <h2 className="font-display text-xl font-bold text-[var(--color-text-primary)]">
-                    What's your name?
-                  </h2>
+                    {translateUi("What's your name?")}</h2>
                   <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-                    We'll use this to personalize your experience
-                  </p>
+                    {translateUi("We'll use this to personalize your experience")}</p>
                 </div>
                 <div className="space-y-4">
                   <Input
-                    label="Full Name"
-                    placeholder="e.g. Maria Rossi"
+                    label={translateUi("Full Name")}
+                    placeholder={translateUi("e.g. Maria Rossi")}
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleStep0()}
@@ -364,7 +367,7 @@ export default function OnboardingPage() {
                     disabled={!fullName.trim()}
                     loading={savingName}
                   >
-                    Continue <ArrowRight className="h-4 w-4 ml-1" />
+                    {translateUi("Continue")}{" "}<ArrowRight className="h-4 w-4 ml-1" />
                   </Button>
                 </div>
               </Card>
@@ -386,17 +389,15 @@ export default function OnboardingPage() {
                     <Building2 className="h-6 w-6 text-[var(--color-accent-amber)]" />
                   </div>
                   <h2 className="font-display text-xl font-bold text-[var(--color-text-primary)]">
-                    Set up your restaurant
-                  </h2>
+                    {translateUi("Set up your restaurant")}</h2>
                   <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-                    Tell us about your establishment
-                  </p>
+                    {translateUi("Tell us about your establishment")}</p>
                 </div>
 
                 <form onSubmit={restaurantForm.handleSubmit(handleStep1)} className="space-y-4">
                   <Input
-                    label="Restaurant Name"
-                    placeholder="e.g. The Golden Fork"
+                    label={translateUi("Restaurant Name")}
+                    placeholder={translateUi("e.g. The Golden Fork")}
                     error={restaurantForm.formState.errors.name?.message}
                     {...restaurantForm.register('name')}
                   />
@@ -408,14 +409,14 @@ export default function OnboardingPage() {
                       {...restaurantForm.register('email')}
                     />
                     <Input
-                      label="Phone"
+                      label={translateUi("Phone")}
                       placeholder="+1 234 567 890"
                       {...restaurantForm.register('phone')}
                     />
                   </div>
                   <Input
-                    label="Address"
-                    placeholder="123 Main St"
+                    label={translateUi("Address")}
+                    placeholder={translateUi("123 Main St")}
                     {...restaurantForm.register('address')}
                   />
                   <Controller
@@ -423,7 +424,7 @@ export default function OnboardingPage() {
                     name="countryCode"
                     render={({ field }) => (
                       <CountrySelect
-                        label="Country"
+                        label={translateUi("Country")}
                         value={field.value ?? ''}
                         onChange={(code) => {
                           field.onChange(code)
@@ -433,7 +434,7 @@ export default function OnboardingPage() {
                     )}
                   />
                   <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">Language</label>
+                    <label className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Language")}</label>
                     <select
                       value={selectedLang}
                       onChange={(e) => {
@@ -454,7 +455,7 @@ export default function OnboardingPage() {
                     size="lg"
                     loading={createRestaurant.isPending}
                   >
-                    Continue <ArrowRight className="h-4 w-4 ml-1" />
+                    {translateUi("Continue")}{" "}<ArrowRight className="h-4 w-4 ml-1" />
                   </Button>
                 </form>
               </Card>
@@ -476,11 +477,9 @@ export default function OnboardingPage() {
                     <Clock className="h-6 w-6 text-blue-400" />
                   </div>
                   <h2 className="font-display text-xl font-bold text-[var(--color-text-primary)]">
-                    Set your opening hours
-                  </h2>
+                    {translateUi("Set your opening hours")}</h2>
                   <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-                    Toggle days you're open and set times
-                  </p>
+                    {translateUi("Toggle days you're open and set times")}</p>
                 </div>
 
                 <div className="space-y-1 mb-6">
@@ -526,7 +525,7 @@ export default function OnboardingPage() {
                               onChange={(e) => setDayTime(d.label, 'openTime', e.target.value)}
                               className="w-24 h-7 px-2 rounded-[var(--radius-sm)] bg-[var(--color-bg-elevated)] text-xs text-[var(--color-text-primary)] border border-[var(--color-border-default)] focus:outline-none focus:border-[var(--color-accent-amber)]/50"
                             />
-                            <span className="text-xs text-[var(--color-text-muted)]">to</span>
+                            <span className="text-xs text-[var(--color-text-muted)]">{translateUi("to")}</span>
                             <input
                               type="time"
                               value={s.closeTime}
@@ -536,8 +535,7 @@ export default function OnboardingPage() {
                           </div>
                         ) : (
                           <span className="text-xs text-[var(--color-text-muted)] flex-1 italic">
-                            Closed
-                          </span>
+                            {translateUi("Closed")}</span>
                         )}
                       </div>
                     )
@@ -546,14 +544,13 @@ export default function OnboardingPage() {
 
                 <div className="flex gap-3">
                   <Button variant="ghost" className="flex-1" onClick={() => setStep(3)}>
-                    Skip for now
-                  </Button>
+                    {translateUi("Skip for now")}</Button>
                   <Button
                     className="flex-1"
                     onClick={handleStep2}
                     loading={createOpeningHour.isPending}
                   >
-                    Save & Continue <ArrowRight className="h-4 w-4 ml-1" />
+                    {translateUi("Save & Continue")}{" "}<ArrowRight className="h-4 w-4 ml-1" />
                   </Button>
                 </div>
               </Card>
@@ -576,11 +573,9 @@ export default function OnboardingPage() {
                   </div>
                   <div>
                     <h2 className="font-display text-lg font-bold text-[var(--color-text-primary)]">
-                      Set up your floor plan
-                    </h2>
+                      {translateUi("Set up your floor plan")}</h2>
                     <p className="text-sm text-[var(--color-text-secondary)]">
-                      Add areas and drag tables to arrange your layout
-                    </p>
+                      {translateUi("Add areas and drag tables to arrange your layout")}</p>
                   </div>
                 </div>
                 <div className="h-[520px]">
@@ -588,10 +583,9 @@ export default function OnboardingPage() {
                 </div>
                 <div className="flex gap-3 px-6 py-4 border-t border-[var(--color-border-subtle)]">
                   <Button variant="ghost" className="flex-1" onClick={() => setStep(4)}>
-                    Skip for now
-                  </Button>
+                    {translateUi("Skip for now")}</Button>
                   <Button className="flex-1" onClick={() => setStep(4)}>
-                    Continue <ArrowRight className="h-4 w-4 ml-1" />
+                    {translateUi("Continue")}{" "}<ArrowRight className="h-4 w-4 ml-1" />
                   </Button>
                 </div>
               </Card>
@@ -614,11 +608,9 @@ export default function OnboardingPage() {
                     <Sparkles className="h-6 w-6 text-purple-400" />
                   </div>
                   <h2 className="font-display text-xl font-bold text-[var(--color-text-primary)]">
-                    Enable features
-                  </h2>
+                    {translateUi("Enable features")}</h2>
                   <p className="text-sm text-[var(--color-text-secondary)] mt-1">
-                    Choose the add-ons you want for your restaurant
-                  </p>
+                    {translateUi("Choose the add-ons you want for your restaurant")}</p>
                 </div>
                 <div className="space-y-3 mb-6">
                   <FeatureCard
@@ -655,9 +647,9 @@ export default function OnboardingPage() {
                   {features.pos && (
                     <div className="grid gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] p-3">
                       {[
-                        { value: 'hybrid' as const, label: 'Hybrid', hint: 'Use tables and counter sales from the same POS.' },
-                        { value: 'integrated' as const, label: 'Tables only', hint: 'Bind POS orders to reservations and floor tables.' },
-                        { value: 'standalone' as const, label: 'Standalone', hint: 'Run POS as a walk-in counter without tables.' },
+                        { value: 'hybrid' as const, get label() { return translateUi("Hybrid") }, hint: 'Use tables and counter sales from the same POS.' },
+                        { value: 'integrated' as const, get label() { return translateUi("Tables only") }, hint: 'Bind POS orders to reservations and floor tables.' },
+                        { value: 'standalone' as const, get label() { return translateUi("Standalone") }, hint: 'Run POS as a walk-in counter without tables.' },
                       ].map((option) => (
                         <button
                           key={option.value}
@@ -686,14 +678,13 @@ export default function OnboardingPage() {
                     onClick={() => finishOnboarding({ sheAnswers: false, customerPage: false, pos: false, posMode: 'hybrid' })}
                     loading={updateRestaurant.isPending}
                   >
-                    Skip for now
-                  </Button>
+                    {translateUi("Skip for now")}</Button>
                   <Button
                     className="flex-1"
                     onClick={() => finishOnboarding(features)}
                     loading={updateRestaurant.isPending}
                   >
-                    Finish setup <Check className="h-4 w-4 ml-1" />
+                    {translateUi("Finish setup")}{" "}<Check className="h-4 w-4 ml-1" />
                   </Button>
                 </div>
               </Card>

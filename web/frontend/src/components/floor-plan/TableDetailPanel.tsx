@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Users, Trash2, Link2, Clock, Phone, Mail } from 'lucide-react'
 import { slideInRight } from '@/lib/motion'
@@ -23,6 +24,8 @@ interface TableDetailPanelProps {
 }
 
 export function TableDetailPanel({ table, currentBooking, combinations, onClose, onNewBooking }: TableDetailPanelProps) {
+  useUiLanguage()
+
   const { selectTable, mode } = useFloorPlanStore()
   const updateTable = useUpdateTable()
   const softDelete = useSoftDeleteTable()
@@ -113,7 +116,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                   {table.name}
                 </h3>
                 <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                  {table.seatsMax}p · {table.area?.name ?? 'No area'}
+                  {table.seatsMax}p · {table.area?.name ?? translateUi("No area")}
                 </p>
               </div>
               <button
@@ -128,7 +131,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
               {/* Layout mode: full editing form */}
               {mode === 'layout' && (
                 <>
-                  <Input label="Table Name" value={name} onChange={(e) => setName(e.target.value)} />
+                  <Input label={translateUi("Table Name")} value={name} onChange={(e) => setName(e.target.value)} />
 
                   <ShapePicker value={shape} onChange={(s) => {
                     setShape(s)
@@ -138,11 +141,11 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
 
                   {/* Seat layout — per-side for rect/square, total for circle */}
                   <div>
-                    <p className="text-sm font-medium text-[var(--color-text-secondary)] mb-2">Seat layout</p>
+                    <p className="text-sm font-medium text-[var(--color-text-secondary)] mb-2">{translateUi("Seat layout")}</p>
                     {hasExplicitLayout ? (
                       <div className="space-y-2">
                         <div className="flex items-center gap-2">
-                          <span className="w-16 text-xs text-[var(--color-text-muted)]">Top</span>
+                          <span className="w-16 text-xs text-[var(--color-text-muted)]">{translateUi("Top")}</span>
                           <input
                             type="number"
                             min={0}
@@ -152,7 +155,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                           />
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="w-16 text-xs text-[var(--color-text-muted)]">Bottom</span>
+                          <span className="w-16 text-xs text-[var(--color-text-muted)]">{translateUi("Bottom")}</span>
                           <input
                             type="number"
                             min={0}
@@ -162,7 +165,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                           />
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="w-16 text-xs text-[var(--color-text-muted)]">Left</span>
+                          <span className="w-16 text-xs text-[var(--color-text-muted)]">{translateUi("Left")}</span>
                           <input
                             type="number"
                             min={0}
@@ -172,7 +175,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                           />
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="w-16 text-xs text-[var(--color-text-muted)]">Right</span>
+                          <span className="w-16 text-xs text-[var(--color-text-muted)]">{translateUi("Right")}</span>
                           <input
                             type="number"
                             min={0}
@@ -181,11 +184,11 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                             className="flex-1 h-8 px-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)] border border-[var(--color-border-subtle)] text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]"
                           />
                         </div>
-                        <p className="text-[10px] text-[var(--color-text-muted)]">Total: {seatLayout.top + seatLayout.bottom + seatLayout.left + seatLayout.right} seats</p>
+                        <p className="text-[10px] text-[var(--color-text-muted)]">{translateUi("Total:")}{" "}{seatLayout.top + seatLayout.bottom + seatLayout.left + seatLayout.right} {" "}{translateUi("seats")}</p>
                       </div>
                     ) : (
                       <div className="flex items-center gap-2">
-                        <span className="w-16 text-xs text-[var(--color-text-muted)]">Total</span>
+                        <span className="w-16 text-xs text-[var(--color-text-muted)]">{translateUi("Total")}</span>
                         <input
                           type="number"
                           min={1}
@@ -199,18 +202,18 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
 
                   <div className="flex items-center justify-between py-2">
                     <span className="text-sm text-[var(--color-text-secondary)]">Area</span>
-                    <Badge>{table.area?.name ?? 'None'}</Badge>
+                    <Badge>{table.area?.name ?? translateUi("None")}</Badge>
                   </div>
 
                   <div className="flex items-center justify-between py-2">
-                    <span className="text-sm text-[var(--color-text-secondary)]">Priority</span>
+                    <span className="text-sm text-[var(--color-text-secondary)]">{translateUi("Priority")}</span>
                     <span className="text-sm text-[var(--color-text-primary)]">{table.bookingPriority}</span>
                   </div>
 
                   <div className="flex items-center justify-between py-2">
                     <div>
-                      <span className="text-sm text-[var(--color-text-secondary)]">Combinable</span>
-                      <p className="text-xs text-[var(--color-text-muted)]">Allow combining with other tables</p>
+                      <span className="text-sm text-[var(--color-text-secondary)]">{translateUi("Combinable")}</span>
+                      <p className="text-xs text-[var(--color-text-muted)]">{translateUi("Allow combining with other tables")}</p>
                     </div>
                     <button
                       onClick={() => setCombinable((v) => !v)}
@@ -221,13 +224,12 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                   </div>
 
                   <Button variant="secondary" size="sm" onClick={handleSave} className="w-full" loading={updateTable.isPending}>
-                    Save Changes
-                  </Button>
+                    {translateUi("Save Changes")}</Button>
 
                   {/* Combinations */}
                   {tableCombinations.length > 0 && (
                     <div className="border-t border-[var(--color-border-subtle)] pt-3">
-                      <h4 className="text-sm font-medium text-[var(--color-text-secondary)] mb-2">Combinations</h4>
+                      <h4 className="text-sm font-medium text-[var(--color-text-secondary)] mb-2">{translateUi("Combinations")}</h4>
                       {tableCombinations.map((c) => (
                         <div key={c.id} className="flex items-center gap-2 p-2 rounded-[var(--radius-md)] bg-[var(--color-bg-elevated)]">
                           <Link2 className="h-3.5 w-3.5 text-[var(--color-accent-amber)] shrink-0" />
@@ -241,8 +243,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                   {/* Delete */}
                   <div className="border-t border-[var(--color-border-subtle)] pt-3">
                     <Button variant="danger" size="sm" className="w-full" onClick={() => setShowDeleteConfirm(true)}>
-                      <Trash2 className="h-3.5 w-3.5" /> Delete Table
-                    </Button>
+                      <Trash2 className="h-3.5 w-3.5" /> {" "}{translateUi("Delete Table")}</Button>
                   </div>
                 </>
               )}
@@ -254,7 +255,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                 return (
                   <div className={mode === 'layout' ? '' : 'pt-1'}>
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider">Guest</span>
+                      <span className="text-xs font-medium text-[var(--color-text-muted)] uppercase tracking-wider">{translateUi("Guest")}</span>
                       <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${cfg.color} ${cfg.textColor}`}>
                         {cfg.label}
                       </span>
@@ -263,7 +264,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                       <div className="flex items-center gap-2">
                         <Users className="h-4 w-4 text-[var(--color-accent-amber)] shrink-0" />
                         <span className="text-sm font-medium text-[var(--color-text-primary)] truncate">
-                          {currentBooking.guest?.name || 'Unknown guest'}
+                          {currentBooking.guest?.name || translateUi("Unknown guest")}
                         </span>
                       </div>
                       {currentBooking.guest?.phone && (
@@ -280,7 +281,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
                       )}
                       <div className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]">
                         <Clock className="h-3 w-3 shrink-0" />
-                        <span>{currentBooking.time} &middot; {currentBooking.duration}min &middot; {currentBooking.people} guests</span>
+                        <span>{currentBooking.time} &middot; {currentBooking.duration}min &middot; {currentBooking.people} {" "}{translateUi("guests")}</span>
                       </div>
                       {isActive && (
                         <div className="mt-1 h-1.5 rounded-full bg-[var(--color-bg-overlay)] overflow-hidden">
@@ -298,8 +299,7 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
               {/* No booking message in live mode */}
               {mode === 'live' && !currentBooking && (
                 <div className="text-center py-8 text-sm text-[var(--color-text-muted)]">
-                  No booking at this time
-                </div>
+                  {translateUi("No booking at this time")}</div>
               )}
 
 
@@ -311,15 +311,14 @@ export function TableDetailPanel({ table, currentBooking, combinations, onClose,
       <Modal
         open={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
-        title="Delete Table?"
+        title={translateUi("Delete Table?")}
         size="sm"
       >
         <p className="text-sm text-[var(--color-text-secondary)] mb-4">
-          Tables with upcoming bookings cannot be deleted. This table will be soft-deleted and hidden from the floor plan.
-        </p>
+          {translateUi("Tables with upcoming bookings cannot be deleted. This table will be soft-deleted and hidden from the floor plan.")}</p>
         <div className="flex gap-2 justify-end">
-          <Button variant="secondary" size="sm" onClick={() => setShowDeleteConfirm(false)}>Cancel</Button>
-          <Button variant="danger" size="sm" onClick={handleDelete} loading={softDelete.isPending}>Delete</Button>
+          <Button variant="secondary" size="sm" onClick={() => setShowDeleteConfirm(false)}>{translateUi("Cancel")}</Button>
+          <Button variant="danger" size="sm" onClick={handleDelete} loading={softDelete.isPending}>{translateUi("Delete")}</Button>
         </div>
       </Modal>
     </>

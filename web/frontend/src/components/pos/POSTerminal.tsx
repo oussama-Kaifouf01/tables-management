@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useMemo, useCallback, memo, useEffect, useRef, type ReactNode } from 'react'
 import { ArrowLeft, Search, CreditCard, X, Users, UtensilsCrossed, WifiOff, Minus, Plus, StickyNote, Check, Scale, Puzzle, ChevronRight, Scissors } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -153,12 +154,14 @@ const ProductTile = memo(function ProductTile({
   money: (amount: number) => string
   onTileClick: (item: MenuItem) => void
 }) {
+  useUiLanguage()
+
   return (
     <button
       type="button"
       onClick={() => onTileClick(item)}
       disabled={!item.isAvailable}
-      aria-label={`${item.name}, ${money(item.basePrice)}${item.isAvailable ? '' : ', sold out'}`}
+      aria-label={`${item.name}, ${money(item.basePrice)}${item.isAvailable ? '' : translateUi(", sold out")}`}
       className={[
         'relative flex min-h-[96px] touch-manipulation flex-col justify-end p-3 rounded-[var(--radius-md)] text-white select-none [contain:layout_paint] [content-visibility:auto] [contain-intrinsic-size:96px_128px]',
         'aspect-[4/3]',
@@ -179,15 +182,14 @@ const ProductTile = memo(function ProductTile({
               {money(item.activePromotion.regularPrice)}
             </span>
             <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-              {item.activePromotion.label || 'Promo'}
+              {item.activePromotion.label || translateUi("Promo")}
             </span>
           </>
         )}
       </span>
       {!item.isAvailable && (
         <span className="absolute inset-0 flex items-center justify-center text-xs font-medium text-white/60">
-          Sold out
-        </span>
+          {translateUi("Sold out")}</span>
       )}
     </button>
   )
@@ -204,6 +206,8 @@ const CategoryFilterButton = memo(function CategoryFilterButton({
   active: boolean
   onClick: () => void
 }) {
+  useUiLanguage()
+
   return (
     <button
       type="button"
@@ -249,6 +253,8 @@ const OrderRow = memo(function OrderRow({
   onExtraQuantityChange: (option: POSSelectedOption, quantity: number) => void
   onRemove: () => void
 }) {
+  useUiLanguage()
+
   const options = selectedOptions(item.modifiers)
   return (
     <div>
@@ -270,7 +276,7 @@ const OrderRow = memo(function OrderRow({
       selected && 'brightness-125 shadow-[inset_5px_0_0_rgba(255,255,255,0.95)]',
     )}>
       <div className="min-w-0 flex-1 self-center whitespace-normal break-words py-1.5 text-sm font-bold leading-4 text-white">
-        <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-white/80">{item.menuItem?.category?.name ?? 'Uncategorized'}</span>
+        <span className="mb-1 block text-xs font-bold uppercase tracking-wide text-white/80">{item.menuItem?.category?.name ?? translateUi("Uncategorized")}</span>
         <span className="mr-1 font-bold text-white/80">
           {item.weightGrams != null
             ? item.weightGrams % 1000 === 0 ? `${item.weightGrams / 1000} kg` : `${item.weightGrams} g`
@@ -286,13 +292,13 @@ const OrderRow = memo(function OrderRow({
       </div>
       <div
         className="flex min-h-12 shrink-0 self-stretch items-stretch bg-black/25"
-        aria-label={`Controls for ${item.menuItem?.name ?? 'item'}`}
+        aria-label={translateUi("Controls for {{value0}}", { value0: item.menuItem?.name ?? translateUi("item") })}
       >
           {selected && item.quantity > 1 && item.weightGrams == null && (
             <button
               type="button"
-              aria-label={`Split one ${item.menuItem?.name ?? 'item'} into a separate line`}
-              title="Split one item into a separate line"
+              aria-label={translateUi("Split one {{value0}} into a separate line", { value0: item.menuItem?.name ?? translateUi("item") })}
+              title={translateUi("Split one item into a separate line")}
               onClick={(event) => { event.stopPropagation(); onSplit() }}
               disabled={saving}
               className="flex min-h-12 w-11 touch-manipulation items-center justify-center border-r border-white/10 text-white hover:bg-white/15 disabled:opacity-40"
@@ -302,7 +308,7 @@ const OrderRow = memo(function OrderRow({
           )}
           <button
             type="button"
-            aria-label={item.quantity <= 1 ? `Remove ${item.menuItem?.name ?? 'item'}` : 'Decrease item quantity'}
+            aria-label={item.quantity <= 1 ? translateUi("Remove {{value0}}", { value0: item.menuItem?.name ?? translateUi("item") }) : translateUi("Decrease item quantity")}
             onClick={(event) => {
               event.stopPropagation()
               if (item.quantity <= 1) onRemove()
@@ -315,7 +321,7 @@ const OrderRow = memo(function OrderRow({
           </button>
           {item.weightGrams == null && <button
             type="button"
-            aria-label="Increase item quantity"
+            aria-label={translateUi("Increase item quantity")}
             onClick={(event) => {
               event.stopPropagation()
               onQuantityChange(item.quantity + 1)
@@ -327,7 +333,7 @@ const OrderRow = memo(function OrderRow({
           </button>}
           <button
             type="button"
-            aria-label={`Edit note for ${item.menuItem?.name ?? 'item'}`}
+            aria-label={translateUi("Edit note for {{value0}}", { value0: item.menuItem?.name ?? translateUi("item") })}
             onClick={(event) => {
               event.stopPropagation()
               onEditNote()
@@ -342,8 +348,8 @@ const OrderRow = memo(function OrderRow({
           {item.weightGrams != null && (
             <button
               type="button"
-              aria-label={`Confirm weighed amount for ${item.menuItem?.name ?? 'item'}`}
-              title="Enter actual scale weight"
+              aria-label={translateUi("Confirm weighed amount for {{value0}}", { value0: item.menuItem?.name ?? translateUi("item") })}
+              title={translateUi("Enter actual scale weight")}
               onClick={(event) => { event.stopPropagation(); onEditWeight() }}
               disabled={saving}
               className="flex min-h-12 w-11 touch-manipulation items-center justify-center border-r border-white/10 text-white hover:bg-white/15 disabled:opacity-50"
@@ -354,10 +360,10 @@ const OrderRow = memo(function OrderRow({
       </div>
       <span className="self-center shrink-0 py-1.5 pr-2 text-center text-sm font-bold text-white">
         {money(item.unitPrice * item.quantity)}
-        {item.weightIsEstimate && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">est.</span>}
+        {item.weightIsEstimate && <span className="ml-1 text-[10px] font-semibold uppercase text-amber-400">{translateUi("est.")}</span>}
       </span>
     </div>
-    {options.length > 0 && <div className="ml-4 border-l-2 border-white/20 pl-2">{options.map((option) => { const quantity = Math.max(1, Number(option.quantity) || 1); return <div key={optionKey(option)} className="flex min-h-6 items-center gap-1.5 py-0.5 text-[11px] font-bold text-[var(--color-text-secondary)]"><span className="min-w-0 flex-1 whitespace-normal break-words">└ {option.group ? `${option.group}: ` : ''}{option.name}{option.notes ? <span className="ml-1 font-bold italic text-[var(--color-text-muted)]">{option.notes}</span> : null}</span>{option.group ? <span className="text-[9px] font-bold text-[var(--color-text-muted)]">choice</span> : <><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity - 1)} className="h-5 w-5 rounded border border-[var(--color-border-default)]">{quantity <= 1 ? <X className="m-auto h-2.5 w-2.5"/> : <Minus className="m-auto h-2.5 w-2.5"/>}</button><b className="w-3 text-center">{quantity}</b><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity + 1)} className="h-5 w-5 rounded border border-[var(--color-border-default)]"><Plus className="m-auto h-2.5 w-2.5"/></button></>}</div>})}</div>}
+    {options.length > 0 && <div className="ml-4 border-l-2 border-white/20 pl-2">{options.map((option) => { const quantity = Math.max(1, Number(option.quantity) || 1); return <div key={optionKey(option)} className="flex min-h-6 items-center gap-1.5 py-0.5 text-[11px] font-bold text-[var(--color-text-secondary)]"><span className="min-w-0 flex-1 whitespace-normal break-words">└ {option.group ? `${option.group}: ` : ''}{option.name}{option.notes ? <span className="ml-1 font-bold italic text-[var(--color-text-muted)]">{option.notes}</span> : null}</span>{option.group ? <span className="text-[9px] font-bold text-[var(--color-text-muted)]">{translateUi("choice")}</span> : <><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity - 1)} className="h-5 w-5 rounded border border-[var(--color-border-default)]">{quantity <= 1 ? <X className="m-auto h-2.5 w-2.5"/> : <Minus className="m-auto h-2.5 w-2.5"/>}</button><b className="w-3 text-center">{quantity}</b><button type="button" disabled={saving} onClick={() => onExtraQuantityChange(option, quantity + 1)} className="h-5 w-5 rounded border border-[var(--color-border-default)]"><Plus className="m-auto h-2.5 w-2.5"/></button></>}</div>})}</div>}
     </div>
   )
 })
@@ -392,6 +398,8 @@ const OrderItemsList = memo(function OrderItemsList({
   onExtraQuantityChange: (documentId: string, option: POSSelectedOption, quantity: number) => void
   onRemove: (args: { documentId: string; orderDocumentId: string }) => void
 }) {
+  useUiLanguage()
+
   return (
     <>
       {items.map((item) => (
@@ -445,6 +453,8 @@ const OrderRowWrapper = memo(function OrderRowWrapper({
   onExtraQuantityChange: (documentId: string, option: POSSelectedOption, quantity: number) => void
   onRemove: (args: { documentId: string; orderDocumentId: string }) => void
 }) {
+  useUiLanguage()
+
   const handleRemove = useCallback(
     () => onRemove({ documentId: item.documentId, orderDocumentId }),
     [item.documentId, orderDocumentId, onRemove],
@@ -492,22 +502,24 @@ function OrderItemNoteModal({
   onNoteDraftChange: (value: string) => void
   onDone: () => void
 }) {
+  useUiLanguage()
+
   return (
-    <Modal open onClose={onDone} title={`Kitchen note · ${item.menuItem?.name ?? 'Item'}`} size="full" className="h-[100dvh] rounded-none sm:h-[min(760px,94dvh)] sm:max-w-6xl">
+    <Modal open onClose={onDone} title={translateUi("Kitchen note · {{value0}}", { value0: item.menuItem?.name ?? translateUi("Item") })} size="full" className="h-[100dvh] rounded-none sm:h-[min(760px,94dvh)] sm:max-w-6xl">
       <div className="flex h-full flex-col gap-4">
         <textarea
           autoFocus
           value={noteDraft}
           onChange={(event) => onNoteDraftChange(event.target.value)}
-          placeholder="Add kitchen note..."
+          placeholder={translateUi("Add kitchen note...")}
           rows={3}
           className="min-h-20 max-h-36 resize-none rounded-[var(--radius-lg)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] p-4 text-xl text-[var(--color-text-primary)] outline-none focus:border-[var(--color-accent-amber)]"
         />
         <POSVisualKeyboard value={noteDraft} onChange={onNoteDraftChange} className="flex-1 [&_button]:min-h-11 sm:[&_button]:min-h-14 sm:[&_button]:text-base" />
         <button type="button" disabled={saving} onClick={onDone} className="min-h-14 rounded-[var(--radius-md)] bg-[var(--color-accent-amber)] px-6 text-base font-bold text-black disabled:opacity-50">
-          {saving ? 'Saving…' : 'Done'}
+          {saving ? translateUi("Saving…") : translateUi("Done")}
         </button>
-        <p className="text-center text-xs text-[var(--color-text-muted)]">This note prints on the kitchen ticket only.</p>
+        <p className="text-center text-xs text-[var(--color-text-muted)]">{translateUi("This note prints on the kitchen ticket only.")}</p>
       </div>
     </Modal>
   )
@@ -520,6 +532,8 @@ function POSItemOptionsModal({ item, money, saving, onClose, onConfirm }: {
   onClose: () => void
   onConfirm: (variantId: string | undefined, options: POSSelectedOption[], weightGrams?: number) => void
 }) {
+  useUiLanguage()
+
   const availableModifiers = (item?.modifiers ?? []).filter((modifier) => modifier.isAvailable !== false).map(modifierOption)
   const grouped = new Map<string, POSSelectedOption[]>()
   availableModifiers.forEach((option) => option.group && grouped.set(option.group, [...(grouped.get(option.group) ?? []), option]))
@@ -551,14 +565,14 @@ function POSItemOptionsModal({ item, money, saving, onClose, onConfirm }: {
     <Modal open={!!item} onClose={onClose} title={item.name} size="xl" className="sm:h-[min(850px,94dvh)]">
       <div className="flex h-full min-h-0 flex-col gap-4">
         <div className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
-          <span className="font-semibold text-[var(--color-text-primary)]">{item.name}</span><ChevronRight className="h-3 w-3"/><span>Options</span><ChevronRight className="h-3 w-3"/><span>Confirm</span>
+          <span className="font-semibold text-[var(--color-text-primary)]">{item.name}</span><ChevronRight className="h-3 w-3"/><span>{translateUi("Options")}</span><ChevronRight className="h-3 w-3"/><span>{translateUi("Confirm")}</span>
         </div>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1">
-          {item.soldByWeight && <section><h3 className="mb-2 text-sm font-bold">Weight</h3><POSVisualNumpadField label={`Grams · minimum ${Math.max(1, item.minimumWeightGrams ?? 1)} g`} value={weight} onChange={setWeight} mode="integer" quickValues={[{label:'250 g',value:'250'},{label:'500 g',value:'500'},{label:'1 kg',value:'1000'}]} /></section>}
-          {item.variants.length > 0 && <section><h3 className="mb-2 text-sm font-bold">Variant <span className="text-amber-400">· required</span></h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{item.variants.filter((entry) => entry.isAvailable !== false).map((entry) => <button key={entry.documentId} type="button" onClick={() => setVariantId(entry.documentId)} className={cn('min-h-16 rounded-[var(--radius-md)] border p-3 text-left', variantId === entry.documentId ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)]')}><b className="block">{entry.name}</b><span className="text-xs text-[var(--color-text-muted)]">{entry.priceDelta ? `+${money(entry.priceDelta)}` : 'Included'}</span></button>)}</div></section>}
-          {[...grouped].map(([group, choices]) => <section key={group} className="rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] p-3"><h3 className="mb-2 text-sm font-bold">{group} <span className="text-amber-400">· choose one</span></h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{choices.map((choice) => { const active = options.some((entry) => entry.group === group && optionKey(entry) === optionKey({...choice, group})); return <button key={optionKey(choice)} type="button" onClick={() => setRequired(group, choice)} className={cn('min-h-14 rounded-[var(--radius-md)] border p-2 text-left text-sm', active ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)]')}>{choice.name}{choice.priceDelta ? <small className="block text-[var(--color-text-muted)]">+{money(choice.priceDelta)}</small> : null}</button>})}</div></section>)}
+          {item.soldByWeight && <section><h3 className="mb-2 text-sm font-bold">{translateUi("Weight")}</h3><POSVisualNumpadField label={translateUi("Grams · minimum {{value0}} g", { value0: Math.max(1, item.minimumWeightGrams ?? 1) })} value={weight} onChange={setWeight} mode="integer" quickValues={[{label:'250 g',value:'250'},{label:'500 g',value:'500'},{label:'1 kg',value:'1000'}]} /></section>}
+          {item.variants.length > 0 && <section><h3 className="mb-2 text-sm font-bold">{translateUi("Variant")}{" "}<span className="text-amber-400">{translateUi("· required")}</span></h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{item.variants.filter((entry) => entry.isAvailable !== false).map((entry) => <button key={entry.documentId} type="button" onClick={() => setVariantId(entry.documentId)} className={cn('min-h-16 rounded-[var(--radius-md)] border p-3 text-left', variantId === entry.documentId ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)]')}><b className="block">{entry.name}</b><span className="text-xs text-[var(--color-text-muted)]">{entry.priceDelta ? `+${money(entry.priceDelta)}` : translateUi("Included")}</span></button>)}</div></section>}
+          {[...grouped].map(([group, choices]) => <section key={group} className="rounded-[var(--radius-lg)] border border-[var(--color-border-subtle)] p-3"><h3 className="mb-2 text-sm font-bold">{group} <span className="text-amber-400">{translateUi("· choose one")}</span></h3><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{choices.map((choice) => { const active = options.some((entry) => entry.group === group && optionKey(entry) === optionKey({...choice, group})); return <button key={optionKey(choice)} type="button" onClick={() => setRequired(group, choice)} className={cn('min-h-14 rounded-[var(--radius-md)] border p-2 text-left text-sm', active ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)]')}>{choice.name}{choice.priceDelta ? <small className="block text-[var(--color-text-muted)]">+{money(choice.priceDelta)}</small> : null}</button>})}</div></section>)}
         </div>
-        <div className="flex items-center gap-3 border-t border-[var(--color-border-subtle)] pt-3"><div className="mr-auto"><span className="block text-xs text-[var(--color-text-muted)]">Line price</span><b className="text-xl">{Number.isFinite(linePrice) ? money(linePrice) : money(0)}</b></div><Button variant="secondary" onClick={onClose}>Cancel</Button><Button disabled={requiredMissing || weightInvalid || (item.variants.length > 0 && !variantId)} loading={saving} onClick={() => onConfirm(variantId, options, item.soldByWeight ? numericWeight : undefined)}>Add to order</Button></div>
+        <div className="flex items-center gap-3 border-t border-[var(--color-border-subtle)] pt-3"><div className="mr-auto"><span className="block text-xs text-[var(--color-text-muted)]">{translateUi("Line price")}</span><b className="text-xl">{Number.isFinite(linePrice) ? money(linePrice) : money(0)}</b></div><Button variant="secondary" onClick={onClose}>{translateUi("Cancel")}</Button><Button disabled={requiredMissing || weightInvalid || (item.variants.length > 0 && !variantId)} loading={saving} onClick={() => onConfirm(variantId, options, item.soldByWeight ? numericWeight : undefined)}>{translateUi("Add to order")}</Button></div>
       </div>
     </Modal>
   )
@@ -585,6 +599,8 @@ export function POSTerminal({
   slot,
   orderDocumentId,
 }: Props) {
+  useUiLanguage()
+
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const currency = usePOSCurrency()
   const money = useCallback((amount: number) => formatPOSMoney(amount, currency), [currency])
@@ -800,7 +816,7 @@ export function POSTerminal({
               .finally(() => { creatingOrderRef.current = null })
           }
           orderId = await creatingOrderRef.current
-          if (!orderId) { toast.error('Could not open order'); return }
+          if (!orderId) { toast.error(translateUi("Could not open order")); return }
         } catch {
           return
         }
@@ -959,8 +975,7 @@ export function POSTerminal({
             className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] pr-3 border-r border-[var(--color-border-subtle)]"
           >
             <ArrowLeft className="h-4 w-4" />
-            Tables
-          </button>
+            {translateUi("Tables")}</button>
         )}
 
         <span className="min-w-0 truncate font-semibold text-[var(--color-text-primary)]">{tableName}</span>
@@ -968,7 +983,7 @@ export function POSTerminal({
         {orderTypeSelectorEnabled && (
           <div
             className="flex shrink-0 items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-1"
-            aria-label="POS order type"
+            aria-label={translateUi("POS order type")}
           >
             {enabledOrderTypeOptions.map((option) => (
               <button
@@ -1001,7 +1016,7 @@ export function POSTerminal({
 
         <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
           {!isOnline && (
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-red-500/50 bg-red-500/15 text-red-500" role="status" aria-label="Internet connection lost" title="Internet connection lost">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-red-500/50 bg-red-500/15 text-red-500" role="status" aria-label={translateUi("Internet connection lost")} title={translateUi("Internet connection lost")}>
               <WifiOff className="h-4 w-4" />
             </span>
           )}
@@ -1013,7 +1028,7 @@ export function POSTerminal({
                 type="button"
                 onClick={() => setCovers((c) => Math.max(1, c - 1))}
                 disabled={createOrder.isPending}
-                aria-label="Decrease covers"
+                aria-label={translateUi("Decrease covers")}
                 className="h-6 w-6 rounded bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-base font-bold leading-none disabled:opacity-40 disabled:pointer-events-none"
               >
                 −
@@ -1023,12 +1038,12 @@ export function POSTerminal({
                 type="button"
                 onClick={() => setCovers((c) => c + 1)}
                 disabled={createOrder.isPending}
-                aria-label="Increase covers"
+                aria-label={translateUi("Increase covers")}
                 className="h-6 w-6 rounded bg-[var(--color-bg-elevated)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] text-base font-bold leading-none disabled:opacity-40 disabled:pointer-events-none"
               >
                 +
               </button>
-              <span className="hidden text-xs text-[var(--color-text-muted)] sm:inline">covers</span>
+              <span className="hidden text-xs text-[var(--color-text-muted)] sm:inline">{translateUi("covers")}</span>
             </div>
           )}
 
@@ -1038,8 +1053,7 @@ export function POSTerminal({
               onClick={handleVoid}
               className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-accent-red)] px-2 py-1 rounded"
             >
-              Void order
-            </button>
+              {translateUi("Void order")}</button>
           )}
         </div>
       </div>
@@ -1053,18 +1067,18 @@ export function POSTerminal({
           <div className="shrink-0 border-b border-[var(--color-border-subtle)] px-4 py-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Current ticket</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{translateUi("Current ticket")}</p>
                 <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">
-                  {activeOrder ? tableName : 'No open order'}
+                  {activeOrder ? tableName : translateUi("No open order")}
                 </p>
                 {activeOrder && (
                   <p className="text-sm font-bold text-[var(--color-accent-amber)]">
-                    Order #{order?.orderLabel ?? activeOrder.orderLabel ?? order?.orderNumber ?? activeOrder.orderNumber ?? 'Pending'}
+                    {translateUi("Order #")}{order?.orderLabel ?? activeOrder.orderLabel ?? order?.orderNumber ?? activeOrder.orderNumber ?? translateUi("Pending")}
                   </p>
                 )}
               </div>
               <div className="shrink-0 text-right">
-                <p className="text-xs text-[var(--color-text-muted)]">Items</p>
+                <p className="text-xs text-[var(--color-text-muted)]">{translateUi("Items")}</p>
                 <p className="text-sm font-semibold text-[var(--color-text-primary)]">{totalItemCount}</p>
               </div>
             </div>
@@ -1076,8 +1090,7 @@ export function POSTerminal({
               <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
                 <UtensilsCrossed className="h-10 w-10 text-[var(--color-text-muted)]" />
                 <p className="text-sm text-[var(--color-text-muted)]">
-                  Tap any product to open an order
-                </p>
+                  {translateUi("Tap any product to open an order")}</p>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -1095,13 +1108,12 @@ export function POSTerminal({
                     })
                   }
                 >
-                  {coversEnabled ? `Open order (${covers} covers)` : 'Open order'}
+                  {coversEnabled ? translateUi("Open order ({{value0}} covers)", { value0: covers }) : translateUi("Open order")}
                 </Button>
               </div>
             ) : orderItems.length === 0 ? (
               <div className="flex items-center justify-center h-full text-sm text-[var(--color-text-muted)]">
-                No items yet — tap a product
-              </div>
+                {translateUi("No items yet — tap a product")}</div>
             ) : (
               <OrderItemsList
                 items={orderItems}
@@ -1140,13 +1152,13 @@ export function POSTerminal({
           {activeOrder && (
             <div className="shrink-0 px-4 py-3 border-t border-[var(--color-border-subtle)]">
               <div className="flex justify-between text-base font-bold text-[var(--color-text-primary)]">
-                <span>Total</span>
+                <span>{translateUi("Total")}</span>
                 <span>{money(grossTotal)}</span>
               </div>
               {orderItems.length > 0 && (
                 <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
-                  {totalItemCount} item{totalItemCount !== 1 ? 's' : ''}
-                  {coversEnabled && order?.covers ? ` · ${order.covers} covers` : ''}
+                  {totalItemCount} {" "}{translateUi("item")}{totalItemCount !== 1 ? 's' : ''}
+                  {coversEnabled && order?.covers ? translateUi(" · {{value0}} covers", { value0: order.covers }) : ''}
                 </p>
               )}
             </div>
@@ -1164,8 +1176,8 @@ export function POSTerminal({
                 }}
               >
                 <CreditCard className="h-4 w-4" />
-                Submit · {money(grossTotal)}
-              </Button> : <div className="w-full rounded-lg bg-[var(--color-bg-elevated)] p-3 text-center text-sm text-[var(--color-text-muted)]">Payment is restricted on this POS</div>}
+                {translateUi("Submit ·")}{" "}{money(grossTotal)}
+              </Button> : <div className="w-full rounded-lg bg-[var(--color-bg-elevated)] p-3 text-center text-sm text-[var(--color-text-muted)]">{translateUi("Payment is restricted on this POS")}</div>}
             </div>
           )}
         </div>
@@ -1174,9 +1186,9 @@ export function POSTerminal({
         <div className="flex-1 flex flex-col min-w-0 min-h-0">
           <div className="shrink-0 flex flex-col gap-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{extrasMode ? 'Eligible extras' : 'Menu'}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{extrasMode ? translateUi("Eligible extras") : 'Menu'}</p>
               <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                {extrasMode ? `${selectedOrderItem?.menuItem.name ?? ''} · ${eligibleExtras.length} available` : `${filteredItems.length} item${filteredItems.length !== 1 ? 's' : ''}`}
+                {extrasMode ? translateUi("{{value0}} · {{value1}} available", { value0: selectedOrderItem?.menuItem.name ?? '', value1: eligibleExtras.length }) : translateUi("{{value0}} item{{value1}}", { value0: filteredItems.length, value1: filteredItems.length !== 1 ? 's' : '' })}
               </p>
             </div>
             {!extrasMode && <div className="relative w-full sm:w-64">
@@ -1184,7 +1196,7 @@ export function POSTerminal({
               <POSVisualKeyboardField
                 value={search}
                 onChange={setSearch}
-                placeholder="Search items or categories..."
+                placeholder={translateUi("Search items or categories...")}
                 inputClassName="pl-8 text-xs"
               />
             </div>}
@@ -1206,7 +1218,7 @@ export function POSTerminal({
                   className={cn('flex min-h-14 touch-manipulation items-center gap-2 rounded-[var(--radius-md)] border px-3 text-left text-sm font-bold disabled:cursor-not-allowed disabled:border-[var(--color-border-subtle)] disabled:bg-[var(--color-bg-elevated)] disabled:text-[var(--color-text-muted)] disabled:opacity-50', extrasMode ? 'border-amber-400 bg-amber-400/15 text-amber-300' : 'border-amber-400/40 bg-amber-400/10 text-amber-300')}
                 >
                   <Puzzle className="h-5 w-5 shrink-0" />
-                  <span><span className="block">Extras</span><small className="block max-w-28 truncate font-normal text-[var(--color-text-muted)]">{selectedOrderItem?.menuItem.name ?? 'Select an order item'}</small></span>
+                  <span><span className="block">{translateUi("Extras")}</span><small className="block max-w-28 truncate font-normal text-[var(--color-text-muted)]">{selectedOrderItem?.menuItem.name ?? translateUi("Select an order item")}</small></span>
                 </button>
                 {categories.map((cat: any) => {
                   const color = catColorMap.get(cat.documentId) ?? 'bg-zinc-600 active:bg-zinc-500'
@@ -1239,13 +1251,12 @@ export function POSTerminal({
                   {eligibleExtras.map((option) => {
                     const picked = selectedOptions(selectedOrderItem?.modifiers ?? null).find((entry) => optionKey(entry) === optionKey(option))
                     const quantity = picked ? Math.max(1, Number(picked.quantity) || 1) : 0
-                    return <div key={optionKey(option)} className={cn('flex min-h-20 flex-wrap items-center gap-2 rounded-[var(--radius-md)] border p-2', picked ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)]')}><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{option.name}</p><p className="text-[11px] text-[var(--color-text-muted)]">{option.priceDelta ? `+${money(option.priceDelta)}` : 'Included'}</p></div><div className="flex shrink-0 items-center gap-1"><button type="button" disabled={!picked || updateItem.isPending} onClick={() => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, option, quantity - 1)} className="h-8 w-8 rounded border border-[var(--color-border-default)] disabled:opacity-30">{quantity <= 1 ? <X className="m-auto h-3.5 w-3.5"/> : <Minus className="m-auto h-3.5 w-3.5"/>}</button><b className="w-5 text-center text-sm">{quantity}</b><button type="button" disabled={updateItem.isPending} onClick={() => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, option, quantity + 1)} className="h-8 w-8 rounded bg-amber-400 text-black disabled:opacity-50"><Plus className="m-auto h-3.5 w-3.5"/></button></div>{picked?.requiresNote && <POSVisualKeyboardField label="Required detail" value={picked.notes ?? ''} onChange={(notes) => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, picked, quantity, notes)} placeholder={`Describe ${picked.name}`} className="mt-1 w-full"/>}</div>
+                    return <div key={optionKey(option)} className={cn('flex min-h-20 flex-wrap items-center gap-2 rounded-[var(--radius-md)] border p-2', picked ? 'border-amber-400 bg-amber-400/10' : 'border-[var(--color-border-default)] bg-[var(--color-bg-surface)]')}><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{option.name}</p><p className="text-[11px] text-[var(--color-text-muted)]">{option.priceDelta ? `+${money(option.priceDelta)}` : translateUi("Included")}</p></div><div className="flex shrink-0 items-center gap-1"><button type="button" disabled={!picked || updateItem.isPending} onClick={() => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, option, quantity - 1)} className="h-8 w-8 rounded border border-[var(--color-border-default)] disabled:opacity-30">{quantity <= 1 ? <X className="m-auto h-3.5 w-3.5"/> : <Minus className="m-auto h-3.5 w-3.5"/>}</button><b className="w-5 text-center text-sm">{quantity}</b><button type="button" disabled={updateItem.isPending} onClick={() => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, option, quantity + 1)} className="h-8 w-8 rounded bg-amber-400 text-black disabled:opacity-50"><Plus className="m-auto h-3.5 w-3.5"/></button></div>{picked?.requiresNote && <POSVisualKeyboardField label={translateUi("Required detail")} value={picked.notes ?? ''} onChange={(notes) => selectedOrderItem && handleOrderItemExtraQuantityChange(selectedOrderItem.documentId, picked, quantity, notes)} placeholder={translateUi("Describe {{value0}}", { value0: picked.name })} className="mt-1 w-full"/>}</div>
                   })}
                 </div>
               ) : filteredItems.length === 0 ? (
                 <div className="flex items-center justify-center h-full text-sm text-[var(--color-text-muted)]">
-                  No items found
-                </div>
+                  {translateUi("No items found")}</div>
               ) : (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
                   {filteredItems.map((item) => {
@@ -1302,16 +1313,15 @@ export function POSTerminal({
       <Modal
         open={!!weightEditorItem}
         onClose={() => setWeightEditorItem(null)}
-        title={`Confirm weight${weightEditorItem ? ` · ${weightEditorItem.menuItem?.name ?? ''}` : ''}`}
+        title={translateUi("Confirm weight{{value0}}", { value0: weightEditorItem ? ` · ${weightEditorItem.menuItem?.name ?? ''}` : '' })}
         size="sm"
       >
         {weightEditorItem && (
           <div className="space-y-4">
             <p className="text-sm text-[var(--color-text-secondary)]">
-              Enter the actual scale weight to confirm the final price.
-            </p>
+              {translateUi("Enter the actual scale weight to confirm the final price.")}</p>
             <POSVisualNumpadField
-              label="Actual weight (grams)"
+              label={translateUi("Actual weight (grams)")}
               value={weightDraft}
               onChange={setWeightDraft}
               mode="integer"
@@ -1323,7 +1333,7 @@ export function POSTerminal({
               ]}
             />
             <div className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={() => setWeightEditorItem(null)}>Cancel</Button>
+              <Button variant="secondary" size="sm" onClick={() => setWeightEditorItem(null)}>{translateUi("Cancel")}</Button>
               <Button
                 size="sm"
                 className="flex-1"
@@ -1334,8 +1344,7 @@ export function POSTerminal({
                   { onSuccess: () => setWeightEditorItem(null) },
                 )}
               >
-                Confirm weight
-              </Button>
+                {translateUi("Confirm weight")}</Button>
             </div>
           </div>
         )}

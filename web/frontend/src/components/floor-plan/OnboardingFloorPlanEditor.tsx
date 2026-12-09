@@ -1,3 +1,4 @@
+import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useRef, useState, useCallback } from 'react'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { FloorPlanCanvas } from './FloorPlanCanvas'
@@ -49,6 +50,8 @@ function findFreePosition(
 // ─── Component ─────────────────────────────────────────────────────────────
 
 export function OnboardingFloorPlanEditor() {
+  useUiLanguage()
+
   const { restaurantId } = useAppStore()
   const {
     positions,
@@ -243,8 +246,7 @@ export function OnboardingFloorPlanEditor() {
       {/* Toolbar */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] shrink-0">
         <Button size="sm" onClick={() => setShowAddArea(true)}>
-          <Plus className="h-3.5 w-3.5 mr-1" /> Add Area
-        </Button>
+          <Plus className="h-3.5 w-3.5 mr-1" /> {" "}{translateUi("Add Area")}</Button>
         <Button
           size="sm"
           variant="secondary"
@@ -257,14 +259,12 @@ export function OnboardingFloorPlanEditor() {
           }}
           disabled={areas.length === 0}
         >
-          <Plus className="h-3.5 w-3.5 mr-1" /> Add Table
-        </Button>
+          <Plus className="h-3.5 w-3.5 mr-1" /> {" "}{translateUi("Add Table")}</Button>
 
         <div className="flex items-center gap-1 ml-auto">
           {dirtyIds.size > 0 && (
             <Button size="sm" onClick={handleSave} loading={batchSave.isPending}>
-              <Save className="h-3.5 w-3.5 mr-1" /> Save layout
-            </Button>
+              <Save className="h-3.5 w-3.5 mr-1" /> {" "}{translateUi("Save layout")}</Button>
           )}
           <button
             type="button"
@@ -294,11 +294,9 @@ export function OnboardingFloorPlanEditor() {
               <LayoutGrid className="h-7 w-7 text-[var(--color-text-muted)]" />
             </div>
             <p className="text-sm text-[var(--color-text-secondary)]">
-              Start by adding an area (e.g. "Main Dining", "Terrace")
-            </p>
+              {translateUi("Start by adding an area (e.g. \"Main Dining\", \"Terrace\")")}</p>
             <Button size="sm" onClick={() => setShowAddArea(true)}>
-              <Plus className="h-3.5 w-3.5 mr-1" /> Add your first area
-            </Button>
+              <Plus className="h-3.5 w-3.5 mr-1" /> {" "}{translateUi("Add your first area")}</Button>
           </div>
         ) : (
           <FloorPlanCanvas
@@ -323,12 +321,12 @@ export function OnboardingFloorPlanEditor() {
       <Modal
         open={showAddArea}
         onClose={() => { setShowAddArea(false); setNewAreaName('') }}
-        title="Add Area"
+        title={translateUi("Add Area")}
       >
         <div className="space-y-4">
           <Input
-            label="Area Name"
-            placeholder="e.g. Main Dining, Terrace, Bar"
+            label={translateUi("Area Name")}
+            placeholder={translateUi("e.g. Main Dining, Terrace, Bar")}
             value={newAreaName}
             onChange={(e) => setNewAreaName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleAddArea()}
@@ -336,11 +334,9 @@ export function OnboardingFloorPlanEditor() {
           />
           <div className="flex gap-2 justify-end">
             <Button variant="ghost" onClick={() => { setShowAddArea(false); setNewAreaName('') }}>
-              Cancel
-            </Button>
+              {translateUi("Cancel")}</Button>
             <Button onClick={handleAddArea} loading={createArea.isPending} disabled={!newAreaName.trim()}>
-              Create Area
-            </Button>
+              {translateUi("Create Area")}</Button>
           </div>
         </div>
       </Modal>
@@ -349,7 +345,7 @@ export function OnboardingFloorPlanEditor() {
       <Modal
         open={showAddTable}
         onClose={() => { setShowAddTable(false); setNewTableName(''); setAddTableAreaId('') }}
-        title="Add Table"
+        title={translateUi("Add Table")}
       >
         <div className="space-y-4">
           {areas.length > 1 && (
@@ -362,15 +358,15 @@ export function OnboardingFloorPlanEditor() {
           )}
           <div className="grid grid-cols-2 gap-3">
             <Input
-              label="Table Name"
-              placeholder="e.g. T1, Table 5"
+              label={translateUi("Table Name")}
+              placeholder={translateUi("e.g. T1, Table 5")}
               value={newTableName}
               onChange={(e) => setNewTableName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAddTable()}
               autoFocus
             />
             <Input
-              label="Seats"
+              label={translateUi("Seats")}
               type="number"
               min={1}
               max={20}
@@ -381,15 +377,13 @@ export function OnboardingFloorPlanEditor() {
           <ShapePicker value={newTableShape} onChange={setNewTableShape} />
           <div className="flex gap-2 justify-end">
             <Button variant="ghost" onClick={() => { setShowAddTable(false); setNewTableName(''); setAddTableAreaId('') }}>
-              Cancel
-            </Button>
+              {translateUi("Cancel")}</Button>
             <Button
               onClick={handleAddTable}
               loading={createTable.isPending}
               disabled={!newTableName.trim() || !addTableAreaId}
             >
-              Add Table
-            </Button>
+              {translateUi("Add Table")}</Button>
           </div>
         </div>
       </Modal>
