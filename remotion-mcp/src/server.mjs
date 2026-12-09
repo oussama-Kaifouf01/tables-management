@@ -28,5 +28,16 @@ server.registerTool('render_frame',{description:'Render one preview frame as PNG
 server.registerTool('download_project_zip',{description:'Create a ZIP of the complete editable project.',inputSchema:{project_id:safeId}},async({project_id})=>{const d=projectDir(project_id); const out=path.join(DATA,`${project_id}.zip`); await run(DATA,'zip',['-qr',out,project_id]); return {content:[{type:'text',text:`ZIP: ${out}`} ]};});
 
 const app=express(); app.use(express.json({limit:'20mb'})); app.use((req,res,next)=>{if(req.path==='/health'){return res.json({ok:true})} if(req.headers.authorization!==`Bearer ${TOKEN}`) return res.status(401).json({error:'Unauthorized'}); next();});
-app.post('/mcp',async(req,res)=>{const transport=new StreamableHTTPServerTransport({sessionIdGenerator:()=>crypto.randomUUID(),onsessioninitialized:()=>{}}); await server.connect(transport); await transport.handleRequest(req,res,req.body);});
+const sessions = new Map();
+app.all('/mcp',async(req,res)=>{
+  const sid = req.headers['mcp-session-id'];
+  let transport = sid ? sessions.get(sid) : undefined;
+  if (!transport && req.method === 'POST' && req.body?.method === 'initialize') {
+    transport = new StreamableHTTPServerTransport({sessionIdGenerator:()=>crypto.randomUUID(),onsessioninitialized:(id)=>sessions.set(id,transport)});
+    transport.onclose = () => { if (transport.sessionId) sessions.delete(transport.sessionId); };
+    await server.connect(transport);
+  }
+  if (!transport) return res.status(400).json({jsonrpc:'2.0',error:{code:-32000,message:'Missing or expired MCP session'}});
+  await transport.handleRequest(req,res,req.body);
+});
 app.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('Remotion MCP listening'));
