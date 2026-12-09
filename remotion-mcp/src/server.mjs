@@ -31,12 +31,15 @@ server.registerTool('get_artifact_url',{description:'Return an authenticated dow
 
 const app=express(); app.use(express.json({limit:'20mb'})); app.use((req,res,next)=>{if(req.path==='/health'){return res.json({ok:true})} if(req.headers.authorization!==`Bearer ${TOKEN}`) return res.status(401).json({error:'Unauthorized'}); next();});
 const sessions = new Map();
+let activeTransport;
 app.get('/files/:project/*splat',async(req,res)=>{try{const f=within(projectDir(req.params.project),req.params.splat); const st=await fs.stat(f); if(!st.isFile()) return res.status(404).end(); res.download(f);}catch{res.status(404).json({error:'Artifact not found'});}});
 app.all('/mcp',async(req,res)=>{
   const sid = req.headers['mcp-session-id'];
   let transport = sid ? sessions.get(sid) : undefined;
   if (!transport && req.method === 'POST' && req.body?.method === 'initialize') {
+    if (activeTransport) { try { await activeTransport.close(); } catch {} }
     transport = new StreamableHTTPServerTransport({sessionIdGenerator:()=>crypto.randomUUID(),onsessioninitialized:(id)=>sessions.set(id,transport)});
+    activeTransport = transport;
     transport.onclose = () => { if (transport.sessionId) sessions.delete(transport.sessionId); };
     await server.connect(transport);
   }
