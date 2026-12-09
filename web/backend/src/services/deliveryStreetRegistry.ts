@@ -13,6 +13,7 @@ export type DeliveryStreetMatch =
 
 export interface DeliveryLocality {
   comune: string;
+  communes: string[];
   area: string | null;
   recognized: boolean;
 }
@@ -46,6 +47,13 @@ const LOCALITY_TO_COMUNE: Record<string, string> = {
   'colle romito': 'ardea',
 };
 
+// Some spoken areas cross comune boundaries. Keep all valid comuni here so
+// registry matching and geocoding can search each one without silently
+// forcing the caller's address into the wrong town.
+const LOCALITY_TO_COMUNI: Record<string, string[]> = {
+  'nuova florida': ['ardea', 'pomezia'],
+};
+
 const OFFICIAL_COMUNI = new Set(['ardea', 'pomezia', 'aprilia']);
 
 export function normalizeDeliveryComune(value: unknown) {
@@ -56,10 +64,15 @@ export function normalizeDeliveryComune(value: unknown) {
 export function resolveDeliveryLocality(value: unknown): DeliveryLocality {
   const label = String(value ?? '').trim();
   const normalized = normalizeDeliveryStreet(label);
+  const mappedComuni = LOCALITY_TO_COMUNI[normalized];
+  if (mappedComuni) {
+    return { comune: mappedComuni[0], communes: mappedComuni, area: label || null, recognized: true };
+  }
   const mappedComune = LOCALITY_TO_COMUNE[normalized];
-  if (mappedComune) return { comune: mappedComune, area: label || null, recognized: true };
+  if (mappedComune) return { comune: mappedComune, communes: [mappedComune], area: label || null, recognized: true };
   return {
     comune: normalized,
+    communes: normalized ? [normalized] : [],
     area: null,
     recognized: OFFICIAL_COMUNI.has(normalized),
   };
@@ -102,14 +115,14 @@ export function matchDeliveryStreetEntries(
   // When a comune or one of its areas was supplied, rank only streets in that
   // comune. Registry suggestions must never cross the requested town border.
   const scopedEntries = locality.recognized
-    ? entries.filter((entry) => normalizeDeliveryComune(entry.comune) === locality.comune)
+    ? entries.filter((entry) => locality.communes.includes(normalizeDeliveryComune(entry.comune)))
     : entries;
 
   const isExactEntry = (entry: DeliveryStreetEntry) => [entry.street, ...(entry.otherNames ?? [])]
     .some((name) => normalizeDeliveryStreet(name) === wantedStreet);
   const exactOutsideScope = locality.recognized
     && !scopedEntries.some(isExactEntry)
-    && entries.some((entry) => normalizeDeliveryComune(entry.comune) !== locality.comune && isExactEntry(entry));
+    && entries.some((entry) => !locality.communes.includes(normalizeDeliveryComune(entry.comune)) && isExactEntry(entry));
   if (exactOutsideScope) return { status: 'none', alternatives: [] };
 
   const candidates = scopedEntries

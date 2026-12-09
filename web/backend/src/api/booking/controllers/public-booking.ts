@@ -2823,10 +2823,22 @@ export default {
         return;
       }
       const lookupStreet = listedStreet?.street ?? street;
-      const lookupTown = listedStreet?.comune ?? town;
-      let results;
+      const lookupTowns = listedStreet
+        ? [listedStreet.comune]
+        : requestedLocality.area && requestedLocality.communes.length > 0
+          ? requestedLocality.communes
+          : [town];
+      let results: Awaited<ReturnType<typeof geocodeDeliveryAddress>> = [];
       try {
-        results = await geocodeDeliveryAddress({ street: lookupStreet, number, town: lookupTown, restaurant });
+        for (const candidateTown of lookupTowns) {
+          const candidateResults = await geocodeDeliveryAddress({
+            street: lookupStreet,
+            number,
+            town: candidateTown,
+            restaurant,
+          });
+          results.push(...candidateResults);
+        }
       } catch (error) {
         if (!listedStreet) throw error;
         results = [];
@@ -2876,6 +2888,7 @@ export default {
       const eligible = results.filter((result) => streetMatches(result) && matchesAllowedArea(result));
       const requestedTownMatches = (result: (typeof results)[number]) => (
         normalizedKey(result.town) === normalizedKey(listedStreet?.comune ?? requestedLocality.comune)
+        || (!listedStreet && requestedLocality.communes.some((comune) => normalizedKey(result.town) === normalizedKey(comune)))
       );
       const numberMatches = (result: (typeof results)[number]) => (
         result.number != null && normalizedKey(result.number) === normalizedNumber
@@ -2932,7 +2945,9 @@ export default {
           town: zone?.town ?? match.town,
           area: requestedArea,
           precision: match.number == null ? 'street' : 'address',
-          townMismatch: normalizedKey(match.town) !== normalizedKey(listedStreet?.comune ?? requestedLocality.comune),
+          townMismatch: listedStreet
+            ? normalizedKey(match.town) !== normalizedKey(listedStreet.comune)
+            : !requestedLocality.communes.some((comune) => normalizedKey(match.town) === normalizedKey(comune)),
           lat: match.latitude,
           lng: match.longitude,
           inDeliveryZone: (zones.length === 0 || zone != null) && quote?.inDeliveryZone !== false,
