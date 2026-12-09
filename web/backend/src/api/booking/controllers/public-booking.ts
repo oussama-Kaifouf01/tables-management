@@ -22,7 +22,7 @@ import {
 import { processStripeWebhookEvent } from '../../../services/stripeWebhook';
 import { publishOrderCreated } from '../../customer-order/content-types/customer-order/lifecycles';
 import { geocodeDeliveryAddress } from '../../../services/deliveryAddressValidation';
-import { formatDeliveryStreetAlternative, matchDeliveryStreetRegistry } from '../../../services/deliveryStreetRegistry';
+import { formatDeliveryStreetAlternative, matchDeliveryStreetRegistry, resolveDeliveryLocality } from '../../../services/deliveryStreetRegistry';
 import { findDeliveryZone, getDeliveryZones, normalizeDeliveryZoneText } from '../../../utils/deliveryZones';
 import { getDeliveryDistanceMinimumOrder } from '../../../utils/deliveryDistanceMinimums';
 import { calculateDistanceDeliveryFee, type DeliveryFeeRoundingMode } from '../../../utils/deliveryFee';
@@ -2792,11 +2792,13 @@ export default {
       }
 
       const registryMatch = await matchDeliveryStreetRegistry(strapiInstance, street, town);
+      const requestedLocality = resolveDeliveryLocality(town);
+      const requestedArea = requestedLocality.area;
       const listedStreet = registryMatch.status === 'unique' ? registryMatch.match : null;
       if (registryMatch.status === 'none') {
         strapiInstance.log?.warn?.(`[delivery-address] shared street registry miss for ${restaurant.slug}: ${street}, ${town}`);
       }
-      if (registryMatch.status === 'ambiguous' || registryMatch.status === 'town_mismatch') {
+      if (registryMatch.status === 'ambiguous') {
         ctx.body = {
           data: {
             found: false,
@@ -2812,6 +2814,7 @@ export default {
             minimumOrder: null,
             precision: null,
             townMismatch: null,
+            area: requestedArea,
             alternatives: registryMatch.alternatives.map(formatDeliveryStreetAlternative),
           },
         };
@@ -2870,7 +2873,7 @@ export default {
       };
       const eligible = results.filter((result) => streetMatches(result) && matchesAllowedArea(result));
       const requestedTownMatches = (result: (typeof results)[number]) => (
-        normalizedKey(result.town) === normalizedKey(listedStreet?.comune ?? town)
+        normalizedKey(result.town) === normalizedKey(listedStreet?.comune ?? requestedLocality.comune)
       );
       const numberMatches = (result: (typeof results)[number]) => (
         result.number != null && normalizedKey(result.number) === normalizedNumber
@@ -2897,9 +2900,11 @@ export default {
             minimumOrder: null,
             precision: null,
             townMismatch: null,
-            alternatives: [
-              ...results.map((result) => result.formattedAddress),
-            ].filter((value, index, values) => values.indexOf(value) === index),
+            area: requestedArea,
+            alternatives: results
+              .filter(requestedTownMatches)
+              .map((result) => result.formattedAddress)
+              .filter((value, index, values) => values.indexOf(value) === index),
           },
         };
         return;
@@ -2923,8 +2928,9 @@ export default {
           street: match.street,
           number: match.number ?? number,
           town: zone?.town ?? match.town,
+          area: requestedArea,
           precision: match.number == null ? 'street' : 'address',
-          townMismatch: normalizedKey(match.town) !== normalizedKey(listedStreet?.comune ?? town),
+          townMismatch: normalizedKey(match.town) !== normalizedKey(listedStreet?.comune ?? requestedLocality.comune),
           lat: match.latitude,
           lng: match.longitude,
           inDeliveryZone: (zones.length === 0 || zone != null) && quote?.inDeliveryZone !== false,
@@ -2935,7 +2941,7 @@ export default {
           maxDistanceKm: quote?.maxDistanceKm ?? null,
           minimumOrder: quote?.minimumOrder ?? null,
           alternatives: results
-            .filter((result) => result !== match)
+            .filter((result) => result !== match && requestedTownMatches(result))
             .map((result) => result.formattedAddress),
         },
       };

@@ -14,7 +14,7 @@ import { buildReadyTimeSmsMessage, resolveReadyTimeSmsSender } from '../src/serv
 import { findDeliveryZone, getDeliveryZones } from '../src/utils/deliveryZones'
 import { getDeliveryDistanceMinimumOrder } from '../src/utils/deliveryDistanceMinimums'
 import { calculateDistanceDeliveryFee } from '../src/utils/deliveryFee'
-import { matchDeliveryStreetEntries, type DeliveryStreetEntry } from '../src/services/deliveryStreetRegistry'
+import { matchDeliveryStreetEntries, resolveDeliveryLocality, type DeliveryStreetEntry } from '../src/services/deliveryStreetRegistry'
 import deliveryStreetSeed from '../src/data/altrocheimpastoDeliveryStreets.json'
 import { buildAgentTemplatePayload } from '../src/services/sheAnswersTemplate'
 import { buildSheAnswersServerTools, toElevenLabsWebhookTools } from '../src/services/sheAnswersTools'
@@ -199,13 +199,14 @@ test('Altro street list matches articles, comune, and small spelling differences
   if (laurentina.status === 'unique') assert.equal(laurentina.match.street, 'Via Laurentina')
 
   const wrongComune = match('Via delle Begonie', 'Ardea')
-  assert.equal(wrongComune.status, 'town_mismatch')
-  if (wrongComune.status === 'town_mismatch') {
-    assert.deepEqual(wrongComune.alternatives.map((entry) => `${entry.street}, ${entry.comune}`), ['Via delle Begonie, Pomezia'])
-  }
+  assert.equal(wrongComune.status, 'none')
   const areaName = match('Via delle Begonie', 'Nuova Florida')
-  assert.equal(areaName.status, 'unique')
-  if (areaName.status === 'unique') assert.equal(areaName.match.comune, 'Pomezia')
+  assert.equal(areaName.status, 'none')
+  assert.equal(match('Via Roma', 'Anzio').status, 'none')
+  const fossignano = match('Via dei Cigni', 'Fossignano')
+  assert.equal(fossignano.status, 'unique')
+  if (fossignano.status === 'unique') assert.equal(fossignano.match.comune, 'Aprilia')
+  assert.deepEqual(resolveDeliveryLocality('Torvaianica'), { comune: 'pomezia', area: 'Torvaianica', recognized: true })
   assert.equal(match('Via totalmente inesistente', 'Ardea').status, 'none')
 })
 

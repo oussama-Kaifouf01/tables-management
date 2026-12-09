@@ -9,8 +9,13 @@ export interface DeliveryStreetEntry {
 export type DeliveryStreetMatch =
   | { status: 'unique'; match: DeliveryStreetEntry; alternatives: DeliveryStreetEntry[] }
   | { status: 'ambiguous'; alternatives: DeliveryStreetEntry[] }
-  | { status: 'town_mismatch'; alternatives: DeliveryStreetEntry[] }
   | { status: 'none'; alternatives: [] };
+
+export interface DeliveryLocality {
+  comune: string;
+  area: string | null;
+  recognized: boolean;
+}
 
 export function normalizeDeliveryStreet(value: unknown) {
   return String(value ?? '')
@@ -25,6 +30,7 @@ export function normalizeDeliveryStreet(value: unknown) {
 
 const LOCALITY_TO_COMUNE: Record<string, string> = {
   'campo jemini': 'pomezia',
+  torvaianica: 'pomezia',
   'tor san lorenzo': 'ardea',
   'tor san lorenzo lido': 'ardea',
   'valle carnieria': 'ardea',
@@ -45,6 +51,18 @@ const OFFICIAL_COMUNI = new Set(['ardea', 'pomezia', 'aprilia']);
 export function normalizeDeliveryComune(value: unknown) {
   const normalized = normalizeDeliveryStreet(value);
   return LOCALITY_TO_COMUNE[normalized] ?? normalized;
+}
+
+export function resolveDeliveryLocality(value: unknown): DeliveryLocality {
+  const label = String(value ?? '').trim();
+  const normalized = normalizeDeliveryStreet(label);
+  const mappedComune = LOCALITY_TO_COMUNE[normalized];
+  if (mappedComune) return { comune: mappedComune, area: label || null, recognized: true };
+  return {
+    comune: normalized,
+    area: null,
+    recognized: OFFICIAL_COMUNI.has(normalized),
+  };
 }
 
 function editDistance(a: string, b: string) {
@@ -71,24 +89,49 @@ export function matchDeliveryStreetEntries(
   town: string,
 ): DeliveryStreetMatch {
   const wantedStreet = normalizeDeliveryStreet(street);
-  const spokenTown = normalizeDeliveryStreet(town);
-  const wantedTown = normalizeDeliveryComune(town);
-  const officialTown = OFFICIAL_COMUNI.has(spokenTown);
+  const locality = resolveDeliveryLocality(town);
   if (!wantedStreet) return { status: 'none', alternatives: [] };
 
-  const candidates = entries
+  // A populated but unknown locality (for example Anzio) must bypass the
+  // registry and use normal geocoding. Otherwise a common street name such as
+  // Via Roma could silently be redirected to Ardea.
+  if (String(town ?? '').trim() && !locality.recognized) {
+    return { status: 'none', alternatives: [] };
+  }
+
+  // When a comune or one of its areas was supplied, rank only streets in that
+  // comune. Registry suggestions must never cross the requested town border.
+  const scopedEntries = locality.recognized
+    ? entries.filter((entry) => normalizeDeliveryComune(entry.comune) === locality.comune)
+    : entries;
+
+  const isExactEntry = (entry: DeliveryStreetEntry) => [entry.street, ...(entry.otherNames ?? [])]
+    .some((name) => normalizeDeliveryStreet(name) === wantedStreet);
+  const exactOutsideScope = locality.recognized
+    && !scopedEntries.some(isExactEntry)
+    && entries.some((entry) => normalizeDeliveryComune(entry.comune) !== locality.comune && isExactEntry(entry));
+  if (exactOutsideScope) return { status: 'none', alternatives: [] };
+
+  const candidates = scopedEntries
     .map((entry) => {
       const canonicalDistance = editDistance(wantedStreet, normalizeDeliveryStreet(entry.street));
-      const aliasDistances = (entry.otherNames ?? [])
-        .map(normalizeDeliveryStreet)
-        .map((name) => editDistance(wantedStreet, name));
+      const normalizedAliases = (entry.otherNames ?? []).map(normalizeDeliveryStreet);
+      const aliasDistances = normalizedAliases.map((name) => editDistance(wantedStreet, name));
+      const names = [normalizeDeliveryStreet(entry.street), ...normalizedAliases];
+      const distance = Math.min(canonicalDistance, ...aliasDistances);
       return {
         entry,
         canonicalDistance,
-        distance: Math.min(canonicalDistance, ...aliasDistances),
+        distance,
+        safeFuzzy: distance <= 1 || names.some((name) => (
+          editDistance(wantedStreet, name) === 2 && Math.abs(wantedStreet.length - name.length) > 0
+        )),
       };
     })
-    .filter(({ distance }) => distance <= Math.max(1, Math.ceil(wantedStreet.length * 0.12)))
+    // Articles and street types are normalized above. Accept one edit, or two
+    // edits only when characters were omitted/added; equal-length substitutions
+    // must not turn Lauri into Lepri or Mare into Cave.
+    .filter(({ safeFuzzy }) => safeFuzzy)
     .sort((a, b) => a.distance - b.distance || a.entry.street.localeCompare(b.entry.street, 'it'));
 
   const deduplicated = [...new Map(candidates.map(({ entry, distance, canonicalDistance }) => [
@@ -108,22 +151,11 @@ export function matchDeliveryStreetEntries(
     ? exact
     : deduplicated.filter(({ distance }) => distance <= bestDistance + 1)).slice(0, 5);
 
-  const inSpokenComune = close.filter(({ entry }) => normalizeDeliveryComune(entry.comune) === wantedTown);
-  if (officialTown && inSpokenComune.length === 0) {
-    return { status: 'town_mismatch', alternatives: close.map(({ entry }) => entry) };
-  }
-  if (inSpokenComune.length === 1) {
-    return {
-      status: 'unique',
-      match: inSpokenComune[0].entry,
-      alternatives: close.filter(({ entry }) => entry !== inSpokenComune[0].entry).map(({ entry }) => entry),
-    };
-  }
   if (close.length > 1) return { status: 'ambiguous', alternatives: close.map(({ entry }) => entry) };
   return {
     status: 'unique',
-    match: deduplicated[0].entry,
-    alternatives: deduplicated.slice(1, 5).map(({ entry }) => entry),
+    match: close[0].entry,
+    alternatives: deduplicated.filter(({ entry }) => entry !== close[0].entry).slice(0, 4).map(({ entry }) => entry),
   };
 }
 
