@@ -1360,7 +1360,10 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
       populate: {
         category: { fields: ['documentId', 'name'] },
         restaurant: { fields: ['documentId', 'slug'] },
-        modifiers: { fields: ['name', 'priceDelta'] },
+        // Keep the linked extra id when validating POS selections. Names can be
+        // edited/translated (and EXTRA 4 carries a required-note suffix), while
+        // the id remains the stable identity sent by the admin app.
+        modifiers: { fields: ['documentId', 'menuItemDocumentId', 'name', 'priceDelta'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
       },
     });
@@ -1408,7 +1411,9 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
         name: parsed.name,
         ...(parsed.group ? { group: parsed.group } : {}),
         priceDelta: Number(modifier.priceDelta ?? 0) || 0,
-        ...(typeof modifier.menuItemDocumentId === 'string' ? { menuItemDocumentId: modifier.menuItemDocumentId } : {}),
+        ...(typeof (modifier.menuItemDocumentId ?? modifier.documentId) === 'string'
+          ? { menuItemDocumentId: modifier.menuItemDocumentId ?? modifier.documentId }
+          : {}),
       };
       for (const key of optionLookupKeys(parsed.name)) {
         allowedOptions.set(key, allowedOption);
@@ -1448,7 +1453,10 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
       const group = typeof option.group === 'string' && option.group.trim() ? option.group.trim() : parsed.group;
       const name = parsed.name;
       if (!name) continue;
-      const allowed = allowedOptions.get(normalizedKey(name));
+      const requestedOptionId = typeof option.menuItemDocumentId === 'string' ? option.menuItemDocumentId.trim() : '';
+      const allowed = requestedOptionId
+        ? [...allowedOptions.values()].find((candidate) => candidate.menuItemDocumentId === requestedOptionId)
+        : allowedOptions.get(normalizedKey(name));
       if (!allowed) {
         return `${name} is not a valid option for ${menuItem.name}.`;
       }
