@@ -1363,7 +1363,9 @@ async function validateAndNormalizePreOrderOptions(strapiInstance: any, preOrder
         // Keep the linked extra id when validating POS selections. Names can be
         // edited/translated (and EXTRA 4 carries a required-note suffix), while
         // the id remains the stable identity sent by the admin app.
-        modifiers: { fields: ['documentId', 'menuItemDocumentId', 'name', 'priceDelta'] },
+        // menuItemDocumentId is a derived public-menu value, not a field on
+        // menu-modifier. The linked modifier documentId is the stable id.
+        modifiers: { fields: ['documentId', 'name', 'priceDelta'] },
         variants: { fields: ['documentId', 'name', 'priceDelta', 'isAvailable'] },
       },
     });
