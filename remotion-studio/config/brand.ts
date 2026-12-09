@@ -1,0 +1,2 @@
+export const brand={name:"NOIR & CREMA",eyebrow:"ARTISAN ROASTERS",palette:{espresso:"#171310",brown:"#38271F",cream:"#F1E9DC",gold:"#B49A72",taupe:"#A89A89"},copy:{opening:"THE ART OF COFFEE",craft:"CRAFTED WITH PURPOSE",experience:["RICH IN CHARACTER.","REFINED IN EVERY DETAIL."],cta:"DISCOVER THE COLLECTION"}};
+export const products=[{name:"ORIGINS",subtitle:"No. 01 · House Roast",accent:"#B49A72"},{name:"VELVET",subtitle:"No. 02 · Evening Roast",accent:"#A89A89"},{name:"SOLSTICE",subtitle:"No. 03 · Reserve Roast",accent:"#C9A36A"}];
