@@ -1,0 +1,1 @@
+export const project={brandName:"ORIGIN / CUP",originCountry:"Ethiopia",region:"Yirgacheffe",variety:"Heirloom (placeholder)",processing:"Washed (placeholder)",roasting:"Paris (placeholder)",isPlaceholder:true,palette:{ink:"#171512",earth:"#4A3426",cream:"#F2EBDD",leaf:"#5D6B4F",gold:"#B79B68"}};
