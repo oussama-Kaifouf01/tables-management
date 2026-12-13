@@ -2871,8 +2871,8 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
     const nextAvailable = nextFulfillment === 'delivery' ? deliveryOpenOnPreviewDate : orderOpenOnPreviewDate
     const CurrentIcon = currentIsDelivery ? Bike : Package
     const OppositeIcon = currentIsDelivery ? Package : Bike
-    const currentLabel = currentIsDelivery ? t('publicBooking.fulfillment.delivery') : 'Collection'
-    const oppositeLabel = currentIsDelivery ? 'Collection' : t('publicBooking.fulfillment.delivery')
+    const currentLabel = currentIsDelivery ? t('publicBooking.fulfillment.delivery') : translateUi("Collection")
+    const oppositeLabel = currentIsDelivery ? translateUi("Collection") : t('publicBooking.fulfillment.delivery')
 
     return (
       <div className={`flex min-w-0 items-center rounded-full border border-gray-200 bg-gray-50 p-0.5 ${className}`}>
@@ -3694,7 +3694,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
 
   const renderFulfillmentSwitchSheet = () => {
     const switchingToDelivery = pendingFulfillmentSwitch === 'delivery'
-    const label = switchingToDelivery ? t('publicBooking.fulfillment.delivery') : 'Collection'
+    const label = switchingToDelivery ? t('publicBooking.fulfillment.delivery') : translateUi("Collection")
     const Icon = switchingToDelivery ? Bike : Package
 
     return (
@@ -3786,18 +3786,18 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
       .filter((item) => item.menuItemDocumentId === choiceItem.documentId)
       .reduce((sum, item) => sum + item.quantity, 0)
     const editingExistingLine = editingCartLineKey != null
-    const quantityTitle = editingExistingLine ? 'Edit quantity' : 'Add pieces'
+    const quantityTitle = editingExistingLine ? translateUi("Edit quantity") : translateUi("Add pieces")
     const quantityHint = editingExistingLine
-      ? 'This updates the selected cart line.'
+      ? translateUi("This updates the selected cart line.")
       : existingChoiceQty > 0
-        ? `${existingChoiceQty} already in cart. These pieces will be added separately.`
-        : 'Set extras separately for each piece.'
+        ? translateUi("{{value0}} already in cart. These pieces will be added separately.", { value0: existingChoiceQty })
+        : translateUi("Set extras separately for each piece.")
     const confirmLabel = editingExistingLine
-      ? 'Save changes'
+      ? translateUi("Save changes")
       : choiceQuantity > 1
-        ? `Add ${choiceQuantity} items`
+        ? translateUi("Add {{value0}} items", { value0: choiceQuantity })
         : existingChoiceQty > 0
-          ? 'Add 1 more'
+          ? translateUi("Add 1 more")
           : t('publicBooking.menu.add')
 
     return (
@@ -3894,7 +3894,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
                           className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-700"
                         >
                           <Icon className="h-3.5 w-3.5" style={{ color }} aria-hidden="true" />
-                          {tag.name}
+                          {translateUi(String(tag.name))}
                         </span>
                       )
                     })}
@@ -4030,7 +4030,7 @@ export default function PublicBookingPage({ slug, orderDocumentId }: { slug: str
         <div className="sticky top-0 z-30 mb-3 max-w-full border-b border-gray-100 bg-white/95 px-3 pb-3 pt-3 backdrop-blur">
           {showOrderButton && (
             <div className="mb-3 flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Menu</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">{translateUi("Menu")}</p>
               {renderOrderSummaryButton(true)}
             </div>
           )}
