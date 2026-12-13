@@ -1,0 +1,19 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sunmi_print_jobs",
+  "info": { "singularName": "sunmi-print-job", "pluralName": "sunmi-print-jobs", "displayName": "Sunmi Print Job" },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "orderId": { "type": "string", "required": true },
+    "msn": { "type": "string", "required": true },
+    "status": { "type": "enumeration", "enum": ["pending", "printing", "success", "failed"], "default": "pending" },
+    "payloadHex": { "type": "text", "required": true },
+    "orderType": { "type": "integer", "default": 1 },
+    "orderCount": { "type": "integer", "default": 1 },
+    "attempts": { "type": "integer", "default": 0 },
+    "failureReason": { "type": "string" },
+    "printedAt": { "type": "datetime" },
+    "restaurant": { "type": "relation", "relation": "manyToOne", "target": "api::restaurant.restaurant" }
+  }
+}

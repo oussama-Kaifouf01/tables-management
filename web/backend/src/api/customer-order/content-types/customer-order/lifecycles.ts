@@ -2,6 +2,7 @@ import { Expo, type ExpoPushMessage } from 'expo-server-sdk'
 import { recordNativeFcmSkippedTargets, recordSunmiDiagnosticEvent } from '../../../../services/sunmiDiagnostics'
 import { isFcmConfigured, isFcmUnregisteredError, sendFcmDataMessage } from '../../../../services/fcm'
 import { createSunmiDeliveryId, createSunmiDeliverySecret } from '../../../../services/sunmiDelivery'
+import { enqueueSunmiCustomerOrder } from '../../../../services/sunmiPrintQueue'
 import { notifyOrderEvent } from '../../../../services/ntfy'
 import {
   recordReadyTimeSmsWaitingForApproval,
@@ -691,6 +692,7 @@ export default {
       if (prevStatus === 'request' && newStatus === 'approved') {
         strapi.log.info(`[sms] order approval transition detected for ${event.result?.documentId}`)
         await emitOrderApproved(event.result)
+        await enqueueSunmiCustomerOrder(event.result)
       } else if (newStatus === 'canceled') {
         await emitOrderDeclined(event.result)
       }
