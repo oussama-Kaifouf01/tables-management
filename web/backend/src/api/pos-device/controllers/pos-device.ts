@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { bindSunmiPrinter } from '../../../services/sunmiCloud';
 
 const STORE_KEY = 'pos_device_enrollments_v1';
 const ENROLLMENT_TTL_MS = 10 * 60 * 1000;
@@ -324,6 +325,25 @@ export default {
     const printerConfig = serialNumber ? { provider: 'sunmi_nt311_cloud', model: 'NT311', serialNumber, enabled: body.enabled !== false } : null;
     const updated = await strapi.documents('api::pos-device.pos-device' as any).update({ documentId: device.documentId, data: { printerConfig } as any });
     return ctx.send({ data: { documentId: updated.documentId, printerConfig: updated.printerConfig } });
+  },
+
+  async bindPrinter(ctx: any) {
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized();
+    const rows = await strapi.documents('api::pos-device.pos-device' as any).findMany({ filters: { documentId: { $eq: ctx.params.id }, user: { id: { $eq: userId } } }, fields: ['documentId', 'posType', 'printerConfig'], populate: { restaurant: { fields: ['documentId'] } }, pagination: { pageSize: 1 } });
+    const device = rows[0];
+    if (!device) return ctx.notFound('POS device not found.');
+    if (device.posType !== 'order_receiver') return ctx.badRequest('Only order receiver POS systems can bind NT311 printers.');
+    const msn = String(device.printerConfig?.serialNumber ?? '').trim().toUpperCase();
+    if (!msn) return ctx.badRequest('Link the printer serial number before binding it.');
+    try {
+      const result = await bindSunmiPrinter({ msn, shopId: String(ctx.request.body?.shopId ?? device.restaurant?.documentId ?? '') });
+      const updatedConfig = { ...device.printerConfig, bindStatus: result?.code === '10000' || result?.code === 10000 ? 'bound' : 'failed', lastBindResponse: result, lastBindAt: new Date().toISOString() };
+      await strapi.documents('api::pos-device.pos-device' as any).update({ documentId: device.documentId, data: { printerConfig: updatedConfig } as any });
+      return ctx.send({ data: { msn, result } });
+    } catch (error: any) {
+      return ctx.badRequest(error?.message ?? 'SUNMI printer binding failed.');
+    }
   },
 
   async revokeDevice(ctx: any) {

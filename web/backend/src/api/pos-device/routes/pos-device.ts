@@ -20,6 +20,12 @@ export default {
     },
     {
       method: 'POST',
+      path: '/pos-devices/:id/printer-bind',
+      handler: 'pos-device.bindPrinter',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
       path: '/pos-devices/:id/access',
       handler: 'pos-device.updateAccess',
       config: { policies: [] },
