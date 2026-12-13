@@ -302,7 +302,7 @@ function OrderCard({
   )
 }
 
-export default function CollectionsPage() {
+export default function CollectionsPage({ receiverMode = false }: { receiverMode?: boolean }) {
   useUiLanguage()
 
   const [search, setSearch] = useState('')
@@ -358,13 +358,13 @@ export default function CollectionsPage() {
     void syncOrders()
     intervalId = window.setInterval(() => {
       void syncOrders()
-    }, 30_000)
+    }, receiverMode ? 10_000 : 30_000)
 
     return () => {
       cancelled = true
       if (intervalId != null) window.clearInterval(intervalId)
     }
-  }, [restaurantId])
+  }, [restaurantId, receiverMode])
 
   const collectionOrders = useMemo(() => {
     if (!allOrders) return []
@@ -419,10 +419,10 @@ export default function CollectionsPage() {
   }, [filtered])
 
   return (
-    <div className="flex h-full flex-col">
+    <div className={`flex h-full flex-col ${receiverMode ? 'overflow-auto p-4 md:p-6' : ''}`}>
       <PageHeader
-        title={translateUi("Collection Orders")}
-        description={translateUi("Manage pickup and delivery handoffs from one queue.")}
+        title={receiverMode ? translateUi("Order receiver") : translateUi("Collection Orders")}
+        description={receiverMode ? translateUi("Accept, prepare, and complete pickup and delivery orders.") : translateUi("Manage pickup and delivery handoffs from one queue.")}
       />
 
       <div className="relative mb-6 max-w-xs">

@@ -46,6 +46,12 @@ function TerminalAccess({ children }: { children: ReactNode }) {
   return children
 }
 
+function TerminalWorkspace() {
+  const posMode = useAppStore((state) => state.posMode)
+  if (posMode === 'order_receiver') return <POSPage shell="standalone" />
+  return <POSStaffGate><POSPage shell="standalone" /></POSStaffGate>
+}
+
 export default function TerminalApp() {
   useUiLanguage()
 
@@ -86,7 +92,7 @@ export default function TerminalApp() {
             path="*"
             element={
               <TerminalAccess>
-                <POSStaffGate><POSPage shell="standalone" /></POSStaffGate>
+                <TerminalWorkspace />
               </TerminalAccess>
             }
           />

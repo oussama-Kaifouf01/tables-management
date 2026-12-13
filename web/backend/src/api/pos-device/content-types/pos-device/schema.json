@@ -34,6 +34,7 @@
     "staffAccess": { "type": "json", "private": true },
     "pendingCommands": { "type": "json", "private": true },
     "slotSettings": { "type": "json" },
+    "printerConfig": { "type": "json" },
     "tokenVersion": { "type": "integer", "default": 1 },
     "lastSeenAt": { "type": "datetime" },
     "deletedAt": { "type": "datetime" },

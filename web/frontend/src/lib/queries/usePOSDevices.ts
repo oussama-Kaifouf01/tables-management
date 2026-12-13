@@ -12,6 +12,7 @@ export interface POSDevice {
   station: string | null
   sequencePrefix?: string | null
   slotSettings?: { intervalMinutes: number; defaultCapacity: number; startTime: string; endTime: string; allowOverbooking?: boolean; capacityOverrides?: Record<string, number>; capacityMode?: 'orders' | 'weighted_items'; capacityUnitLabel?: string; defaultItemWeight?: number; itemWeights?: Record<string, number>; variantWeights?: Record<string, number> } | null
+  printerConfig?: { provider: 'sunmi_nt311_cloud'; model: 'NT311'; serialNumber: string; enabled: boolean } | null
   permissions: string[]
   cashierPermissions?: string[]
   cashierAccessVersion?: number
@@ -56,6 +57,14 @@ export function useUpdatePOSSlotSettings() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ documentId, slotSettings }: { documentId: string; slotSettings: NonNullable<POSDevice['slotSettings']> }) => strapiPost(`/api/pos-devices/${documentId}/slot-settings`, slotSettings),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
+  })
+}
+
+export function useUpdatePOSPrinterConfig() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ documentId, serialNumber, enabled = true }: { documentId: string; serialNumber: string; enabled?: boolean }) => strapiPost(`/api/pos-devices/${documentId}/printer-config`, { serialNumber, enabled }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pos-devices'] }),
   })
 }

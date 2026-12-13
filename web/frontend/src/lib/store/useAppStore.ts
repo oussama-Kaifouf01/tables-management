@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type POSMode = 'integrated' | 'standalone' | 'hybrid' | 'slot_driven'
+export type POSMode = 'integrated' | 'standalone' | 'hybrid' | 'slot_driven' | 'order_receiver'
 interface AppStore {
   restaurantId: string | null
   onboardingCompleted: boolean

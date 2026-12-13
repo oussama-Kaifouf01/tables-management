@@ -14,6 +14,12 @@ export default {
     },
     {
       method: 'POST',
+      path: '/pos-devices/:id/printer-config',
+      handler: 'pos-device.updatePrinterConfig',
+      config: { policies: [] },
+    },
+    {
+      method: 'POST',
       path: '/pos-devices/:id/access',
       handler: 'pos-device.updateAccess',
       config: { policies: [] },

@@ -21,6 +21,7 @@ import { POSPrintQueueModal, POSPrintQueueWorker, useUnresolvedPrintJobCount } f
 import { POSRemoteCommandWorker } from '@/components/pos/POSRemoteCommandWorker'
 import { hasPOSPermission } from '@/lib/pos/permissions'
 import { POSExpenseCreateModal } from '@/components/pos/POSExpenseCreateModal'
+import CollectionsPage from './CollectionsPage'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -233,6 +234,14 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
         <div className="min-h-0 flex-1 overflow-hidden">
           <POSMenuView />
         </div>
+      </div>
+    )
+  }
+
+  if (posMode === 'order_receiver') {
+    return (
+      <div ref={fullscreenRootRef} className="h-dvh bg-[var(--color-bg-base)]">
+        <CollectionsPage receiverMode />
       </div>
     )
   }

@@ -267,7 +267,7 @@ export default {
     const restaurantId = String(ctx.query?.restaurantId ?? '').trim();
     const devices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
       filters: { user: { id: { $eq: userId } }, ...(restaurantId ? { restaurant: { documentId: { $eq: restaurantId } } } : {}) },
-      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'cashierPermissions', 'cashierAccessVersion', 'visibleOrderLimit', 'trackCovers', 'expenseCategories', 'staffAccess', 'slotSettings', 'lastSeenAt', 'deletedAt', 'statusBeforeDeletion', 'createdAt'],
+      fields: ['documentId', 'deviceId', 'deviceName', 'posType', 'platform', 'status', 'station', 'sequencePrefix', 'permissions', 'cashierPermissions', 'cashierAccessVersion', 'visibleOrderLimit', 'trackCovers', 'expenseCategories', 'staffAccess', 'slotSettings', 'printerConfig', 'lastSeenAt', 'deletedAt', 'statusBeforeDeletion', 'createdAt'],
       populate: { restaurant: { fields: ['documentId', 'name'] } },
       sort: ['createdAt:desc'],
       pagination: { pageSize: 100 },
@@ -306,6 +306,24 @@ export default {
       },
     });
     return ctx.send({ data: device });
+  },
+
+  async updatePrinterConfig(ctx: any) {
+    const userId = ctx.state.user?.id;
+    if (!userId) return ctx.unauthorized();
+    const rows = await strapi.documents('api::pos-device.pos-device' as any).findMany({
+      filters: { documentId: { $eq: ctx.params.id }, user: { id: { $eq: userId } } },
+      fields: ['documentId', 'posType'], pagination: { pageSize: 1 },
+    });
+    const device = rows[0];
+    if (!device) return ctx.notFound('POS device not found.');
+    if (device.posType !== 'order_receiver') return ctx.badRequest('NT311 printers can only be linked to order receiver POS systems.');
+    const body = ctx.request.body ?? {};
+    const serialNumber = String(body.serialNumber ?? '').trim().toUpperCase();
+    if (serialNumber && !/^[A-Z0-9-]{6,64}$/.test(serialNumber)) return ctx.badRequest('Enter a valid Sunmi printer serial number.');
+    const printerConfig = serialNumber ? { provider: 'sunmi_nt311_cloud', model: 'NT311', serialNumber, enabled: body.enabled !== false } : null;
+    const updated = await strapi.documents('api::pos-device.pos-device' as any).update({ documentId: device.documentId, data: { printerConfig } as any });
+    return ctx.send({ data: { documentId: updated.documentId, printerConfig: updated.printerConfig } });
   },
 
   async revokeDevice(ctx: any) {

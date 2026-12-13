@@ -10,6 +10,7 @@ const ALLOWED_PREFIXES = [
   '/api/areas',
   '/api/bookings',
   '/api/booking-pre-order-items',
+  '/api/customer-orders',
   '/api/opening-hours',
 ];
 
