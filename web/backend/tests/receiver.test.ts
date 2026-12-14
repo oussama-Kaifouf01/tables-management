@@ -45,14 +45,13 @@ test('receiver numbers persist, isolate restaurants, serialize callers and reset
     t.increments('id'); t.string('document_id'); t.string('restaurant_key').unique(); t.string('session_key'); t.integer('counter')
     t.dateTime('opened_at'); t.dateTime('closed_at'); t.dateTime('created_at'); t.dateTime('updated_at')
   })
-  await sql.schema.createTable('tickets', t => { t.string('orderKey').unique(); t.string('restaurantKey'); t.string('sessionKey'); t.integer('number') })
+  await sql.schema.createTable('receiver_tickets', t => {
+    t.string('document_id'); t.string('order_key').unique(); t.string('restaurant_key'); t.string('session_key'); t.integer('number')
+    t.dateTime('created_at'); t.dateTime('updated_at')
+  })
   const previous = (globalThis as any).strapi
   ;(globalThis as any).strapi = {
-    db: { metadata: { get: () => ({ tableName: 'receiver_states' }) }, transaction: (fn: any) => sql.transaction(trx => context.run(trx, () => fn({ trx }))) },
-    documents: () => ({
-      findMany: ({ filters }: any) => context.getStore()('tickets').where({ restaurantKey: filters.restaurantKey }).whereIn('orderKey', filters.orderKey.$in),
-      create: async ({ data }: any) => { await context.getStore()('tickets').insert(data); return data },
-    }),
+    db: { metadata: { get: (uid: string) => ({ tableName: uid.includes('ticket') ? 'receiver_tickets' : 'receiver_states' }) }, transaction: (fn: any) => sql.transaction(trx => context.run(trx, () => fn({ trx }))) },
   }
   try {
     const results = await Promise.all([receiverNumbers('restaurant-a', ['a1', 'a2']), receiverNumbers('restaurant-a', ['a1', 'a2'])])

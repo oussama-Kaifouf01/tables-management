@@ -19,14 +19,24 @@ export async function receiverNumbers(restaurantKey: string, orderKeys: string[]
       await trx(table).where({ id: state.id }).update({ counter: 0, session_key: randomUUID(), closed_at: new Date(), opened_at: new Date(), updated_at: new Date() });
       return { counter: 0, assignments: {} };
     }
-    const tickets = strapi.documents('api::receiver-ticket.receiver-ticket' as any);
-    const existing = orderKeys.length ? await tickets.findMany({ filters: { restaurantKey, orderKey: { $in: orderKeys } }, limit: orderKeys.length }) : [];
-    const assignments: Record<string, number> = Object.fromEntries(existing.map((row: any) => [row.orderKey, row.number]));
+    const ticketTable = strapi.db.metadata.get('api::receiver-ticket.receiver-ticket' as any).tableName;
+    const existing = orderKeys.length
+      ? await trx(ticketTable).where({ restaurant_key: restaurantKey }).whereIn('order_key', orderKeys).select(['order_key', 'number'])
+      : [];
+    const assignments: Record<string, number> = Object.fromEntries(existing.map((row: any) => [row.order_key, row.number]));
     let counter = Number(state.counter) || 0;
     for (const orderKey of orderKeys) {
       if (assignments[orderKey]) continue;
       counter += 1;
-      await tickets.create({ data: { restaurantKey, orderKey, sessionKey: state.session_key, number: counter } as any });
+      await trx(ticketTable).insert({
+        document_id: randomUUID().replace(/-/g, ''),
+        restaurant_key: restaurantKey,
+        order_key: orderKey,
+        session_key: state.session_key,
+        number: counter,
+        created_at: new Date(),
+        updated_at: new Date(),
+      });
       assignments[orderKey] = counter;
     }
     await trx(table).where({ id: state.id }).update({ counter, updated_at: new Date() });
