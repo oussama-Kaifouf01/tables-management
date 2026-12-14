@@ -21,9 +21,11 @@ export async function receiverNumbers(restaurantKey: string, orderKeys: string[]
     }
     const ticketTable = strapi.db.metadata.get('api::receiver-ticket.receiver-ticket' as any).tableName;
     const existing = orderKeys.length
-      ? await trx(ticketTable).where({ restaurant_key: restaurantKey }).whereIn('order_key', orderKeys).select(['order_key', 'number'])
+      ? await trx(ticketTable).whereIn('order_key', orderKeys).select(['order_key', 'restaurant_key', 'number'])
       : [];
-    const assignments: Record<string, number> = Object.fromEntries(existing.map((row: any) => [row.order_key, row.number]));
+    const assignments: Record<string, number> = Object.fromEntries(existing
+      .filter((row: any) => row.restaurant_key === restaurantKey)
+      .map((row: any) => [row.order_key, row.number]));
     let counter = Number(state.counter) || 0;
     for (const orderKey of orderKeys) {
       if (assignments[orderKey]) continue;
@@ -36,8 +38,10 @@ export async function receiverNumbers(restaurantKey: string, orderKeys: string[]
         number: counter,
         created_at: new Date(),
         updated_at: new Date(),
-      });
-      assignments[orderKey] = counter;
+      }).onConflict('order_key').ignore();
+      const inserted = await trx(ticketTable).where({ order_key: orderKey, restaurant_key: restaurantKey }).select(['number']).first();
+      if (!inserted) throw new Error(`Receiver ticket could not be persisted for order ${orderKey}`);
+      assignments[orderKey] = inserted.number;
     }
     await trx(table).where({ id: state.id }).update({ counter, updated_at: new Date() });
     return { counter, assignments };
