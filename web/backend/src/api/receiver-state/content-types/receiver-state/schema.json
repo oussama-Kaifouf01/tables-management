@@ -1,0 +1,13 @@
+{
+  "kind": "collectionType",
+  "collectionName": "receiver_states",
+  "info": { "singularName": "receiver-state", "pluralName": "receiver-states", "displayName": "Receiver business day" },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "restaurantKey": { "type": "string", "unique": true, "required": true },
+    "sessionKey": { "type": "string", "required": true },
+    "counter": { "type": "integer", "default": 0 },
+    "openedAt": { "type": "datetime" },
+    "closedAt": { "type": "datetime" }
+  }
+}

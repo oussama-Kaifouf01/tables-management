@@ -1111,7 +1111,7 @@ function TicketLogoCard({ restaurant }: { restaurant: any }) {
 
 // ─── Features Tab ──────────────────────────────────────────────────────────────
 
-export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
+export function PrinterSetupCard({ restaurant, receiver = false }: { restaurant: any; receiver?: boolean }) {
   useUiLanguage()
 
   const method = usePOSPrinterStore((s) => s.method)
@@ -1315,22 +1315,22 @@ export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
           ))}
         </div>
 
-        {method === 'network' && <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3"><div className="grid gap-2 md:grid-cols-[1fr_140px_auto]"><input value={networkHost} onChange={(event) => setNetworkPrinter(event.target.value, networkPort)} placeholder="192.168.100.136" className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><input type="number" value={networkPort} onChange={(event) => setNetworkPrinter(networkHost, Number(event.target.value) || 9100)} className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><Button variant="secondary" onClick={() => void discoverNetworkPrinters()} loading={discovering}>{translateUi("Discover LAN")}</Button></div><label className="block space-y-1"><span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{translateUi("Network receipt style")}</span><select value={networkPrintMode} onChange={(event) => setNetworkPrintMode(event.target.value as POSNetworkPrintMode)} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3"><option value="visual">{translateUi("Visual receipt · logo, large text and exact layout")}</option><option value="text">{translateUi("Fast text · basic ESC/POS fallback")}</option></select></label>{discoveredPrinters.length > 0 && <div className="flex flex-wrap gap-2">{discoveredPrinters.map((printer) => <button key={`${printer.host}:${printer.port}`} type="button" onClick={() => setNetworkPrinter(printer.host, printer.port)} className={cn('rounded border px-3 py-1.5 text-xs', networkHost === printer.host && networkPort === printer.port ? 'border-[var(--color-accent-amber)] text-[var(--color-accent-amber)]' : 'border-[var(--color-border-default)]')}>{printer.host}:{printer.port}</button>)}</div>}<p className="text-xs text-[var(--color-text-muted)]">{translateUi("Visual mode produces a high-contrast monochrome raster at 576 dots for 80 mm or 384 dots for 58 mm. The companion forwards it to the printer.")}</p></div>}
+        {method === 'network' && <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] p-3"><div className="grid gap-2 md:grid-cols-[1fr_140px_auto]"><input value={networkHost} onChange={(event) => setNetworkPrinter(event.target.value, networkPort)} placeholder="192.168.100.136" className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><input type="number" value={networkPort} onChange={(event) => setNetworkPrinter(networkHost, Number(event.target.value) || 9100)} className="h-10 rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3" /><Button variant="secondary" onClick={() => void discoverNetworkPrinters()} loading={discovering}>{translateUi("Discover LAN")}</Button></div><label className="block space-y-1"><span className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{translateUi("Network receipt style")}</span>{receiver ? <div className="flex flex-wrap gap-2">{(['visual', 'text'] as const).map(value => <Button key={value} size="lg" variant={networkPrintMode === value ? 'primary' : 'secondary'} onClick={() => setNetworkPrintMode(value)}>{translateUi(value === 'visual' ? 'Visual receipt' : 'Fast text')}</Button>)}</div> : <select value={networkPrintMode} onChange={(event) => setNetworkPrintMode(event.target.value as POSNetworkPrintMode)} className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-surface)] px-3"><option value="visual">{translateUi("Visual receipt · logo, large text and exact layout")}</option><option value="text">{translateUi("Fast text · basic ESC/POS fallback")}</option></select>}</label>{discoveredPrinters.length > 0 && <div className="flex flex-wrap gap-2">{discoveredPrinters.map((printer) => <button key={`${printer.host}:${printer.port}`} type="button" onClick={() => setNetworkPrinter(printer.host, printer.port)} className={cn('rounded border px-3 py-1.5 text-xs', networkHost === printer.host && networkPort === printer.port ? 'border-[var(--color-accent-amber)] text-[var(--color-accent-amber)]' : 'border-[var(--color-border-default)]')}>{printer.host}:{printer.port}</button>)}</div>}<p className="text-xs text-[var(--color-text-muted)]">{translateUi("Visual mode produces a high-contrast monochrome raster at 576 dots for 80 mm or 384 dots for 58 mm. The companion forwards it to the printer.")}</p></div>}
 
         <div className="grid gap-3 md:grid-cols-2">
           <label className="space-y-1.5">
             <span className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Receipt width")}</span>
-            <select
+            {receiver ? <div className="flex gap-2">{(['80mm', '58mm'] as const).map(value => <Button key={value} size="lg" variant={receiptWidth === value ? 'primary' : 'secondary'} onClick={() => setReceiptWidth(value)}>{value}</Button>)}</div> : <select
               value={receiptWidth}
               onChange={(e) => setReceiptWidth(e.target.value as POSReceiptWidth)}
               className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]"
             >
               <option value="80mm">80mm</option>
               <option value="58mm">58mm</option>
-            </select>
+            </select>}
           </label>
 
-          <label className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2">
+          {!receiver && <label className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-3 py-2">
             <span>
               <span className="block text-sm font-medium text-[var(--color-text-primary)]">{translateUi("Auto-print after payment")}</span>
               <span className="block text-xs text-[var(--color-text-muted)]">{translateUi("Runs only after a successful payment.")}</span>
@@ -1341,7 +1341,7 @@ export function PrinterSetupCard({ restaurant }: { restaurant: any }) {
               onChange={(e) => setAutoPrintOnPayment(e.target.checked)}
               className="h-4 w-4 accent-[var(--color-accent-amber)]"
             />
-          </label>
+          </label>}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">

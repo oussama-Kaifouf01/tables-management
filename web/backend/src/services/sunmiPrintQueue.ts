@@ -8,7 +8,7 @@ export async function enqueueSunmiCustomerOrder(order: any) {
   const restaurantDocumentId = order.restaurant?.documentId;
   if (!restaurantDocumentId) return null;
   const devices = await strapi.documents('api::pos-device.pos-device' as any).findMany({ filters: { restaurant: { documentId: { $eq: restaurantDocumentId } }, posType: { $eq: 'order_receiver' } }, fields: ['printerConfig'], pagination: { pageSize: 100 } });
-  const printer = devices.map((device: any) => device.printerConfig).find((config: any) => config?.enabled !== false && config?.serialNumber);
+  const printer = devices.map((device: any) => device.printerConfig).find((config: any) => !config?.receiverManaged && config?.enabled !== false && config?.serialNumber);
   if (!printer) return null;
   const lines = [
     'ORDEVO ORDER',

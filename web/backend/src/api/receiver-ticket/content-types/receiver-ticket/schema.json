@@ -1,0 +1,12 @@
+{
+  "kind": "collectionType",
+  "collectionName": "receiver_tickets",
+  "info": { "singularName": "receiver-ticket", "pluralName": "receiver-tickets", "displayName": "Receiver ticket number" },
+  "options": { "draftAndPublish": false },
+  "attributes": {
+    "orderKey": { "type": "string", "unique": true, "required": true },
+    "restaurantKey": { "type": "string", "required": true },
+    "sessionKey": { "type": "string", "required": true },
+    "number": { "type": "integer", "required": true }
+  }
+}

@@ -85,6 +85,9 @@ export function processAutomaticPrintQueue() {
   automaticDrain = (async () => {
     const jobs = await db.printJobs.where('status').anyOf('pending', 'failed').sortBy('createdAt')
     for (const job of jobs) {
+      // Receiver jobs have their own cross-tab lock and explicit retry policy.
+      // Opening a counter POS must not drain another receiver's tickets.
+      if (job.id.startsWith('checkout:receiver:')) continue
       // Each ticket is independent. A kitchen paper/status failure must never
       // prevent the customer receipt behind it from getting its own attempt.
       await processReceiptJob(job.id)

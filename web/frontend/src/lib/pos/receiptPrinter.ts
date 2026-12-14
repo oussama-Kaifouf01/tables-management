@@ -40,6 +40,8 @@ export interface ReceiptPaymentSummary {
 }
 
 export interface ReceiptPrintInput {
+  /** Receiver-only fulfillment/contact header; ordinary POS receipts are unchanged. */
+  receiverDetails?: string[]
   order: POSOrder
   restaurant?: ReceiptRestaurant | null
   payment?: ReceiptPaymentSummary | null
@@ -117,11 +119,12 @@ function groupReceiptItems(items: POSOrder['orderItems']) {
   return [...groups].map(([category, groupedItems]) => ({ category, items: groupedItems }))
 }
 
-function receiptItemBaseTotal(item: POSOrder['orderItems'][number]) {
+function receiptItemBaseTotal(item: POSOrder['orderItems'][number], receiver = false) {
   const extrasPerItem = Array.isArray(item.modifiers)
     ? item.modifiers.reduce((sum: number, option: any) => sum + Number(option?.priceDelta ?? 0) * Math.max(1, Number(option?.quantity) || 1), 0)
     : 0
-  return Math.max(0, Number(item.unitPrice) - extrasPerItem) * Math.max(1, Number(item.quantity) || 1)
+  const base = Number(item.unitPrice) - extrasPerItem
+  return (receiver ? base : Math.max(0, base)) * Math.max(1, Number(item.quantity) || 1)
 }
 
 export function detectPrinterCapabilities(): PrinterCapabilities {
@@ -134,7 +137,7 @@ export function detectPrinterCapabilities(): PrinterCapabilities {
   }
 }
 
-export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptPrintInput) {
+export function buildReceiptHtml({ order, restaurant, payment, width, receiverDetails }: ReceiptPrintInput) {
   const totals = receiptTotals(order, payment)
   const receiptMoney = (amount: number) => money(amount, restaurant?.currency)
   const logo = logoUrl(restaurant)
@@ -193,12 +196,13 @@ export function buildReceiptHtml({ order, restaurant, payment, width }: ReceiptP
     <div class="divider"></div>
     <div class="row item-row"><span>${escapeHtml(translateUi("ORDER"))} #${escapeHtml(receiptOrderNumber(order))}</span><span>${escapeHtml(takenAt)}</span></div>
     <div class="center small">${escapeHtml(takenDate)}</div>
+    ${(receiverDetails ?? []).map(line => `<div class="small">${escapeHtml(line)}</div>`).join('')}
     <div class="divider"></div>
     ${groupReceiptItems(totals.items).map((group) => `
       <div class="category">${escapeHtml(group.category)}</div>
       ${group.items.map((item) => `<div class="row item-row">
         <span class="item-name">${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? translateUi("Item"))}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
-        <span class="item-total">${receiptMoney(receiptItemBaseTotal(item))}</span>
+        <span class="item-total">${receiptMoney(receiptItemBaseTotal(item, !!receiverDetails))}</span>
       </div>
       ${receiptItemOptions(item).map((option) => `<div class="row extra-row"><span>└ ${escapeHtml(option.label)}</span><span>${option.price ? `+${receiptMoney(option.price)}` : translateUi("Included")}</span></div>`).join('')}
       `).join('')}
@@ -224,7 +228,7 @@ function buildKitchenTicketHtml(input: ReceiptPrintInput) {
   const serviceHeading = order.table?.name ? `${translateUi("TABLE")} ${order.table.name}` : order.serviceMode === 'takeaway' ? translateUi("TAKEAWAY") : ''
   return `<!doctype html><html><head><meta charset="utf-8"/><style>
     @page{size:${width} auto;margin:3mm}*{box-sizing:border-box}body{width:${width};margin:0 auto;color:#000;background:#fff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:18px;line-height:1.3}.receipt{padding:2mm}.center{text-align:center}.header{font-size:28px;font-weight:900}.meta{display:flex;justify-content:space-between;font-size:22px;font-weight:900;margin:8px 0}.divider{border-top:2px dashed #000;margin:9px 0}.category{font-size:17px;font-weight:900;margin-top:10px;text-transform:uppercase}.item{font-size:22px;font-weight:900;padding-left:10px;margin-top:2px}.extra{font-size:17px;font-weight:700;padding-left:24px}.note{border:2px solid #000;margin:5px 0 0 10px;padding:4px;font-size:18px;font-weight:900}
-  </style></head><body><div class="receipt"><div class="center header">${escapeHtml(translateUi("KITCHEN"))}</div><div class="meta"><span>#${escapeHtml(receiptOrderNumber(order))}</span><span>${escapeHtml(takenAt)}</span></div><div class="center">${escapeHtml(takenDate)}</div>${serviceHeading ? `<div class="center header">${escapeHtml(serviceHeading)}</div>` : ''}<div class="divider"></div>${groupReceiptItems(items).map((group) => `<div class="category">${escapeHtml(group.category)}</div>${group.items.map((item) => `<div class="item">${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? translateUi("Item"))}${item.variant ? ` — ${escapeHtml(item.variant.name)}` : ''}</div>${receiptItemOptions(item, true).map((option) => `<div class="extra">└ ${escapeHtml(option.label)}</div>`).join('')}${item.notes ? `<div class="note">${escapeHtml(translateUi("NOTE"))}: ${escapeHtml(item.notes)}</div>` : ''}`).join('')}`).join('')}<div class="divider"></div><div class="center">${escapeHtml(restaurant?.name ?? '')}</div></div></body></html>`
+  </style></head><body><div class="receipt"><div class="center header">${escapeHtml(translateUi("KITCHEN"))}</div><div class="meta"><span>#${escapeHtml(receiptOrderNumber(order))}</span><span>${escapeHtml(takenAt)}</span></div><div class="center">${escapeHtml(takenDate)}</div>${(input.receiverDetails ?? []).map(line => `<div class="note">${escapeHtml(line)}</div>`).join('')}${serviceHeading ? `<div class="center header">${escapeHtml(serviceHeading)}</div>` : ''}<div class="divider"></div>${groupReceiptItems(items).map((group) => `<div class="category">${escapeHtml(group.category)}</div>${group.items.map((item) => `<div class="item">${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? translateUi("Item"))}${item.variant ? ` — ${escapeHtml(item.variant.name)}` : ''}</div>${receiptItemOptions(item, true).map((option) => `<div class="extra">└ ${escapeHtml(option.label)}</div>`).join('')}${item.notes ? `<div class="note">${escapeHtml(translateUi("NOTE"))}: ${escapeHtml(item.notes)}</div>` : ''}`).join('')}`).join('')}<div class="divider"></div><div class="center">${escapeHtml(restaurant?.name ?? '')}</div></div></body></html>`
 }
 
 export function buildReceiptText(input: ReceiptPrintInput) {
@@ -247,11 +251,12 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     divider,
     row(`${translateUi("ORDER")} #${receiptOrderNumber(order)}`, takenAt),
     center(takenDate),
+    ...(input.receiverDetails ?? []),
     divider,
     ...groupReceiptItems(totals.items).flatMap((group) => [
       group.category,
       ...group.items.flatMap((item) => [
-        row(`  ${itemQuantityLabel(item)} ${item.menuItem?.name ?? translateUi("Item")}`, receiptMoney(receiptItemBaseTotal(item))),
+        row(`  ${itemQuantityLabel(item)} ${item.menuItem?.name ?? translateUi("Item")}`, receiptMoney(receiptItemBaseTotal(item, !!input.receiverDetails))),
         ...(item.variant ? [`  ${item.variant.name}`] : []),
         ...receiptItemOptions(item).map((option) => row(`    ${option.label}`, option.price ? `+${receiptMoney(option.price)}` : translateUi("Included"))),
       ]),
@@ -277,7 +282,7 @@ function buildKitchenTicketText(input: ReceiptPrintInput) {
   const date = new Date(order.openedAt).toLocaleDateString(i18n.language)
   const service = order.table?.name ? `${translateUi("TABLE")} ${order.table.name}` : order.serviceMode === 'takeaway' ? translateUi("TAKEAWAY") : ''
   const groups = groupReceiptItems((order.orderItems ?? []).filter((item) => item.status !== 'voided'))
-  return [translateUi("KITCHEN").padStart(Math.floor((width + 7) / 2)), divider, `${translateUi("ORDER")} #${receiptOrderNumber(order)}  ${time}`, date, ...(service ? [service] : []), divider, ...groups.flatMap((group) => [group.category, ...group.items.flatMap((item) => [`  ${itemQuantityLabel(item)} ${item.menuItem?.name ?? translateUi("Item")}${item.variant ? ` - ${item.variant.name}` : ''}`, ...receiptItemOptions(item, true).map((option) => `    + ${option.label}`), ...(item.notes ? [`  ${translateUi("NOTE")}: ${item.notes}`] : [])])]), divider].join('\n')
+  return [translateUi("KITCHEN").padStart(Math.floor((width + 7) / 2)), divider, `${translateUi("ORDER")} #${receiptOrderNumber(order)}  ${time}`, date, ...(input.receiverDetails ?? []), ...(service ? [service] : []), divider, ...groups.flatMap((group) => [group.category, ...group.items.flatMap((item) => [`  ${itemQuantityLabel(item)} ${item.menuItem?.name ?? translateUi("Item")}${item.variant ? ` - ${item.variant.name}` : ''}`, ...receiptItemOptions(item, true).map((option) => `    + ${option.label}`), ...(item.notes ? [`  ${translateUi("NOTE")}: ${item.notes}`] : [])])]), divider].join('\n')
 }
 
 function escposBytes(text: string) {

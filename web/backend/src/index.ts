@@ -1002,6 +1002,13 @@ async function configurePermissions(strapi: Core.Strapi) {
       }
     }
 
+    for (const action of ['sync', 'endDay', 'printer', 'print', 'jobs', 'availability', 'transition']) {
+      const actionStr = `api::order-receiver.order-receiver.${action}`;
+      if (!await permissionQuery.findOne({ where: { action: actionStr, role: authenticatedRole.id } })) {
+        await permissionQuery.create({ data: { action: actionStr, role: authenticatedRole.id } });
+      }
+    }
+
     // Grant POS custom controller actions
     for (const action of POS_ACTIONS) {
       const actionStr = `api::pos.pos.${action}`;
