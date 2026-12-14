@@ -15,6 +15,7 @@ i18n.addResourceBundle('it', 'ui', {
   'All orders': 'Tutti gli ordini', All: 'Tutti', 'Search orders': 'Cerca ordini', 'Name, phone or order number': 'Nome, telefono o numero ordine',
   Refresh: 'Aggiorna', 'Last updated': 'Ultimo aggiornamento', 'Connecting…': 'Connessione…', 'Last number': 'Ultimo numero',
   'Silence alert': 'Silenzia avviso', 'Enable sound': 'Attiva suono',
+  'Updating…': 'Aggiornamento…',
   'Could not refresh orders. Displayed data may be out of date.': 'Impossibile aggiornare gli ordini. I dati visualizzati potrebbero non essere aggiornati.',
   'Loading orders…': 'Caricamento ordini…', 'No orders': 'Nessun ordine', 'End business day?': 'Terminare la giornata?',
   'Existing orders keep their numbers. The next new order starts at 1. This does not cancel or hide unfinished orders.': 'Gli ordini esistenti mantengono il loro numero. Il prossimo nuovo ordine riparte da 1. Gli ordini ancora da completare restano visibili e non vengono annullati.',

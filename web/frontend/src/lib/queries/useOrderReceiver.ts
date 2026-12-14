@@ -19,6 +19,9 @@ export function useReceiverOrders(date: string, pollSeconds: number) {
   const restaurantId = useAppStore(s => s.restaurantId)
   return useQuery({ queryKey: ['receiver', restaurantId, receiverDeviceId(), date], enabled: !!restaurantId,
     queryFn: async () => (await strapiPost<ReceiverSnapshot>('/api/pos/receiver/sync', { date, deviceId: receiverDeviceId() })).data,
+    // Keep the last snapshot visible while polling or manually refreshing. The
+    // new snapshot replaces it atomically when the request completes.
+    placeholderData: previous => previous,
     refetchInterval: pollSeconds * 1000, refetchIntervalInBackground: true, staleTime: 5000 })
 }
 export function useReceiverMutation() {
