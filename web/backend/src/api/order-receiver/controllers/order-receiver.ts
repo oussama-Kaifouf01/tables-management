@@ -88,7 +88,8 @@ export default {
     let numbering;
     try { numbering = await receiverNumbers(scoped.restaurant.documentId, orders.map(o => o.documentId)); } catch (error) {
       strapi.log.error('Order receiver numbering failed', error);
-      return ctx.internalServerError('Could not assign receiver order numbers.');
+      const reason = error instanceof Error ? error.message : String(error);
+      return ctx.internalServerError('Could not assign receiver order numbers.', { reason });
     }
     ctx.send({ data: { orders: orders.map(o => ({ ...o, receiverNumber: numbering.assignments[o.documentId], receiverTimezone: scoped.restaurant.timezoneId || 'Europe/Rome' })), counter: numbering.counter, device: scoped.device } });
   },
