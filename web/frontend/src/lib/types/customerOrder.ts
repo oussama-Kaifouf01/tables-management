@@ -36,6 +36,7 @@ export interface CustomerOrder {
   deliveryChargePerKm?: number | string | null
   deliveryFlatFee?: number | string | null
   subtotal?: number | string | null
+  total?: number | string | null
   paymentMethod?: 'pay_on_arrival' | 'card'
   paymentStatus?: CustomerOrderPaymentStatus
   paymentProvider?: 'none' | 'revolut' | 'stripe' | string

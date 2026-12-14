@@ -1,0 +1,87 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { addDays, format, isToday, parseISO } from 'date-fns'
+import { CalendarDays, Check, Printer, Search, Settings2, X } from 'lucide-react'
+import { db } from '@/lib/db/database'
+import { strapiGet } from '@/lib/strapi'
+import { useAppStore } from '@/lib/store/useAppStore'
+import { useMyRestaurant } from '@/lib/queries/useRestaurants'
+import { useUpdateCustomerOrderStatus } from '@/lib/queries/useCustomerOrders'
+import type { CustomerOrder, CustomerOrderStatus } from '@/lib/types/customerOrder'
+import type { BookingPreOrderItem } from '@/lib/types/pos'
+import { todayISO } from '@/lib/utils/date'
+
+const lanes: Array<{ status: CustomerOrderStatus; label: string; tone: string }> = [
+  { status: 'request', label: 'Nuovi', tone: 'border-sky-400/40 bg-sky-950/30' },
+  { status: 'approved', label: 'In preparazione', tone: 'border-amber-400/40 bg-amber-950/20' },
+  { status: 'arrived', label: 'Pronti', tone: 'border-emerald-400/40 bg-emerald-950/20' },
+  { status: 'in_delivery', label: 'In consegna', tone: 'border-violet-400/40 bg-violet-950/20' },
+  { status: 'left', label: 'Ritirato', tone: 'border-slate-500/40 bg-slate-900/40' },
+  { status: 'no_show', label: 'Non presentato', tone: 'border-rose-400/40 bg-rose-950/20' },
+  { status: 'canceled', label: 'Annullato', tone: 'border-stone-500/40 bg-stone-900/40' },
+]
+
+const nextStatus: Partial<Record<CustomerOrderStatus, CustomerOrderStatus>> = { request: 'approved', approved: 'arrived', arrived: 'left', in_delivery: 'left' }
+
+function money(value: unknown, currency: string) {
+  return new Intl.NumberFormat('it-IT', { style: 'currency', currency }).format(Number(value ?? 0))
+}
+
+function minutesUntil(order: CustomerOrder) {
+  const target = new Date(`${order.date}T${order.time}:00`).getTime()
+  return Math.round((target - Date.now()) / 60000)
+}
+
+function OrderCard({ order, items, onSelect }: { order: CustomerOrder; items: BookingPreOrderItem[]; onSelect: () => void }) {
+  const mins = minutesUntil(order)
+  const urgent = mins < 0 && order.status !== 'left' && order.status !== 'canceled'
+  return <button type="button" onClick={onSelect} className="w-full rounded-2xl border border-white/10 bg-white/[.06] p-4 text-left shadow-lg transition hover:bg-white/[.1] active:scale-[.99]">
+    <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-lg font-bold text-white">{order.guest?.name || 'Cliente'}</p><p className="mt-1 text-sm text-slate-300">{order.time} · {isToday(parseISO(order.date)) ? 'Oggi' : format(parseISO(order.date), 'dd/MM/yyyy')}</p></div><span className="text-lg font-bold text-white">{money(order.total ?? order.subtotal, 'EUR')}</span></div>
+    <div className="mt-3 flex items-center justify-between text-sm"><span className={urgent ? 'font-bold text-rose-300' : 'text-slate-300'}>{mins < 0 ? `In ritardo di ${Math.abs(mins)} min` : `Tra ${mins} min`}</span><span className="text-slate-400">{items.reduce((n, i) => n + Number(i.quantity || 1), 0)} articoli</span></div>
+    {order.fulfillmentMethod === 'delivery' && <span className="mt-3 inline-flex rounded-full bg-violet-400/15 px-3 py-1 text-xs font-bold text-violet-200">CONSEGNA</span>}
+  </button>
+}
+
+export default function OrderReceiverPage() {
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  const { data: restaurantResp } = useMyRestaurant()
+  const updateStatus = useUpdateCustomerOrderStatus()
+  const [date, setDate] = useState(todayISO())
+  const [search, setSearch] = useState('')
+  const [selected, setSelected] = useState<CustomerOrder | null>(null)
+  const [acceptMinutes, setAcceptMinutes] = useState(20)
+  const [settings, setSettings] = useState(false)
+  const [printCopies, setPrintCopies] = useState(() => Number(localStorage.getItem('ordevo_receiver_print_copies') || 1))
+  const [kitchenReceipt, setKitchenReceipt] = useState(() => localStorage.getItem('ordevo_receiver_kitchen_receipt') !== 'false')
+  const [lastSync, setLastSync] = useState<Date | null>(null)
+  const allOrders = useLiveQuery(() => db.customerOrders.toArray(), [])
+  const allItems = useLiveQuery(() => db.preOrderItems.toArray(), [])
+  const currency = (restaurantResp as any)?.data?.[0]?.currency ?? 'EUR'
+
+  useEffect(() => {
+    if (!restaurantId) return
+    let cancelled = false
+    const sync = async () => {
+      const resp = await strapiGet<CustomerOrder[]>('/api/customer-orders', { filters: { restaurant: { documentId: { $eq: restaurantId } }, date: { $gte: todayISO(), $lte: format(addDays(new Date(), 60), 'yyyy-MM-dd') } }, populate: { guest: true, preOrderItems: { populate: { menuItem: true, variant: true } } }, pagination: { pageSize: 500 }, sort: ['dateTime:asc'] })
+      if (cancelled) return
+      const orders = ((resp as any).data ?? resp) as CustomerOrder[]
+      await db.customerOrders.bulkPut(orders)
+      await db.preOrderItems.bulkPut(orders.flatMap((o) => (o.preOrderItems ?? []).map((i) => ({ ...i, orderDocumentId: o.documentId }))) as BookingPreOrderItem[])
+      setLastSync(new Date())
+    }
+    void sync(); const timer = window.setInterval(() => void sync(), 10000)
+    return () => { cancelled = true; window.clearInterval(timer) }
+  }, [restaurantId])
+
+  const itemsByOrder = useMemo(() => { const m = new Map<string, BookingPreOrderItem[]>(); for (const i of allItems ?? []) { const k = i.orderDocumentId ?? ''; m.set(k, [...(m.get(k) ?? []), i]) } return m }, [allItems])
+  const orders = useMemo(() => (allOrders ?? []).filter((o) => o.date === date && (!search || `${o.guest?.name ?? ''} ${o.guest?.phone ?? ''}`.toLowerCase().includes(search.toLowerCase()))), [allOrders, date, search])
+  const saveSettings = () => { localStorage.setItem('ordevo_receiver_print_copies', String(printCopies)); localStorage.setItem('ordevo_receiver_kitchen_receipt', String(kitchenReceipt)); setSettings(false) }
+  const changeStatus = async (status: CustomerOrderStatus) => { if (!selected) return; await updateStatus.mutateAsync({ documentId: selected.documentId, status, estimatedReadyMinutes: status === 'approved' ? acceptMinutes : undefined }); setSelected(null) }
+
+  return <div className="flex h-dvh flex-col overflow-hidden bg-[#0b0d12] text-slate-100">
+    <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-white/10 bg-[#11151d] px-5 py-4"><div className="mr-auto"><h1 className="text-2xl font-black tracking-tight">Order receiver</h1><p className="text-sm text-slate-400">Ritiro e consegne · {lastSync ? `sincronizzato ${lastSync.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : 'sincronizzazione...'}</p></div><label className="flex h-12 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3"><CalendarDays className="h-5 w-5 text-slate-400" /><input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="bg-transparent text-base font-bold text-white outline-none" /></label><label className="flex h-12 w-64 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3"><Search className="h-5 w-5 text-slate-400" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cerca cliente o telefono" className="w-full bg-transparent text-base text-white outline-none placeholder:text-slate-500" /></label><button type="button" onClick={() => setSettings(true)} className="flex h-12 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 font-bold"><Settings2 className="h-5 w-5" /> Impostazioni</button></header>
+    <main className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden p-4"><div className="grid h-full min-w-[1540px] grid-cols-7 gap-3">{lanes.map((lane) => { const laneOrders = orders.filter((o) => o.status === lane.status); return <section key={lane.status} className={`flex min-h-0 flex-col rounded-2xl border ${lane.tone}`}><div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3"><h2 className="text-base font-black">{lane.label}</h2><span className="rounded-full bg-white/10 px-3 py-1 text-sm font-black">{laneOrders.length}</span></div><div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">{laneOrders.map((o) => <OrderCard key={o.documentId} order={o} items={itemsByOrder.get(o.documentId) ?? []} onSelect={() => setSelected(o)} />)}{laneOrders.length === 0 && <p className="py-10 text-center text-sm text-slate-500">Vuoto</p>}</div></section> })}</div></main>
+    {selected && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setSelected(null)}><div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/10 bg-[#171b24] p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}><div className="flex items-start justify-between"><div><p className="text-3xl font-black">{selected.guest?.name || 'Cliente'}</p><p className="mt-1 text-slate-400">{selected.date} · {selected.time} · {selected.guest?.phone}</p></div><button type="button" onClick={() => setSelected(null)} className="rounded-xl p-2 hover:bg-white/10"><X /></button></div><div className="mt-6 space-y-3 rounded-2xl bg-black/20 p-4">{(itemsByOrder.get(selected.documentId) ?? []).map((i) => <div key={i.documentId} className="flex justify-between border-b border-white/10 py-3 text-lg"><span><b>{i.quantity}×</b> {i.menuItem?.name ?? 'Articolo'}{i.variant?.name ? ` · ${i.variant.name}` : ''}</span><span>{money(Number(i.menuItem?.basePrice ?? 0) * Number(i.quantity ?? 1), currency)}</span></div>)}<div className="flex justify-between pt-2 text-xl font-black"><span>Totale</span><span>{money(selected.total ?? selected.subtotal, currency)}</span></div></div>{selected.comment && <p className="mt-4 rounded-xl bg-amber-400/10 p-4 text-amber-100">Nota: {selected.comment}</p>}<div className="mt-6 flex flex-wrap gap-3">{selected.status === 'request' && <><label className="flex h-14 items-center gap-3 rounded-xl bg-white/10 px-4 text-base font-bold">Tempo preparazione <select value={acceptMinutes} onChange={(e) => setAcceptMinutes(Number(e.target.value))} className="rounded-lg bg-[#0b0d12] p-2"><option value={15}>15 min</option><option value={20}>20 min</option><option value={30}>30 min</option><option value={45}>45 min</option></select></label><button type="button" onClick={() => void changeStatus('approved')} className="flex h-14 flex-1 items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 text-lg font-black text-black"><Check /> Accetta ordine</button></>}{nextStatus[selected.status] && selected.status !== 'request' && <button type="button" onClick={() => void changeStatus(nextStatus[selected.status]!)} className="h-14 flex-1 rounded-xl bg-emerald-400 px-5 text-lg font-black text-black">{nextStatus[selected.status] === 'arrived' ? 'Segna pronto' : 'Segna ritirato'}</button>}<button type="button" onClick={() => void changeStatus('canceled')} className="h-14 rounded-xl border border-rose-400/40 px-5 text-lg font-bold text-rose-200">Annulla</button></div></div></div>}
+    {settings && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"><div className="w-full max-w-lg rounded-3xl border border-white/10 bg-[#171b24] p-6"><div className="flex items-center justify-between"><h2 className="text-2xl font-black">Impostazioni ricevitore</h2><button type="button" onClick={() => setSettings(false)}><X /></button></div><div className="mt-6 space-y-5"><label className="block text-lg font-bold">Copie ricevuta cucina<select value={printCopies} onChange={(e) => setPrintCopies(Math.max(1, Math.min(3, Number(e.target.value))))} className="mt-2 h-14 w-full rounded-xl bg-white/10 px-4"><option value={1}>1 copia</option><option value={2}>2 copie</option><option value={3}>3 copie</option></select></label><label className="flex items-center justify-between rounded-xl bg-white/10 p-4 text-lg font-bold">Ricevuta cucina<button type="button" onClick={() => setKitchenReceipt((v) => !v)} className={`h-8 w-14 rounded-full p-1 ${kitchenReceipt ? 'bg-emerald-400' : 'bg-slate-600'}`}><span className={`block h-6 w-6 rounded-full bg-white transition ${kitchenReceipt ? 'translate-x-6' : ''}`} /></button></label><div className="rounded-xl border border-white/10 p-4 text-sm text-slate-400"><Printer className="mb-2 h-5 w-5" />La stampante NT311 e il numero di serie si configurano nel POS Order receiver. Gli ordini accettati vengono messi automaticamente nella coda Cloud Printing.</div></div><button type="button" onClick={saveSettings} className="mt-6 h-14 w-full rounded-xl bg-amber-400 text-lg font-black text-black">Salva impostazioni</button></div></div>}
+  </div>
+}

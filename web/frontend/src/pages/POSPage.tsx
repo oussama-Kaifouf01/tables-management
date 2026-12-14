@@ -22,6 +22,7 @@ import { POSRemoteCommandWorker } from '@/components/pos/POSRemoteCommandWorker'
 import { hasPOSPermission } from '@/lib/pos/permissions'
 import { POSExpenseCreateModal } from '@/components/pos/POSExpenseCreateModal'
 import CollectionsPage from './CollectionsPage'
+import OrderReceiverPage from './OrderReceiverPage'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -241,7 +242,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
   if (posMode === 'order_receiver') {
     return (
       <div ref={fullscreenRootRef} className="h-dvh bg-[var(--color-bg-base)]">
-        <CollectionsPage receiverMode />
+        <OrderReceiverPage />
       </div>
     )
   }
