@@ -1618,5 +1618,12 @@
   "voucher": "Buono",
   "completed": "Completato",
   "failed": "Non riuscito",
-  "refunded": "Rimborsato"
+  "refunded": "Rimborsato",
+  "Are you sure?": "Sei sicuro?",
+  "This order will be canceled.": "Questo ordine verrà annullato.",
+  "This order will be marked as no-show.": "Questo ordine verrà segnato come non presentato.",
+  "End business day?": "Chiudere la giornata?",
+  "The receiver order number will restart from 1.": "La numerazione degli ordini ripartirà da 1.",
+  "Back": "Indietro",
+  "Confirm": "Conferma"
 }
