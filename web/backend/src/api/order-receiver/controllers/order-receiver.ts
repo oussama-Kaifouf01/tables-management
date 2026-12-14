@@ -16,14 +16,14 @@ async function scope(ctx: any) {
     filters: deviceRestaurantId
       ? { documentId: deviceRestaurantId }
       : { user: { id: ctx.state.user.id } },
-    fields: ['documentId', 'timezoneId'], limit: 1,
+    fields: ['documentId', 'timezoneId'], pagination: { pageSize: 1 },
   });
   const restaurant = restaurants[0];
   if (!restaurant || (ctx.state.posDevice && ctx.state.posDevice.posType !== 'order_receiver')) { ctx.forbidden(); return null; }
   const requestedDevice = ctx.state.posDevice?.documentId || ctx.request.body?.deviceId || ctx.query.deviceId;
   const devices = await strapi.documents('api::pos-device.pos-device' as any).findMany({
     filters: { restaurant: { documentId: restaurant.documentId }, posType: 'order_receiver', ...(requestedDevice ? { documentId: requestedDevice } : {}) },
-    fields: ['documentId', 'deviceName', 'printerConfig', 'status'], limit: 100,
+    fields: ['documentId', 'deviceName', 'printerConfig', 'status'], pagination: { pageSize: 100 },
   });
   const device = devices.find((d: any) => !['revoked', 'deleted'].includes(d.status));
   if (!device || (!requestedDevice && devices.length > 1)) { ctx.badRequest('Select an order receiver POS.'); return null; }
@@ -58,27 +58,38 @@ export default {
     ctx.send({ data });
   },
   async sync(ctx: any) {
-    const scoped = await scope(ctx); if (!scoped) return;
-    // The new web receiver owns its printing choices; disable only its legacy
-    // unconditional cloud enqueue so acceptance cannot print two tickets.
-    if (!scoped.device.printerConfig?.receiverManaged) {
-      scoped.device.printerConfig = { ...scoped.device.printerConfig, receiverManaged: true };
-      await strapi.documents('api::pos-device.pos-device' as any).update({ documentId: scoped.device.documentId, data: { printerConfig: scoped.device.printerConfig } as any });
+    let scoped: any;
+    try { scoped = await scope(ctx); } catch (error) {
+      strapi.log.error('Order receiver scope failed', error);
+      return ctx.internalServerError('Could not load the order receiver device.');
     }
+    if (!scoped) return;
+    // Printer ownership is persisted when the operator saves printer settings.
+    // Sync must remain a read path so a newly enrolled terminal can load orders
+    // even before its printer is configured.
     const date = String(ctx.request.body?.date ?? new Date().toISOString().slice(0, 10));
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return ctx.badRequest('Invalid date.');
     const orders: any[] = [];
-    for (let start = 0; ; start += 100) {
-      const page = await strapi.documents('api::customer-order.customer-order' as any).findMany({
+    try {
+      for (let start = 0; ; start += 100) {
+        const page = await strapi.documents('api::customer-order.customer-order' as any).findMany({
         filters: { restaurant: { documentId: scoped.restaurant.documentId }, $and: [
           { $or: [{ date: { $gte: date } }, { status: { $in: ['request', 'approved', 'arrived', 'in_delivery'] } }] },
           { $or: [{ paymentMethod: { $ne: 'card' } }, { paymentStatus: { $in: ['paid', 'partially_refunded', 'refunded'] } }] },
         ] }, populate: { guest: true, preOrderItems: { populate: { menuItem: { populate: { category: true } }, variant: true } } },
         sort: ['createdAt:asc', 'documentId:asc'], start, limit: 100,
-      });
-      orders.push(...page); if (page.length < 100) break;
+        });
+        orders.push(...page); if (page.length < 100) break;
+      }
+    } catch (error) {
+      strapi.log.error('Order receiver order query failed', error);
+      return ctx.internalServerError('Could not load orders for this receiver.');
     }
-    const numbering = await receiverNumbers(scoped.restaurant.documentId, orders.map(o => o.documentId));
+    let numbering;
+    try { numbering = await receiverNumbers(scoped.restaurant.documentId, orders.map(o => o.documentId)); } catch (error) {
+      strapi.log.error('Order receiver numbering failed', error);
+      return ctx.internalServerError('Could not assign receiver order numbers.');
+    }
     ctx.send({ data: { orders: orders.map(o => ({ ...o, receiverNumber: numbering.assignments[o.documentId], receiverTimezone: scoped.restaurant.timezoneId || 'Europe/Rome' })), counter: numbering.counter, device: scoped.device } });
   },
   async endDay(ctx: any) {
