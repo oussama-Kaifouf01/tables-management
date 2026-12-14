@@ -10,9 +10,12 @@ function permitted(ctx: any, permission: string) {
 }
 
 async function scope(ctx: any) {
-  if (!ctx.state.user?.id) { ctx.unauthorized(); return null; }
+  const deviceRestaurantId = ctx.state.posDevice?.restaurantId;
+  if (!ctx.state.user?.id && !deviceRestaurantId) { ctx.unauthorized(); return null; }
   const restaurants = await strapi.documents('api::restaurant.restaurant').findMany({
-    filters: { user: { id: ctx.state.user.id }, ...(ctx.state.posDevice ? { documentId: ctx.state.posDevice.restaurantId } : {}) },
+    filters: deviceRestaurantId
+      ? { documentId: deviceRestaurantId }
+      : { user: { id: ctx.state.user.id } },
     fields: ['documentId', 'timezoneId'], limit: 1,
   });
   const restaurant = restaurants[0];

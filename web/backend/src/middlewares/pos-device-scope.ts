@@ -12,6 +12,9 @@ const ALLOWED_PREFIXES = [
   '/api/booking-pre-order-items',
   '/api/customer-orders',
   '/api/opening-hours',
+  // The portal's initial read-only sync also runs for an enrolled receiver.
+  // Keep writes protected by the normal Strapi permissions/controllers.
+  '/api/custom-fields',
 ];
 
 export default (_config: unknown, { strapi }: { strapi: any }) => async (ctx: any, next: () => Promise<void>) => {
