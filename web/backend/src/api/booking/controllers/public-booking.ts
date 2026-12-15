@@ -1012,6 +1012,7 @@ function mergeIncludedComponents(selectedOptions: any[], includedComponents: any
     existingKeys.add(key);
 
     const { placement, position, ...printableComponent } = component;
+    printableComponent.included = true;
     const target = /after/i.test(String(placement ?? position ?? '')) ? after : before;
     target.push(printableComponent);
   }

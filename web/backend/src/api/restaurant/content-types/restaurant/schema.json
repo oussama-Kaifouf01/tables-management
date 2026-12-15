@@ -334,6 +334,11 @@
       "type": "boolean",
       "default": true
     },
+    "notificationChannel": {
+      "type": "enumeration",
+      "enum": ["whatsapp", "sms"],
+      "default": "sms"
+    },
     "readyTimeSmsFromNumber": {
       "type": "string"
     },

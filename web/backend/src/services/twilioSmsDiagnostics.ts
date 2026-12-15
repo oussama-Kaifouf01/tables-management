@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { sendSms } from './twilio';
+import { sendSms, sendWhatsapp } from './twilio';
 
 export const DEFAULT_READY_TIME_MESSAGE_TEMPLATE =
   'Your order from {restaurant_name} has been accepted. It will be ready for {fulfillment_method} {ready_time_phrase}.';
@@ -66,6 +66,14 @@ const LOG_PATH = path.join(__dirname, '../../config/twilioSmsDiagnosticsLog.json
 const MAX_LOGS = 1000;
 const SMS_CONFIRMATION_SENT_AT_KEY = 'smsOrderConfirmationSentAt';
 const SMS_CONFIRMATION_MESSAGE_SID_KEY = 'smsOrderConfirmationMessageSid';
+const WHATSAPP_CONFIRMATION_MESSAGE_SID_KEY = 'whatsappOrderConfirmationMessageSid';
+const WHATSAPP_FROM = process.env.TWILIO_WHATSAPP_FROM_NUMBER || '+353894532914';
+const WHATSAPP_CONTENT_SID = process.env.TWILIO_WHATSAPP_CONTENT_SID || 'HXabf7b431afc555b0abbdfd3fd31359ff';
+
+function whatsappSender(restaurant: any): string {
+  const configured = Array.isArray(restaurant?.readyTimeWhatsappFromNumbers) ? restaurant.readyTimeWhatsappFromNumbers[0] : '';
+  return String(configured || WHATSAPP_FROM).trim();
+}
 
 let cache: TwilioSmsDiagnosticLogEntry[] | null = null;
 
@@ -147,6 +155,25 @@ export function listTwilioSmsDiagnosticLogs(filters: {
     .slice(0, limit);
 }
 
+export function findTwilioMessageLog(messageSid: string): TwilioSmsDiagnosticLogEntry | null {
+  return readLogs().find((entry) => entry.messageSid === messageSid) ?? null;
+}
+
+export async function handleWhatsappStatus(messageSid: string, status: string): Promise<void> {
+  const log = findTwilioMessageLog(messageSid);
+  if (!log) return;
+  recordTwilioSmsDiagnosticEvent({ eventType: `whatsapp_${status}`, ok: !['failed', 'undelivered'].includes(status), restaurant: { documentId: log.restaurantDocumentId, name: log.restaurantName, slug: log.restaurantSlug }, orderDocumentId: log.orderDocumentId, recipient: log.recipient, from: log.from, messageSid, body: log.body, message: `WhatsApp status callback: ${status}` });
+  if (!['failed', 'undelivered'].includes(status) || !log.recipient || !log.body) return;
+  const to = normalizeE164(log.recipient);
+  if (!to) return;
+  try {
+    const result = await sendSms({ to, body: log.body });
+    recordTwilioSmsDiagnosticEvent({ eventType: 'sms_fallback_sent', ok: true, restaurant: { documentId: log.restaurantDocumentId, name: log.restaurantName, slug: log.restaurantSlug }, orderDocumentId: log.orderDocumentId, recipient: to, body: log.body, messageSid: result?.sid ?? null, message: `SMS fallback sent after WhatsApp ${status}.` });
+  } catch (err: any) {
+    recordTwilioSmsDiagnosticEvent({ eventType: 'sms_fallback_failed', ok: false, restaurant: { documentId: log.restaurantDocumentId, name: log.restaurantName, slug: log.restaurantSlug }, orderDocumentId: log.orderDocumentId, recipient: to, body: log.body, message: err?.message ?? String(err) });
+  }
+}
+
 export function clearTwilioSmsDiagnosticLogs(): void {
   writeLogs([]);
 }
@@ -166,6 +193,31 @@ function getOriginChannel(order: any): string | null {
 
 function normalizeSmsRecipient(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function normalizeE164(value: unknown): string {
+  const raw = normalizeSmsRecipient(value).replace(/[\s().-]/g, '');
+  return /^\+[1-9]\d{7,14}$/.test(raw) ? raw : '';
+}
+
+function notificationChannel(restaurant: any): 'whatsapp' | 'sms' {
+  if (restaurant?.notificationChannel === 'whatsapp') return 'whatsapp';
+  const slug = String(restaurant?.slug ?? '').trim().toLowerCase();
+  return slug === 'altro-che-impasto' || slug === 'o-professore' || slug === 'malinbu' ? 'whatsapp' : 'sms';
+}
+
+function oneLineItems(order: any): string {
+  const items = Array.isArray(order?.preOrderItems) ? order.preOrderItems : [];
+  const text = items.map((item: any) => `${Math.max(1, Number(item.quantity ?? 1))}x ${item.menuItem?.name ?? item.name ?? 'Articolo'}`).join(', ')
+    .replace(/[\n\t]+/g, ' ').replace(/ {5,}/g, ' ').trim();
+  return text.length <= 600 ? (text || 'Ordine') : `${text.slice(0, 580).trimEnd()}…e altri articoli`;
+}
+
+function whatsappReadyTime(order: any): string {
+  const ready = resolveReadyTime(order);
+  if (!ready) return 'ora';
+  if (ready.kind === 'relative_minutes') return ready.estimatedReadyMinutes === 0 ? 'ora' : `tra ${ready.estimatedReadyMinutes} minuti`;
+  return ready.label.match(/\b(\d{1,2}:\d{2})\b/)?.[1] ?? ready.label;
 }
 
 export function resolveReadyTimeSmsSender(restaurant: any, recipient: string): string | null {
@@ -366,6 +418,7 @@ async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
     'dateTime',
     'metadata',
     'sendNotification',
+    'asap',
   ];
   if (contentTypeUid === 'api::customer-order.customer-order') {
     fields.push('fulfillmentMethod', 'paymentMethod', 'paymentStatus', 'asap');
@@ -386,10 +439,13 @@ async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
             'readyTimeSmsEnabled',
             'readyTimeSmsFromNumber',
             'readyTimeMessageTemplate',
+            'notificationChannel',
+            'readyTimeWhatsappFromNumbers',
             'timezoneId',
           ],
         },
         guest: true,
+        preOrderItems: { populate: { menuItem: { fields: ['name'] } } },
       },
     });
   } catch (err: any) {
@@ -520,6 +576,32 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
     const body = buildReadyTimeSmsMessage(order);
     if (!body) return;
     bodyForFailure = body;
+
+    if (notificationChannel(order.restaurant) === 'whatsapp') {
+      const whatsappTo = normalizeE164(order.guest?.phone);
+      if (!whatsappTo) {
+        recordTwilioSmsDiagnosticEvent({ ...baseLogArgs(order), eventType: 'whatsapp_skipped_invalid_phone', ok: false, recipient: to || null, body, message: 'WhatsApp requires an E.164 customer number; using SMS fallback.' });
+      } else {
+      const firstName = String(order.guest?.name ?? 'Cliente').trim().split(/\s+/)[0] || 'Cliente';
+      const variables = {
+        '1': firstName,
+        '2': String(order.restaurant?.name ?? 'Ristorante').trim() || 'Ristorante',
+        '3': String(order.documentId ?? 'Ordine').trim() || 'Ordine',
+        '4': oneLineItems(order),
+        '5': String(order.total ?? getMetadata(order).total ?? '0').replace(/€/g, '').trim() || '0',
+        '6': order.fulfillmentMethod === 'delivery' ? 'Consegna a domicilio' : 'Ritiro al locale',
+        '7': whatsappReadyTime(order),
+        '8': String(order.restaurant?.phone ?? 'N/D').trim() || 'N/D',
+      };
+      const whatsappFrom = whatsappSender(order.restaurant);
+      recordTwilioSmsDiagnosticEvent({ ...baseLogArgs(order), eventType: 'whatsapp_send_attempt', ok: null, recipient: whatsappTo, from: whatsappFrom, body, message: 'Sending ready-time WhatsApp through Twilio.', details: { contentSid: WHATSAPP_CONTENT_SID, contentVariables: variables } });
+      const callbackBase = process.env.PUBLIC_URL || process.env.STRAPI_PUBLIC_URL || '';
+      const result = await sendWhatsapp({ to: whatsappTo, from: whatsappFrom, contentSid: WHATSAPP_CONTENT_SID, contentVariables: variables, statusCallback: callbackBase ? `${callbackBase.replace(/\/$/, '')}/api/public/twilio/whatsapp-status` : null });
+      await markApprovalSmsSent(order, result?.sid ?? null);
+      recordTwilioSmsDiagnosticEvent({ ...baseLogArgs(order), eventType: 'whatsapp_sent', ok: true, recipient: whatsappTo, from: result?.from ?? whatsappFrom, messageSid: result?.sid ?? null, body, message: 'Twilio accepted ready-time WhatsApp.', details: { status: result?.status ?? null } });
+      return;
+      }
+    }
 
     recordTwilioSmsDiagnosticEvent({
       ...baseLogArgs(order),

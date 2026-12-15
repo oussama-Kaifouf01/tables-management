@@ -97,7 +97,7 @@ export interface Restaurant {
 export interface ReceiptLayoutDefinition {
   id: string
   name: string
-  paperWidthMm: 40
+  paperWidthMm: 58 | 80
   renderer: 'native-v1' | 'bitmap-v1'
   template: 'classic' | 'category_grouped' | 'category_grouped_prices' | 'large_text' | 'large_text_compact_prices' | 'per_uncountable_qty' | 'fish_market'
   config: {

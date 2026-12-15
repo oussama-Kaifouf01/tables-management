@@ -26,6 +26,7 @@ import {
   clearTwilioSmsDiagnosticLogs,
   listTwilioSmsDiagnosticLogs,
   sendReadyTimeSmsTest,
+  handleWhatsappStatus,
 } from '../../../services/twilioSmsDiagnostics';
 import { PLAN_LIMITS, type Plan } from '../../../utils/planLimits';
 
@@ -1891,6 +1892,7 @@ export default {
           'name',
           'slug',
           'readyTimeSmsEnabled',
+          'notificationChannel',
           'readyTimeSmsFromNumber',
           'readyTimeWhatsappFromNumbers',
           'readyTimeMessageTemplate',
@@ -1920,6 +1922,7 @@ export default {
           name: restaurant.name,
           slug: restaurant.slug,
           readyTimeSmsEnabled: restaurant.readyTimeSmsEnabled !== false,
+          notificationChannel: restaurant.notificationChannel ?? 'sms',
           readyTimeSmsFromNumber: restaurant.readyTimeSmsFromNumber ?? '',
           readyTimeWhatsappFromNumbers: Array.isArray(restaurant.readyTimeWhatsappFromNumbers)
             ? restaurant.readyTimeWhatsappFromNumbers
@@ -1939,6 +1942,9 @@ export default {
     const data: Record<string, unknown> = {};
     if (body.readyTimeSmsEnabled !== undefined) {
       data.readyTimeSmsEnabled = body.readyTimeSmsEnabled !== false;
+    }
+    if (body.notificationChannel === 'whatsapp' || body.notificationChannel === 'sms') {
+      data.notificationChannel = body.notificationChannel;
     }
     if (body.readyTimeSmsFromNumber !== undefined) {
       const validationMessage = smsSenderValidationMessage(body.readyTimeSmsFromNumber);
@@ -1965,6 +1971,7 @@ export default {
         name: updated.name,
         slug: updated.slug,
         readyTimeSmsEnabled: updated.readyTimeSmsEnabled !== false,
+        notificationChannel: updated.notificationChannel ?? 'sms',
         readyTimeSmsFromNumber: updated.readyTimeSmsFromNumber ?? '',
         readyTimeWhatsappFromNumbers: Array.isArray(updated.readyTimeWhatsappFromNumbers)
           ? updated.readyTimeWhatsappFromNumbers
@@ -2027,6 +2034,14 @@ export default {
   async adminGetGlobalConfig(ctx: any) {
     if (!await assertPlatformAdmin(ctx)) return;
     return { data: loadGlobalConfig() };
+  },
+
+  async whatsappStatus(ctx: any) {
+    const body = ctx.request.body ?? {};
+    const sid = typeof body.MessageSid === 'string' ? body.MessageSid : '';
+    const status = typeof body.MessageStatus === 'string' ? body.MessageStatus : '';
+    if (sid && status) await handleWhatsappStatus(sid, status);
+    ctx.body = { ok: true };
   },
 
   // PATCH /api/she-answers/admin/global-config

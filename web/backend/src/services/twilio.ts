@@ -21,6 +21,14 @@ export interface SendSmsInput {
   messagingServiceSid?: string | null;
 }
 
+export interface SendWhatsappInput {
+  to: string;
+  from?: string | null;
+  contentSid: string;
+  contentVariables: Record<string, string>;
+  statusCallback?: string | null;
+}
+
 function getCredentials() {
   const accountSid = process.env.TWILIO_ACCOUNT_SID;
   const authToken = process.env.TWILIO_AUTH_TOKEN;
@@ -92,6 +100,33 @@ export async function sendSms(input: SendSmsInput): Promise<any> {
     throw new Error(`Twilio POST ${url} failed (${res.status}): ${text}`);
   }
 
+  return res.json();
+}
+
+export async function sendWhatsapp(input: SendWhatsappInput): Promise<any> {
+  const { accountSid, authToken } = getCredentials();
+  const from = input.from?.trim() || process.env.TWILIO_WHATSAPP_FROM_NUMBER?.trim() || process.env.TWILIO_WHATSAPP_FROM?.trim();
+  if (!from) throw new Error('Twilio WhatsApp sender is not configured. Set TWILIO_WHATSAPP_FROM_NUMBER.');
+
+  const body = new URLSearchParams({
+    To: input.to.startsWith('whatsapp:') ? input.to : `whatsapp:${input.to}`,
+    From: from.startsWith('whatsapp:') ? from : `whatsapp:${from}`,
+    ContentSid: input.contentSid,
+    ContentVariables: JSON.stringify(input.contentVariables),
+  });
+  if (input.statusCallback) body.set('StatusCallback', input.statusCallback);
+
+  const url = `${BASE_URL}/Accounts/${accountSid}/Messages.json`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: getAuthorizationHeader(accountSid, authToken), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Twilio WhatsApp POST ${url} failed (${res.status}): ${text}`);
+  }
   return res.json();
 }
 

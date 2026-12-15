@@ -48,11 +48,11 @@ function envFor(channel: string, name: string): string | null {
 }
 
 const PREVIEW_RECEIVER_RELEASE = {
-  version: '1.0.5',
-  versionCode: 7,
-  runtimeVersion: '1.0.5',
-  apkUrl: 'https://github.com/oussama-Kaifouf01/ordevo-receiver-releases/releases/download/v1.0.5/ordevo-receiver-1.0.5-build-7.apk',
-  releaseNotes: 'Reliable native APK self-updates with Android installer permission and browser bootstrap fallback',
+  version: '1.0.9',
+  versionCode: 11,
+  runtimeVersion: '1.0.9',
+  apkUrl: 'https://expo.dev/artifacts/eas/F3DLKoikH7PCmhZoA1PuL99pVSk-FzWqMII9AkRAN1M.apk',
+  releaseNotes: 'Network printer bitmap printing, automatic cutting, printer discovery, and receipt layout improvements',
 };
 
 export default {

@@ -130,6 +130,8 @@ function pickReceiptSettings(data: Record<string, any> | undefined | null): { er
 const RECEIPT_LAYOUT_TEMPLATES = new Set(['classic', 'category_grouped', 'category_grouped_prices', 'large_text', 'large_text_compact_prices', 'per_uncountable_qty', 'fish_market']);
 const RECEIPT_PAPER_WIDTH_MM = 58;
 const RECEIPT_PRINT_WIDTH_PX = 384;
+const WIDE_RECEIPT_PAPER_WIDTH_MM = 80;
+const WIDE_RECEIPT_PRINT_WIDTH_PX = 576;
 const DEFAULT_BITMAP_CONFIG = { preset: 'lamalfitana_style', contentWidthPx: RECEIPT_PRINT_WIDTH_PX, fontSizePx: 22, lineHeightPx: 27, paddingPx: 10, ruleThicknessPx: 2, showLogo: true };
 const DEFAULT_RECEIPT_LAYOUTS = [
   { id: 'classic', name: 'Classic', paperWidthMm: RECEIPT_PAPER_WIDTH_MM, renderer: 'native-v1', template: 'classic', config: DEFAULT_BITMAP_CONFIG },
@@ -140,6 +142,7 @@ const DEFAULT_RECEIPT_LAYOUTS = [
   { id: 'ultra_compact', name: 'Ultra compact', paperWidthMm: RECEIPT_PAPER_WIDTH_MM, renderer: 'native-v1', template: 'large_text_compact_prices', config: { ...DEFAULT_BITMAP_CONFIG, fontSizePx: 18, lineHeightPx: 21, paddingPx: 4, ruleThicknessPx: 1, showLogo: true } },
   { id: 'per_uncountable_qty', name: 'Per uncountable quantity', paperWidthMm: RECEIPT_PAPER_WIDTH_MM, renderer: 'native-v1', template: 'per_uncountable_qty', config: DEFAULT_BITMAP_CONFIG },
   { id: 'fish_market', name: 'Fish market', paperWidthMm: RECEIPT_PAPER_WIDTH_MM, renderer: 'native-v1', template: 'fish_market', config: DEFAULT_BITMAP_CONFIG },
+  { id: 'wide_80mm_category_prices', name: 'Category grouped + prices (80mm)', paperWidthMm: WIDE_RECEIPT_PAPER_WIDTH_MM, renderer: 'native-v1', template: 'category_grouped_prices', config: { ...DEFAULT_BITMAP_CONFIG, contentWidthPx: WIDE_RECEIPT_PRINT_WIDTH_PX, fontSizePx: 24, lineHeightPx: 30, paddingPx: 18, ruleThicknessPx: 2, showLogo: true } },
 ];
 
 function receiptLayoutState(restaurant: any) {
@@ -157,13 +160,15 @@ function receiptLayoutState(restaurant: any) {
     const migrateLegacyWidth = preset !== 'lamalfitana_exact' && (storedWidth === 264 || storedWidth === 272);
     return {
       ...layout,
-      paperWidthMm: RECEIPT_PAPER_WIDTH_MM,
+      paperWidthMm: layout.paperWidthMm === WIDE_RECEIPT_PAPER_WIDTH_MM ? WIDE_RECEIPT_PAPER_WIDTH_MM : RECEIPT_PAPER_WIDTH_MM,
       renderer: 'native-v1',
       config: {
         ...DEFAULT_BITMAP_CONFIG,
         ...storedConfig,
         preset,
-        contentWidthPx: migrateLegacyWidth ? RECEIPT_PRINT_WIDTH_PX : (storedConfig.contentWidthPx ?? RECEIPT_PRINT_WIDTH_PX),
+        contentWidthPx: layout.paperWidthMm === WIDE_RECEIPT_PAPER_WIDTH_MM
+          ? WIDE_RECEIPT_PRINT_WIDTH_PX
+          : (migrateLegacyWidth ? RECEIPT_PRINT_WIDTH_PX : (storedConfig.contentWidthPx ?? RECEIPT_PRINT_WIDTH_PX)),
       },
     };
   });
@@ -219,15 +224,17 @@ function pickReceiptLayouts(data: Record<string, any> | undefined | null) {
       const parsed = Number(value);
       return Number.isFinite(parsed) ? Math.min(max, Math.max(min, Math.round(parsed))) : fallback;
     };
+    const paperWidthMm = Number(raw?.paperWidthMm) === WIDE_RECEIPT_PAPER_WIDTH_MM ? WIDE_RECEIPT_PAPER_WIDTH_MM : RECEIPT_PAPER_WIDTH_MM;
+    const printWidthPx = paperWidthMm === WIDE_RECEIPT_PAPER_WIDTH_MM ? WIDE_RECEIPT_PRINT_WIDTH_PX : RECEIPT_PRINT_WIDTH_PX;
     receiptLayouts.push({
-      id, name, paperWidthMm: RECEIPT_PAPER_WIDTH_MM, renderer: 'native-v1', template,
+      id, name, paperWidthMm, renderer: 'native-v1', template,
       config: {
         preset: config.preset === 'lamalfitana_exact'
           ? 'lamalfitana_exact'
           : config.preset === 'default'
             ? 'default'
             : 'lamalfitana_style',
-        contentWidthPx: numberInRange(config.contentWidthPx, RECEIPT_PRINT_WIDTH_PX, 200, RECEIPT_PRINT_WIDTH_PX),
+        contentWidthPx: numberInRange(config.contentWidthPx, printWidthPx, 200, printWidthPx),
         fontSizePx: numberInRange(config.fontSizePx, 22, 14, 34),
         lineHeightPx: numberInRange(config.lineHeightPx, 27, 16, 42),
         paddingPx: numberInRange(config.paddingPx, 10, 0, 24),
