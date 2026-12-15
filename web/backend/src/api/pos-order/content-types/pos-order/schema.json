@@ -70,6 +70,12 @@
       "relation": "oneToMany",
       "target": "api::pos-payment.pos-payment",
       "mappedBy": "order"
+    },
+    "productionAllocations": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::production-allocation.production-allocation",
+      "mappedBy": "posOrder"
     }
   }
 }

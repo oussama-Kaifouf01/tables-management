@@ -1,6 +1,7 @@
 import { factories } from '@strapi/strapi';
 import { effectiveMenuItemBasePrice } from '../../../utils/menuItemPromotion';
 import { buildEndOfDayReport } from '../../../utils/posReports';
+import { getProductionSettings, productionWeight } from '../../../services/productionAllocator';
 
 const TAX_CLASS_RATE: Record<string, number> = {
   standard: 0.2,
@@ -125,7 +126,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
 
     const order: any = await strapi.documents('api::pos-order.pos-order').findOne({
       documentId: orderDocumentId,
-      populate: { restaurant: { fields: ['documentId', 'timezoneId'] } },
+      populate: { restaurant: { fields: ['documentId', 'timezoneId', 'productionSettings'] } } as any,
     });
 
     if (!order) return ctx.notFound('Order not found');
@@ -162,6 +163,23 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     }
 
     const requestedQuantity = menuItem.soldByWeight === true ? 1 : Math.max(1, Number(data.quantity ?? 1) || 1);
+    const sharedProduction = getProductionSettings(order.restaurant);
+    if (sharedProduction && order.slotKey && order.slotStartAt && order.slotEndAt && sharedProduction.allowOverbooking !== true) {
+      const allocations = await (strapi as any).documents('api::production-allocation.production-allocation').findMany({
+        filters: {
+          restaurant: { documentId: { $eq: order.restaurant.documentId } },
+          productionDestinationKey: { $eq: sharedProduction.destinationKey },
+          slotKey: { $eq: String(order.slotKey) },
+          status: { $in: ['planned', 'preparing', 'partially_prepared', 'prepared', 'ready'] },
+        },
+        fields: ['capacityUnits'], populate: { posOrder: { fields: ['documentId'] } }, pagination: { pageSize: 10000 },
+      });
+      const used = (allocations ?? []).reduce((sum: number, allocation: any) => sum + Number(allocation.capacityUnits ?? 0), 0);
+      const unitWeight = productionWeight({ menuItemDocumentId, variantDocumentId, quantity: requestedQuantity, weightGrams: data.weightGrams }, menuItem, sharedProduction);
+      const existingOrderAllocation = (allocations ?? []).find((allocation: any) => allocation.posOrder?.documentId === orderDocumentId);
+      const available = Number(sharedProduction.capacityPerSlot ?? 0) - used + Number(existingOrderAllocation?.capacityUnits ?? 0);
+      if (unitWeight * requestedQuantity > available + 0.0001) return ctx.conflict(`This production slot only has ${Math.max(0, available)} capacity units left.`);
+    }
     const slotSettings = ctx.state.posDevice?.slotSettings ?? {};
     if (order.slotKey && ctx.state.posDevice?.posType === 'slot_driven' && slotSettings.capacityMode === 'weighted_items' && slotSettings.allowOverbooking !== true) {
       const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[order.slotKey] ?? slotSettings.defaultCapacity) || 0);

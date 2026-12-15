@@ -140,6 +140,8 @@ export function detectPrinterCapabilities(): PrinterCapabilities {
 export function buildReceiptHtml({ order, restaurant, payment, width, receiverDetails }: ReceiptPrintInput) {
   const totals = receiptTotals(order, payment)
   const receiptMoney = (amount: number) => money(amount, restaurant?.currency)
+  const receiverReceipt = Array.isArray(receiverDetails)
+  const itemAmount = (amount: number) => receiverReceipt ? amount.toFixed(2) : receiptMoney(amount)
   const logo = logoUrl(restaurant)
   const address = [
     restaurant?.address?.address1,
@@ -202,9 +204,9 @@ export function buildReceiptHtml({ order, restaurant, payment, width, receiverDe
       <div class="category">${escapeHtml(group.category)}</div>
       ${group.items.map((item) => `<div class="row item-row">
         <span class="item-name">${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? translateUi("Item"))}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
-        <span class="item-total">${receiptMoney(receiptItemBaseTotal(item, !!receiverDetails))}</span>
+        <span class="item-total">${itemAmount(receiptItemBaseTotal(item, receiverReceipt))}</span>
       </div>
-      ${receiptItemOptions(item).map((option) => `<div class="row extra-row"><span>└ ${escapeHtml(option.label)}</span><span>${option.price ? `+${receiptMoney(option.price)}` : translateUi("Included")}</span></div>`).join('')}
+      ${receiptItemOptions(item).map((option) => `<div class="row extra-row"><span>└ ${escapeHtml(option.label)}</span><span>${option.price ? `+${itemAmount(option.price)}` : translateUi("Included")}</span></div>`).join('')}
       `).join('')}
     `).join('')}
     <div class="divider"></div>

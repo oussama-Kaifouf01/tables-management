@@ -1,0 +1,22 @@
+{
+  "kind": "collectionType",
+  "collectionName": "production_allocations",
+  "info": { "singularName": "production-allocation", "pluralName": "production-allocations", "displayName": "Production Allocation" },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {},
+  "attributes": {
+    "restaurant": { "type": "relation", "relation": "manyToOne", "target": "api::restaurant.restaurant", "inversedBy": "productionAllocations" },
+    "customerOrder": { "type": "relation", "relation": "manyToOne", "target": "api::customer-order.customer-order", "inversedBy": "productionAllocations" },
+    "posOrder": { "type": "relation", "relation": "manyToOne", "target": "api::pos-order.pos-order", "inversedBy": "productionAllocations" },
+    "productionDestinationKey": { "type": "string", "required": true },
+    "operationalBusinessDate": { "type": "date", "required": true },
+    "slotKey": { "type": "string", "required": true },
+    "slotStartAt": { "type": "datetime", "required": true },
+    "slotEndAt": { "type": "datetime", "required": true },
+    "allocatedItems": { "type": "json", "required": true },
+    "capacityUnits": { "type": "decimal", "required": true, "min": 0 },
+    "status": { "type": "enumeration", "enum": ["planned", "preparing", "partially_prepared", "prepared", "ready", "cancelled"], "default": "planned", "required": true },
+    "preparedAt": { "type": "datetime" },
+    "notes": { "type": "text" }
+  }
+}

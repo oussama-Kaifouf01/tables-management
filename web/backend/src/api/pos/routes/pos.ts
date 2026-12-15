@@ -26,6 +26,18 @@ export default {
       config: { policies: [] },
     },
     {
+      method: 'GET',
+      path: '/pos/production-board',
+      handler: 'pos.productionBoard',
+      config: { policies: [] },
+    },
+    {
+      method: 'PATCH',
+      path: '/pos/production-allocations/:id/status',
+      handler: 'pos.updateProductionAllocationStatus',
+      config: { policies: [] },
+    },
+    {
       method: 'POST',
       path: '/pos/orders',
       handler: 'pos.createOrder',

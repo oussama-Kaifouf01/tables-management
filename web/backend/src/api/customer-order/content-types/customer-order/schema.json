@@ -17,6 +17,10 @@
       "unique": true,
       "required": true
     },
+    "clientRequestId": {
+      "type": "string",
+      "unique": true
+    },
     "restaurant": {
       "type": "relation",
       "relation": "manyToOne",
@@ -239,6 +243,12 @@
       "type": "relation",
       "relation": "oneToMany",
       "target": "api::booking-pre-order-item.booking-pre-order-item",
+      "mappedBy": "customerOrder"
+    },
+    "productionAllocations": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::production-allocation.production-allocation",
       "mappedBy": "customerOrder"
     }
   }

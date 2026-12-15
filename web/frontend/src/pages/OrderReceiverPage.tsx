@@ -17,6 +17,8 @@ import { useReceiverAlerts } from '@/lib/hooks/useReceiverAlerts'
 import { translateUi as t, useUiLanguage } from '@/lib/uiTranslation'
 import '@/lib/receiverTranslations'
 import i18n, { applyRTL } from '@/lib/i18n'
+import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
+import { checkNetworkPrinter } from '@/lib/pos/networkPrinterStatus'
 
 const lanes = [
   { status: 'request', label: 'New orders', color: 'var(--color-accent-blue)' },
@@ -48,6 +50,9 @@ export default function OrderReceiverPage() {
   const restaurantId = useAppStore(s => s.restaurantId)
   const key = `${restaurantId}:${receiverDeviceId() || 'portal'}`
   const preferences = useReceiverStore(s => s.byDevice[key]) ?? receiverDefaults
+  const printerMethod = usePOSPrinterStore(s => s.method)
+  const printerHost = usePOSPrinterStore(s => s.networkHost)
+  const printerPort = usePOSPrinterStore(s => s.networkPort)
   const language = useAppStore(s => s.languageCode)
   useEffect(() => { if (preferences.language && preferences.language !== language) { useAppStore.getState().setLanguageCode(preferences.language); void i18n.changeLanguage(preferences.language); applyRTL(preferences.language) } }, [preferences.language, language])
   const setPreferences = (patch: Partial<typeof preferences>) => useReceiverStore.getState().set(key, patch)
@@ -64,6 +69,7 @@ export default function OrderReceiverPage() {
   const [duplicate, setDuplicate] = useState<{ order: ReceiverOrder; kind: 'kitchen' | 'customer' } | null>(null)
   const [extraOrder, setExtraOrder] = useState<ReceiverOrder | null>(null)
   const [retryJob, setRetryJob] = useState<string | null>(null)
+  const [networkPrinterOnline, setNetworkPrinterOnline] = useState<boolean | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const query = useReceiverOrders(date, preferences.pollSeconds)
   const command = useReceiverCommand()
@@ -75,6 +81,14 @@ export default function OrderReceiverPage() {
   const lead = Number((restaurant as any)?.bookingPageConfig?.scheduledOrderLeadMinutes ?? 30)
   const alerts = useReceiverAlerts(orders, preferences, now, lead)
   const selected = orders.find(o => o.documentId === selectedId)
+  useEffect(() => {
+    if (printerMethod !== 'network') { setNetworkPrinterOnline(null); return }
+    let stopped = false
+    const check = async () => { const online = await checkNetworkPrinter(printerHost, printerPort); if (!stopped) setNetworkPrinterOnline(online) }
+    void check()
+    const timer = window.setInterval(() => void check(), 30_000)
+    return () => { stopped = true; window.clearInterval(timer) }
+  }, [printerHost, printerMethod, printerPort])
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer) }, [])
   const visible = orders.filter(o => {
     const term = search.trim().toLowerCase()
@@ -100,6 +114,7 @@ export default function OrderReceiverPage() {
   const pendingPrints = jobs.local.filter(j => j.status !== 'confirmed').length + (jobs.cloud.data ?? []).filter(j => j.status !== 'success').length
   return <div ref={root} className="flex h-dvh min-h-0 flex-col bg-[var(--color-bg-base)] text-[var(--color-text-primary)]">
     <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)] px-4 py-3"><div className="mr-auto"><h1 className="text-xl font-bold">{t('Order receiver')}</h1><p className="text-sm text-[var(--color-text-muted)]">{restaurant?.name} · {device?.deviceName}</p></div>
+      {printerMethod === 'network' && <button type="button" onClick={() => setSettingsOpen(true)} title={t(networkPrinterOnline ? 'Network printer connected' : 'Network printer disconnected')} aria-label={t(networkPrinterOnline ? 'Network printer connected' : 'Network printer disconnected')} className={`inline-flex h-11 w-11 items-center justify-center rounded-lg border ${networkPrinterOnline ? 'border-[var(--color-accent-green)] bg-[var(--color-accent-green-dim)] text-[var(--color-accent-green)]' : 'border-[var(--color-accent-red)] bg-[var(--color-accent-red-dim)] text-[var(--color-accent-red)]'}`}><Printer size={20} /></button>}
       <Button size="lg" variant="secondary" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void root.current?.requestFullscreen().catch(() => undefined) }} aria-label={t('Fullscreen')}><Maximize2 size={20} /></Button>
       <Button size="lg" variant="secondary" onClick={() => setQueueOpen(true)}><Printer size={20} />{t('Print queue')}{pendingPrints > 0 && <span>{pendingPrints}</span>}</Button>
       <Button size="lg" variant="secondary" onClick={() => setSettingsOpen(true)}><Settings2 size={20} />{t('Settings')}</Button><Button size="lg" variant="secondary" onClick={() => setEndDay(true)}>{t('End day')}</Button>

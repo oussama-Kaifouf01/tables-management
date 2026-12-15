@@ -96,6 +96,12 @@
       "target": "api::customer-order.customer-order",
       "mappedBy": "restaurant"
     },
+    "productionAllocations": {
+      "type": "relation",
+      "relation": "oneToMany",
+      "target": "api::production-allocation.production-allocation",
+      "mappedBy": "restaurant"
+    },
     "receiverDaySessions": {
       "type": "json",
       "private": true
@@ -196,6 +202,10 @@
     },
     "deliveryZones": {
       "type": "json"
+    },
+    "productionSettings": {
+      "type": "json",
+      "description": "Optional shared production-capacity configuration; unset means standard ordering mode."
     },
     "onlinePaymentsEnabled": {
       "type": "boolean",

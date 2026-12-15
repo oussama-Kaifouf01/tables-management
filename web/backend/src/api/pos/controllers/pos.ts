@@ -109,7 +109,7 @@ async function assertPosEnabled(ctx: any, strapiInstance: any) {
       filters: deviceRestaurantId
         ? { documentId: { $eq: deviceRestaurantId } }
         : { user: { id: { $eq: ctx.state.user.id } } },
-      fields: ['documentId', 'plan', 'featurePOS', 'timezoneId', 'posNumberingEnabled', 'posNumberingMode'],
+      fields: ['documentId', 'plan', 'featurePOS', 'timezoneId', 'posNumberingEnabled', 'posNumberingMode', 'productionSettings'],
       pagination: { pageSize: 1 },
     });
   const restaurant = restaurants?.[0];
@@ -505,6 +505,56 @@ export default {
     });
 
     return ctx.send({ data: orders });
+  },
+
+  // GET /pos/production-board
+  // Shared production allocations are the source of truth for externally
+  // created orders. This endpoint deliberately sits behind POS device scope.
+  async productionBoard(ctx: any) {
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+    const date = String(ctx.query?.date ?? '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return ctx.badRequest('date must be YYYY-MM-DD');
+    const destinationKey = String(restaurant.productionSettings?.destinationKey ?? 'default');
+    const allocations = await strapi.documents('api::production-allocation.production-allocation' as any).findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        operationalBusinessDate: { $eq: date },
+        productionDestinationKey: { $eq: destinationKey },
+      },
+      populate: {
+        customerOrder: { populate: { guest: true, preOrderItems: { populate: { menuItem: true, variant: true } } } },
+        posOrder: { populate: { orderItems: { populate: { menuItem: true, variant: true } } } },
+      },
+      sort: ['slotStartAt:asc', 'createdAt:asc'],
+      pagination: { pageSize: 10000 },
+    } as any);
+    return ctx.send({ data: allocations ?? [], productionSettings: restaurant.productionSettings ?? null });
+  },
+
+  async updateProductionAllocationStatus(ctx: any) {
+    // Production status changes are an order-edit/kitchen operation. Use the
+    // existing default permission so enrolled POS devices do not receive a
+    // 403 merely because they predate the production-board feature.
+    if (!requireCashierPermission(ctx, 'orders.edit')) return;
+    const restaurant = await assertPosEnabled(ctx, strapi);
+    if (!restaurant) return;
+    const nextStatus = String(ctx.request.body?.status ?? '').trim();
+    const allowed = ['planned', 'preparing', 'partially_prepared', 'prepared', 'ready', 'cancelled'];
+    if (!allowed.includes(nextStatus)) return ctx.badRequest('Invalid production status');
+    const allocation: any = await strapi.documents('api::production-allocation.production-allocation' as any).findOne({
+      documentId: ctx.params.id,
+      populate: { restaurant: { fields: ['documentId'] } },
+    });
+    if (!allocation) return ctx.notFound('Production allocation not found');
+    if (allocation.restaurant?.documentId !== restaurant.documentId) return ctx.forbidden();
+    const updated = await strapi.documents('api::production-allocation.production-allocation' as any).update({
+      documentId: ctx.params.id,
+      data: { status: nextStatus, ...(nextStatus === 'ready' || nextStatus === 'prepared' ? { preparedAt: new Date().toISOString() } : {}) } as any,
+    });
+    const io = (strapi as any).io;
+    if (io) io.emit('production:changed', { allocationDocumentId: ctx.params.id });
+    return ctx.send({ data: updated });
   },
 
   // POST /pos/orders

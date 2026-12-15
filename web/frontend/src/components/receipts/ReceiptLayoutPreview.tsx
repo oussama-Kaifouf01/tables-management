@@ -19,9 +19,9 @@ type ReceiptLayoutPreviewProps = {
 }
 
 const DEFAULT_LAYOUTS: ReceiptLayoutDefinition[] = [
-  { id: 'compact-kitchen', name: 'Compact kitchen ticket', paperWidthMm: 40, renderer: 'native-v1', template: 'large_text_compact_prices', config: { contentWidthPx: 264, fontSizePx: 20, lineHeightPx: 23, paddingPx: 8, ruleThicknessPx: 2, showLogo: true } },
-  { id: 'customer-detail', name: 'Customer detail', paperWidthMm: 40, renderer: 'native-v1', template: 'classic', config: { contentWidthPx: 264, fontSizePx: 20, lineHeightPx: 23, paddingPx: 8, ruleThicknessPx: 2, showLogo: true } },
-  { id: 'large-text-compact', name: 'Large text compact', paperWidthMm: 40, renderer: 'native-v1', template: 'large_text', config: { contentWidthPx: 264, fontSizePx: 23, lineHeightPx: 26, paddingPx: 8, ruleThicknessPx: 2, showLogo: true } },
+  { id: 'compact-kitchen', name: 'Compact kitchen ticket', paperWidthMm: 58, renderer: 'native-v1', template: 'large_text_compact_prices', config: { contentWidthPx: 384, fontSizePx: 20, lineHeightPx: 23, paddingPx: 8, ruleThicknessPx: 2, showLogo: true } },
+  { id: 'customer-detail', name: 'Customer detail', paperWidthMm: 58, renderer: 'native-v1', template: 'classic', config: { contentWidthPx: 384, fontSizePx: 20, lineHeightPx: 23, paddingPx: 8, ruleThicknessPx: 2, showLogo: true } },
+  { id: 'large-text-compact', name: 'Large text compact', paperWidthMm: 58, renderer: 'native-v1', template: 'large_text', config: { contentWidthPx: 384, fontSizePx: 23, lineHeightPx: 26, paddingPx: 8, ruleThicknessPx: 2, showLogo: true } },
 ]
 
 const money = (amount: number, currency: string) => {

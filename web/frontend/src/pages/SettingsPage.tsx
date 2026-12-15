@@ -1133,6 +1133,10 @@ export function PrinterSetupCard({ restaurant, receiver = false }: { restaurant:
   const [discovering, setDiscovering] = useState(false)
   const [discoveredPrinters, setDiscoveredPrinters] = useState<Array<{ host: string; port: number }>>([])
 
+  useEffect(() => {
+    if (receiver && method === 'network' && receiptWidth !== '80mm') setReceiptWidth('80mm')
+  }, [receiver, method, receiptWidth, setReceiptWidth])
+
   const refreshCapabilities = () => {
     setCapabilities(detectPrinterCapabilities())
     toast.success(translateUi("Printer capabilities refreshed"))
@@ -1320,7 +1324,7 @@ export function PrinterSetupCard({ restaurant, receiver = false }: { restaurant:
         <div className="grid gap-3 md:grid-cols-2">
           <label className="space-y-1.5">
             <span className="text-sm font-medium text-[var(--color-text-secondary)]">{translateUi("Receipt width")}</span>
-            {receiver ? <div className="flex gap-2">{(['80mm', '58mm'] as const).map(value => <Button key={value} size="lg" variant={receiptWidth === value ? 'primary' : 'secondary'} onClick={() => setReceiptWidth(value)}>{value}</Button>)}</div> : <select
+            {receiver ? <div className="flex gap-2">{(method === 'network' ? ['80mm'] as const : ['58mm'] as const).map(value => <Button key={value} size="lg" variant={receiptWidth === value ? 'primary' : 'secondary'} onClick={() => setReceiptWidth(value)}>{value}</Button>)}</div> : <select
               value={receiptWidth}
               onChange={(e) => setReceiptWidth(e.target.value as POSReceiptWidth)}
               className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--color-border-default)] bg-[var(--color-bg-elevated)] px-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-accent-amber)]"

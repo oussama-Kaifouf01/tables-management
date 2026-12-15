@@ -21,6 +21,7 @@ import {
 } from '../../../services/stripeConnect';
 import { processStripeWebhookEvent } from '../../../services/stripeWebhook';
 import { publishOrderCreated } from '../../customer-order/content-types/customer-order/lifecycles';
+import { getProductionAvailability, persistProductionAllocations, planProductionAllocations } from '../../../services/productionAllocator';
 import { geocodeDeliveryAddress } from '../../../services/deliveryAddressValidation';
 import { formatDeliveryStreetAlternative, matchDeliveryStreetRegistry, resolveDeliveryLocality } from '../../../services/deliveryStreetRegistry';
 import { findDeliveryZone, getDeliveryZones, normalizeDeliveryZoneText } from '../../../utils/deliveryZones';
@@ -1802,6 +1803,13 @@ class OrderSlotCapacityConflict extends Error {
   }
 }
 
+class ProductionCapacityConflict extends Error {
+  constructor() {
+    super('The requested production capacity is no longer available. Please choose another time.');
+    this.name = 'ProductionCapacityConflict';
+  }
+}
+
 export default {
   async getPublicStatus(ctx: any) {
     const strapiInstance = strapi as any;
@@ -2468,7 +2476,7 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'asapAvailabilityMode', 'asapManualUntil', 'timezoneId'],
+        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'asapAvailabilityMode', 'asapManualUntil', 'timezoneId', 'productionSettings'],
         populate: { bookingPageConfig: true },
       });
     const restaurant = restaurants?.[0];
@@ -2485,6 +2493,10 @@ export default {
     );
     const fulfillmentMethodKey: OrderFulfillmentMethod = schedule === 'delivery' ? 'delivery' : 'pickup';
     const slotConfig = getOrderSlotConfig(restaurant.bookingPageConfig);
+    const productionCapacityEnabled = restaurant.productionSettings?.enabled === true;
+    const productionAvailability = productionCapacityEnabled
+      ? await getProductionAvailability(strapiInstance, restaurant, { date: String(date) })
+      : null;
     const effectiveAsap = getEffectiveAsapAvailability(restaurant, openingHours, undefined, schedule);
 
     const [yr, mo, dy] = (date as string).split('-').map(Number);
@@ -2505,6 +2517,8 @@ export default {
           slotCapacityEnabled: slotConfig.enabled,
           slotIntervalMinutes: slotConfig.enabled ? slotConfig.intervalMinutes : null,
           slotCapacity: slotConfig.enabled ? slotConfig.capacity : null,
+          productionCapacityEnabled,
+          productionAvailability,
           asapAvailable: !slotConfig.enabled && effectiveAsap.acceptAsapOrders && date === today,
           asapSlot: !slotConfig.enabled && effectiveAsap.acceptAsapOrders && date === today ? 'ASAP' : null,
           asapAvailabilityMode: effectiveAsap.asapAvailabilityMode,
@@ -2571,6 +2585,8 @@ export default {
         slotCapacityEnabled: slotConfig.enabled,
         slotIntervalMinutes: slotConfig.enabled ? slotConfig.intervalMinutes : null,
         slotCapacity: slotConfig.enabled ? slotConfig.capacity : null,
+        productionCapacityEnabled,
+        productionAvailability,
         asapAvailable: !!asapSlot,
         asapSlot,
         asapAvailabilityMode: effectiveAsap.asapAvailabilityMode,
@@ -3089,6 +3105,9 @@ export default {
     const guestEmail = guestObj?.email ?? (body.guestEmail as string | undefined);
 
     const inputSource = (body.source as string) || 'website';
+    const clientRequestId = typeof body.clientRequestId === 'string' && body.clientRequestId.trim()
+      ? body.clientRequestId.trim().slice(0, 160)
+      : null;
     const acceptedTerms = body.acceptedTerms as boolean | undefined;
     const tableDocumentIds = body.tableDocumentIds as string | undefined;
     const routeForcedKind =
@@ -3220,6 +3239,13 @@ export default {
     if (!restaurant) {
       await notifyOrderRequestFailed('Restaurant not found.', { status: 404 });
       return ctx.notFound('Restaurant not found.');
+    }
+    if (clientRequestId) {
+      const existingByRequest = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+        filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, clientRequestId: { $eq: clientRequestId } },
+        pagination: { pageSize: 1 },
+      });
+      if (existingByRequest?.[0]) return ctx.send({ data: existingByRequest[0], idempotentReplay: true });
     }
     const revolutConfig = getRestaurantRevolutConfig(restaurant);
     const stripeConfig = getRestaurantStripeConfig(restaurant);
@@ -3477,6 +3503,16 @@ export default {
       if (optionValidationError) {
         return badOrderRequest(optionValidationError, { preOrderItems });
       }
+      let productionPlan = restaurant.productionSettings?.enabled === true
+        ? await planProductionAllocations(strapiInstance, restaurant, { date, time, items: preOrderItems, asap: isAsapCollectionOrder })
+        : null;
+      if (productionPlan && !productionPlan.feasible) {
+        return ctx.conflict({
+          error: 'production_capacity_unavailable',
+          message: 'The requested production time is no longer available.',
+          requiredCapacity: productionPlan.requiredCapacity,
+        });
+      }
       const hasWeightedItems = preOrderItems.some((item: any) => item.weightGrams != null);
       if (hasWeightedItems) {
         paymentMethod = 'pay_on_arrival';
@@ -3558,6 +3594,10 @@ export default {
       let paymentCheckoutToken: string | null = null;
       try {
         const persistOrderRecords = async () => {
+          if (restaurant.productionSettings?.enabled === true) {
+            productionPlan = await planProductionAllocations(strapiInstance, restaurant, { date, time, items: preOrderItems, asap: isAsapCollectionOrder });
+            if (productionPlan && !productionPlan.feasible) throw new ProductionCapacityConflict();
+          }
           if (orderSlotConfig.enabled) {
             const slotOpeningHours = relevantOpeningHours.filter(
               (openingHour: any) => !openingHour.special && openingHour.day === dayOfWeek,
@@ -3595,6 +3635,7 @@ export default {
           order = await strapiInstance.documents('api::customer-order.customer-order').create({
             data: {
               bookosId,
+              clientRequestId,
               restaurant: restaurant.documentId,
               openingHour: matchingOH?.documentId ?? null,
               date,
@@ -3661,6 +3702,10 @@ export default {
             });
           }
 
+          if (productionPlan?.feasible) {
+            await persistProductionAllocations(strapiInstance, restaurant, order, productionPlan);
+          }
+
           try {
             await upsertCustomerProfileForOrder(strapiInstance, restaurant.documentId, order, {
               guestName,
@@ -3676,7 +3721,7 @@ export default {
           }
         };
 
-        if (orderSlotConfig.enabled) {
+        if (orderSlotConfig.enabled || restaurant.productionSettings?.enabled === true) {
           const restaurantRecord = await strapiInstance.db.query('api::restaurant.restaurant').findOne({
             where: { documentId: restaurant.documentId },
             select: ['id'],
@@ -3701,6 +3746,9 @@ export default {
         }
       } catch (err: any) {
         if (err instanceof OrderSlotCapacityConflict) {
+          return ctx.conflict(err.message);
+        }
+        if (err instanceof ProductionCapacityConflict) {
           return ctx.conflict(err.message);
         }
         await notifyOrderRequestFailed('Order persistence failed.', {

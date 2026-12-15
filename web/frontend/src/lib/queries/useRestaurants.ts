@@ -35,6 +35,19 @@ export interface Restaurant {
   featureCustomerPage?: boolean
   featurePOS?: boolean
   posMode?: POSMode
+  productionSettings?: {
+    enabled?: boolean
+    destinationKey?: string
+    intervalMinutes?: number
+    capacityPerSlot?: number
+    startTime?: string
+    endTime?: string
+    preparationMinutes?: number
+    packagingMinutes?: number
+    allowOverbooking?: boolean
+    itemWeights?: Record<string, number>
+    variantWeights?: Record<string, number>
+  } | null
   posNumberingEnabled?: boolean
   posNumberingMode?: 'shared' | 'per_terminal'
   acceptAsapOrders?: boolean

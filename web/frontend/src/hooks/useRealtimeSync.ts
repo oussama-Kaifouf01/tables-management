@@ -38,6 +38,7 @@ export function useRealtimeSync() {
         }
       }
       qc.invalidateQueries({ queryKey: ['floorPlanLayouts'] })
+      qc.invalidateQueries({ queryKey: ['pos-production-board'] })
     }
 
     const onBookingNew = async (data: {
@@ -61,6 +62,7 @@ export function useRealtimeSync() {
         }
       }
       qc.invalidateQueries({ queryKey: ['floorPlanLayouts'] })
+      qc.invalidateQueries({ queryKey: ['pos-production-board'] })
 
       // Bell badge
       addNotification(data)
@@ -80,6 +82,11 @@ export function useRealtimeSync() {
 
     socket.on('bookings:changed', onBookingsChanged)
     socket.on('booking:new', onBookingNew)
+    const onProductionChanged = () => {
+      qc.invalidateQueries({ queryKey: ['pos-production-board'] })
+      qc.invalidateQueries({ queryKey: ['pos-orders-sync'] })
+    }
+    socket.on('production:changed', onProductionChanged)
     const onReconnect = () => {
       void onBookingsChanged()
     }
@@ -88,6 +95,7 @@ export function useRealtimeSync() {
     return () => {
       socket.off('bookings:changed', onBookingsChanged)
       socket.off('booking:new', onBookingNew)
+      socket.off('production:changed', onProductionChanged)
       socket.io.off('reconnect', onReconnect)
     }
   }, [qc, addNotification])

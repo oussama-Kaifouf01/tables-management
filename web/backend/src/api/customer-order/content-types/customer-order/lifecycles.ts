@@ -154,6 +154,26 @@ function emitOrderNew(result: any) {
   })
 }
 
+async function releaseProductionAllocations(orderDocumentId: string | null | undefined) {
+  if (!orderDocumentId) return
+  try {
+    const allocations = await (strapi as any).documents('api::production-allocation.production-allocation').findMany({
+      filters: { customerOrder: { documentId: { $eq: orderDocumentId } }, status: { $notIn: ['cancelled', 'ready'] } },
+      fields: ['documentId'], pagination: { pageSize: 100 },
+    })
+    for (const allocation of allocations ?? []) {
+      await (strapi as any).documents('api::production-allocation.production-allocation').update({
+        documentId: allocation.documentId,
+        data: { status: 'cancelled' },
+      })
+    }
+    const io = (strapi as any).io
+    if (io) io.emit('production:changed', { orderDocumentId })
+  } catch (error: any) {
+    ;(strapi as any).log.warn(`Production allocation release failed for ${orderDocumentId}: ${error?.message ?? error}`)
+  }
+}
+
 async function getOrderNotificationSnapshot(documentId: string) {
   try {
     return await (strapi as any).documents('api::customer-order.customer-order').findOne({
@@ -658,6 +678,9 @@ export default {
   },
 
   async afterCreate(event: any) {
+    // Production-board clients use the database-backed allocation endpoint and
+    // must refresh even when notification publishing is intentionally skipped.
+    emitOrdersChanged(event.result)
     if (
       event.result?.metadata?.slotCapacityManaged === true ||
       event.params?.data?.metadata?.slotCapacityManaged === true
@@ -687,6 +710,9 @@ export default {
 
     const newStatus = event.result?.status
     const prevStatus = event.state?.previousStatus
+    if (newStatus === 'canceled' && prevStatus !== 'canceled') {
+      await releaseProductionAllocations(event.result?.documentId)
+    }
     if (newStatus && prevStatus && newStatus !== prevStatus) {
       await notifyOrderStatusChanged(event.result, prevStatus)
       if (prevStatus === 'request' && newStatus === 'approved') {

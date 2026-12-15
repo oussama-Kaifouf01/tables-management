@@ -24,6 +24,11 @@
       "min": 1,
       "description": "Optional estimated grams per piece for sold-by-weight items when customers order by piece count."
     },
+    "productionWeight": {
+      "type": "decimal",
+      "min": 0,
+      "description": "Shared production-capacity units consumed by one item."
+    },
     "minimumWeightGrams": {
       "type": "integer",
       "min": 1,

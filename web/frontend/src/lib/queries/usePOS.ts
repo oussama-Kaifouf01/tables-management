@@ -580,6 +580,26 @@ export function usePOSOrders(date?: string, options?: { refetchInterval?: number
   }
 }
 
+export function usePOSProductionBoard(date?: string, options?: { refetchInterval?: number }) {
+  const restaurantId = useAppStore((s) => s.restaurantId)
+  const isOnline = useNetworkStore((s) => s.isOnline)
+  return useQuery({
+    queryKey: ['pos-production-board', restaurantId, date],
+    queryFn: () => strapiGet<any[]>('/api/pos/production-board', { date }),
+    enabled: !!restaurantId && !!date && isOnline,
+    refetchInterval: options?.refetchInterval ?? 15_000,
+    staleTime: 5_000,
+  })
+}
+
+export function useUpdateProductionAllocationStatus() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ documentId, status }: { documentId: string; status: string }) => strapiPatch(`/api/pos/production-allocations/${documentId}/status`, { status }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['pos-production-board'] }),
+  })
+}
+
 export function usePOSOrder(documentId: string | null) {
   const order = useLiveQuery(
     () => (documentId ? db.posOrders.get(documentId) : Promise.resolve(undefined)),

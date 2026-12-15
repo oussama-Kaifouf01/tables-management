@@ -14,6 +14,7 @@ import { POSAccessEditor } from '@/components/pos/POSAccessEditor'
 import type { POSDevice } from '@/lib/queries/usePOSDevices'
 import { useMenuItems } from '@/lib/queries/usePOS'
 import type { MenuItem } from '@/lib/types/pos'
+import { useMyRestaurant, useUpdateRestaurant } from '@/lib/queries/useRestaurants'
 
 type PortalTab = 'systems' | 'reports'
 const typeLabel = (type: string) => type === 'standalone' ? 'Standalone counter' : type === 'integrated' ? 'With tables' : type === 'slot_driven' ? 'Slot driven' : type === 'order_receiver' ? 'Order receiver' : 'Hybrid'
@@ -54,6 +55,9 @@ export default function POSManagementPage() {
   const devicesQuery = usePOSDevices()
   const menuItemsQuery = useMenuItems()
   const menuItems = menuItemsQuery.data?.data ?? []
+  const restaurantQuery = useMyRestaurant()
+  const updateRestaurant = useUpdateRestaurant()
+  const productionSettings = restaurantQuery.data?.data?.[0]?.productionSettings ?? {}
   const createPOS = useCreatePOSDevice()
   const linkPOS = useLinkPOSDevice()
   const unlinkPOS = useRevokePOSDevice()
@@ -95,9 +99,16 @@ export default function POSManagementPage() {
     onError: (error) => toast.error(error.message),
   })
 
+  const saveProductionSettings = (patch: Record<string, unknown>) => {
+    const restaurant = restaurantQuery.data?.data?.[0]
+    if (!restaurant) return
+    updateRestaurant.mutate({ documentId: restaurant.documentId, productionSettings: { ...productionSettings, ...patch } })
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader title={translateUi("POS management")} description={translateUi("Create POS systems first, then assign each one to a physical terminal. Sales are handled only in terminal.html.")} actions={<Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" /> {" "}{translateUi("Create POS")}</Button>} />
+      <Card><CardHeader><CardTitle>{translateUi("Shared production capacity")}</CardTitle><CardDescription>{translateUi("One production capacity shared by cashier POS terminals and SheAnswers orders. Leave disabled for standard restaurants.")}</CardDescription></CardHeader><CardContent className="space-y-3"><label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={productionSettings.enabled === true} onChange={(e) => saveProductionSettings({ enabled: e.target.checked })} />{translateUi("Enable shared production scheduling")}</label>{productionSettings.enabled === true && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><label className="text-xs">{translateUi("Destination") }<input value={productionSettings.destinationKey ?? 'default'} onChange={(e) => saveProductionSettings({ destinationKey: e.target.value })} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="text-xs">{translateUi("Minutes per slot") }<input type="number" min="5" value={productionSettings.intervalMinutes ?? 15} onChange={(e) => saveProductionSettings({ intervalMinutes: Math.max(5, Number(e.target.value) || 15) })} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="text-xs">{translateUi("Capacity per slot") }<input type="number" min="0.01" step="0.25" value={productionSettings.capacityPerSlot ?? 5} onChange={(e) => saveProductionSettings({ capacityPerSlot: Math.max(0.01, Number(e.target.value) || 5) })} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="text-xs">{translateUi("Start time") }<input type="time" value={productionSettings.startTime ?? '09:00'} onChange={(e) => saveProductionSettings({ startTime: e.target.value })} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="text-xs">{translateUi("End time") }<input type="time" value={productionSettings.endTime ?? '23:00'} onChange={(e) => saveProductionSettings({ endTime: e.target.value })} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="text-xs">{translateUi("Preparation minutes") }<input type="number" min="0" value={productionSettings.preparationMinutes ?? 0} onChange={(e) => saveProductionSettings({ preparationMinutes: Math.max(0, Number(e.target.value) || 0) })} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="text-xs">{translateUi("Packaging minutes") }<input type="number" min="0" value={productionSettings.packagingMinutes ?? 0} onChange={(e) => saveProductionSettings({ packagingMinutes: Math.max(0, Number(e.target.value) || 0) })} className="mt-1 w-full rounded border bg-[var(--color-bg-elevated)] p-2" /></label><label className="flex items-center gap-3 text-xs"><input type="checkbox" checked={productionSettings.allowOverbooking === true} onChange={(e) => saveProductionSettings({ allowOverbooking: e.target.checked })} />{translateUi("Allow overbooking")}</label></div>}</CardContent></Card>
       <div className="flex gap-1 border-b border-[var(--color-border-subtle)] pb-3">
         <Button variant={tab === 'systems' && !showTrash ? 'primary' : 'secondary'} size="sm" onClick={() => { setTab('systems'); setShowTrash(false) }}><MonitorSmartphone className="h-4 w-4" /> {" "}{translateUi("POS systems")}</Button>
         <Button variant={tab === 'reports' ? 'primary' : 'secondary'} size="sm" onClick={() => setTab('reports')}><BarChart3 className="h-4 w-4" /> {" "}{translateUi("History, analytics & expenses")}</Button>
