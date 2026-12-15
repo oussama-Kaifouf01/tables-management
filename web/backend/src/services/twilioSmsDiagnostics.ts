@@ -201,9 +201,9 @@ function normalizeE164(value: unknown): string {
 }
 
 function notificationChannel(restaurant: any): 'whatsapp' | 'sms' {
-  if (restaurant?.notificationChannel === 'whatsapp') return 'whatsapp';
   const slug = String(restaurant?.slug ?? '').trim().toLowerCase();
-  return slug === 'altro-che-impasto' || slug === 'o-professore' || slug === 'malinbu' ? 'whatsapp' : 'sms';
+  if (restaurant?.notificationChannel === 'whatsapp') return 'whatsapp';
+  return slug === 'altro-che-impasto' || slug === 'o-professore' ? 'whatsapp' : 'sms';
 }
 
 function oneLineItems(order: any): string {
