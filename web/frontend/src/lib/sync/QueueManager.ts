@@ -226,6 +226,11 @@ export const queueManager = {
                     status: serverOrderStatus,
                     ...(serverOrderStatus === 'paid' && !order.closedAt ? { closedAt: new Date().toISOString() } : {}),
                   } : {}),
+                  ...((result as any)?.data?.orderNumber != null ? {
+                    orderNumber: (result as any).data.orderNumber,
+                    orderNumberDate: (result as any).data.orderNumberDate ?? null,
+                    orderLabel: (result as any).data.orderLabel ?? null,
+                  } : {}),
                 })
               }
             }

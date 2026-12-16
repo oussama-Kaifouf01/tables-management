@@ -1082,9 +1082,17 @@ export default {
 
     const newOrderStatus = totals.balance <= 0 ? 'paid' : 'partially_paid';
     const updateData: any = { status: newOrderStatus };
+    if (!order.orderNumber) {
+      const orderSession = order.daySessionId
+        ? await strapi.documents('api::pos-day-session.pos-day-session').findOne({ documentId: order.daySessionId })
+        : await latestDaySession(strapi, restaurant.documentId);
+      if (orderSession) {
+        Object.assign(updateData, await nextOrderNumber(strapi, restaurant, orderSession, { id: order.terminalId ?? terminal.id, prefix: terminal.prefix }));
+      }
+    }
     if (newOrderStatus === 'paid') updateData.closedAt = new Date().toISOString();
 
-    await strapi.documents('api::pos-order.pos-order').update({
+    const numberedOrder = await strapi.documents('api::pos-order.pos-order').update({
       documentId: orderDocumentId,
       data: updateData,
     });
@@ -1100,7 +1108,7 @@ export default {
     writeAuditLog(strapi, restaurant.documentId, 'PAYMENT_PROCESSED', 'pos-payment', payment.documentId, null, { amount, tenderType, orderStatus: newOrderStatus }, terminal.id ?? order.terminalId);
 
     ctx.status = 201;
-    return ctx.send({ data: { payment, orderStatus: newOrderStatus, totals } });
+    return ctx.send({ data: { payment, orderStatus: newOrderStatus, totals, orderNumber: numberedOrder?.orderNumber ?? null, orderNumberDate: numberedOrder?.orderNumberDate ?? null, orderLabel: numberedOrder?.orderLabel ?? null } });
   },
 
   // POST /pos/payments/:id/refund
