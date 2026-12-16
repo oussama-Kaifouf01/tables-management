@@ -134,7 +134,7 @@ export default function App() {
         cacheEnabled
         allowsBackForwardNavigationGestures={false}
         userAgent={`OrdevoPOS/1 Expo ${Platform.OS} ${Device.modelName ?? 'device'}`}
-        style={styles.webView}
+        style={[styles.webView, Platform.OS === 'android' && styles.androidWebView]}
       />
     </SafeAreaView>
   )
@@ -143,6 +143,7 @@ export default function App() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#101113' },
   webView: { flex: 1, backgroundColor: '#101113' },
+  androidWebView: { marginRight: 56 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32, backgroundColor: '#101113' },
   title: { color: '#f6f3ed', fontSize: 24, fontWeight: '700' },
   message: { color: '#aaa49a', fontSize: 16, textAlign: 'center', maxWidth: 520 },

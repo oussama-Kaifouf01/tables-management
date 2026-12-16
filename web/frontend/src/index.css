@@ -115,7 +115,7 @@ html {
 }
 
 html.pos-terminal-ui {
-  font-size: 18px;
+  font-size: 14px;
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -143,6 +143,21 @@ html.pos-terminal-ui *::after {
 
 html.pos-terminal-ui button {
   touch-action: manipulation;
+}
+
+html.pos-terminal-ui [data-pos-workspace] {
+  max-width: 100%;
+}
+
+html.pos-terminal-ui .pos-terminal-actions {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+html.pos-terminal-ui .pos-terminal-actions::-webkit-scrollbar {
+  display: none;
 }
 
 html.pos-terminal-ui body {

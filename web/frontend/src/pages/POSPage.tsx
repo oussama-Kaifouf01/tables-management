@@ -22,6 +22,7 @@ import { POSRemoteCommandWorker } from '@/components/pos/POSRemoteCommandWorker'
 import { hasPOSPermission } from '@/lib/pos/permissions'
 import { POSExpenseCreateModal } from '@/components/pos/POSExpenseCreateModal'
 import OrderReceiverPage from './OrderReceiverPage'
+import { getNativeShell } from '@/lib/nativeShell'
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>
@@ -52,6 +53,7 @@ type POSPageProps = {
 
 export default function POSPage({ shell = 'portal' }: POSPageProps) {
   useUiLanguage()
+  const nativeShell = getNativeShell()
 
   usePOSMenuSync()
   const fullscreenRootRef = useRef<HTMLDivElement>(null)
@@ -176,7 +178,7 @@ export default function POSPage({ shell = 'portal' }: POSPageProps) {
 
   const terminalHeaderActions = (
     <>
-      {!appInstalled && (
+      {!nativeShell && !appInstalled && (
         <Button variant="secondary" size="sm" onClick={installApp} aria-label={translateUi("Install Ordevo POS on this device")}>
           <Download className="h-4 w-4" />
           {translateUi("Install")}</Button>
