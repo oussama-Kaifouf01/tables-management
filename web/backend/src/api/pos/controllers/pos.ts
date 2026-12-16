@@ -222,7 +222,18 @@ async function nextOrderNumber(strapiInstance: any, restaurant: any, session: an
     },
     fields: ['orderNumber'], sort: ['orderNumber:desc'], pagination: { pageSize: 1 },
   });
-  const orderNumber = Number(recent?.[0]?.orderNumber ?? 0) + 1;
+  // External SheAnswers orders share the same visible sequence. Include their
+  // persisted numbers so a later manual submission cannot reuse one assigned
+  // while the draft was still open.
+  const externalOrders = await strapiInstance.documents('api::customer-order.customer-order').findMany({
+    filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, date: { $eq: date } },
+    fields: ['metadata'], pagination: { pageSize: 10000 },
+  });
+  const externalMax = (externalOrders ?? []).reduce((max: number, order: any) => {
+    const value = Number(order?.metadata?.posOrderNumber);
+    return Number.isInteger(value) && value > max ? value : max;
+  }, 0);
+  const orderNumber = Math.max(Number(recent?.[0]?.orderNumber ?? 0), externalMax) + 1;
   const prefix = perTerminal ? String(terminal.prefix ?? '').trim().toUpperCase() : '';
   return { orderNumber, orderNumberDate: date, orderLabel: `${prefix}${orderNumber}` };
 }
@@ -558,11 +569,12 @@ export default {
     for (const order of (externalOrders ?? []).slice().sort((a: any, b: any) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')))) {
       if (!order.time || order.status === 'canceled') continue;
       const metadata = order.metadata && typeof order.metadata === 'object' ? order.metadata : {};
-      if (!metadata.posOrderNumber) {
+      const existingNumber = Number(metadata.posOrderNumber);
+      if (!Number.isInteger(existingNumber) || existingNumber <= 0) {
         metadata.posOrderNumber = nextExternalNumber++;
         await strapi.documents('api::customer-order.customer-order' as any).update({ documentId: order.documentId, data: { metadata } });
         order.metadata = metadata;
-      } else nextExternalNumber = Math.max(nextExternalNumber, Number(metadata.posOrderNumber) + 1);
+      } else nextExternalNumber = Math.max(nextExternalNumber, existingNumber + 1);
     }
     const slotSettings = ctx.state.posDevice?.slotSettings ?? {};
     const itemWeights = slotSettings.itemWeights ?? {};
@@ -725,7 +737,6 @@ export default {
     }
 
     const bookosId = `pord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const sequence = await nextOrderNumber(strapi, restaurant, daySession, terminal);
     const order = await strapi.documents('api::pos-order.pos-order').create({
       data: {
         bookosId,
@@ -733,7 +744,11 @@ export default {
         covers: ctx.state.posDevice?.trackCovers === false ? null : (covers ? Number(covers) : null),
         notes: notes ?? null,
         openedAt,
-        ...sequence,
+        // Drafts do not consume a customer-facing number. A number is assigned
+        // atomically in the first submit/finalization path instead.
+        orderNumber: null,
+        orderNumberDate: null,
+        orderLabel: null,
         daySessionId: daySession.documentId,
         serviceMode,
         terminalId: terminal.id,
