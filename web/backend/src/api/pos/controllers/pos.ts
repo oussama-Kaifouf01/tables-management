@@ -550,6 +550,20 @@ export default {
       sort: ['time:asc', 'createdAt:asc'],
       pagination: { pageSize: 10000 },
     } as any);
+    const nativeOrders = await strapi.documents('api::pos-order.pos-order' as any).findMany({
+      filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, orderNumberDate: { $eq: date } },
+      fields: ['orderNumber'], sort: ['orderNumber:desc'], pagination: { pageSize: 1 },
+    } as any);
+    let nextExternalNumber = Number(nativeOrders?.[0]?.orderNumber ?? 0) + 1;
+    for (const order of (externalOrders ?? []).slice().sort((a: any, b: any) => String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')))) {
+      if (!order.time || order.status === 'canceled') continue;
+      const metadata = order.metadata && typeof order.metadata === 'object' ? order.metadata : {};
+      if (!metadata.posOrderNumber) {
+        metadata.posOrderNumber = nextExternalNumber++;
+        await strapi.documents('api::customer-order.customer-order' as any).update({ documentId: order.documentId, data: { metadata } });
+        order.metadata = metadata;
+      } else nextExternalNumber = Math.max(nextExternalNumber, Number(metadata.posOrderNumber) + 1);
+    }
     const slotSettings = ctx.state.posDevice?.slotSettings ?? {};
     const itemWeights = slotSettings.itemWeights ?? {};
     const variantWeights = slotSettings.variantWeights ?? {};
@@ -577,7 +591,7 @@ export default {
         return {
           documentId: `external-${order.documentId}`,
           restaurant: { documentId: restaurant.documentId },
-          customerOrder: order,
+          customerOrder: { ...order, documentId: String(order.metadata?.posOrderNumber ?? order.documentId) },
           productionDestinationKey: destinationKey,
           operationalBusinessDate: date,
           slotKey: `${date}|${time}`,
