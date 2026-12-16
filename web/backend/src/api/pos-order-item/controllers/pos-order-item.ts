@@ -1,4 +1,5 @@
 import { factories } from '@strapi/strapi';
+import crypto from 'node:crypto';
 import { effectiveMenuItemBasePrice } from '../../../utils/menuItemPromotion';
 import { buildEndOfDayReport } from '../../../utils/posReports';
 import { getProductionSettings, productionWeight } from '../../../services/productionAllocator';
@@ -99,6 +100,52 @@ async function weightedSlotUsage(strapiInstance: any, order: any, settings: any)
     .reduce((sum: number, item: any) => sum + configuredCapacityWeight(settings, item.menuItem?.documentId, item.variant?.documentId) * Math.max(1, Number(item.quantity) || 1), 0), 0);
 }
 
+function slotDateTime(value: string) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+function slotKeyFor(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.toISOString().slice(0, 10)}|${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+async function findSplitPlan(strapiInstance: any, order: any, settings: any, weight: number, quantity: number) {
+  if (!order?.slotKey || settings?.capacityMode !== 'weighted_items' || settings?.allowOverbooking === true) return null;
+  const capacity = (key: string) => Math.max(0, Number(settings.capacityOverrides?.[key] ?? settings.defaultCapacity) || 0);
+  const interval = Math.max(1, Number(settings.intervalMinutes) || 15);
+  const start = slotDateTime(order.slotStartAt);
+  const end = slotDateTime(order.slotEndAt);
+  if (!start || !end || end <= start || weight <= 0) return null;
+
+  const parts: { order: any; quantity: number; slotKey: string; slotStartAt: string; slotEndAt: string; slotLabel: string }[] = [];
+  let remaining = quantity;
+  let cursor = start;
+  for (let index = 0; remaining > 0 && index < 96; index += 1) {
+    const slotStart = new Date(cursor);
+    const slotEnd = new Date(slotStart.getTime() + interval * 60_000);
+    const key = index === 0 ? String(order.slotKey) : slotKeyFor(slotStart);
+    const slotOrder = index === 0 ? order : { ...order, slotKey: key };
+    const used = await weightedSlotUsage(strapiInstance, slotOrder, settings);
+    const availableUnits = Math.max(0, capacity(key) - used);
+    const availableQuantity = Math.floor((availableUnits + 0.0001) / weight);
+    const partQuantity = Math.min(remaining, availableQuantity);
+    if (partQuantity > 0) {
+      parts.push({
+        order: index === 0 ? order : null,
+        quantity: partQuantity,
+        slotKey: key,
+        slotStartAt: slotStart.toISOString(),
+        slotEndAt: slotEnd.toISOString(),
+        slotLabel: slotStart.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
+      remaining -= partQuantity;
+    }
+    cursor = slotEnd;
+  }
+  return remaining > 0 || parts.length <= 1 ? null : parts;
+}
+
 export default factories.createCoreController('api::pos-order-item.pos-order-item', ({ strapi }) => ({
   async create(ctx) {
     if (ctx.state.posDevice && Array.isArray(ctx.state.posDevice.cashierPermissions) && !ctx.state.posDevice.cashierPermissions.includes('orders.edit')) return ctx.forbidden('This POS cannot edit orders.');
@@ -181,12 +228,6 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       if (unitWeight * requestedQuantity > available + 0.0001) return ctx.conflict(`This production slot only has ${Math.max(0, available)} capacity units left.`);
     }
     const slotSettings = ctx.state.posDevice?.slotSettings ?? {};
-    if (order.slotKey && ctx.state.posDevice?.posType === 'slot_driven' && slotSettings.capacityMode === 'weighted_items' && slotSettings.allowOverbooking !== true) {
-      const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[order.slotKey] ?? slotSettings.defaultCapacity) || 0);
-      const used = await weightedSlotUsage(strapi, order, slotSettings);
-      const added = configuredCapacityWeight(slotSettings, menuItemDocumentId, variantDocumentId) * requestedQuantity;
-      if (used + added > capacity + 0.0001) return ctx.conflict(`This slot only has ${Math.max(0, capacity - used)} ${String(slotSettings.capacityUnitLabel || 'units')} left.`);
-    }
 
     let resolvedOptions: any[] | null = null;
     try { resolvedOptions = await resolveSelectedOptions(strapi, data.modifiers, menuItem, order.restaurant.documentId); }
@@ -222,6 +263,23 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       : baseWithVariant + modifierTotal;
     const taxRate = TAX_CLASS_RATE[menuItem.taxClass ?? 'standard'] ?? TAX_CLASS_RATE.standard;
 
+    const capacityWeight = configuredCapacityWeight(slotSettings, menuItemDocumentId, variantDocumentId);
+    const splitPlan = order.slotKey && ctx.state.posDevice?.posType === 'slot_driven'
+      ? await findSplitPlan(strapi, order, slotSettings, capacityWeight, requestedQuantity)
+      : null;
+    if (order.slotKey && ctx.state.posDevice?.posType === 'slot_driven' && slotSettings.capacityMode === 'weighted_items' && !slotSettings.allowOverbooking && !splitPlan) {
+      const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[order.slotKey] ?? slotSettings.defaultCapacity) || 0);
+      const used = await weightedSlotUsage(strapi, order, slotSettings);
+      const added = capacityWeight * requestedQuantity;
+      if (used + added > capacity + 0.0001) return ctx.conflict(`This slot only has ${Math.max(0, capacity - used)} ${String(slotSettings.capacityUnitLabel || 'units')} left and no later slot has enough capacity.`);
+    }
+
+    const parts = splitPlan ?? [{ order, quantity: requestedQuantity, slotKey: order.slotKey, slotStartAt: order.slotStartAt, slotEndAt: order.slotEndAt, slotLabel: order.slotLabel }];
+    const splitGroupId = splitPlan ? `split-${crypto.randomUUID()}` : null;
+    if (splitGroupId) {
+      await strapi.documents('api::pos-order.pos-order').update({ documentId: orderDocumentId, data: { splitGroupId, splitPartNumber: 1, splitPartCount: parts.length } as any });
+    }
+
     ctx.request.body = {
       ...body,
       data: {
@@ -231,7 +289,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
         order: orderDocumentId,
         menuItem: menuItemDocumentId,
         variant: variantDocumentId ?? null,
-        quantity: requestedQuantity,
+        quantity: parts[0].quantity,
         weightGrams: weightGrams ?? null,
         weightIsEstimate: menuItem.soldByWeight === true ? data.weightIsEstimate !== false : false,
         unitPrice,
@@ -241,8 +299,30 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     };
 
     const result = await super.create(ctx);
+    const createdItems: any[] = [result?.data ?? result];
+    const splitOrderIds = [orderDocumentId];
+    if (splitPlan) {
+      for (let index = 1; index < parts.length; index += 1) {
+        const part = parts[index];
+        const child = await strapi.documents('api::pos-order.pos-order').create({ data: {
+          bookosId: `pord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          status: 'open', covers: order.covers, notes: order.notes ?? null, openedAt: order.openedAt,
+          orderNumber: null, orderNumberDate: null, orderLabel: null, daySessionId: order.daySessionId,
+          serviceMode: order.serviceMode, terminalId: order.terminalId, terminalName: order.terminalName,
+          staffId: order.staffId, staffName: order.staffName, slotKey: part.slotKey, slotStartAt: part.slotStartAt,
+          slotEndAt: part.slotEndAt, slotLabel: part.slotLabel, restaurant: order.restaurant.documentId,
+          table: order.table?.documentId ?? null, booking: order.booking?.documentId ?? null,
+          splitGroupId, splitParentDocumentId: order.documentId, splitPartNumber: index + 1, splitPartCount: parts.length,
+        } as any });
+        splitOrderIds.push(child.documentId);
+        const childBody = { ...ctx.request.body, data: { ...ctx.request.body.data, order: child.documentId, quantity: part.quantity, clientRequestId: null } };
+        ctx.request.body = childBody;
+        const childResult = await super.create(ctx);
+        createdItems.push(childResult?.data ?? childResult);
+      }
+    }
     await refreshClosedDaySummary(strapi, order);
-    return result;
+    return splitPlan ? ctx.send({ data: createdItems[0], split: { groupId: splitGroupId, parts: parts.map((part, index) => ({ partNumber: index + 1, partCount: parts.length, quantity: part.quantity, slotKey: part.slotKey, orderDocumentId: splitOrderIds[index] })) } }) : result;
   },
 
   async update(ctx) {

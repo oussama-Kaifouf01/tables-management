@@ -141,6 +141,10 @@ export interface POSOrder {
   orderNumber?: number | null
   orderNumberDate?: string | null
   orderLabel?: string | null
+  splitGroupId?: string | null
+  splitParentDocumentId?: string | null
+  splitPartNumber?: number | null
+  splitPartCount?: number | null
   daySessionId?: string | null
   terminalId?: string | null
   terminalName?: string | null

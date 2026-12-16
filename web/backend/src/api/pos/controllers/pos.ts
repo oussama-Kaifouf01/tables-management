@@ -241,6 +241,17 @@ async function nextOrderNumber(strapiInstance: any, restaurant: any, session: an
   return { orderNumber, orderNumberDate: date, orderLabel: `${prefix}${orderNumber}` };
 }
 
+async function applyOrderSequenceToSplitGroup(strapiInstance: any, order: any, sequence: any) {
+  if (!order?.splitGroupId) return;
+  const group = await strapiInstance.documents('api::pos-order.pos-order').findMany({
+    filters: { splitGroupId: { $eq: order.splitGroupId } },
+    fields: ['documentId'], pagination: { pageSize: 100 },
+  });
+  for (const member of group ?? []) {
+    await strapiInstance.documents('api::pos-order.pos-order').update({ documentId: member.documentId, data: sequence });
+  }
+}
+
 function normalizeCouponCode(input: unknown) {
   return String(input ?? '').trim().replace(/\s+/g, '').toUpperCase();
 }
@@ -1098,6 +1109,11 @@ export default {
     const numberedOrder: any = await strapi.documents('api::pos-order.pos-order').update({
       documentId: orderDocumentId,
       data: updateData,
+    });
+    if (updateData.orderNumber != null) await applyOrderSequenceToSplitGroup(strapi, order, {
+      orderNumber: updateData.orderNumber,
+      orderNumberDate: updateData.orderNumberDate,
+      orderLabel: updateData.orderLabel,
     });
 
     if (order.daySessionId) {
