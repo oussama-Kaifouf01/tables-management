@@ -680,7 +680,6 @@ export function useCreatePOSOrder() {
       const openedAt = new Date().toISOString()
       const daySession = JSON.parse(localStorage.getItem('ordevo_pos_day_session') ?? 'null')
       if (!daySession?.documentId || daySession.status !== 'open') throw new Error(translateUi("Start the POS day before creating orders"))
-      const numbering = JSON.parse(localStorage.getItem('ordevo_pos_numbering') ?? '{"enabled":true,"mode":"shared"}')
       const orderNumberDate = daySession.date ?? openedAt.slice(0, 10)
       const localOrders = await db.posOrders.toArray()
       const terminal = enrolledTerminalIdentity()
@@ -691,10 +690,10 @@ export function useCreatePOSOrder() {
         const used = localOrders.filter((order) => order.terminalId === terminal.terminalId && order.slotKey === data.slotKey && order.status !== 'voided').length
         if (used >= capacity && settings.allowOverbooking !== true) throw new Error(translateUi("This time slot is full. Choose another slot."))
       }
-      const sequenceOrders = localOrders.filter((order) => order.daySessionId === daySession.documentId && (numbering.mode !== 'per_terminal' || order.terminalId === terminal.terminalId))
-      const orderNumber = numbering.enabled === false ? null : sequenceOrders.reduce((highest, order) => Math.max(highest, Number(order.orderNumber) || 0), 0) + 1
-      const device = JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null')
-      const orderLabel = orderNumber == null ? null : `${numbering.mode === 'per_terminal' ? (device?.sequencePrefix ?? '') : ''}${orderNumber}`
+      // Opening a draft must not reserve or display a customer-facing number.
+      // The backend assigns the shared sequence only when the order is submitted.
+      const orderNumber = null
+      const orderLabel = null
       const tableRecord = data.tableDocumentId ? await db.floorTables.get(data.tableDocumentId) : null
       const tempOrder: POSOrder = {
         id: -1,
