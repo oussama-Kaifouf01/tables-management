@@ -542,7 +542,6 @@ export default {
       filters: {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         date: { $eq: date },
-        status: { $notIn: ['canceled'] },
       },
       populate: {
         guest: true,
@@ -555,7 +554,7 @@ export default {
     const itemWeights = slotSettings.itemWeights ?? {};
     const variantWeights = slotSettings.variantWeights ?? {};
     const virtualAllocations = (externalOrders ?? [])
-      .filter((order: any) => order.time && !allocatedCustomerOrderIds.has(String(order.documentId)))
+      .filter((order: any) => order.time && order.status !== 'canceled' && !allocatedCustomerOrderIds.has(String(order.documentId)))
       .map((order: any) => {
         const time = String(order.time).slice(0, 5);
         const items = (order.preOrderItems ?? []).map((item: any) => {
