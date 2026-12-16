@@ -7,13 +7,33 @@
   "scripts": {
     "dev": "npm run build && electron dist/main.js",
     "build": "tsc -p tsconfig.json",
-    "start": "electron dist/main.js"
+    "start": "electron dist/main.js",
+    "dist": "npm run build && electron-builder --mac --linux",
+    "dist:mac": "npm run build && electron-builder --mac",
+    "dist:linux": "npm run build && electron-builder --linux"
   },
-  "dependencies": {
-    "electron": "^40.0.0"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@types/node": "^24.10.1",
+    "electron": "^40.0.0",
+    "electron-builder": "^26.0.12",
     "typescript": "~5.9.3"
+  },
+  "build": {
+    "appId": "com.ordevo.pos",
+    "productName": "Ordevo POS",
+    "asar": true,
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "target": ["dmg", "zip"],
+      "category": "public.app-category.business"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Office"
+    }
   }
 }
