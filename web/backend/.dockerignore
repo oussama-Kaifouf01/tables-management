@@ -1,0 +1,17 @@
+node_modules
+.cache
+.tmp
+dist
+build
+coverage
+test-results
+playwright-report
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.git
+.github
+Dockerfile*
+README*
