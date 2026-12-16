@@ -122,6 +122,10 @@ export default function App() {
           }
         }}
         setSupportMultipleWindows={false}
+        scalesPageToFit={false}
+        setBuiltInZoomControls={false}
+        setDisplayZoomControls={false}
+        textZoom={100}
         originWhitelist={[`${POS_ORIGIN}/*`]}
         sharedCookiesEnabled={false}
         thirdPartyCookiesEnabled={false}
