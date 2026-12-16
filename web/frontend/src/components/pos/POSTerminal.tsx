@@ -869,6 +869,15 @@ export function POSTerminal({
               setSelectedItemId(documentId)
             }
           },
+          onError: (error: any) => {
+            const message = String(error?.message ?? '')
+            if (/capacity|slot|full|available/i.test(message)) {
+              const label = activeOrder?.orderLabel ?? activeOrder?.orderNumber
+              toast.error(translateUi('This item cannot be added to this slot'), { description: `${label ? `#${label} · ` : ''}${message}` })
+              return
+            }
+            toast.error(message || translateUi('Could not add item'))
+          },
         },
       )
     },
