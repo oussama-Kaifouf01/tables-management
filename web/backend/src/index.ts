@@ -110,6 +110,8 @@ const POS_ACTIONS = [
   'getMenuOrder',
   'saveMenuOrder',
   'listOrders',
+  'productionBoard',
+  'updateProductionAllocationStatus',
   'createOrder',
   'getOrder',
   'getOrderTimeline',
