@@ -1073,7 +1073,7 @@ export function POSTerminal({
                 </p>
                 {activeOrder && (
                   <p className="text-sm font-bold text-[var(--color-accent-amber)]">
-                    {translateUi("Order #")}{order?.orderLabel ?? activeOrder.orderLabel ?? order?.orderNumber ?? activeOrder.orderNumber ?? translateUi("Pending")}
+                    {translateUi("Order #")}{order?.orderLabel ?? activeOrder.orderLabel ?? order?.orderNumber ?? activeOrder.orderNumber ?? (activeOrder.status === 'open' ? '_' : translateUi("Pending"))}
                   </p>
                 )}
               </div>
