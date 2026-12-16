@@ -1,6 +1,6 @@
 import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CalendarClock, Clock3, LockKeyhole, Plus, ShoppingBag } from 'lucide-react'
+import { CalendarClock, Clock3, LockKeyhole, Plus, ShoppingBag, Phone, Bell } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import { useCreatePOSOrder, usePOSOrders, usePOSProductionBoard, useUpdateProductionAllocationStatus } from '@/lib/queries/usePOS'
@@ -10,6 +10,8 @@ import { POSTerminal } from './POSTerminal'
 import { OrderHistoryDetail } from './POSReportsView'
 import { POSCheckoutModal } from './POSCheckoutModal'
 import { formatCapacity, slotOrderWeight, type SlotCapacitySettings } from '@/lib/pos/slotCapacity'
+import { useReceiverMutation } from '@/lib/queries/useOrderReceiver'
+import type { ReceiverOrder } from '@/lib/pos/receiver'
 
 type SlotSettings = SlotCapacitySettings & {
   intervalMinutes?: number
@@ -18,6 +20,7 @@ type SlotSettings = SlotCapacitySettings & {
   endTime?: string
   allowOverbooking?: boolean
   capacityOverrides?: Record<string, number>
+  externalOrderHandling?: 'automatic' | 'manual'
 }
 
 type Slot = { key: string; startAt: string; endAt: string; label: string; capacity: number }
@@ -76,12 +79,16 @@ export function POSSlotView({ headerActions }: { headerActions?: ReactNode }) {
   const money = useMemo(() => (amount: number) => formatPOSMoney(amount, currency), [currency])
   const createOrder = useCreatePOSOrder()
   const updateAllocationStatus = useUpdateProductionAllocationStatus()
+  const receiverMutation = useReceiverMutation()
+  const [reviewAllocationId, setReviewAllocationId] = useState<string | null>(null)
+  const autoAccepted = useRef(new Set<string>())
   const currentSlot = slots.find((slot) => new Date(slot.startAt).getTime() <= now && new Date(slot.endAt).getTime() > now)
   const selected = slots.find((slot) => slot.key === selectedKey) ?? slots[0]
   const ordersBySlot = useMemo(() => new Map(slots.map((slot) => [slot.key, orders.filter((order) => order.slotKey === slot.key && order.status !== 'voided')])), [orders, slots])
   const selectedOrders = selected ? ordersBySlot.get(selected.key) ?? [] : []
   const selectedAllocations = selected ? productionAllocations.filter((allocation) => allocation.slotKey === selected.key && allocation.status !== 'cancelled') : []
   const selectedAllocation = selectedAllocations.find((allocation) => allocation.documentId === selectedAllocationId) ?? null
+  const reviewAllocation = productionAllocations.find((allocation) => allocation.documentId === reviewAllocationId) ?? null
   const selectedOrder = selectedOrders.find((order) => order.documentId === selectedOrderId) ?? null
   const weightedCapacity = settings.capacityMode === 'weighted_items'
   const usedCapacity = weightedCapacity
@@ -101,6 +108,23 @@ export function POSSlotView({ headerActions }: { headerActions?: ReactNode }) {
     didAutoScroll.current = true
     window.requestAnimationFrame(() => target.scrollIntoView({ block: 'center', behavior: 'smooth' }))
   }, [currentSlot, selling])
+  useEffect(() => {
+    if (settings.externalOrderHandling === 'automatic') {
+      for (const allocation of productionAllocations) {
+        const order = allocation.customerOrder
+        if (!order || order.status !== 'request' || autoAccepted.current.has(order.documentId)) continue
+        autoAccepted.current.add(order.documentId)
+        receiverMutation.mutate({ order: { ...order, receiverNumber: Number(order.metadata?.receiverNumber ?? 0) } as ReceiverOrder, status: 'approved', readyDate: order.date, readyTime: order.time })
+      }
+      return
+    }
+    if (settings.externalOrderHandling !== 'manual') return
+    const pending = productionAllocations.find((allocation) => allocation.customerOrder?.status === 'request' && allocation.virtual !== true)
+    if (pending && !reviewAllocationId) {
+      setReviewAllocationId(pending.documentId)
+      try { const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.connect(gain); gain.connect(context.destination); oscillator.frequency.value = 880; gain.gain.value = 0.12; oscillator.start(); oscillator.stop(context.currentTime + 0.5) } catch { /* sound requires prior browser interaction */ }
+    }
+  }, [productionAllocations, reviewAllocationId, settings.externalOrderHandling, receiverMutation])
   const openNewOrder = async () => {
     if (!selected || selectedIsPast || (!remaining && !settings.allowOverbooking)) return
     const response: any = await createOrder.mutateAsync({ serviceMode: 'counter', slotKey: selected.key, slotStartAt: selected.startAt, slotEndAt: selected.endAt, slotLabel: selected.label })
@@ -131,5 +155,6 @@ export function POSSlotView({ headerActions }: { headerActions?: ReactNode }) {
       </div>}
     </main>
     {checkoutId && <POSCheckoutModal open onClose={() => setCheckoutId(null)} orderDocumentId={checkoutId} />}
+    {reviewAllocation?.customerOrder && <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4"><div className="w-full max-w-xl rounded-2xl border border-amber-400/50 bg-[var(--color-bg-surface)] p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-amber-400"><Bell className="mr-1 inline h-4 w-4" />{translateUi("New SheAnswers order")}</p><h2 className="mt-1 text-2xl font-black">{reviewAllocation.customerOrder.guest?.name ?? translateUi("Customer")}</h2><p className="mt-1 flex items-center gap-2 text-sm text-[var(--color-text-secondary)]"><Phone className="h-4 w-4" />{reviewAllocation.customerOrder.guest?.phone ?? translateUi("Phone unavailable")}</p></div><button type="button" className="text-2xl text-[var(--color-text-muted)]" onClick={() => setReviewAllocationId(null)} aria-label={translateUi("Close")}>×</button></div><div className="mt-4 grid gap-2 rounded-xl bg-[var(--color-bg-elevated)] p-3 text-sm"><p><b>{translateUi("Slot")}:</b> {reviewAllocation.customerOrder.date} · {reviewAllocation.customerOrder.time}</p><p><b>{translateUi("Order")}:</b> {(reviewAllocation.customerOrder.preOrderItems ?? []).map((item: any) => `${item.quantity}× ${item.menuItem?.name ?? translateUi("Item")}`).join(' · ')}</p><p className="text-lg font-bold"><b>{translateUi("Total")}:</b> {money(Number(reviewAllocation.customerOrder.total ?? reviewAllocation.customerOrder.subtotal ?? 0))}</p></div><div className="mt-5 flex gap-3"><Button className="flex-1" loading={receiverMutation.isPending} onClick={() => { const order = { ...reviewAllocation.customerOrder, receiverNumber: Number(reviewAllocation.customerOrder.metadata?.receiverNumber ?? 0) } as ReceiverOrder; receiverMutation.mutate({ order, status: 'approved', readyDate: order.date, readyTime: order.time }, { onSuccess: () => setReviewAllocationId(null) }) }}>{translateUi("Accept order")}</Button><Button variant="danger" disabled={receiverMutation.isPending} onClick={() => { const order = { ...reviewAllocation.customerOrder, receiverNumber: Number(reviewAllocation.customerOrder.metadata?.receiverNumber ?? 0) } as ReceiverOrder; receiverMutation.mutate({ order, status: 'canceled' }, { onSuccess: () => setReviewAllocationId(null) }) }}>{translateUi("Decline")}</Button></div></div></div>}
   </div>
 }
