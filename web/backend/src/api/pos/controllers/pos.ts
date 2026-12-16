@@ -217,7 +217,10 @@ async function nextOrderNumber(strapiInstance: any, restaurant: any, session: an
   const recent = await strapiInstance.documents('api::pos-order.pos-order').findMany({
     filters: {
       restaurant: { documentId: { $eq: restaurant.documentId } },
-      daySessionId: { $eq: session.documentId },
+      // Slot orders can be created offline and synchronized after their day
+      // session context changes. The persisted business date is the stable
+      // scope for the customer-facing sequence across every slot.
+      orderNumberDate: { $eq: date },
       ...(perTerminal && terminal.id ? { terminalId: { $eq: terminal.id } } : {}),
     },
     fields: ['orderNumber'], sort: ['orderNumber:desc'], pagination: { pageSize: 1 },
