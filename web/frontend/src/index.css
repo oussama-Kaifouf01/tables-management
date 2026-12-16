@@ -161,6 +161,32 @@ html.pos-terminal-ui :is(input, textarea) {
   -webkit-user-select: text;
 }
 
+/* The pairing page must fit completely inside short phone landscape screens. */
+@media (max-height: 480px) and (orientation: landscape) {
+  html.pos-terminal-ui .pos-pairing-screen > section {
+    padding: 0.5rem 0.75rem;
+  }
+
+  html.pos-terminal-ui .pos-pairing-screen fieldset {
+    margin-top: 0.15rem;
+  }
+
+  html.pos-terminal-ui .pos-pairing-screen fieldset button {
+    min-height: 2.75rem;
+    padding: 0.35rem 0.5rem;
+  }
+
+  html.pos-terminal-ui .pos-pairing-screen fieldset button svg {
+    height: 1rem;
+    width: 1rem;
+  }
+
+  html.pos-terminal-ui .pos-pairing-screen .font-mono {
+    font-size: 1.8rem;
+    line-height: 1;
+  }
+}
+
 body {
   margin: 0;
   font-family: var(--font-body);
