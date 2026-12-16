@@ -6,6 +6,7 @@ export type WebMessage =
   | { type: 'ordevo:bridge-ready' }
   | { type: 'ordevo:printer-print'; requestId: string; host: string; port: number; data: string; cut: boolean }
   | { type: 'ordevo:printer-discover'; requestId: string }
+  | { type: 'ordevo:printer-builtin'; requestId: string; data: string; width: number }
 
 export function parseWebMessage(value: string): WebMessage | null {
   try {
@@ -14,6 +15,7 @@ export function parseWebMessage(value: string): WebMessage | null {
     if (message.type === 'ordevo:logout' || message.type === 'ordevo:bridge-ready') return message
     if (message.type === 'ordevo:printer-print' && typeof message.requestId === 'string' && typeof message.host === 'string' && typeof message.data === 'string') return message
     if (message.type === 'ordevo:printer-discover' && typeof message.requestId === 'string') return message
+    if (message.type === 'ordevo:printer-builtin' && typeof message.requestId === 'string' && typeof message.data === 'string' && Number.isFinite(message.width)) return message
     if (message.type === 'ordevo:credentials' && typeof message.payload?.jwt === 'string') return message
     return null
   } catch {
@@ -53,6 +55,13 @@ export function bootstrapScript(deviceId: string, platform: 'android' | 'ios', c
           return new Promise(function (resolve, reject) {
             nativeRequests[requestId] = { resolve: resolve, reject: reject };
             window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ordevo:printer-discover', requestId: requestId }));
+          });
+        },
+        printBuiltinBitmap: function (data, width) {
+          var requestId = 'builtin-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+          return new Promise(function (resolve, reject) {
+            nativeRequests[requestId] = { resolve: resolve, reject: reject };
+            window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'ordevo:printer-builtin', requestId: requestId, data: data, width: width }));
           });
         }
       };

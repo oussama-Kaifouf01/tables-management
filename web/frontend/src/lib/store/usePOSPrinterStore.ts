@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type POSPrinterMethod = 'system' | 'network' | 'webusb' | 'webserial'
+export type POSPrinterMethod = 'system' | 'network' | 'webusb' | 'webserial' | 'builtin'
 export type POSReceiptWidth = '58mm' | '80mm'
 export type POSNetworkPrintMode = 'visual' | 'text'
 

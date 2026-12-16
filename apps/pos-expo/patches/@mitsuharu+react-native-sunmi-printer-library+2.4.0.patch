@@ -1,0 +1,211 @@
+diff --git a/node_modules/@mitsuharu/react-native-sunmi-printer-library/android/build.gradle b/node_modules/@mitsuharu/react-native-sunmi-printer-library/android/build.gradle
+index 88b1d2a..495693a 100644
+--- a/node_modules/@mitsuharu/react-native-sunmi-printer-library/android/build.gradle
++++ b/node_modules/@mitsuharu/react-native-sunmi-printer-library/android/build.gradle
+@@ -99,4 +99,5 @@ dependencies {
+ 
+   // https://mvnrepository.com/artifact/com.sunmi/printerlibrary
+   implementation "com.sunmi:printerlibrary:1.0.24"
++  implementation "com.google.zxing:core:3.5.3"
+ }
+diff --git a/node_modules/@mitsuharu/react-native-sunmi-printer-library/android/src/main/java/com/sunmiprinterlibrary/SunmiPrinterLibraryModule.kt b/node_modules/@mitsuharu/react-native-sunmi-printer-library/android/src/main/java/com/sunmiprinterlibrary/SunmiPrinterLibraryModule.kt
+index e026307..d64ae4d 100644
+--- a/node_modules/@mitsuharu/react-native-sunmi-printer-library/android/src/main/java/com/sunmiprinterlibrary/SunmiPrinterLibraryModule.kt
++++ b/node_modules/@mitsuharu/react-native-sunmi-printer-library/android/src/main/java/com/sunmiprinterlibrary/SunmiPrinterLibraryModule.kt
+@@ -2,6 +2,12 @@ package com.sunmiprinterlibrary
+ 
+ import android.graphics.Bitmap
+ import android.graphics.BitmapFactory
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.Paint
++import android.graphics.Rect
++import android.graphics.RectF
++import android.graphics.Typeface
+ import android.os.RemoteException
+ import android.util.Base64
+ import com.facebook.react.bridge.Arguments
+@@ -10,12 +16,20 @@ import com.facebook.react.bridge.ReactApplicationContext
+ import com.facebook.react.bridge.ReactContextBaseJavaModule
+ import com.facebook.react.bridge.ReactMethod
+ import com.facebook.react.bridge.ReadableArray
++import com.facebook.react.bridge.ReadableMap
+ import com.facebook.react.bridge.WritableMap
++import com.google.zxing.BarcodeFormat
++import com.google.zxing.EncodeHintType
++import com.google.zxing.MultiFormatWriter
++import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+ import com.sunmi.peripheral.printer.InnerPrinterCallback
+ import com.sunmi.peripheral.printer.InnerPrinterManager
+ import com.sunmi.peripheral.printer.InnerResultCallback
+ import com.sunmi.peripheral.printer.SunmiPrinterService
+ import com.sunmi.peripheral.printer.WoyouConsts
++import java.io.ByteArrayOutputStream
++import kotlin.math.max
++import kotlin.math.min
+ 
+ 
+ class SunmiPrinterLibraryModule(reactContext: ReactApplicationContext) :
+@@ -584,6 +598,162 @@ class SunmiPrinterLibraryModule(reactContext: ReactApplicationContext) :
+     }
+   }
+ 
++  /**
++   * Draws a backend/JS supplied scene directly with Android Canvas and sends
++   * the resulting Bitmap to Sunmi. No WebView, SVG capture or density scaling
++   * is involved. Coordinates and text sizes are physical printer dots.
++   */
++  @ReactMethod
++  fun printCanvasDocument(document: ReadableMap, promise: Promise) {
++    validatePrinterService(promise)
++    try {
++      val bitmap = renderCanvasDocument(document)
++      val callback = makeInnerResultCallback(promise, "native#printCanvasDocument is failed.")
++      printerService?.printBitmap(bitmap, callback)
++    } catch (e: Exception) {
++      promise.reject("CANVAS_PRINT_FAILED", "native#printCanvasDocument is failed. " + e.message, e)
++    }
++  }
++
++  /** Returns the same native bitmap as a PNG data URL for diagnostics/preview. */
++  @ReactMethod
++  fun renderCanvasDocument(document: ReadableMap, promise: Promise) {
++    try {
++      val bitmap = renderCanvasDocument(document)
++      val output = ByteArrayOutputStream()
++      bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
++      val encoded = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
++      promise.resolve("data:image/png;base64,$encoded")
++    } catch (e: Exception) {
++      promise.reject("CANVAS_RENDER_FAILED", "native#renderCanvasDocument is failed. " + e.message, e)
++    }
++  }
++
++  private fun renderCanvasDocument(document: ReadableMap): Bitmap {
++    val width = mapInt(document, "width", 384).coerceIn(1, 576)
++    val height = mapInt(document, "height", 1).coerceIn(1, 12000)
++    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
++    val canvas = Canvas(bitmap)
++    canvas.drawColor(parseColor(mapString(document, "background", "#FFFFFF"), Color.WHITE))
++    val elements = document.getArray("elements") ?: return bitmap
++    for (index in 0 until elements.size()) {
++      val element = elements.getMap(index) ?: continue
++      when (mapString(element, "type", "")) {
++        "text" -> drawTextElement(canvas, element)
++        "line" -> drawLineElement(canvas, element)
++        "rect" -> drawRectElement(canvas, element)
++        "image" -> drawImageElement(canvas, element)
++        "qr" -> drawQrElement(canvas, element)
++      }
++    }
++    return bitmap
++  }
++
++  private fun basePaint(element: ReadableMap, style: Paint.Style = Paint.Style.FILL): Paint =
++    Paint(Paint.ANTI_ALIAS_FLAG).apply {
++      this.style = style
++      color = parseColor(mapString(element, "color", "#000000"), Color.BLACK)
++      strokeWidth = mapFloat(element, "thickness", 1f)
++    }
++
++  private fun drawTextElement(canvas: Canvas, element: ReadableMap) {
++    val text = mapString(element, "text", "")
++    if (text.isEmpty()) return
++    val paint = basePaint(element).apply {
++      textSize = mapFloat(element, "size", 25f).coerceAtLeast(1f)
++      typeface = Typeface.create(
++        mapString(element, "fontFamily", "sans-serif"),
++        if (mapBoolean(element, "bold", false)) Typeface.BOLD else Typeface.NORMAL,
++      )
++      textAlign = when (mapString(element, "align", "left")) {
++        "center" -> Paint.Align.CENTER
++        "right" -> Paint.Align.RIGHT
++        else -> Paint.Align.LEFT
++      }
++      isUnderlineText = mapBoolean(element, "underline", false)
++      textScaleX = mapFloat(element, "scaleX", 1f).coerceIn(0.5f, 2f)
++    }
++    val maxWidth = mapFloat(element, "maxWidth", 0f)
++    if (maxWidth > 0f && paint.measureText(text) > maxWidth) {
++      paint.textScaleX *= (maxWidth / paint.measureText(text)).coerceAtLeast(0.5f)
++    }
++    val x = mapFloat(element, "x", 0f)
++    val y = mapFloat(element, "y", paint.textSize)
++    val scaleY = mapFloat(element, "scaleY", 1f).coerceIn(0.5f, 2f)
++    if (scaleY == 1f) {
++      canvas.drawText(text, x, y, paint)
++    } else {
++      canvas.save()
++      canvas.scale(1f, scaleY, x, y)
++      canvas.drawText(text, x, y, paint)
++      canvas.restore()
++    }
++  }
++
++  private fun drawLineElement(canvas: Canvas, element: ReadableMap) {
++    val paint = basePaint(element, Paint.Style.STROKE)
++    canvas.drawLine(
++      mapFloat(element, "x1", 0f), mapFloat(element, "y1", 0f),
++      mapFloat(element, "x2", 0f), mapFloat(element, "y2", 0f), paint,
++    )
++  }
++
++  private fun drawRectElement(canvas: Canvas, element: ReadableMap) {
++    val paint = basePaint(element, if (mapBoolean(element, "fill", false)) Paint.Style.FILL else Paint.Style.STROKE)
++    val rect = RectF(
++      mapFloat(element, "x", 0f), mapFloat(element, "y", 0f),
++      mapFloat(element, "x", 0f) + mapFloat(element, "width", 0f),
++      mapFloat(element, "y", 0f) + mapFloat(element, "height", 0f),
++    )
++    val radius = mapFloat(element, "radius", 0f)
++    canvas.drawRoundRect(rect, radius, radius, paint)
++  }
++
++  private fun drawImageElement(canvas: Canvas, element: ReadableMap) {
++    val encoded = mapString(element, "base64", "").substringAfter(",")
++    if (encoded.isEmpty()) return
++    val bytes = Base64.decode(encoded, Base64.DEFAULT)
++    val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return
++    val x = mapInt(element, "x", 0)
++    val y = mapInt(element, "y", 0)
++    val width = mapInt(element, "width", source.width).coerceAtLeast(1)
++    val height = mapInt(element, "height", source.height).coerceAtLeast(1)
++    val destination = Rect(x, y, x + width, y + height)
++    canvas.drawBitmap(source, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
++  }
++
++  private fun drawQrElement(canvas: Canvas, element: ReadableMap) {
++    val value = mapString(element, "value", "")
++    if (value.isEmpty()) return
++    val size = mapInt(element, "size", 120).coerceIn(24, 384)
++    val hints = mapOf(
++      EncodeHintType.MARGIN to mapInt(element, "margin", 0),
++      EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M,
++      EncodeHintType.CHARACTER_SET to "UTF-8",
++    )
++    val matrix = MultiFormatWriter().encode(value, BarcodeFormat.QR_CODE, size, size, hints)
++    val qr = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
++    for (y in 0 until size) for (x in 0 until size) {
++      qr.setPixel(x, y, if (matrix[x, y]) Color.BLACK else Color.WHITE)
++    }
++    canvas.drawBitmap(qr, mapFloat(element, "x", 0f), mapFloat(element, "y", 0f), null)
++  }
++
++  private fun mapString(map: ReadableMap, key: String, fallback: String): String =
++    if (map.hasKey(key) && !map.isNull(key)) map.getString(key) ?: fallback else fallback
++
++  private fun mapInt(map: ReadableMap, key: String, fallback: Int): Int =
++    if (map.hasKey(key) && !map.isNull(key)) map.getDouble(key).toInt() else fallback
++
++  private fun mapFloat(map: ReadableMap, key: String, fallback: Float): Float =
++    if (map.hasKey(key) && !map.isNull(key)) map.getDouble(key).toFloat() else fallback
++
++  private fun mapBoolean(map: ReadableMap, key: String, fallback: Boolean): Boolean =
++    if (map.hasKey(key) && !map.isNull(key)) map.getBoolean(key) else fallback
++
++  private fun parseColor(value: String, fallback: Int): Int =
++    try { Color.parseColor(value) } catch (_: Exception) { fallback }
++
+   /**
+    * printerService が有効かどうか調べる
+    */

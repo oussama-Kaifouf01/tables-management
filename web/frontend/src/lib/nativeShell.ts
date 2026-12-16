@@ -7,6 +7,7 @@ type NativeShellWindow = Window & {
     version: number
     printEscPos?: (host: string, port: number, data: string, cut?: boolean) => Promise<{ ok: boolean }>
     discoverPrinters?: () => Promise<Array<{ host: string; port: number; protocol: string; macAddress: string | null }>>
+    printBuiltinBitmap?: (data: string, width: number) => Promise<{ ok: boolean }>
   }
   ReactNativeWebView?: {
     postMessage(message: string): void

@@ -321,6 +321,40 @@ async function visualReceiptBytes(input: ReceiptPrintInput) {
   }
 }
 
+async function visualReceiptBitmap(input: ReceiptPrintInput): Promise<{ data: string; width: number }> {
+  const iframe = document.createElement('iframe')
+  iframe.setAttribute('aria-hidden', 'true')
+  Object.assign(iframe.style, { position: 'fixed', left: '-10000px', top: '0', width: input.width, height: '1px', border: '0', background: '#fff' })
+  document.body.appendChild(iframe)
+  try {
+    await new Promise<void>((resolvePromise, reject) => {
+      iframe.onload = () => resolvePromise()
+      iframe.onerror = () => reject(new Error(translateUi("Could not render receipt")))
+      iframe.srcdoc = input.kind === 'kitchen' ? buildKitchenTicketHtml(input) : buildReceiptHtml(input)
+    })
+    const frameDocument = iframe.contentDocument
+    const receipt = frameDocument?.querySelector('.receipt') as HTMLElement | null
+    if (!receipt) throw new Error(translateUi("Receipt layout did not render"))
+    await frameDocument?.fonts?.ready
+    const images = Array.from(receipt.querySelectorAll('img'))
+    await Promise.all(images.map((image) => image.complete ? Promise.resolve() : new Promise<void>((resolve) => { image.onload = () => resolve(); image.onerror = () => resolve() })))
+    const width = input.width === '58mm' ? 384 : 576
+    const sourceWidth = Math.max(1, receipt.getBoundingClientRect().width)
+    const canvas = await html2canvas(receipt, { backgroundColor: '#ffffff', scale: width / sourceWidth, useCORS: true, logging: false })
+    return { data: canvas.toDataURL('image/png'), width }
+  } finally {
+    iframe.remove()
+  }
+}
+
+async function printWithBuiltin(input: ReceiptPrintInput) {
+  const nativePrinter = getNativePrinterBridge()
+  if (!nativePrinter?.printBuiltinBitmap) throw new Error(translateUi("Built-in Sunmi printing requires the Ordevo Android APK."))
+  const bitmap = await visualReceiptBitmap(input)
+  await nativePrinter.printBuiltinBitmap(bitmap.data, bitmap.width)
+  return 'Built-in Sunmi printer'
+}
+
 function packRasterOnThread(pixels: Uint8ClampedArray, width: number, imageHeight: number) {
   const widthBytes = Math.ceil(width / 8)
   const output: number[] = [0x1b, 0x40]
@@ -563,6 +597,7 @@ export async function printReceiptPair(kitchen: PrintReceiptOptions, customer: P
 }
 
 export async function printReceipt(options: PrintReceiptOptions): Promise<string> {
+  if (options.method === 'builtin') return printWithBuiltin(options)
   if (options.method === 'network') return printWithNetwork(options)
   if (options.method === 'webusb') return (await printWithWebUsb(options)).label
   if (options.method === 'webserial') return printWithWebSerial(options)

@@ -1289,6 +1289,13 @@ export function PrinterSetupCard({ restaurant, receiver = false }: { restaurant:
       enabled: capabilities.webSerial,
       hint: 'Direct ESC/POS printing for serial or USB-serial printers.',
     },
+    {
+      value: 'builtin',
+      get label() { return translateUi("Built-in Sunmi") },
+      icon: Printer,
+      enabled: Boolean(getNativePrinterBridge()?.printBuiltinBitmap),
+      hint: 'Bitmap receipts through the built-in Sunmi printer (T3S/V2S).',
+    },
   ]
 
   return (

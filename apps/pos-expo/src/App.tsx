@@ -9,6 +9,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import { bootstrapScript, parseWebMessage } from './bridge'
 import { clearCredentials, getDeviceId, loadCredentials, saveCredentials, type NativeCredentials } from './nativeCredentials'
 import { discoverPrinters, printRaster } from './nativePrinter'
+import { printBuiltinBitmap } from './nativeSunmi'
 
 const POS_URL = String(Constants.expoConfig?.extra?.posUrl ?? 'https://app.sheanswers.com/terminal.html')
 const POS_ORIGIN = new URL(POS_URL).origin
@@ -72,6 +73,15 @@ export default function App() {
       try {
         const printers = await discoverPrinters()
         webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ordevo:native-response',{detail:${JSON.stringify({ requestId: message.requestId, result: printers })}}));true;`)
+      } catch (error) {
+        webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ordevo:native-response',{detail:${JSON.stringify({ requestId: message.requestId, error: error instanceof Error ? error.message : String(error) })}}));true;`)
+      }
+      return
+    }
+    if (message.type === 'ordevo:printer-builtin') {
+      try {
+        await printBuiltinBitmap(message.data, message.width)
+        webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ordevo:native-response',{detail:${JSON.stringify({ requestId: message.requestId, result: { ok: true } })}}));true;`)
       } catch (error) {
         webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ordevo:native-response',{detail:${JSON.stringify({ requestId: message.requestId, error: error instanceof Error ? error.message : String(error) })}}));true;`)
       }
