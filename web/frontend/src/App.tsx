@@ -18,7 +18,7 @@ import SheAnswersPage from './pages/SheAnswersPage'
 import CustomerBookingPage from './pages/CustomerBookingPage'
 import POSManagementPage from './pages/POSManagementPage'
 import KitchenPage from './pages/KitchenPage'
-import CollectionsPage from './pages/CollectionsPage'
+import MenuManagementPage from './pages/MenuManagementPage'
 import CouponsPage from './pages/CouponsPage'
 import OrdevoNetworkPage from './pages/OrdevoNetworkPage'
 import { DebugPanel } from './components/DebugPanel'
@@ -122,8 +122,8 @@ function App() {
             {/* Legacy alias — old links / bookmarks still resolve. */}
             <Route path="/booking-page" element={<CustomerBookingPage />} />
             <Route path="/pos" element={<POSManagementPage />} />
+            <Route path="/menu" element={<MenuManagementPage />} />
             <Route path="/coupons" element={<CouponsPage />} />
-            <Route path="/collections" element={<CollectionsPage />} />
             <Route path="/ordevo-network" element={<OrdevoNetworkPage />} />
           </Route>
           {/* Kitchen display — full screen, no sidebar */}

@@ -14,7 +14,6 @@ import {
   Phone,
   Globe,
   ShoppingCart,
-  Package,
   TicketPercent,
   Network,
 } from 'lucide-react'
@@ -101,10 +100,8 @@ export function Sidebar() {
   ].filter(Boolean) as NavItem[]
 
   const posNavItems = [
-    featurePOS
-      ? { to: '/pos', icon: ShoppingCart, label: t('nav.pos'), count: counts.pos }
-      : { to: '/pos', icon: UtensilsCrossed, label: t('nav.menu'), count: 0 },
-    featurePOS && { to: '/collections', icon: Package, label: t('nav.collections'), count: counts.collections },
+    { to: '/menu', icon: UtensilsCrossed, label: translateUi("Menu"), count: 0 },
+    featurePOS && { to: '/pos', icon: ShoppingCart, label: t('nav.pos'), count: counts.pos },
   ].filter(Boolean) as NavItem[]
 
   const setupNavItems: NavItem[] = [

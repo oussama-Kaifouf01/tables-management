@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   Map,
   Network,
-  Package,
   Phone,
   Settings,
   ShoppingCart,
@@ -70,7 +69,8 @@ export function MobileNavigation() {
     { to: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
     { to: '/bookings', label: t('nav.bookings'), icon: CalendarDays, count: counts.bookings },
     { to: '/floor-plan', label: t('nav.floorPlan'), icon: Map },
-    { to: '/pos', label: featurePOS ? t('nav.pos') : t('nav.menu'), icon: featurePOS ? ShoppingCart : UtensilsCrossed, count: featurePOS ? counts.pos : undefined },
+    { to: '/menu', label: translateUi("Menu"), icon: UtensilsCrossed },
+    ...(featurePOS ? [{ to: '/pos', label: t('nav.pos'), icon: ShoppingCart, count: counts.pos }] : []),
   ]
   const isPrimaryRoute = primaryItems.some((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))
 
@@ -80,7 +80,6 @@ export function MobileNavigation() {
       items: [
         { to: '/orders', label: t('nav.orders'), icon: ClipboardList, count: counts.collections },
         { to: '/customers', label: t('nav.customers'), icon: Users },
-        ...(featurePOS ? [{ to: '/collections', label: t('nav.collections'), icon: Package, count: counts.collections }] : []),
         ...(featureCustomerPage ? [{ to: '/coupons', get label() { return translateUi("Coupons") }, icon: TicketPercent }] : []),
       ],
     },

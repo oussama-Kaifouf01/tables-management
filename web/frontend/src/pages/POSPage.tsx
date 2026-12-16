@@ -21,7 +21,6 @@ import { POSPrintQueueModal, POSPrintQueueWorker, useUnresolvedPrintJobCount } f
 import { POSRemoteCommandWorker } from '@/components/pos/POSRemoteCommandWorker'
 import { hasPOSPermission } from '@/lib/pos/permissions'
 import { POSExpenseCreateModal } from '@/components/pos/POSExpenseCreateModal'
-import CollectionsPage from './CollectionsPage'
 import OrderReceiverPage from './OrderReceiverPage'
 
 type BeforeInstallPromptEvent = Event & {
