@@ -217,7 +217,6 @@ export function buildReceiptHtml({ order, restaurant, payment, width, receiverDe
     ${payment?.change ? `<div class="row"><span>${escapeHtml(translateUi("Change due"))}</span><span>${receiptMoney(payment.change)}</span></div>` : ''}
     ${payment?.tenderType ? `<div class="row"><span>${escapeHtml(translateUi("Tender"))}</span><span>${escapeHtml(translateUi(String(payment.tenderType).replace('_', ' ')))}</span></div>` : ''}
     <div class="divider"></div>
-    <div class="center small">${escapeHtml(translateUi("Thank you"))}</div>
   </div>
 </body>
 </html>`
@@ -271,7 +270,6 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     ...(payment?.change ? [row(translateUi("Change due"), receiptMoney(payment.change))] : []),
     ...(payment?.tenderType ? [row(translateUi("Tender"), translateUi(String(payment.tenderType).replace('_', ' ')))] : []),
     divider,
-    center(translateUi("Thank you")),
   ]
 
   return lines.join('\n')
@@ -499,13 +497,32 @@ async function printWithNetwork(input: ReceiptPrintInput) {
   return sendNetworkBytes(bytes)
 }
 
+const ESC_POS_CUT = [0x0a, 0x0a, 0x1d, 0x56, 0x00]
+
+function stripTrailingCut(bytes: Uint8Array) {
+  if (bytes.length < ESC_POS_CUT.length) return bytes
+  const start = bytes.length - ESC_POS_CUT.length
+  return ESC_POS_CUT.every((value, index) => bytes[start + index] === value)
+    ? bytes.slice(0, start)
+    : bytes
+}
+
+function appendSingleCut(bytes: Uint8Array) {
+  const body = stripTrailingCut(bytes)
+  const output = new Uint8Array(body.length + ESC_POS_CUT.length)
+  output.set(body)
+  output.set(ESC_POS_CUT, body.length)
+  return output
+}
+
 async function sendNetworkBytes(bytes: Uint8Array, jobType = 'pos-receipt') {
   const printer = usePOSPrinterStore.getState()
+  const finalBytes = appendSingleCut(bytes)
   let binary = ''
-  for (const byte of bytes) binary += String.fromCharCode(byte)
+  for (const byte of finalBytes) binary += String.fromCharCode(byte)
   const nativePrinter = getNativePrinterBridge()
   if (nativePrinter?.printEscPos) {
-    await nativePrinter.printEscPos(printer.networkHost, printer.networkPort, btoa(binary), true)
+    await nativePrinter.printEscPos(printer.networkHost, printer.networkPort, btoa(binary), false)
     return `Network printer ${printer.networkHost}:${printer.networkPort}`
   }
   const companion = getLocalRecorderConfig()
