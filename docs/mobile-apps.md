@@ -60,6 +60,24 @@ Notes:
 - OTA update is enough for JS/TS UI and logic changes that are compatible with the installed runtime.
 - If an EAS update upload fails with a network error, retry the same command. A new APK is not required.
 
+### POS Expo shell (`tables-management/apps/pos-expo`)
+
+The POS Expo app is a delivery shell for the shared web terminal, not a second
+POS implementation. To run a slot-driven POS on Android, configure the shell
+with the production `terminal.html` URL, build/install the Expo APK, and enroll
+the device to the desired `slot_driven` POS. No cloning or feature rewrite is
+required.
+
+Change delivery rules:
+
+- Changes in `web/frontend` are delivered by deploying the web frontend; they
+  do not require an APK or EAS Update.
+- JavaScript/TypeScript changes inside `apps/pos-expo` can use EAS Update when
+  they are compatible with the installed runtime.
+- Native modules, native printer integrations, permissions, Expo SDK or React
+  Native upgrades, app configuration, native assets, and runtime/channel
+  changes require a new APK.
+
 ## Restaurant Admin Order App
 
 Path:

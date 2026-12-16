@@ -14,6 +14,17 @@ No. Use EAS Update for compatible JS/TS changes. Rebuild the APK/AAB for native 
 
 EAS Update ships compatible JavaScript/assets to an installed Expo app over the air. It does not replace the native binary.
 
+## How do I run a slot-driven POS as an Android app?
+
+Use `apps/pos-expo` as the Android shell for the shared `terminal.html` POS,
+configure its POS URL, install an APK, and enroll the device to the desired
+slot-driven POS. The web POS is not cloned into a separate native app.
+
+Web POS changes in `web/frontend` are deployed through Coolify. Expo-shell
+JavaScript changes can use EAS Update when compatible with the installed
+runtime. Native modules, permissions, Expo/React Native upgrades, app config,
+native assets, and runtime/channel changes require a new APK.
+
 ## Can I assign a channel to an existing build?
 
 No. The channel is baked into the build. Create a new build with the intended channel.
@@ -62,4 +73,3 @@ Yes:
 - Backend SSE MCP at `/mcp/sse`.
 
 The backend MCP should get auth before being treated as production-safe.
-

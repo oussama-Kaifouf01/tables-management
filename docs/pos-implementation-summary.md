@@ -41,6 +41,16 @@ The POS remains part of the `tables-management` repository. Its domain logic is 
 - Navigation is limited to the configured POS origin.
 - Native-library and permission changes require a new binary; compatible JavaScript shell changes can use EAS Update.
 
+To run the slot-driven POS on Android, use `apps/pos-expo` as the WebView
+delivery shell and enroll it to the slot-driven POS. The slot schedule, order
+logic, and UI remain in `web/frontend`; the Expo project does not need to be
+cloned or rewritten.
+
+Web frontend changes are deployed through the web frontend service. Changes to
+the Expo shell itself use EAS Update only when they are runtime-compatible;
+native dependencies, permissions, Expo/runtime configuration, native assets,
+or channel/runtime changes require a new APK.
+
 Windows currently uses the standalone web/PWA or kiosk route. It is not produced by the Expo iOS/Android shell.
 
 ## Secure device enrollment
