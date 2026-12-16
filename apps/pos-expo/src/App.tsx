@@ -13,6 +13,15 @@ import { discoverPrinters, printRaster } from './nativePrinter'
 const POS_URL = String(Constants.expoConfig?.extra?.posUrl ?? 'https://app.sheanswers.com/terminal.html')
 const POS_ORIGIN = new URL(POS_URL).origin
 
+function isAllowedPosUrl(value: string) {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && url.origin === POS_ORIGIN
+  } catch {
+    return false
+  }
+}
+
 const italianCopy: Record<string, string> = {
   'Starting Ordevo POS…': 'Avvio di Ordevo POS…',
   'POS is unavailable': 'POS non disponibile',
@@ -105,7 +114,14 @@ export default function App() {
         onHttpError={(event: any) => {
           if (event.nativeEvent.statusCode >= 500) setLoadError(true)
         }}
-        onShouldStartLoadWithRequest={(request: any) => request.url.startsWith(POS_ORIGIN)}
+        onShouldStartLoadWithRequest={(request: any) => isAllowedPosUrl(request.url)}
+        onOpenWindow={(event: any) => {
+          const targetUrl = String(event.nativeEvent?.targetUrl ?? '')
+          if (isAllowedPosUrl(targetUrl)) {
+            webView.current?.injectJavaScript(`window.location.assign(${JSON.stringify(targetUrl)});true;`)
+          }
+        }}
+        setSupportMultipleWindows={false}
         originWhitelist={[`${POS_ORIGIN}/*`]}
         sharedCookiesEnabled={false}
         thirdPartyCookiesEnabled={false}
