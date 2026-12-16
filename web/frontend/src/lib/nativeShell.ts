@@ -1,4 +1,4 @@
-type NativePlatform = 'android' | 'ios'
+type NativePlatform = 'android' | 'ios' | 'electron'
 
 type NativeShellWindow = Window & {
   __ORDEVO_NATIVE__?: {
