@@ -529,7 +529,68 @@ export default {
       sort: ['slotStartAt:asc', 'createdAt:asc'],
       pagination: { pageSize: 10000 },
     } as any);
-    return ctx.send({ data: allocations ?? [], productionSettings: restaurant.productionSettings ?? null });
+
+    // Slot-driven terminals must also show scheduled orders created outside the
+    // POS (SheAnswers, web booking, etc.). Older restaurants may not have shared
+    // productionSettings enabled, so those orders do not have persisted
+    // production-allocation rows. Return read-compatible virtual allocations for
+    // them instead of making operators search the Orders page.
+    const allocatedCustomerOrderIds = new Set(
+      (allocations ?? []).map((allocation: any) => String(allocation.customerOrder?.documentId ?? '')),
+    );
+    const externalOrders = await strapi.documents('api::customer-order.customer-order' as any).findMany({
+      filters: {
+        restaurant: { documentId: { $eq: restaurant.documentId } },
+        date: { $eq: date },
+        status: { $notIn: ['canceled'] },
+      },
+      populate: {
+        guest: true,
+        preOrderItems: { populate: { menuItem: true, variant: true } },
+      },
+      sort: ['time:asc', 'createdAt:asc'],
+      pagination: { pageSize: 10000 },
+    } as any);
+    const slotSettings = ctx.state.posDevice?.slotSettings ?? {};
+    const itemWeights = slotSettings.itemWeights ?? {};
+    const variantWeights = slotSettings.variantWeights ?? {};
+    const virtualAllocations = (externalOrders ?? [])
+      .filter((order: any) => order.time && !allocatedCustomerOrderIds.has(String(order.documentId)))
+      .map((order: any) => {
+        const time = String(order.time).slice(0, 5);
+        const items = (order.preOrderItems ?? []).map((item: any) => {
+          const itemId = String(item.menuItem?.documentId ?? '');
+          const variantId = String(item.variant?.documentId ?? '');
+          const configured = variantId && variantWeights[variantId] != null
+            ? variantWeights[variantId]
+            : itemWeights[itemId];
+          const quantity = Math.max(1, Number(item.quantity) || 1);
+          const capacityUnits = Math.max(0, Number(configured ?? item.menuItem?.productionWeight ?? 1)) * quantity;
+          return {
+            menuItemDocumentId: itemId,
+            variantDocumentId: variantId || null,
+            menuItemName: item.menuItem?.name ?? 'Item',
+            variantName: item.variant?.name ?? null,
+            quantity,
+            capacityUnits,
+          };
+        });
+        return {
+          documentId: `external-${order.documentId}`,
+          restaurant: { documentId: restaurant.documentId },
+          customerOrder: order,
+          productionDestinationKey: destinationKey,
+          operationalBusinessDate: date,
+          slotKey: `${date}|${time}`,
+          slotStartAt: order.dateTime ?? `${date}T${time}:00.000Z`,
+          slotEndAt: order.endDateTime ?? `${date}T${time}:00.000Z`,
+          allocatedItems: items,
+          capacityUnits: items.reduce((sum: number, item: any) => sum + item.capacityUnits, 0),
+          status: 'planned',
+          virtual: true,
+        };
+      });
+    return ctx.send({ data: [...(allocations ?? []), ...virtualAllocations], productionSettings: restaurant.productionSettings ?? null });
   },
 
   async updateProductionAllocationStatus(ctx: any) {
