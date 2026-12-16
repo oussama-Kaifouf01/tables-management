@@ -7,6 +7,7 @@ import { DEFAULT_POS_CURRENCY, formatPOSMoney } from './currency'
 import { getLocalRecorderConfig } from './localVideoRecorder'
 import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import html2canvas from 'html2canvas'
+import { getNativePrinterBridge } from '@/lib/nativeShell'
 
 export interface PrinterCapabilities {
   systemPrint: boolean
@@ -499,10 +500,15 @@ async function printWithNetwork(input: ReceiptPrintInput) {
 }
 
 async function sendNetworkBytes(bytes: Uint8Array, jobType = 'pos-receipt') {
-  const companion = getLocalRecorderConfig()
   const printer = usePOSPrinterStore.getState()
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)
+  const nativePrinter = getNativePrinterBridge()
+  if (nativePrinter?.printEscPos) {
+    await nativePrinter.printEscPos(printer.networkHost, printer.networkPort, btoa(binary), true)
+    return `Network printer ${printer.networkHost}:${printer.networkPort}`
+  }
+  const companion = getLocalRecorderConfig()
   const response = await fetch(`${companion.agentUrl.replace(/\/$/, '')}/printers/print`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(companion.apiKey ? { 'x-ordevo-recorder-key': companion.apiKey } : {}) },

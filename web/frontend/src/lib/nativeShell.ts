@@ -5,6 +5,8 @@ type NativeShellWindow = Window & {
     platform: NativePlatform
     deviceId: string
     version: number
+    printEscPos?: (host: string, port: number, data: string, cut?: boolean) => Promise<{ ok: boolean }>
+    discoverPrinters?: () => Promise<Array<{ host: string; port: number; protocol: string; macAddress: string | null }>>
   }
   ReactNativeWebView?: {
     postMessage(message: string): void
@@ -25,4 +27,8 @@ export function sendCredentialsToNative(payload: { jwt: string; user: unknown; d
 
 export function clearNativeCredentials(): void {
   nativeWindow().ReactNativeWebView?.postMessage(JSON.stringify({ type: 'ordevo:logout' }))
+}
+
+export function getNativePrinterBridge() {
+  return nativeWindow().__ORDEVO_NATIVE__
 }

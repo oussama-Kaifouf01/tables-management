@@ -68,6 +68,20 @@ with the production `terminal.html` URL, build/install the Expo APK, and enroll
 the device to the desired `slot_driven` POS. No cloning or feature rewrite is
 required.
 
+The shell includes an Android-native printer bridge. It sends the same receipt
+bytes produced by the web POS directly over TCP to a saved LAN printer, with
+ESC/POS initialization, 80mm raster/bitmap receipts, logo data, and cutter
+commands. **Discover LAN** scans the active Wi-Fi subnet on port 9100 and saves
+the selected IP and port locally on that device. A normal TCP connection cannot
+reliably expose an arbitrary printer MAC address on Android, so IP persistence
+is the supported fallback unless a printer-specific discovery protocol is
+added.
+
+The APK includes network/Wi-Fi state, camera, microphone, notification,
+vibration/wake, Bluetooth, and NFC permissions. Its Android navigation bar
+remains visible with dark styling and light controls for predictable cashier
+navigation.
+
 Change delivery rules:
 
 - Changes in `web/frontend` are delivered by deploying the web frontend; they

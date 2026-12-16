@@ -31,6 +31,7 @@ import { usePOSPreferencesStore, getPOSRestaurantPreferences, type POSOrderTypeK
 import type { POSOrder } from '@/lib/types/pos'
 import { ReceiptLayoutPreview } from '@/components/receipts/ReceiptLayoutPreview'
 import { getLocalRecorderConfig } from '@/lib/pos/localVideoRecorder'
+import { getNativePrinterBridge } from '@/lib/nativeShell'
 
 type SettingsTab = 'identity' | 'features' | 'appearance' | 'api-keys' | 'notifications' | 'usage'
 type RestaurantSettingsTab = 'profile' | 'location' | 'delivery' | 'payments' | 'public-link' | 'receipt'
@@ -1146,6 +1147,14 @@ export function PrinterSetupCard({ restaurant, receiver = false }: { restaurant:
     const companion = getLocalRecorderConfig()
     setDiscovering(true)
     try {
+      const nativePrinter = getNativePrinterBridge()
+      if (nativePrinter?.discoverPrinters) {
+        const printers = await nativePrinter.discoverPrinters()
+        setDiscoveredPrinters(printers)
+        if (printers.length === 1) setNetworkPrinter(printers[0].host, printers[0].port)
+        toast.success(printers.length ? translateUi("{{value0}} network printer(s) found", { value0: printers.length }) : translateUi("No raw TCP printers found"))
+        return
+      }
       const response = await fetch(`${companion.agentUrl.replace(/\/$/, '')}/printers/discover`, { headers: companion.apiKey ? { 'x-ordevo-recorder-key': companion.apiKey } : {} })
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(payload.error || translateUi("Printer discovery failed"))

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Constants from 'expo-constants'
 import * as Device from 'expo-device'
+import * as Notifications from 'expo-notifications'
+import * as NavigationBar from 'expo-navigation-bar'
 import { Platform, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import { bootstrapScript, parseWebMessage } from './bridge'
 import { clearCredentials, getDeviceId, loadCredentials, saveCredentials, type NativeCredentials } from './nativeCredentials'
+import { discoverPrinters, printRaster } from './nativePrinter'
 
 const POS_URL = String(Constants.expoConfig?.extra?.posUrl ?? 'https://app.sheanswers.com/terminal.html')
 const POS_ORIGIN = new URL(POS_URL).origin
@@ -21,7 +24,8 @@ function localize(text: string) {
   return language === 'it' ? italianCopy[text] ?? text : text
 }
 export default function App() {
-  const webView = useRef<WebView>(null)
+  const NativeWebView = WebView as any
+  const webView = useRef<any>(null)
   const [deviceId, setDeviceId] = useState<string | null>(null)
   const [credentials, setCredentials] = useState<NativeCredentials | null>(null)
   const [loadError, setLoadError] = useState(false)
@@ -31,6 +35,11 @@ export default function App() {
       setDeviceId(id)
       setCredentials(saved)
     })
+    void Notifications.requestPermissionsAsync()
+    if (Platform.OS === 'android') {
+      NavigationBar.setStyle('dark')
+      void NavigationBar.setVisibilityAsync('visible')
+    }
   }, [])
 
   const injectedJavaScriptBeforeContentLoaded = useMemo(
@@ -41,6 +50,24 @@ export default function App() {
   const onMessage = useCallback(async (event: WebViewMessageEvent) => {
     const message = parseWebMessage(event.nativeEvent.data)
     if (!message) return
+    if (message.type === 'ordevo:printer-print') {
+      try {
+        await printRaster(message.host, message.port, message.data, message.cut)
+        webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ordevo:native-response',{detail:${JSON.stringify({ requestId: message.requestId, result: { ok: true } })}}));true;`)
+      } catch (error) {
+        webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ordevo:native-response',{detail:${JSON.stringify({ requestId: message.requestId, error: error instanceof Error ? error.message : String(error) })}}));true;`)
+      }
+      return
+    }
+    if (message.type === 'ordevo:printer-discover') {
+      try {
+        const printers = await discoverPrinters()
+        webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ordevo:native-response',{detail:${JSON.stringify({ requestId: message.requestId, result: printers })}}));true;`)
+      } catch (error) {
+        webView.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('ordevo:native-response',{detail:${JSON.stringify({ requestId: message.requestId, error: error instanceof Error ? error.message : String(error) })}}));true;`)
+      }
+      return
+    }
     if (message.type === 'ordevo:credentials') {
       await saveCredentials(message.payload)
       setCredentials(message.payload)
@@ -68,17 +95,17 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar style="auto" hidden={Platform.OS === 'android'} />
-      <WebView
+      <StatusBar style="light" hidden={Platform.OS === 'android'} />
+      <NativeWebView
         ref={webView}
         source={{ uri: POS_URL }}
         injectedJavaScriptBeforeContentLoaded={injectedJavaScriptBeforeContentLoaded}
         onMessage={onMessage}
         onError={() => setLoadError(true)}
-        onHttpError={(event) => {
+        onHttpError={(event: any) => {
           if (event.nativeEvent.statusCode >= 500) setLoadError(true)
         }}
-        onShouldStartLoadWithRequest={(request) => request.url.startsWith(POS_ORIGIN)}
+        onShouldStartLoadWithRequest={(request: any) => request.url.startsWith(POS_ORIGIN)}
         originWhitelist={[`${POS_ORIGIN}/*`]}
         sharedCookiesEnabled={false}
         thirdPartyCookiesEnabled={false}

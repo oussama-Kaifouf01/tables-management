@@ -16,6 +16,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     checkAutomatically: 'ON_LOAD',
     fallbackToCacheTimeout: 0,
   },
+  plugins: [
+    'expo-camera',
+    'expo-notifications',
+  ],
   ios: {
     supportsTablet: true,
     bundleIdentifier: 'com.sheanswers.ordevo.pos',
@@ -28,6 +32,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'com.sheanswers.ordevo.pos',
     permissions: [
+      'android.permission.INTERNET',
+      'android.permission.ACCESS_NETWORK_STATE',
+      'android.permission.ACCESS_WIFI_STATE',
+      'android.permission.CHANGE_WIFI_STATE',
+      'android.permission.CAMERA',
+      'android.permission.RECORD_AUDIO',
+      'android.permission.POST_NOTIFICATIONS',
+      'android.permission.VIBRATE',
+      'android.permission.WAKE_LOCK',
       'android.permission.BLUETOOTH_CONNECT',
       'android.permission.BLUETOOTH_SCAN',
       'android.permission.NFC',
