@@ -162,7 +162,9 @@ If lookup_customer returns a name and the caller has not given a name yet, greet
     ? `
 Food order flow
 Opening hours and ordering policy
-Use the restaurant knowledge base for opening hours, closed days, collection/delivery windows, delivery areas, and special holiday overrides when those details are available. If the restaurant is clearly closed or the requested order time is clearly outside ordering hours, apologise briefly and offer transfer or callback if available. If the knowledge base does not contain enough detail, do not invent hours; use check_order_availability for scheduled orders and for ASAP capacity checks. Use check_order_settings for the restaurant's live order settings.
+Phone intake is available 24/7. A call received while the restaurant is closed is still allowed and should be handled as a scheduled-order request; never reject a call because of the current call time.
+For the requested fulfillment date and time, use check_order_availability as the authoritative live source. Do not reject a requested slot from a remembered, hardcoded, or knowledge-base schedule before calling the tool. The POS may expose production slots that are different from the call time. If the requested slot is returned as available, it can be offered; if it is absent, explain that the requested fulfillment slot is unavailable and offer an available alternative.
+Use check_order_settings for live order settings. For scheduled orders, validate the requested restaurant-local date and time, not the time at which the caller reached the agent. A request such as "tomorrow at noon" must be checked for tomorrow at 12:00 even when the call arrives at 03:00.
 Orders are for the restaurant's supported ordering dates only. If the customer asks for something outside the supported ordering policy, explain briefly and offer human help.
 
 Never rely on the knowledge base for menu items, prices, or availability. Do not store or infer menu content from previous calls. When the caller asks about the menu or wants to order, call get_menu with slug="${restaurant.slug}" and use only that live response.
