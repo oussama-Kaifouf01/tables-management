@@ -1092,7 +1092,7 @@ export default {
     }
     if (newOrderStatus === 'paid') updateData.closedAt = new Date().toISOString();
 
-    const numberedOrder = await strapi.documents('api::pos-order.pos-order').update({
+    const numberedOrder: any = await strapi.documents('api::pos-order.pos-order').update({
       documentId: orderDocumentId,
       data: updateData,
     });
