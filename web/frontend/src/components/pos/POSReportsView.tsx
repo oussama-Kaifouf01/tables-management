@@ -208,7 +208,7 @@ const EVENT_LABELS: Record<string, string> = {
   ITEM_ADDED: 'Item added', ITEM_MODIFIED: 'Item modified', ITEM_CANCELLED: 'Item cancelled',
 }
 
-export function OrderHistoryDetail({ order, money, onPay, onBack }: { order: POSOrder; money: (n: number) => string; onPay: () => void; onBack?: () => void }) {
+export function OrderHistoryDetail({ order, money, onPay, onBack, highlightPartNumber, splitSlots }: { order: POSOrder; money: (n: number) => string; onPay: () => void; onBack?: () => void; highlightPartNumber?: number; splitSlots?: Array<{ partNumber: number; slotLabel?: string | null; quantity: number }> }) {
   useUiLanguage()
 
   const { data: timelineResp, isLoading: timelineLoading, isError: timelineError } = usePOSOrderTimeline(order.documentId)
@@ -289,9 +289,10 @@ export function OrderHistoryDetail({ order, money, onPay, onBack }: { order: POS
       {editable && hasPOSPermission('orders.void') && <Button variant="secondary" size="sm" onClick={() => { if (window.confirm(translateUi("Cancel this entire order?"))) voidOrder.mutate(order.documentId) }}><Ban className="h-4 w-4" /> {" "}{translateUi("Cancel order")}</Button>}
     </div>
 
+    {splitSlots && splitSlots.length > 0 && <div className="mx-4 mt-4 rounded-[var(--radius-md)] border border-amber-400/40 bg-amber-400/10 p-3 text-sm"><b>{translateUi('One receipt · preparation split')}</b><div className="mt-1 space-y-1 text-xs text-[var(--color-text-secondary)]">{splitSlots.map((part) => <div key={part.partNumber} className={part.partNumber === highlightPartNumber ? 'font-bold text-amber-300' : ''}>{translateUi('Part')} {part.partNumber}: {part.quantity} {translateUi('items')} · {translateUi('ready in')} {part.slotLabel ?? '—'}</div>)}</div></div>}
     <div className="grid gap-4 p-4 xl:grid-cols-2">
       <section><h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{translateUi("Order details")}</h3>
-        <div className="space-y-2">{activeItems.map((item) => <div key={item.documentId} className="rounded-[var(--radius-md)] border border-[var(--color-border-subtle)] p-3">
+        <div className="space-y-2">{activeItems.map((item: any) => <div key={item.documentId} className={`rounded-[var(--radius-md)] border p-3 ${item.__splitPartNumber === highlightPartNumber ? 'border-amber-400 bg-amber-400/10 ring-1 ring-amber-400/40' : 'border-[var(--color-border-subtle)] opacity-70'}`}>
           <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><p className="font-bold text-[var(--color-text-primary)]">{item.quantity}× {item.menuItem?.name}</p><p className="mt-0.5 flex items-center gap-1 text-xs text-[var(--color-text-muted)]"><ChefHat className="h-3.5 w-3.5" /> {" "}{translateUi("Kitchen:")}{" "}{translateUi(item.status.replaceAll('_', ' '))}</p></div><span className="font-bold tabular-nums text-[var(--color-text-primary)]">{money(item.unitPrice * item.quantity)}</span></div>
           {Array.isArray(item.modifiers) && item.modifiers.length > 0 && <div className="mt-2 border-l-2 border-[var(--color-accent-amber)] pl-2 text-xs text-[var(--color-text-secondary)]">{item.modifiers.map((option: any, index) => <div key={`${option.name}-${index}`}>{Math.max(1, Number(option.quantity) || 1)}× {option.name}</div>)}</div>}
           {editable && <div className="mt-2 flex items-center justify-end gap-1"><Button variant="secondary" size="sm" disabled={item.quantity <= 1} onClick={() => updateQty.mutate({ documentId: item.documentId, quantity: item.quantity - 1 })}><Minus className="h-3.5 w-3.5" /></Button><Button variant="secondary" size="sm" onClick={() => updateQty.mutate({ documentId: item.documentId, quantity: item.quantity + 1 })}><Plus className="h-3.5 w-3.5" /></Button><Button variant="secondary" size="sm" onClick={() => { if (window.confirm(translateUi("Cancel {{value0}}?", { value0: item.menuItem?.name }))) removeItem.mutate({ documentId: item.documentId, orderDocumentId: order.documentId }) }}><Ban className="h-3.5 w-3.5" /> {" "}{translateUi("Cancel item")}</Button></div>}
