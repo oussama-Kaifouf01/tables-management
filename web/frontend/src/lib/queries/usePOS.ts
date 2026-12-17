@@ -1014,11 +1014,9 @@ export function useAddOrderItem() {
         if (!latestOrder) throw new Error(translateUi("Order not found"))
         const slotSettings = deviceSlotSettings()
         if (latestOrder.slotKey && slotSettings.capacityMode === 'weighted_items' && !slotSettings.allowOverbooking) {
-          const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[latestOrder.slotKey] ?? slotSettings.defaultCapacity) || 0)
-          const slotOrders = (await db.posOrders.toArray()).filter((candidate) => candidate.slotKey === latestOrder.slotKey && candidate.status !== 'voided')
-          const used = slotOrders.reduce((sum, candidate) => sum + slotOrderWeight(candidate, slotSettings), 0)
-          const added = slotItemWeight(tempItem, slotSettings) * tempItem.quantity
-          if (used + added > capacity + 0.0001) throw new Error(translateUi("This slot only has {{value0}} capacity left", { value0: Math.max(0, capacity - used) }))
+          // Do not block the local-first ticket when it crosses the slot limit.
+          // The server split planner assigns the overflow to subsequent slots
+          // during sync; rejecting here made the automatic split unreachable.
         }
         await db.posOrders.update(orderDocumentId, {
           orderItems: [...(latestOrder.orderItems ?? []), tempItem],
