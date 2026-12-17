@@ -143,7 +143,10 @@ async function findSplitPlan(strapiInstance: any, order: any, settings: any, wei
     }
     cursor = slotEnd;
   }
-  return remaining > 0 || parts.length <= 1 ? null : parts;
+  // The selected draft order belongs to the current slot. If that slot has no
+  // room, never silently attach the first part to it; the caller will return a
+  // clear capacity conflict instead of creating a misleading split.
+  return remaining > 0 || parts.length <= 1 || parts[0]?.order !== order ? null : parts;
 }
 
 export default factories.createCoreController('api::pos-order-item.pos-order-item', ({ strapi }) => ({
