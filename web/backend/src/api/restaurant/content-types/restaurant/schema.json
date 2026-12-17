@@ -207,6 +207,10 @@
       "type": "json",
       "description": "Optional shared production-capacity configuration; unset means standard ordering mode."
     },
+    "sheAnswersTargetPosDeviceId": {
+      "type": "string",
+      "description": "The single POS device that receives SheAnswers production orders."
+    },
     "onlinePaymentsEnabled": {
       "type": "boolean",
       "default": false

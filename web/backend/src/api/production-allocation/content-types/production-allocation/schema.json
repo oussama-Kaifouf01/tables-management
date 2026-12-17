@@ -9,6 +9,7 @@
     "customerOrder": { "type": "relation", "relation": "manyToOne", "target": "api::customer-order.customer-order", "inversedBy": "productionAllocations" },
     "posOrder": { "type": "relation", "relation": "manyToOne", "target": "api::pos-order.pos-order", "inversedBy": "productionAllocations" },
     "productionDestinationKey": { "type": "string", "required": true },
+    "targetPosDeviceId": { "type": "string" },
     "operationalBusinessDate": { "type": "date", "required": true },
     "slotKey": { "type": "string", "required": true },
     "slotStartAt": { "type": "datetime", "required": true },

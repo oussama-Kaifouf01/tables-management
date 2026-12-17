@@ -251,6 +251,7 @@ export async function persistProductionAllocations(
         restaurant: restaurant.documentId,
         customerOrder: order.documentId,
         productionDestinationKey: plan.destinationKey,
+        targetPosDeviceId: (order as any).source === 'she_answers' ? (restaurant as any).sheAnswersTargetPosDeviceId ?? null : null,
         operationalBusinessDate: allocation.key.slice(0, 10),
         slotKey: allocation.key,
         slotStartAt: allocation.startAt,

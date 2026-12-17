@@ -2476,7 +2476,7 @@ export default {
       .documents('api::restaurant.restaurant')
       .findMany({
         filters: { slug: { $eq: slug } },
-        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'asapAvailabilityMode', 'asapManualUntil', 'timezoneId', 'productionSettings'],
+        fields: ['documentId', 'name', 'slug', 'acceptAsapOrders', 'asapAvailabilityMode', 'asapManualUntil', 'timezoneId', 'productionSettings', 'sheAnswersTargetPosDeviceId'],
         populate: { bookingPageConfig: true },
       });
     const restaurant = restaurants?.[0];

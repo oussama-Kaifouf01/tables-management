@@ -48,6 +48,7 @@ export interface Restaurant {
     itemWeights?: Record<string, number>
     variantWeights?: Record<string, number>
   } | null
+  sheAnswersTargetPosDeviceId?: string | null
   posNumberingEnabled?: boolean
   posNumberingMode?: 'shared' | 'per_terminal'
   acceptAsapOrders?: boolean

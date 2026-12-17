@@ -109,7 +109,7 @@ async function assertPosEnabled(ctx: any, strapiInstance: any) {
       filters: deviceRestaurantId
         ? { documentId: { $eq: deviceRestaurantId } }
         : { user: { id: { $eq: ctx.state.user.id } } },
-      fields: ['documentId', 'plan', 'featurePOS', 'timezoneId', 'posNumberingEnabled', 'posNumberingMode', 'productionSettings'],
+      fields: ['documentId', 'plan', 'featurePOS', 'timezoneId', 'posNumberingEnabled', 'posNumberingMode', 'productionSettings', 'sheAnswersTargetPosDeviceId'],
       pagination: { pageSize: 1 },
     });
   const restaurant = restaurants?.[0];
@@ -546,6 +546,10 @@ export default {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         operationalBusinessDate: { $eq: date },
         productionDestinationKey: { $eq: destinationKey },
+        $or: [
+          { targetPosDeviceId: { $null: true } },
+          { targetPosDeviceId: { $eq: String(ctx.state.posDevice?.documentId ?? '') } },
+        ],
       },
       populate: {
         customerOrder: { populate: { guest: true, preOrderItems: { populate: { menuItem: true, variant: true } } } },
@@ -567,6 +571,9 @@ export default {
       filters: {
         restaurant: { documentId: { $eq: restaurant.documentId } },
         date: { $eq: date },
+        ...(restaurant.sheAnswersTargetPosDeviceId && String(ctx.state.posDevice?.documentId ?? '') !== String(restaurant.sheAnswersTargetPosDeviceId)
+          ? { source: { $ne: 'she_answers' } }
+          : {}),
       },
       populate: {
         guest: true,
