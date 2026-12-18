@@ -29,7 +29,7 @@ import { normalizeMenuItem, normalizeMenuItems } from '@/lib/utils/pos'
 import { toast } from 'sonner'
 import { startLocalOrderRecording, stopLocalOrderRecording } from '@/lib/pos/localVideoRecorder'
 import { requestPOSStaffForOrder } from '@/lib/pos/staffAuthorization'
-import { slotItemWeight, slotOrderWeight, type SlotCapacitySettings } from '@/lib/pos/slotCapacity'
+import type { SlotCapacitySettings } from '@/lib/pos/slotCapacity'
 
 function enrolledTerminalIdentity(): { terminalId: string | null; terminalName: string | null } {
   try {
@@ -1012,13 +1012,7 @@ export function useAddOrderItem() {
       await db.transaction('rw', db.posOrders, async () => {
         const latestOrder = await db.posOrders.get(orderDocumentId)
         if (!latestOrder) throw new Error(translateUi("Order not found"))
-        const slotSettings = deviceSlotSettings()
-        if (latestOrder.slotKey && slotSettings.capacityMode === 'weighted_items' && !slotSettings.allowOverbooking) {
-          // Do not block the local-first ticket when it crosses the slot limit.
-          // The server split planner assigns the overflow to subsequent slots
-          // during sync; rejecting here made the automatic split unreachable.
-        }
-        await db.posOrders.update(orderDocumentId, {
+      await db.posOrders.update(orderDocumentId, {
           orderItems: [...(latestOrder.orderItems ?? []), tempItem],
           localDraftDirty: true,
         })
@@ -1061,14 +1055,6 @@ export function useUpdateOrderItemQty() {
       const parentOrder = allOrders.find((o) => o.orderItems?.some((i) => i.documentId === documentId))
       if (!parentOrder) return
       const currentItem = parentOrder.orderItems.find((item) => item.documentId === documentId)
-      const slotSettings = deviceSlotSettings()
-      if (currentItem && parentOrder.slotKey && slotSettings.capacityMode === 'weighted_items' && !slotSettings.allowOverbooking && quantity > currentItem.quantity) {
-        const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[parentOrder.slotKey] ?? slotSettings.defaultCapacity) || 0)
-        const slotOrders = allOrders.filter((candidate) => candidate.slotKey === parentOrder.slotKey && candidate.status !== 'voided')
-        const used = slotOrders.reduce((sum, candidate) => sum + slotOrderWeight(candidate, slotSettings), 0)
-        const added = slotItemWeight(currentItem, slotSettings) * (quantity - currentItem.quantity)
-        if (used + added > capacity + 0.0001) throw new Error(translateUi("This slot only has {{value0}} capacity left", { value0: Math.max(0, capacity - used) }))
-      }
       await db.posOrders.update(parentOrder.documentId, {
         orderItems: parentOrder.orderItems.map((i) => i.documentId === documentId ? { ...i, quantity } : i),
         localDraftDirty: true,

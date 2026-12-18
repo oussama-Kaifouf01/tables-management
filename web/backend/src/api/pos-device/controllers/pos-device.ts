@@ -105,7 +105,7 @@ function normalizeSlotSettings(value: any) {
     allowOverbooking: source.allowOverbooking === true,
     capacityMode: source.capacityMode === 'weighted_items' ? 'weighted_items' : 'orders',
     capacityUnitLabel: String(source.capacityUnitLabel ?? 'units').trim().slice(0, 30) || 'units',
-    defaultItemWeight: Math.max(0, Math.min(9999, Number(source.defaultItemWeight) || 0)),
+    defaultItemWeight: Math.max(0, Math.min(9999, Number(source.defaultItemWeight) || 1)),
     itemWeights: Object.fromEntries(Object.entries(source.itemWeights && typeof source.itemWeights === 'object' ? source.itemWeights : {}).map(([key, weight]) => [key, Math.max(0, Math.min(9999, Number(weight) || 0))])),
     variantWeights: Object.fromEntries(Object.entries(source.variantWeights && typeof source.variantWeights === 'object' ? source.variantWeights : {}).map(([key, weight]) => [key, Math.max(0, Math.min(9999, Number(weight) || 0))])),
     ...(source.capacityOverrides && typeof source.capacityOverrides === 'object' ? { capacityOverrides: source.capacityOverrides } : {}),

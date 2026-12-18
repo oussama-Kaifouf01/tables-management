@@ -85,7 +85,14 @@ async function refreshClosedDaySummary(strapiInstance: any, order: any) {
 }
 
 function configuredCapacityWeight(settings: any, menuItemDocumentId: string, variantDocumentId?: string | null) {
-  return Math.max(0, Number((variantDocumentId && settings?.variantWeights?.[variantDocumentId]) ?? settings?.itemWeights?.[menuItemDocumentId] ?? settings?.defaultItemWeight ?? 0) || 0);
+  const configured = (variantDocumentId && settings?.variantWeights?.[variantDocumentId]) ?? settings?.itemWeights?.[menuItemDocumentId];
+  // Weighted slot mode counts ordinary menu items as one unit unless the
+  // operator explicitly configured another weight (including zero).
+  if (configured == null) {
+    const fallback = Number(settings?.defaultItemWeight);
+    return Math.max(0, Number.isFinite(fallback) && fallback > 0 ? fallback : 1);
+  }
+  return Math.max(0, Number(configured) || 0);
 }
 
 async function weightedSlotUsage(strapiInstance: any, order: any, settings: any) {
@@ -143,10 +150,7 @@ async function findSplitPlan(strapiInstance: any, order: any, settings: any, wei
     }
     cursor = slotEnd;
   }
-  // The selected draft order belongs to the current slot. If that slot has no
-  // room, never silently attach the first part to it; the caller will return a
-  // clear capacity conflict instead of creating a misleading split.
-  return remaining > 0 || parts.length <= 1 || parts[0]?.order !== order ? null : parts;
+  return remaining > 0 || parts.length <= 1 ? null : parts;
 }
 
 export default factories.createCoreController('api::pos-order-item.pos-order-item', ({ strapi }) => ({
