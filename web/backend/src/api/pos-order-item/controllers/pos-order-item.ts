@@ -325,21 +325,31 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       for (let index = firstChildIndex; index < parts.length; index += 1) {
         const part = parts[index];
         const partNumber = firstPartBelongsToParent ? index + 1 : index + 2;
-        const child = await strapi.documents('api::pos-order.pos-order').create({ data: {
-          bookosId: `pord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          status: 'open', covers: order.covers, notes: order.notes ?? null, openedAt: order.openedAt,
-          orderNumber: null, orderNumberDate: null, orderLabel: null, daySessionId: order.daySessionId,
-          serviceMode: order.serviceMode, terminalId: order.terminalId, terminalName: order.terminalName,
-          staffId: order.staffId, staffName: order.staffName, slotKey: part.slotKey, slotStartAt: part.slotStartAt,
-          slotEndAt: part.slotEndAt, slotLabel: part.slotLabel, restaurant: order.restaurant.documentId,
-          table: order.table?.documentId ?? null, booking: order.booking?.documentId ?? null,
-          splitGroupId, splitParentDocumentId: order.documentId, splitPartNumber: partNumber, splitPartCount,
-        } as any });
+        const existingChildren: any[] = await strapi.documents('api::pos-order.pos-order').findMany({
+          filters: { splitGroupId: { $eq: splitGroupId }, splitPartNumber: { $eq: partNumber } } as any,
+          populate: { orderItems: true }, pagination: { pageSize: 1 },
+        });
+        const child = existingChildren[0] ?? await strapi.documents('api::pos-order.pos-order').create({ data: {
+            bookosId: `pord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            status: 'open', covers: order.covers, notes: order.notes ?? null, openedAt: order.openedAt,
+            orderNumber: null, orderNumberDate: null, orderLabel: null, daySessionId: order.daySessionId,
+            serviceMode: order.serviceMode, terminalId: order.terminalId, terminalName: order.terminalName,
+            staffId: order.staffId, staffName: order.staffName, slotKey: part.slotKey, slotStartAt: part.slotStartAt,
+            slotEndAt: part.slotEndAt, slotLabel: part.slotLabel, restaurant: order.restaurant.documentId,
+            table: order.table?.documentId ?? null, booking: order.booking?.documentId ?? null,
+            splitGroupId, splitParentDocumentId: order.documentId, splitPartNumber: partNumber, splitPartCount,
+          } as any });
         splitOrderIds.push(child.documentId);
+        if ((child.orderItems ?? []).some((item: any) => item.status !== 'voided')) continue;
         const childBody = { ...ctx.request.body, data: { ...ctx.request.body.data, order: child.documentId, quantity: part.quantity, clientRequestId: null } };
-        ctx.request.body = childBody;
-        const childResult = await super.create(ctx);
-        createdItems.push(childResult?.data ?? childResult);
+        try {
+          ctx.request.body = childBody;
+          const childResult = await super.create(ctx);
+          createdItems.push(childResult?.data ?? childResult);
+        } catch (error) {
+          if (!existingChildren[0]) await strapi.documents('api::pos-order.pos-order').delete({ documentId: child.documentId });
+          throw error;
+        }
       }
     }
     await refreshClosedDaySummary(strapi, order);

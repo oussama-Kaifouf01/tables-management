@@ -84,7 +84,7 @@ export function POSSlotView({ headerActions }: { headerActions?: ReactNode }) {
   const autoAccepted = useRef(new Set<string>())
   const currentSlot = slots.find((slot) => new Date(slot.startAt).getTime() <= now && new Date(slot.endAt).getTime() > now)
   const selected = slots.find((slot) => slot.key === selectedKey) ?? slots[0]
-  const ordersBySlot = useMemo(() => new Map(slots.map((slot) => [slot.key, orders.filter((order) => order.slotKey === slot.key && order.status !== 'voided')])), [orders, slots])
+  const ordersBySlot = useMemo(() => new Map(slots.map((slot) => [slot.key, orders.filter((order) => order.slotKey === slot.key && order.status !== 'voided' && ((order.orderItems ?? []).some((item) => item.status !== 'voided') || !order.splitGroupId))])), [orders, slots])
   const selectedOrders = selected ? ordersBySlot.get(selected.key) ?? [] : []
   const selectedAllocations = selected ? productionAllocations.filter((allocation) => allocation.slotKey === selected.key && allocation.status !== 'cancelled') : []
   const selectedAllocation = selectedAllocations.find((allocation) => allocation.documentId === selectedAllocationId) ?? null
