@@ -1,6 +1,6 @@
 import { translateUi, useUiLanguage } from '@/lib/uiTranslation'
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { CreditCard, Banknote, Smartphone } from 'lucide-react'
+import { CreditCard, Banknote, Smartphone, Clock3, Layers3 } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Skeleton'
@@ -13,7 +13,7 @@ import { usePOSPrinterStore } from '@/lib/store/usePOSPrinterStore'
 import { useNetworkStore } from '@/lib/store/useNetworkStore'
 import { POSVisualNumpadField } from './POSVisualInput'
 import { toast } from 'sonner'
-import type { MenuItem, TenderType, POSCheckoutTotals, POSOrder } from '@/lib/types/pos'
+import type { MenuItem, TenderType, POSCheckoutTotals, POSOrder, POSOrderItem } from '@/lib/types/pos'
 
 interface Props {
   open: boolean
@@ -36,6 +36,52 @@ interface PaidSummary {
   change: number
   tenderType: string
   tableName: string
+}
+
+const SPLIT_COLORS = [
+  'border-sky-400/60 bg-sky-400/10 text-sky-200',
+  'border-violet-400/60 bg-violet-400/10 text-violet-200',
+  'border-emerald-400/60 bg-emerald-400/10 text-emerald-200',
+  'border-orange-400/60 bg-orange-400/10 text-orange-200',
+  'border-pink-400/60 bg-pink-400/10 text-pink-200',
+]
+
+function splitPreviewFor(order: POSOrder | null | undefined) {
+  if (!order?.slotKey || !order.slotStartAt || !order.slotEndAt) return null
+  let device: any = null
+  try { device = JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null') } catch { /* ignore malformed local state */ }
+  const settings = device?.slotSettings ?? {}
+  if (settings.capacityMode !== 'weighted_items' || settings.allowOverbooking === true) return null
+  const capacity = Math.max(1, Number(settings.capacityOverrides?.[order.slotKey] ?? settings.defaultCapacity) || 10)
+  const interval = Math.max(1, Number(settings.intervalMinutes) || 15)
+  const weightOf = (item: POSOrderItem) => {
+    const configured = item.variant?.documentId && settings.variantWeights?.[item.variant.documentId]
+    const itemWeight = item.menuItem?.documentId && settings.itemWeights?.[item.menuItem.documentId]
+    return Math.max(0.0001, Number(configured ?? itemWeight ?? settings.defaultItemWeight ?? 1) || 1)
+  }
+  const items = (order.orderItems ?? []).filter((item) => item.status !== 'voided')
+  const total = items.reduce((sum, item) => sum + weightOf(item) * Math.max(1, Number(item.quantity) || 1), 0)
+  if (total <= capacity + 0.0001) return null
+  const groups: Array<{ slot: string; items: POSOrderItem[]; used: number }> = []
+  let cursor = new Date(order.slotStartAt)
+  let group: { slot: string; items: POSOrderItem[]; used: number } | null = null
+  for (const item of items) {
+    const itemWeight = weightOf(item)
+    let remaining = Math.max(1, Number(item.quantity) || 1)
+    while (remaining > 0) {
+      if (!group || group.used + itemWeight > capacity + 0.0001) {
+        const slot = cursor.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        group = { slot, items: [], used: 0 }
+        groups.push(group)
+        cursor = new Date(cursor.getTime() + interval * 60_000)
+      }
+      const count = Math.min(remaining, Math.max(1, Math.floor((capacity - group.used + 0.0001) / itemWeight)))
+      group.items.push({ ...item, quantity: count })
+      group.used += count * itemWeight
+      remaining -= count
+    }
+  }
+  return { groups, capacity, total }
 }
 
 function localCheckoutTotals(order: POSOrder | null | undefined, currency: string): POSCheckoutTotals | null {
@@ -86,6 +132,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
 
   const processPayment = useProcessPayment()
   const unweighedItems = (order?.orderItems ?? []).filter((item) => item.status !== 'voided' && item.weightIsEstimate === true)
+  const splitPreview = splitPreviewFor(order)
 
   // Fetch server-computed totals on open; fall back to local computation when offline
   useEffect(() => {
@@ -229,7 +276,32 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={translateUi("Checkout")} size="lg">
+    <Modal open={open} onClose={onClose} title={translateUi("Checkout")} size="xl">
+      <div className="max-h-[78vh] overflow-y-auto pr-1">
+      {splitPreview && (
+        <div className="mb-5 rounded-2xl border border-amber-400/50 bg-amber-400/10 p-4">
+          <div className="mb-3 flex items-start gap-3">
+            <div className="rounded-xl bg-amber-400/20 p-2 text-amber-300"><Layers3 className="h-5 w-5" /></div>
+            <div>
+              <p className="text-base font-bold text-amber-100">{translateUi('This order will be prepared in {{value0}} parts', { value0: splitPreview.groups.length })}</p>
+              <p className="mt-1 text-xs text-amber-200/80">{translateUi('Items are assigned to the next available slots before payment is taken.')}</p>
+            </div>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {splitPreview.groups.map((group, index) => (
+              <div key={`${group.slot}-${index}`} className={`rounded-xl border p-3 ${SPLIT_COLORS[index % SPLIT_COLORS.length]}`}>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-sm font-bold"><Clock3 className="h-4 w-4" />{translateUi('Part')} {index + 1}</span>
+                  <span className="text-sm font-bold">{group.slot}</span>
+                </div>
+                <div className="space-y-1 text-sm">
+                  {group.items.map((item, itemIndex) => <div key={`${item.documentId}-${itemIndex}`} className="flex justify-between gap-3"><span>{item.quantity}× {item.menuItem?.name}</span><span className="shrink-0 opacity-80">{translateUi('slot')}</span></div>)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="flex gap-6">
           {/* Bill summary */}
           <div className="flex-1 space-y-3">
@@ -365,6 +437,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
             <Button variant="secondary" className="w-full" onClick={handleLeaveUnpaid} disabled={!order || printing}>
               {translateUi("Not paid · print & close")}</Button>
           </div>
+      </div>
       </div>
     </Modal>
   )
