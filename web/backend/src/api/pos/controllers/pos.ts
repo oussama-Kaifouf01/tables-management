@@ -1123,7 +1123,7 @@ export default {
       orderLabel: updateData.orderLabel,
     });
     if (newOrderStatus === 'paid' && order.splitGroupId) {
-      const splitMembers = await strapi.documents('api::pos-order.pos-order').findMany({ filters: { splitGroupId: { $eq: order.splitGroupId } }, fields: ['documentId'], pagination: { pageSize: 100 } });
+      const splitMembers = await strapi.documents('api::pos-order.pos-order').findMany({ filters: { splitGroupId: { $eq: order.splitGroupId } } as any, fields: ['documentId'], pagination: { pageSize: 100 } });
       for (const member of splitMembers ?? []) if (member.documentId !== orderDocumentId) await strapi.documents('api::pos-order.pos-order').update({ documentId: member.documentId, data: { status: 'paid', closedAt: updateData.closedAt } as any });
     }
 
