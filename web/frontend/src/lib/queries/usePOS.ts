@@ -764,6 +764,9 @@ export function useSendToKitchen() {
 }
 
 export function useVoidOrder() {
+  const isOnline = useNetworkStore((s) => s.isOnline)
+  const qc = useQueryClient()
+
   return useMutation({
     mutationFn: async (orderDocumentId: string) => {
       const existingOrder = await db.posOrders.get(orderDocumentId)
@@ -779,11 +782,24 @@ export function useVoidOrder() {
         void stopLocalOrderRecording(recordingOrderId, new Date().toISOString(), 30).catch((error) => console.warn('Local POS recording did not stop:', error))
         return
       }
-      await db.posOrders.update(orderDocumentId, {
-        status: 'voided',
-        closedAt: new Date().toISOString(),
-        localDraftDirty: true,
-      })
+      const allOrders = await db.posOrders.toArray()
+      const splitMembers = existingOrder?.splitGroupId
+        ? allOrders.filter((order) => order.splitGroupId === existingOrder.splitGroupId)
+        : [existingOrder]
+      const closedAt = new Date().toISOString()
+      await db.posOrders.bulkPut(splitMembers.filter(Boolean).map((order) => ({
+        ...order,
+        status: 'voided' as const,
+        closedAt,
+        localDraftDirty: !isOnline,
+      })) as POSOrder[])
+      if (isOnline) {
+        await strapiPost(`/api/pos/orders/${orderDocumentId}/void`, {})
+        await db.posOrders.bulkPut(splitMembers.filter(Boolean).map((order) => ({ ...order, status: 'voided' as const, closedAt, localDraftDirty: false })) as POSOrder[])
+        qc.invalidateQueries({ queryKey: ['pos-orders-sync'] })
+      } else {
+        await queueManager.enqueue({ method: 'POST', path: `/api/pos/orders/${orderDocumentId}/void`, body: {} })
+      }
       void stopLocalOrderRecording(recordingOrderId, new Date().toISOString(), 30).catch((error) => console.warn('Local POS recording did not stop:', error))
     },
     onSuccess: () => toast.success(translateUi("Order voided")),

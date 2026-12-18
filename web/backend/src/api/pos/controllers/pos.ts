@@ -993,27 +993,37 @@ export default {
       return ctx.badRequest(`Cannot void an order with status '${order.status}'`);
     }
 
-    const before = { status: order.status, itemCount: (order.orderItems ?? []).length };
+    const splitGroupId = (order as any).splitGroupId;
+    const splitMembers = splitGroupId
+      ? await strapi.documents('api::pos-order.pos-order').findMany({
+        filters: { splitGroupId: { $eq: splitGroupId } } as any,
+        populate: { orderItems: true },
+        pagination: { pageSize: 100 },
+      })
+      : [order];
+    const before = { status: order.status, itemCount: (order.orderItems ?? []).length, splitParts: splitMembers.length };
     const now = new Date().toISOString();
 
-    // Sequential writes — SQLite pool=1
-    for (const item of order.orderItems ?? []) {
-      if (item.status !== 'voided') {
-        await strapi.documents('api::pos-order-item.pos-order-item').update({
-          documentId: item.documentId,
-          data: { status: 'voided' },
-        });
+    // Sequential writes — SQLite pool=1. A split ticket is one customer order:
+    // voiding any part must release every part and its capacity together.
+    for (const member of splitMembers) {
+      for (const item of member.orderItems ?? []) {
+        if (item.status !== 'voided') {
+          await strapi.documents('api::pos-order-item.pos-order-item').update({
+            documentId: item.documentId,
+            data: { status: 'voided' },
+          });
+        }
       }
+      await strapi.documents('api::pos-order.pos-order').update({
+        documentId: member.documentId,
+        data: { status: 'voided', closedAt: now },
+      });
     }
-
-    const updated = await strapi.documents('api::pos-order.pos-order').update({
-      documentId: ctx.params.id,
-      data: { status: 'voided', closedAt: now },
-    });
 
     writeAuditLog(strapi, restaurant.documentId, 'ORDER_VOIDED', 'pos-order', ctx.params.id, before, { status: 'voided' }, terminalIdentity(ctx).id ?? undefined);
 
-    return ctx.send({ data: updated });
+    return ctx.send({ data: splitMembers.find((member: any) => member.documentId === ctx.params.id) ?? order, splitPartsVoided: splitMembers.length });
   },
 
   // POST /pos/payments
