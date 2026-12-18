@@ -294,7 +294,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       if (!splitGroupId) {
         const existingSplitOrders: any[] = await strapi.documents('api::pos-order.pos-order').findMany({
           filters: { splitParentDocumentId: { $eq: order.documentId }, status: { $notIn: ['voided'] } } as any,
-          fields: ['splitGroupId'], pagination: { pageSize: 10 },
+          fields: ['splitGroupId'] as any, pagination: { pageSize: 10 },
         });
         splitGroupId = existingSplitOrders.find((entry: any) => entry.splitGroupId)?.splitGroupId ?? null;
       }
