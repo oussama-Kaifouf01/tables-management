@@ -288,7 +288,18 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
     }
 
     const parts = splitPlan ?? [{ order, quantity: requestedQuantity, slotKey: order.slotKey, slotStartAt: order.slotStartAt, slotEndAt: order.slotEndAt, slotLabel: order.slotLabel }];
-    const splitGroupId = splitPlan ? `split-${crypto.randomUUID()}` : null;
+    let splitGroupId: string | null = null;
+    if (splitPlan) {
+      splitGroupId = order.splitGroupId ?? null;
+      if (!splitGroupId) {
+        const existingSplitOrders: any[] = await strapi.documents('api::pos-order.pos-order').findMany({
+          filters: { splitParentDocumentId: { $eq: order.documentId }, status: { $notIn: ['voided'] } } as any,
+          fields: ['splitGroupId'], pagination: { pageSize: 10 },
+        });
+        splitGroupId = existingSplitOrders.find((entry: any) => entry.splitGroupId)?.splitGroupId ?? null;
+      }
+      splitGroupId ??= `split-${crypto.randomUUID()}`;
+    }
     const firstPartBelongsToParent = !splitPlan || parts[0]?.order === order;
     const splitPartCount = splitPlan ? parts.length + (firstPartBelongsToParent ? 0 : 1) : 1;
     if (splitGroupId) {
@@ -340,8 +351,9 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
             splitGroupId, splitParentDocumentId: order.documentId, splitPartNumber: partNumber, splitPartCount,
           } as any });
         splitOrderIds.push(child.documentId);
-        if ((child.orderItems ?? []).some((item: any) => item.status !== 'voided')) continue;
-        const childBody = { ...ctx.request.body, data: { ...ctx.request.body.data, order: child.documentId, quantity: part.quantity, clientRequestId: null } };
+        const childRequestId = clientRequestId ? `${clientRequestId}:split:${partNumber}` : null;
+        if (childRequestId && (child.orderItems ?? []).some((item: any) => item.clientRequestId === childRequestId)) continue;
+        const childBody = { ...ctx.request.body, data: { ...ctx.request.body.data, order: child.documentId, quantity: part.quantity, clientRequestId: childRequestId } };
         try {
           ctx.request.body = childBody;
           const childResult = await super.create(ctx);
