@@ -112,9 +112,22 @@ function slotDateTime(value: string) {
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
-function slotKeyFor(date: Date) {
+function slotKeyAfter(baseSlotKey: string, offset: number, intervalMinutes: number) {
+  const [datePart, timePart] = String(baseSlotKey).split('|');
+  const wallClock = new Date(`${datePart}T${timePart}:00Z`);
+  if (!datePart || !timePart || !Number.isFinite(wallClock.getTime())) return String(baseSlotKey);
+  wallClock.setUTCMinutes(wallClock.getUTCMinutes() + offset * intervalMinutes);
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.toISOString().slice(0, 10)}|${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${wallClock.toISOString().slice(0, 10)}|${pad(wallClock.getUTCHours())}:${pad(wallClock.getUTCMinutes())}`;
+}
+
+function slotLabelForKey(slotKey: string) {
+  const timePart = String(slotKey).split('|')[1] ?? '';
+  const [hours, minutes] = timePart.split(':').map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return timePart;
+  const suffix = hours >= 12 ? 'PM' : 'AM';
+  const displayHour = hours % 12 || 12;
+  return `${String(displayHour).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${suffix}`;
 }
 
 async function findSplitPlan(strapiInstance: any, order: any, settings: any, weight: number, quantity: number) {
@@ -135,7 +148,7 @@ async function findSplitPlan(strapiInstance: any, order: any, settings: any, wei
   for (let index = 0; remaining > 0 && index < 96; index += 1) {
     const slotStart = new Date(cursor);
     const slotEnd = new Date(slotStart.getTime() + interval * 60_000);
-    const key = index === 0 ? String(order.slotKey) : slotKeyFor(slotStart);
+    const key = index === 0 ? String(order.slotKey) : slotKeyAfter(String(order.slotKey), index, interval);
     const slotOrder = index === 0 ? order : { ...order, slotKey: key };
     const used = await weightedSlotUsage(strapiInstance, slotOrder, settings);
     const availableUnits = Math.max(0, capacity(key) - used);
@@ -148,7 +161,7 @@ async function findSplitPlan(strapiInstance: any, order: any, settings: any, wei
         slotKey: key,
         slotStartAt: slotStart.toISOString(),
         slotEndAt: slotEnd.toISOString(),
-        slotLabel: slotStart.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        slotLabel: slotLabelForKey(key),
       });
       remaining -= partQuantity;
     }
