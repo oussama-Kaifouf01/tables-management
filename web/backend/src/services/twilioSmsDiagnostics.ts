@@ -583,12 +583,14 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
         recordTwilioSmsDiagnosticEvent({ ...baseLogArgs(order), eventType: 'whatsapp_skipped_invalid_phone', ok: false, recipient: to || null, body, message: 'WhatsApp requires an E.164 customer number; using SMS fallback.' });
       } else {
       const firstName = String(order.guest?.name ?? 'Cliente').trim().split(/\s+/)[0] || 'Cliente';
+      const rawWhatsappTotal = order.total ?? order.paymentAmount ?? order.subtotal ?? getMetadata(order).total ?? '0';
+      const whatsappTotal = String(rawWhatsappTotal).replace(/€/g, '').trim().replace('.', ',') || '0';
       const variables = {
         '1': firstName,
         '2': String(order.restaurant?.name ?? 'Ristorante').trim() || 'Ristorante',
         '3': String(order.documentId ?? 'Ordine').trim() || 'Ordine',
         '4': oneLineItems(order),
-        '5': String(order.total ?? getMetadata(order).total ?? '0').replace(/€/g, '').trim() || '0',
+        '5': whatsappTotal,
         '6': order.fulfillmentMethod === 'delivery' ? 'Consegna a domicilio' : 'Ritiro al locale',
         '7': whatsappReadyTime(order),
         '8': String(order.restaurant?.phone ?? 'N/D').trim() || 'N/D',
