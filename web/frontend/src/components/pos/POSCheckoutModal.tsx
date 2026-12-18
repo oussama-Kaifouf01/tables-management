@@ -46,12 +46,12 @@ const SPLIT_COLORS = [
   'border-pink-400/60 bg-pink-400/10 text-pink-200',
 ]
 
-function splitPreviewFor(order: POSOrder | null | undefined) {
+function splitPreviewFor(order: POSOrder | null | undefined, allOrders: POSOrder[]) {
   if (!order?.slotKey || !order.slotStartAt || !order.slotEndAt) return null
   let device: any = null
   try { device = JSON.parse(localStorage.getItem('ordevo_pos_device') ?? 'null') } catch { /* ignore malformed local state */ }
   const settings = device?.slotSettings ?? {}
-  if (settings.capacityMode !== 'weighted_items' || settings.allowOverbooking === true) return null
+  if (settings.capacityMode === 'orders' || settings.allowOverbooking === true) return null
   const capacity = Math.max(1, Number(settings.capacityOverrides?.[order.slotKey] ?? settings.defaultCapacity) || 10)
   const interval = Math.max(1, Number(settings.intervalMinutes) || 15)
   const weightOf = (item: POSOrderItem) => {
@@ -61,21 +61,27 @@ function splitPreviewFor(order: POSOrder | null | undefined) {
   }
   const items = (order.orderItems ?? []).filter((item) => item.status !== 'voided')
   const total = items.reduce((sum, item) => sum + weightOf(item) * Math.max(1, Number(item.quantity) || 1), 0)
-  if (total <= capacity + 0.0001) return null
+  const otherSlotUsage = allOrders
+    .filter((candidate) => candidate.documentId !== order.documentId && candidate.slotKey === order.slotKey && candidate.status !== 'voided')
+    .reduce((sum, candidate) => sum + (candidate.orderItems ?? []).filter((item) => item.status !== 'voided').reduce((itemSum, item) => itemSum + weightOf(item) * Math.max(1, Number(item.quantity) || 1), 0), 0)
+  const currentAvailable = Math.max(0, capacity - otherSlotUsage)
+  if (total <= currentAvailable + 0.0001) return null
   const groups: Array<{ slot: string; items: POSOrderItem[]; used: number }> = []
   let cursor = new Date(order.slotStartAt)
-  let group: { slot: string; items: POSOrderItem[]; used: number } | null = null
+  let group: { slot: string; items: POSOrderItem[]; used: number; limit: number } | null = null
   for (const item of items) {
     const itemWeight = weightOf(item)
     let remaining = Math.max(1, Number(item.quantity) || 1)
     while (remaining > 0) {
-      if (!group || group.used + itemWeight > capacity + 0.0001) {
+      const limit = groups.length === 0 ? currentAvailable : capacity
+      if (!group || group.used + itemWeight > group.limit + 0.0001) {
         const slot = cursor.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        group = { slot, items: [], used: 0 }
+        group = { slot, items: [], used: 0, limit }
         groups.push(group)
         cursor = new Date(cursor.getTime() + interval * 60_000)
       }
-      const count = Math.min(remaining, Math.max(1, Math.floor((capacity - group.used + 0.0001) / itemWeight)))
+      const remainingCapacity = group.limit - group.used
+      const count = Math.min(remaining, Math.max(1, Math.floor((remainingCapacity + 0.0001) / itemWeight)))
       group.items.push({ ...item, quantity: count })
       group.used += count * itemWeight
       remaining -= count
@@ -122,6 +128,7 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
   const [tender, setTender] = useState<TenderType>('cash')
   const [amount, setAmount] = useState('')
   const [printing, setPrinting] = useState(false)
+  const [localOrders, setLocalOrders] = useState<POSOrder[]>([])
   const checkoutRequestRef = useRef(0)
   const paymentLockRef = useRef(false)
   const displayCurrency = restaurantCurrency
@@ -132,7 +139,12 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
 
   const processPayment = useProcessPayment()
   const unweighedItems = (order?.orderItems ?? []).filter((item) => item.status !== 'voided' && item.weightIsEstimate === true)
-  const splitPreview = splitPreviewFor(order)
+  const splitPreview = splitPreviewFor(order, localOrders)
+
+  useEffect(() => {
+    if (!open) return
+    void db.posOrders.toArray().then((orders) => setLocalOrders(orders as POSOrder[])).catch(() => setLocalOrders([]))
+  }, [open, orderDocumentId, order])
 
   // Fetch server-computed totals on open; fall back to local computation when offline
   useEffect(() => {
