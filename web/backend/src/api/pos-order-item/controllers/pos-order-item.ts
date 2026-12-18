@@ -119,7 +119,11 @@ function slotKeyFor(date: Date) {
 
 async function findSplitPlan(strapiInstance: any, order: any, settings: any, weight: number, quantity: number) {
   if (!order?.slotKey || settings?.capacityMode !== 'weighted_items' || settings?.allowOverbooking === true) return null;
-  const capacity = (key: string) => Math.max(0, Number(settings.capacityOverrides?.[key] ?? settings.defaultCapacity) || 0);
+  // Older linked devices may not have a persisted defaultCapacity even though
+  // the POS UI uses the standard ten-unit slot. Keep the allocator and the UI
+  // on the same default so an otherwise valid later slot is not reported as
+  // having zero capacity.
+  const capacity = (key: string) => Math.max(0, Number(settings.capacityOverrides?.[key] ?? settings.defaultCapacity) || 10);
   const interval = Math.max(1, Number(settings.intervalMinutes) || 15);
   const start = slotDateTime(order.slotStartAt);
   const end = slotDateTime(order.slotEndAt);
@@ -275,7 +279,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       ? await findSplitPlan(strapi, order, slotSettings, capacityWeight, requestedQuantity)
       : null;
     if (order.slotKey && ctx.state.posDevice?.posType === 'slot_driven' && slotSettings.capacityMode === 'weighted_items' && !slotSettings.allowOverbooking && !splitPlan) {
-      const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[order.slotKey] ?? slotSettings.defaultCapacity) || 0);
+      const capacity = Math.max(0, Number(slotSettings.capacityOverrides?.[order.slotKey] ?? slotSettings.defaultCapacity) || 10);
       const used = await weightedSlotUsage(strapi, order, slotSettings);
       const added = capacityWeight * requestedQuantity;
       if (used + added > capacity + 0.0001) return ctx.conflict(`This slot only has ${Math.max(0, capacity - used)} ${String(slotSettings.capacityUnitLabel || 'units')} left and no later slot has enough capacity.`);
