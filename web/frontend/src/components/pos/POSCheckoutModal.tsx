@@ -205,8 +205,18 @@ export function POSCheckoutModal({ open, onClose, orderDocumentId }: Props) {
         changeGiven: changeGiven > 0 ? changeGiven : undefined,
       })
       const savedOrder = await db.posOrders.get(orderDocumentId)
-      const receiptOrder = savedOrder
-        ? withReceiptCategories(savedOrder)
+      const splitOrders = savedOrder?.splitGroupId
+        ? (await db.posOrders.toArray()).filter((candidate) => candidate.splitGroupId === savedOrder.splitGroupId).sort((a, b) => (a.splitPartNumber ?? 0) - (b.splitPartNumber ?? 0))
+        : []
+      const printableOrder = savedOrder && splitOrders.length > 1
+        ? {
+            ...savedOrder,
+            orderItems: splitOrders.flatMap((part) => (part.orderItems ?? []).map((item) => ({ ...item, __splitSlotLabel: part.slotLabel ?? part.slotKey ?? '' }))),
+            payments: splitOrders.flatMap((part) => part.payments ?? []),
+          }
+        : savedOrder
+      const receiptOrder = printableOrder
+        ? withReceiptCategories(printableOrder)
         : order ? withReceiptCategories(order) : null
       toast.success(translateUi("Order saved"))
       onClose()

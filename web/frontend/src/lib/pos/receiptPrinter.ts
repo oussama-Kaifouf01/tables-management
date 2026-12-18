@@ -120,6 +120,20 @@ function groupReceiptItems(items: POSOrder['orderItems']) {
   return [...groups].map(([category, groupedItems]) => ({ category, items: groupedItems }))
 }
 
+function groupReceiptItemsByReadyTime(items: POSOrder['orderItems']) {
+  const groups = new Map<string, POSOrder['orderItems']>()
+  for (const item of items) {
+    const readyTime = String((item as any).__splitSlotLabel ?? (item as any).slotLabel ?? '').trim()
+    const key = readyTime || ''
+    groups.set(key, [...(groups.get(key) ?? []), item])
+  }
+  return [...groups].map(([readyTime, groupedItems]) => ({ readyTime, items: groupedItems }))
+}
+
+function hasReadyTimeGroups(items: POSOrder['orderItems']) {
+  return items.some((item) => String((item as any).__splitSlotLabel ?? (item as any).slotLabel ?? '').trim())
+}
+
 function receiptItemBaseTotal(item: POSOrder['orderItems'][number], receiver = false) {
   const extrasPerItem = Array.isArray(item.modifiers)
     ? item.modifiers.reduce((sum: number, option: any) => sum + Number(option?.priceDelta ?? 0) * Math.max(1, Number(option?.quantity) || 1), 0)
@@ -152,6 +166,18 @@ export function buildReceiptHtml({ order, restaurant, payment, width, receiverDe
   ].filter(Boolean).join(', ')
   const takenAt = new Date(order.openedAt).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
   const takenDate = new Date(order.openedAt).toLocaleDateString(i18n.language)
+  const renderItemGroups = (items: POSOrder['orderItems']) => groupReceiptItems(items).map((group) => `
+      <div class="category">${escapeHtml(group.category)}</div>
+      ${group.items.map((item) => `<div class="row item-row">
+        <span class="item-name">${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? translateUi("Item"))}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
+        <span class="item-total">${itemAmount(receiptItemBaseTotal(item, receiverReceipt))}</span>
+      </div>
+      ${receiptItemOptions(item).map((option) => `<div class="row extra-row"><span>└ ${escapeHtml(option.label)}</span><span>${option.price ? `+${itemAmount(option.price)}` : translateUi("Included")}</span></div>`).join('')}
+      `).join('')}
+    `).join('')
+  const groupedItemsMarkup = hasReadyTimeGroups(totals.items)
+    ? groupReceiptItemsByReadyTime(totals.items).map((timeGroup) => `${timeGroup.readyTime ? `<div class="category">${escapeHtml(timeGroup.readyTime)}</div>` : ''}${renderItemGroups(timeGroup.items)}`).join('')
+    : renderItemGroups(totals.items)
 
   return `<!doctype html>
 <html>
@@ -201,15 +227,7 @@ export function buildReceiptHtml({ order, restaurant, payment, width, receiverDe
     <div class="center small">${escapeHtml(takenDate)}</div>
     ${(receiverDetails ?? []).map(line => `<div class="small">${escapeHtml(line)}</div>`).join('')}
     <div class="divider"></div>
-    ${groupReceiptItems(totals.items).map((group) => `
-      <div class="category">${escapeHtml(group.category)}</div>
-      ${group.items.map((item) => `<div class="row item-row">
-        <span class="item-name">${escapeHtml(itemQuantityLabel(item))} ${escapeHtml(item.menuItem?.name ?? translateUi("Item"))}${item.variant ? ` (${escapeHtml(item.variant.name)})` : ''}</span>
-        <span class="item-total">${itemAmount(receiptItemBaseTotal(item, receiverReceipt))}</span>
-      </div>
-      ${receiptItemOptions(item).map((option) => `<div class="row extra-row"><span>└ ${escapeHtml(option.label)}</span><span>${option.price ? `+${itemAmount(option.price)}` : translateUi("Included")}</span></div>`).join('')}
-      `).join('')}
-    `).join('')}
+    ${groupedItemsMarkup}
     <div class="divider"></div>
     <div class="row total"><span>${escapeHtml(translateUi("Total"))}</span><span>${receiptMoney(totals.total)}</span></div>
     <div class="divider"></div>
@@ -255,14 +273,23 @@ export function buildReceiptText(input: ReceiptPrintInput) {
     center(takenDate),
     ...(input.receiverDetails ?? []),
     divider,
-    ...groupReceiptItems(totals.items).flatMap((group) => [
+    ...(hasReadyTimeGroups(totals.items)
+      ? groupReceiptItemsByReadyTime(totals.items).flatMap((timeGroup) => [
+        ...(timeGroup.readyTime ? [timeGroup.readyTime] : []),
+        ...groupReceiptItems(timeGroup.items).flatMap((group) => group.items.flatMap((item) => [
+          row(`  ${itemQuantityLabel(item)} ${item.menuItem?.name ?? translateUi("Item")}`, receiptMoney(receiptItemBaseTotal(item, !!input.receiverDetails))),
+          ...(item.variant ? [`  ${item.variant.name}`] : []),
+          ...receiptItemOptions(item).map((option) => row(`    ${option.label}`, option.price ? `+${receiptMoney(option.price)}` : translateUi("Included"))),
+        ])),
+      ])
+      : groupReceiptItems(totals.items).flatMap((group) => [
       group.category,
       ...group.items.flatMap((item) => [
         row(`  ${itemQuantityLabel(item)} ${item.menuItem?.name ?? translateUi("Item")}`, receiptMoney(receiptItemBaseTotal(item, !!input.receiverDetails))),
         ...(item.variant ? [`  ${item.variant.name}`] : []),
         ...receiptItemOptions(item).map((option) => row(`    ${option.label}`, option.price ? `+${receiptMoney(option.price)}` : translateUi("Included"))),
       ]),
-    ]),
+    ])),
     divider,
     row(translateUi("Total"), receiptMoney(totals.total)),
     divider,
@@ -282,8 +309,12 @@ function buildKitchenTicketText(input: ReceiptPrintInput) {
   const time = new Date(order.openedAt).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
   const date = new Date(order.openedAt).toLocaleDateString(i18n.language)
   const service = order.table?.name ? `${translateUi("TABLE")} ${order.table.name}` : order.serviceMode === 'takeaway' ? translateUi("TAKEAWAY") : ''
-  const groups = groupReceiptItems((order.orderItems ?? []).filter((item) => item.status !== 'voided'))
-  return [translateUi("KITCHEN").padStart(Math.floor((width + 7) / 2)), divider, `${translateUi("ORDER")} #${receiptOrderNumber(order)}  ${time}`, date, ...(input.receiverDetails ?? []), ...(service ? [service] : []), divider, ...groups.flatMap((group) => [group.category, ...group.items.flatMap((item) => [`  ${itemQuantityLabel(item)} ${item.menuItem?.name ?? translateUi("Item")}${item.variant ? ` - ${item.variant.name}` : ''}`, ...receiptItemOptions(item, true).map((option) => `    + ${option.label}`), ...(item.notes ? [`  ${translateUi("NOTE")}: ${item.notes}`] : [])])]), divider].join('\n')
+  const items = (order.orderItems ?? []).filter((item) => item.status !== 'voided')
+  const groups = hasReadyTimeGroups(items) ? groupReceiptItemsByReadyTime(items).flatMap((timeGroup) => [
+    ...(timeGroup.readyTime ? [timeGroup.readyTime] : []),
+    ...groupReceiptItems(timeGroup.items).flatMap((group) => [group.category, ...group.items.flatMap((item) => [`  ${itemQuantityLabel(item)} ${item.menuItem?.name ?? translateUi("Item")}${item.variant ? ` - ${item.variant.name}` : ''}`, ...receiptItemOptions(item, true).map((option) => `    + ${option.label}`), ...(item.notes ? [`  ${translateUi("NOTE")}: ${item.notes}`] : [])])]),
+  ]) : groupReceiptItems(items).flatMap((group) => [group.category, ...group.items.flatMap((item) => [`  ${itemQuantityLabel(item)} ${item.menuItem?.name ?? translateUi("Item")}${item.variant ? ` - ${item.variant.name}` : ''}`, ...receiptItemOptions(item, true).map((option) => `    + ${option.label}`), ...(item.notes ? [`  ${translateUi("NOTE")}: ${item.notes}`] : [])])])
+  return [translateUi("KITCHEN").padStart(Math.floor((width + 7) / 2)), divider, `${translateUi("ORDER")} #${receiptOrderNumber(order)}  ${time}`, date, ...(input.receiverDetails ?? []), ...(service ? [service] : []), divider, ...groups, divider].join('\n')
 }
 
 function escposBytes(text: string) {
