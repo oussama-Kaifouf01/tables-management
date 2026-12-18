@@ -154,7 +154,9 @@ async function findSplitPlan(strapiInstance: any, order: any, settings: any, wei
     }
     cursor = slotEnd;
   }
-  return remaining > 0 || parts.length <= 1 ? null : parts;
+  // A single part can still be a real split when the current slot is full:
+  // the item belongs entirely to the next available slot.
+  return remaining > 0 || (parts.length <= 1 && parts[0]?.order === order) ? null : parts;
 }
 
 export default factories.createCoreController('api::pos-order-item.pos-order-item', ({ strapi }) => ({
@@ -287,8 +289,10 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
 
     const parts = splitPlan ?? [{ order, quantity: requestedQuantity, slotKey: order.slotKey, slotStartAt: order.slotStartAt, slotEndAt: order.slotEndAt, slotLabel: order.slotLabel }];
     const splitGroupId = splitPlan ? `split-${crypto.randomUUID()}` : null;
+    const firstPartBelongsToParent = !splitPlan || parts[0]?.order === order;
+    const splitPartCount = splitPlan ? parts.length + (firstPartBelongsToParent ? 0 : 1) : 1;
     if (splitGroupId) {
-      await strapi.documents('api::pos-order.pos-order').update({ documentId: orderDocumentId, data: { splitGroupId, splitPartNumber: 1, splitPartCount: parts.length } as any });
+      await strapi.documents('api::pos-order.pos-order').update({ documentId: orderDocumentId, data: { splitGroupId, splitPartNumber: 1, splitPartCount } as any });
     }
 
     ctx.request.body = {
@@ -309,12 +313,18 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       },
     };
 
-    const result = await super.create(ctx);
-    const createdItems: any[] = [result?.data ?? result];
-    const splitOrderIds = [orderDocumentId];
+    let result: any = null;
+    const createdItems: any[] = [];
+    const splitOrderIds = firstPartBelongsToParent ? [orderDocumentId] : [orderDocumentId];
+    if (firstPartBelongsToParent) {
+      result = await super.create(ctx);
+      createdItems.push(result?.data ?? result);
+    }
     if (splitPlan) {
-      for (let index = 1; index < parts.length; index += 1) {
+      const firstChildIndex = firstPartBelongsToParent ? 1 : 0;
+      for (let index = firstChildIndex; index < parts.length; index += 1) {
         const part = parts[index];
+        const partNumber = firstPartBelongsToParent ? index + 1 : index + 2;
         const child = await strapi.documents('api::pos-order.pos-order').create({ data: {
           bookosId: `pord-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           status: 'open', covers: order.covers, notes: order.notes ?? null, openedAt: order.openedAt,
@@ -323,7 +333,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
           staffId: order.staffId, staffName: order.staffName, slotKey: part.slotKey, slotStartAt: part.slotStartAt,
           slotEndAt: part.slotEndAt, slotLabel: part.slotLabel, restaurant: order.restaurant.documentId,
           table: order.table?.documentId ?? null, booking: order.booking?.documentId ?? null,
-          splitGroupId, splitParentDocumentId: order.documentId, splitPartNumber: index + 1, splitPartCount: parts.length,
+          splitGroupId, splitParentDocumentId: order.documentId, splitPartNumber: partNumber, splitPartCount,
         } as any });
         splitOrderIds.push(child.documentId);
         const childBody = { ...ctx.request.body, data: { ...ctx.request.body.data, order: child.documentId, quantity: part.quantity, clientRequestId: null } };
@@ -333,7 +343,7 @@ export default factories.createCoreController('api::pos-order-item.pos-order-ite
       }
     }
     await refreshClosedDaySummary(strapi, order);
-    return splitPlan ? ctx.send({ data: createdItems[0], split: { groupId: splitGroupId, parts: parts.map((part, index) => ({ partNumber: index + 1, partCount: parts.length, quantity: part.quantity, slotKey: part.slotKey, orderDocumentId: splitOrderIds[index] })) } }) : result;
+    return splitPlan ? ctx.send({ data: createdItems[0], split: { groupId: splitGroupId, parts: parts.map((part, index) => ({ partNumber: firstPartBelongsToParent ? index + 1 : index + 2, partCount: splitPartCount, quantity: part.quantity, slotKey: part.slotKey, orderDocumentId: splitOrderIds[firstPartBelongsToParent ? index : index + 1] })) } }) : result;
   },
 
   async update(ctx) {
