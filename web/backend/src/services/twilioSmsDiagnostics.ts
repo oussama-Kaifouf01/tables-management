@@ -419,6 +419,9 @@ async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
     'metadata',
     'sendNotification',
     'asap',
+    'total',
+    'subtotal',
+    'paymentAmount',
   ];
   if (contentTypeUid === 'api::customer-order.customer-order') {
     fields.push('fulfillmentMethod', 'paymentMethod', 'paymentStatus', 'asap');
