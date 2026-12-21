@@ -419,7 +419,6 @@ async function loadOrder(contentTypeUid: string, orderDocumentId: string) {
     'metadata',
     'sendNotification',
     'asap',
-    'total',
     'subtotal',
     'paymentAmount',
   ];
