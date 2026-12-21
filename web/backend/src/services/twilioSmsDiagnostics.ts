@@ -212,7 +212,7 @@ function normalizeE164(value: unknown): string {
 function notificationChannel(restaurant: any): 'whatsapp' | 'sms' {
   const slug = String(restaurant?.slug ?? '').trim().toLowerCase();
   if (restaurant?.notificationChannel === 'whatsapp') return 'whatsapp';
-  return slug === 'altro-che-impasto' || slug === 'o-professore' ? 'whatsapp' : 'sms';
+  return slug === 'altro-che-impasto' || slug.includes('professore') ? 'whatsapp' : 'sms';
 }
 
 function oneLineItems(order: any): string {
