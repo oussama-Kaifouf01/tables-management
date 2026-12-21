@@ -76,7 +76,12 @@ function hhmmToTime(hhmm: number): { h: number; m: number } {
  */
 export function getSlotsFromOpeningHour(oh: OpeningHour): string[] {
   const interval = oh.seatingInterval > 0 ? oh.seatingInterval : 30
-  const duration = oh.seatingDuration > 0 ? oh.seatingDuration : 90
+  // Order/delivery slots are production times, not table reservations. Their
+  // final slot must therefore use the order interval, rather than subtracting
+  // the restaurant's table seating duration (which hid late order slots).
+  const duration = oh.mode === 'order' || oh.mode === 'delivery'
+    ? interval
+    : (oh.seatingDuration > 0 ? oh.seatingDuration : 90)
 
   const { h: openH, m: openM } = hhmmToTime(oh.open)
   const { h: closeH, m: closeM } = hhmmToTime(oh.close)
