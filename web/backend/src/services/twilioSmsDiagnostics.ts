@@ -583,7 +583,10 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
         recordTwilioSmsDiagnosticEvent({ ...baseLogArgs(order), eventType: 'whatsapp_skipped_invalid_phone', ok: false, recipient: to || null, body, message: 'WhatsApp requires an E.164 customer number; using SMS fallback.' });
       } else {
       const firstName = String(order.guest?.name ?? 'Cliente').trim().split(/\s+/)[0] || 'Cliente';
-      const rawWhatsappTotal = order.total ?? order.paymentAmount ?? order.subtotal ?? getMetadata(order).total ?? '0';
+      const totalCandidates = [order.total, order.paymentAmount, order.subtotal, getMetadata(order).total]
+        .map((value) => Number(String(value ?? '').replace(/€/g, '').replace(',', '.').trim()))
+        .filter((value) => Number.isFinite(value) && value > 0);
+      const rawWhatsappTotal = totalCandidates[0] ?? 0;
       const whatsappTotal = String(rawWhatsappTotal).replace(/€/g, '').trim().replace('.', ',') || '0';
       const variables = {
         '1': firstName,
