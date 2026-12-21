@@ -329,11 +329,15 @@ function normalizeCouponCode(input: unknown) {
   return String(input ?? '').trim().replace(/\s+/g, '').toUpperCase();
 }
 
-function normalizeCustomerPhone(input: unknown) {
+function normalizeCustomerPhone(input: unknown, restaurantSlug?: unknown) {
   const value = String(input ?? '').trim();
   if (!value) return '';
   const hasPlus = value.startsWith('+');
   const digits = value.replace(/\D+/g, '');
+  const slug = String(restaurantSlug ?? '').trim().toLowerCase();
+  if (!hasPlus && slug.includes('professore') || !hasPlus && slug === 'altro-che-impasto') {
+    return digits.startsWith('0') ? `+39${digits.slice(1)}` : digits;
+  }
   return digits ? `${hasPlus ? '+' : ''}${digits}` : '';
 }
 
@@ -3101,7 +3105,7 @@ export default {
     // Support both nested guest object (web form) and flat fields (ElevenLabs tool call)
     const guestObj = body.guest as { name?: string; phone?: string; email?: string } | undefined;
     let guestName = guestObj?.name ?? (body.guestName as string | undefined);
-    const guestPhone = guestObj?.phone ?? (body.guestPhone as string | undefined);
+    let guestPhone = guestObj?.phone ?? (body.guestPhone as string | undefined);
     const guestEmail = guestObj?.email ?? (body.guestEmail as string | undefined);
 
     const inputSource = (body.source as string) || 'website';
@@ -3240,6 +3244,7 @@ export default {
       await notifyOrderRequestFailed('Restaurant not found.', { status: 404 });
       return ctx.notFound('Restaurant not found.');
     }
+    guestPhone = normalizeCustomerPhone(guestPhone, restaurant.slug);
     if (clientRequestId) {
       const existingByRequest = await strapiInstance.documents('api::customer-order.customer-order').findMany({
         filters: { restaurant: { documentId: { $eq: restaurant.documentId } }, clientRequestId: { $eq: clientRequestId } },
