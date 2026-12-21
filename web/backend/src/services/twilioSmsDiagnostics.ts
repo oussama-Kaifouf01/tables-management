@@ -69,6 +69,15 @@ const SMS_CONFIRMATION_MESSAGE_SID_KEY = 'smsOrderConfirmationMessageSid';
 const WHATSAPP_CONFIRMATION_MESSAGE_SID_KEY = 'whatsappOrderConfirmationMessageSid';
 const WHATSAPP_FROM = process.env.TWILIO_WHATSAPP_FROM_NUMBER || '+353894532914';
 const WHATSAPP_CONTENT_SID = process.env.TWILIO_WHATSAPP_CONTENT_SID || 'HXabf7b431afc555b0abbdfd3fd31359ff';
+const PROFESSORE_WHATSAPP_CONTENT_SID = 'HX153b2103414e009bd2ece8cf46570869';
+const PROFESSORE_MENU_LINK = 'https://www.sheanswers.com/restaurants/pizzeria-o-professore';
+
+function whatsappTemplateForRestaurant(restaurant: any): { contentSid: string; menuLink?: string } {
+  const slug = String(restaurant?.slug ?? '').trim().toLowerCase();
+  return slug.includes('professore')
+    ? { contentSid: PROFESSORE_WHATSAPP_CONTENT_SID, menuLink: PROFESSORE_MENU_LINK }
+    : { contentSid: WHATSAPP_CONTENT_SID };
+}
 
 function whatsappSender(restaurant: any): string {
   const configured = Array.isArray(restaurant?.readyTimeWhatsappFromNumbers) ? restaurant.readyTimeWhatsappFromNumbers[0] : '';
@@ -590,7 +599,8 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
         .filter((value) => Number.isFinite(value) && value > 0);
       const rawWhatsappTotal = totalCandidates[0] ?? 0;
       const whatsappTotal = String(rawWhatsappTotal).replace(/€/g, '').trim().replace('.', ',') || '0';
-      const variables = {
+      const template = whatsappTemplateForRestaurant(order.restaurant);
+      const variables: Record<string, string> = {
         '1': firstName,
         '2': String(order.restaurant?.name ?? 'Ristorante').trim() || 'Ristorante',
         '3': String(order.documentId ?? 'Ordine').trim() || 'Ordine',
@@ -600,10 +610,11 @@ export async function sendReadyTimeSmsForApprovedOrder(args: {
         '7': whatsappReadyTime(order),
         '8': String(order.restaurant?.phone ?? 'N/D').trim() || 'N/D',
       };
+      if (template.menuLink) variables['9'] = template.menuLink;
       const whatsappFrom = whatsappSender(order.restaurant);
-      recordTwilioSmsDiagnosticEvent({ ...baseLogArgs(order), eventType: 'whatsapp_send_attempt', ok: null, recipient: whatsappTo, from: whatsappFrom, body, message: 'Sending ready-time WhatsApp through Twilio.', details: { contentSid: WHATSAPP_CONTENT_SID, contentVariables: variables } });
+      recordTwilioSmsDiagnosticEvent({ ...baseLogArgs(order), eventType: 'whatsapp_send_attempt', ok: null, recipient: whatsappTo, from: whatsappFrom, body, message: 'Sending ready-time WhatsApp through Twilio.', details: { contentSid: template.contentSid, contentVariables: variables } });
       const callbackBase = process.env.PUBLIC_URL || process.env.STRAPI_PUBLIC_URL || '';
-      const result = await sendWhatsapp({ to: whatsappTo, from: whatsappFrom, contentSid: WHATSAPP_CONTENT_SID, contentVariables: variables, statusCallback: callbackBase ? `${callbackBase.replace(/\/$/, '')}/api/public/twilio/whatsapp-status` : null });
+      const result = await sendWhatsapp({ to: whatsappTo, from: whatsappFrom, contentSid: template.contentSid, contentVariables: variables, statusCallback: callbackBase ? `${callbackBase.replace(/\/$/, '')}/api/public/twilio/whatsapp-status` : null });
       await markApprovalSmsSent(order, result?.sid ?? null);
       recordTwilioSmsDiagnosticEvent({ ...baseLogArgs(order), eventType: 'whatsapp_sent', ok: true, recipient: whatsappTo, from: result?.from ?? whatsappFrom, messageSid: result?.sid ?? null, body, message: 'Twilio accepted ready-time WhatsApp.', details: { status: result?.status ?? null } });
       return;
