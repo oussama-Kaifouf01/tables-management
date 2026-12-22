@@ -14,6 +14,7 @@ export default ({ env }) => {
     'https://sheanswers.com',
     'https://www.sheanswers.com',
     'https://app.sheanswers.com',
+    'https://adminapp.sheanswers.com',
   ]));
 
   return [
